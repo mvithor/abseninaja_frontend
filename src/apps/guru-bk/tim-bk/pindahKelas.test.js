@@ -32,6 +32,7 @@ let jalan;
 let jawab;
 let halaman;
 let sebelumKirim;
+let toast;
 
 beforeEach(() => {
   sebelumKirim = () => {};
@@ -39,6 +40,7 @@ beforeEach(() => {
   mock.timers.enable({ apis: ['setTimeout'] });
   permintaan = [];
   dibuang = [];
+  toast = [];
   jalan = null;
   jawab = { post: () => ({ msg: 'Kelas dipindahkan' }) };
   const interceptor = m.interceptor.buatRequestInterceptor({ getAccessToken: () => null, isTokenExpired: () => false, forceLogout() {} });
@@ -50,6 +52,7 @@ beforeEach(() => {
   };
   const klien = new QueryClient();
   globalThis.__uji = {
+    konteks: (t) => toast.push(t),
     queryClient: { invalidateQueries: ({ queryKey }) => dibuang.push(queryKey[0]) },
     useQuery: ({ queryKey }) => ({ data: queryKey[0] === 'bk-tim' ? layarAwal : [], isLoading: false, isError: false }),
     useMutation: (opsi) => ({
@@ -57,14 +60,18 @@ beforeEach(() => {
       isPending: false,
     }),
   };
-  halaman = renderDangkal(m.tim.default);
+  halaman = renderDangkal(m.tim.IsiTimBk);
 });
 
 const pilih = async (kelas, keId) => {
   cariNama(halaman.render(), 'PetaKelas').props.onPilihBk(kelas, keId);
   await jalan;
 };
-const pesan = () => cariNama(halaman.render(), 'Alerts').props;
+// Pesan halaman tampil sebagai toast: teksnya pesan server, `jenis: 'galat'` untuk penolakan.
+const pesan = () => ({
+  success: toast.filter((t) => t.jenis !== 'galat').at(-1)?.teks,
+  error: toast.filter((t) => t.jenis === 'galat').at(-1)?.teks,
+});
 const galat409 = (msg) => { throw Object.assign(new Error(msg), { response: { status: 409, data: { msg } } }); };
 
 describe('Tim BK: peta kelas', () => {
@@ -77,6 +84,24 @@ describe('Tim BK: peta kelas', () => {
   it('menetapkan kelas kosong: dari_anggota_id null', async () => {
     await pilih({ id: 9, bk: null }, 'bk-b');
     assert.deepEqual(permintaan.map((p) => p.badan), [{ kelas_id: 9, dari_anggota_id: null, ke_anggota_id: 'bk-b' }]);
+  });
+
+  it('memilih BK yang sudah memegang kelas itu tidak mengirim apa pun', async () => {
+    await pilih({ id: 1, bk: { id: 'bk-a' } }, 'bk-a');
+    assert.deepEqual(permintaan, []);
+  });
+
+  it('dialog Tugaskan: satu POST pindah-kelas dengan dari_anggota_id null, lalu dialog ditutup', async () => {
+    layarAwal.kelasTanpaBk = [{ id: 9, nama: 'K9', jumlah_siswa: 30 }];
+    try {
+      cariNama(halaman.render(), 'CatatanKelasKosong').props.onTugaskan(layarAwal.kelasTanpaBk[0]);
+      cariNama(halaman.render(), 'TugaskanDialog').props.onTugaskan('bk-b');
+      await jalan;
+      assert.deepEqual(permintaan.map((p) => p.badan), [{ kelas_id: 9, dari_anggota_id: null, ke_anggota_id: 'bk-b' }]);
+      assert.equal(cariNama(halaman.render(), 'TugaskanDialog'), null);
+    } finally {
+      layarAwal.kelasTanpaBk = [];
+    }
   });
 
   it('409: pesan server tampil, daftar dimuat ulang, tidak ada permintaan susulan', async () => {

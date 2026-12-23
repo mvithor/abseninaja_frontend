@@ -1,126 +1,151 @@
 import PropTypes from 'prop-types';
-import { Box, InputBase, MenuItem, Skeleton } from '@mui/material';
-import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import { FONT_ISI, FONT_JUDUL, RADIUS, gayaKartu, useToken } from '../tampilan/tokenBk';
+import { Box, ButtonBase } from '@mui/material';
+import { IconSchool } from '@tabler/icons-react';
+import Dropdown from '../../admin-sekolah/dasbor/umum/Dropdown';
+import BilahGalatBk from '../tampilan/BilahGalatBk';
+import { FONT_ISI, FONT_JUDUL, KASAR_BK, LACI_BK, PONSEL_BK, useToken } from '../tampilan/tokenBk';
+import SaklarAktif from './SaklarAktif';
+import { gayaTombolTeks, kotakTim } from './gayaTim';
+import { KosongTim, TombolAturKelas } from './potonganTim';
+import { jumlahMurid, namaPendek } from './timUtil';
 
 const TANPA_BK = '';
 
 /**
- * Kartu kanan Tim BK (prototipe opsi C "Peta kelas"): seluruh kelas sekolah dikelompokkan per
- * tingkat, dan guru BK penanggung jawab dipilih langsung di barisnya. Pengirimannya (tetapkan,
- * pindahkan, atau lepas) diurus halaman pemakai lewat `onPilihBk`.
+ * Panel kanan Tim BK: kelas sekolah per tingkat dengan guru BK penanggung jawab dipilih di barisnya. Bila satu anggota
+ * dipilih di panel kiri, hanya kelasnya yang tampil, dan kepalanya memuat status akun serta "Atur kelas". Pengiriman
+ * (tetapkan, pindahkan, atau lepas) diurus halaman pemakai lewat `onPilihBk`.
  */
-const PetaKelas = ({ kelas, anggota, isLoading, bolehKelola, sedangSimpan, sorot, onPilihBk }) => {
+const PetaKelas = ({
+  kelas, anggota, terpilih, bolehKelola, sedangSimpan, sedangUbahStatus, galat, sedangMuatUlang, onCobaLagi,
+  onPilihBk, onTampilkanSemua, onToggleAktif, onAturKelas,
+}) => {
   const t = useToken();
-
-  const tingkatUrut = [...new Set(kelas.map((k) => k.tingkat || '-'))];
-  const total = kelas.length;
+  const tampil = terpilih ? kelas.filter((k) => k.bk?.id === terpilih.id) : kelas;
+  const tingkatUrut = [...new Set(tampil.map((k) => k.tingkat || '-'))];
   const aktif = anggota.filter((a) => a.aktif);
+  const nama = namaPendek(terpilih?.pegawai?.nama);
+
+  if (galat) {
+    return (
+      <BilahGalatBk judul="Peta kelas belum bisa dimuat" onCobaLagi={onCobaLagi} sibuk={sedangMuatUlang}>
+        {galat}
+      </BilahGalatBk>
+    );
+  }
 
   return (
-    <Box component="section" aria-label="Peta kelas" sx={{ ...gayaKartu(t), p: { xs: '16px', sm: '24px 28px' } }}>
-      <Box component="h2" sx={{ m: 0, font: `600 18px/1.4 ${FONT_JUDUL}`, color: t.t9 }}>
-        Peta kelas
-      </Box>
-      <Box sx={{ mt: '2px', mb: '16px', fontSize: 15, color: t.t5 }}>
-        {total} kelas
-        {bolehKelola ? ' · pilih guru BK langsung di tiap baris' : ' · hanya koordinator yang dapat mengubah'}
+    <Box component="section" aria-label="Peta kelas" sx={{ ...kotakTim(t), p: '24px 28px 12px', [PONSEL_BK]: { p: '16px 16px 8px' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px 24px', mb: '8px' }}>
+        <Box>
+          <Box component="h2" sx={{ m: 0, font: `600 16px/1.5 ${FONT_JUDUL}`, color: t.t9 }}>
+            {terpilih ? `Kelas ${nama}` : 'Peta kelas'}
+          </Box>
+          <Box component="p" sx={{ m: '4px 0 0', fontSize: 15, lineHeight: 1.6, color: t.t5 }}>
+            {terpilih
+              ? `${tampil.length} kelas · ${jumlahMurid(tampil)} murid binaan`
+              : `${kelas.length} kelas · ${bolehKelola ? 'pilih guru BK langsung di tiap baris' : 'hanya koordinator yang dapat mengubah'}`}
+          </Box>
+        </Box>
+        {terpilih && (
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '12px', [PONSEL_BK]: { width: '100%' } }}>
+            {bolehKelola && (
+              <>
+                <SaklarAktif anggota={terpilih} sibuk={sedangUbahStatus} onUbah={onToggleAktif} />
+                <TombolAturKelas nama={nama} onClick={() => onAturKelas(terpilih)} />
+              </>
+            )}
+            <ButtonBase onClick={onTampilkanSemua} sx={{ ...gayaTombolTeks(t), [PONSEL_BK]: { ml: 'auto' }, [KASAR_BK]: { minHeight: 44 } }}>
+              Tampilkan semua
+            </ButtonBase>
+          </Box>
+        )}
       </Box>
 
-      {isLoading ? (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: `${RADIUS}px` }} />
-          ))}
-        </Box>
-      ) : total === 0 ? (
+      {kelas.length === 0 ? (
         <Box sx={{ p: '24px 12px', textAlign: 'center', fontSize: 14, color: t.t5 }}>
           Belum ada kelas pada tahun ajaran ini.
         </Box>
+      ) : terpilih && tampil.length === 0 ? (
+        <Box sx={{ p: '8px 0 12px' }}>
+          <KosongTim
+            icon={IconSchool}
+            judul="Belum memegang kelas"
+            aksiLabel={bolehKelola ? 'Atur kelas' : undefined}
+            onAksi={() => onAturKelas(terpilih)}
+            aksiUtama
+          >
+            {bolehKelola
+              ? 'Pilih guru BK di baris kelas atau gunakan tombol Atur kelas.'
+              : 'Anggota ini belum memegang kelas.'}
+          </KosongTim>
+        </Box>
       ) : (
         tingkatUrut.map((tingkat) => {
-          const isi = kelas.filter((k) => (k.tingkat || '-') === tingkat);
-          const murid = isi.reduce((n, k) => n + (k.jumlah_siswa || 0), 0);
+          const isi = tampil.filter((k) => (k.tingkat || '-') === tingkat);
           return (
-            <Box key={tingkat} sx={{ mb: '20px', '&:last-of-type': { mb: 0 } }}>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', mb: '8px' }}>
-                <Box component="h3" sx={{ m: 0, font: `600 14px/1.5 ${FONT_JUDUL}`, color: t.t9 }}>
-                  Kelas {tingkat}
-                </Box>
-                <Box component="small" sx={{ fontSize: 14, color: t.t5 }}>
-                  {isi.length} kelas · {murid} murid
+            <Box component="section" key={tingkat} sx={{ mt: '24px' }}>
+              <Box component="h3" sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', m: '0 0 8px', font: `600 13px/1.5 ${FONT_JUDUL}`, color: t.t9 }}>
+                Kelas {tingkat}
+                <Box component="span" sx={{ font: `400 14px/1.5 ${FONT_ISI}`, color: t.t5 }}>
+                  {isi.length} kelas · {jumlahMurid(isi)} murid
                 </Box>
               </Box>
-
-              {isi.map((k, i) => {
-                const disorot = sorot === k.id;
-                return (
+              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                {isi.map((k, i) => (
                   <Box
+                    component="li"
                     key={k.id}
-                    id={`kelas-${k.id}`}
                     sx={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr) auto 240px',
                       alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px 16px',
-                      p: '12px 8px',
+                      gap: '16px',
+                      py: '12px',
                       borderTop: i === 0 ? 0 : `1px solid ${t.garis}`,
-                      borderRadius: disorot ? `${RADIUS}px` : 0,
-                      bgcolor: disorot ? t.m50 : 'transparent',
+                      borderRadius: '0px',
+                      [LACI_BK]: { gridTemplateColumns: 'minmax(0, 1fr) auto 200px' },
+                      [PONSEL_BK]: { gridTemplateColumns: 'minmax(0, 1fr)', gap: '8px', py: '14px' },
                     }}
                   >
-                    <Box sx={{ minWidth: 0 }}>
-                      <Box sx={{ font: `600 14px/1.4 ${FONT_ISI}`, color: t.t9 }}>{k.nama}</Box>
-                      <Box sx={{ fontSize: 14, color: t.t5 }}>{k.jumlah_siswa || 0} murid</Box>
+                    <Box component="span" sx={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <Box component="b" sx={{ font: `600 14px/1.5 ${FONT_ISI}`, color: t.t9 }}>{k.nama}</Box>
+                      <Box component="small" sx={{ fontSize: 14, lineHeight: 1.5, color: t.t5 }}>{k.jumlah_siswa || 0} murid</Box>
                     </Box>
-
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                      {!k.bk && (
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: 13, color: t.t5, whiteSpace: 'nowrap' }}>
-                          <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: t.telat }} />
-                          Belum ada guru
-                        </Box>
-                      )}
-                      {bolehKelola ? (
-                        <CustomSelect variant="standard"
-                          value={k.bk?.id || TANPA_BK}
-                          onChange={(e) => onPilihBk(k, e.target.value)}
-                          displayEmpty
-                          disabled={sedangSimpan}
-                          input={
-                            <InputBase
-                              sx={{
-                                minHeight: 40,
-                                minWidth: 180,
-                                px: '14px',
-                                borderRadius: `${RADIUS}px`,
-                                border: `1px solid ${k.bk ? t.garis : t.t4}`,
-                                bgcolor: t.kertas,
-                                color: k.bk ? t.t9 : t.t5,
-                                fontFamily: FONT_ISI,
-                                fontSize: 14,
-                              }}
-                            />
-                          }
-                          inputProps={{ 'aria-label': `Guru BK untuk ${k.nama}` }}
-                        >
-                          <MenuItem value={TANPA_BK}>Belum ada guru</MenuItem>
-                          {aktif.map((a) => (
-                            <MenuItem key={a.id} value={a.id}>
-                              {a.pegawai?.nama}
-                            </MenuItem>
-                          ))}
-                        </CustomSelect>
-                      ) : (
-                        <Box sx={{ fontSize: 14, color: k.bk ? t.t9 : t.t5, whiteSpace: 'nowrap' }}>
-                          {k.bk?.nama || 'Belum ada guru'}
-                        </Box>
-                      )}
-                    </Box>
+                    {bolehKelola && !k.bk && (
+                      <Box component="span" sx={{ font: `600 12px/1.4 ${FONT_ISI}`, color: t.t7, whiteSpace: 'nowrap' }}>
+                        Belum ada guru
+                      </Box>
+                    )}
+                    {bolehKelola ? (
+                      <Box sx={{ minWidth: 0 }}>
+                        <Dropdown
+                          id={`tm-kelas-${k.id}`}
+                          label={`Guru BK untuk ${k.nama}`}
+                          teks={k.bk ? namaPendek(k.bk.nama) : 'Belum ada guru'}
+                          nonaktif={sedangSimpan}
+                          opsi={[
+                            { nilai: TANPA_BK, teks: 'Belum ada guru', dipilih: !k.bk },
+                            ...aktif.map((a) => ({
+                              nilai: a.id,
+                              teks: namaPendek(a.pegawai?.nama),
+                              // Menu selebar tombolnya; jumlah kelas di baris kedua supaya nama tidak patah per kata.
+                              sub: `${a.kelas?.length || 0} kelas`,
+                              dipilih: a.id === k.bk?.id,
+                            })),
+                          ]}
+                          onPilih={(keId) => onPilihBk(k, keId)}
+                          sxTombol={{ minHeight: 40, [KASAR_BK]: { minHeight: 44 } }}
+                        />
+                      </Box>
+                    ) : (
+                      <Box sx={{ fontSize: 14, color: k.bk ? t.t9 : t.t5, whiteSpace: 'nowrap' }}>
+                        {k.bk ? namaPendek(k.bk.nama) : 'Belum ada guru'}
+                      </Box>
+                    )}
                   </Box>
-                );
-              })}
+                ))}
+              </Box>
             </Box>
           );
         })
@@ -132,11 +157,17 @@ const PetaKelas = ({ kelas, anggota, isLoading, bolehKelola, sedangSimpan, sorot
 PetaKelas.propTypes = {
   kelas: PropTypes.array.isRequired,
   anggota: PropTypes.array.isRequired,
-  isLoading: PropTypes.bool,
+  terpilih: PropTypes.object,
   bolehKelola: PropTypes.bool,
   sedangSimpan: PropTypes.bool,
-  sorot: PropTypes.any,
+  sedangUbahStatus: PropTypes.bool,
+  galat: PropTypes.string,
+  sedangMuatUlang: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
   onPilihBk: PropTypes.func.isRequired,
+  onTampilkanSemua: PropTypes.func.isRequired,
+  onToggleAktif: PropTypes.func.isRequired,
+  onAturKelas: PropTypes.func.isRequired,
 };
 
 export default PetaKelas;

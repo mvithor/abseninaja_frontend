@@ -1,36 +1,36 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  Box,
-  Button,
-  ButtonBase,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  Typography,
-} from "@mui/material";
+import { useState } from "react";
+import { Box, Skeleton } from "@mui/material";
 import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
 import DaftarAnggota from "src/apps/guru-bk/tim-bk/DaftarAnggota";
+import DialogTim from "src/apps/guru-bk/tim-bk/DialogTim";
 import PetaKelas from "src/apps/guru-bk/tim-bk/PetaKelas";
 import TimBkFormDialog from "src/apps/guru-bk/tim-bk/TimBkFormDialog";
+import TugaskanDialog from "src/apps/guru-bk/tim-bk/TugaskanDialog";
+import { jumlahMurid, namaPendek, saringAnggota } from "src/apps/guru-bk/tim-bk/timUtil";
+import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { isKonflik, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import BilahGalatBk from "src/apps/guru-bk/tampilan/BilahGalatBk";
+import HalamanBk from "src/apps/guru-bk/tampilan/HalamanBk";
+import KepalaHalamanBk from "src/apps/guru-bk/tampilan/KepalaHalamanBk";
 import {
   FONT_ISI,
-  FONT_JUDUL,
-  JARAK,
+  KASAR_BK,
+  PONSEL_BK,
   RADIUS,
-  muatFontBk,
+  TUMPUK_BK,
+  LACI_BK,
+  campurWarna,
   useToken,
 } from "src/apps/guru-bk/tampilan/tokenBk";
-import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
+import { TombolGaris, TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
 import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 
 const KUNCI_SEGAR = ["bk-tim", "bk-referensi-kelas", "bk-pemetaan-ringkasan", "bk-pemetaan-siswa"];
+const PESAN_PUTUS = "Sambungan ke data terputus. Perubahan yang sudah disimpan tetap aman.";
 
 const fetchTim = async () => {
   const res = await axiosInstance.get(`${BK_API}/tim`);
@@ -43,56 +43,116 @@ const fetchTim = async () => {
 const fetchKelas = async () =>
   (await axiosInstance.get(`${BK_API}/referensi/kelas`)).data?.data || [];
 
-const TimBkList = () => {
+/** Pemberitahuan kelas tanpa guru BK (rancangan .tm-nt). */
+const CatatanKelasKosong = ({ kelas, bolehKelola, onTugaskan }) => {
   const t = useToken();
+  return (
+    <Box
+      role="status"
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: "16px",
+        p: "16px 20px",
+        borderRadius: `${RADIUS}px`,
+        bgcolor: campurWarna(t.telat, t.kertas, 10),
+        color: t.t9,
+        "& > svg": { flex: "0 0 20px", color: t.telat },
+        [PONSEL_BK]: { flexWrap: "wrap", gap: "12px", p: "14px 16px" },
+      }}
+    >
+      <IconAlertTriangle size={20} stroke={1.8} aria-hidden="true" />
+      <Box component="p" sx={{ m: 0, flex: 1, fontSize: 15, lineHeight: 1.7, [PONSEL_BK]: { flex: "1 1 calc(100% - 36px)", fontSize: 14 } }}>
+        {kelas.length} kelas belum punya guru BK:{" "}
+        {kelas.map((k, i) => (
+          <span key={k.id}>
+            {i > 0 ? ", " : ""}
+            <Box component="b" sx={{ fontWeight: 600 }}>{k.nama}</Box>
+            {k.jumlah_siswa != null ? ` (${k.jumlah_siswa} murid)` : ""}
+          </span>
+        ))}
+        {bolehKelola ? ". Tugaskan lewat tombol Atur kelas atau tambah anggota baru." : "."}
+      </Box>
+      {bolehKelola && (
+        <TombolGaris
+          onClick={() => onTugaskan(kelas[0])}
+          sx={{
+            flex: "0 0 auto",
+            minHeight: 40,
+            px: "16px",
+            fontSize: 15,
+            [PONSEL_BK]: { width: "100%", minHeight: 40, px: "16px", fontSize: 14 },
+            [KASAR_BK]: { minHeight: 44 },
+          }}
+        >
+          Tugaskan {kelas[0].nama}
+        </TombolGaris>
+      )}
+    </Box>
+  );
+};
+
+/** Rangka memuat (rancangan .jr-sk). */
+const RangkaTim = () => {
+  const t = useToken();
+  return (
+    <Box
+      aria-busy="true"
+      aria-label="Memuat tim BK"
+      sx={{ display: "flex", flexDirection: "column", gap: "12px", p: "20px", border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas }}
+    >
+      <Skeleton variant="rounded" animation="wave" height={32} width="40%" sx={{ borderRadius: "8px" }} />
+      {[1, 2, 3].map((i) => (
+        <Skeleton key={i} variant="rounded" animation="wave" height={48} sx={{ borderRadius: "8px" }} />
+      ))}
+    </Box>
+  );
+};
+
+/** Isi halaman; dipisah dari `HalamanBk` supaya toast-nya terjangkau. */
+export const IsiTimBk = () => {
+  const toast = useToast();
   const queryClient = useQueryClient();
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [cari, setCari] = useState("");
   const [status, setStatus] = useState("semua");
-  const [sorot, setSorot] = useState(null);
+  const [terpilihId, setTerpilihId] = useState(null);
   // form: undefined = tertutup, null = tambah anggota, objek = atur kelas anggota itu
   const [form, setForm] = useState(undefined);
   const [konfirmasi, setKonfirmasi] = useState(null);
-
-  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
-  useEffect(muatFontBk, []);
+  const [tugaskan, setTugaskan] = useState(null);
 
   const { data: konteks } = useKonteksBk();
   const bolehKelola = Boolean(konteks?.is_koordinator && konteks?.aktif);
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["bk-tim"],
-    queryFn: fetchTim,
-  });
-  const { data: kelas = [], isLoading: kelasLoading } = useQuery({
-    queryKey: ["bk-referensi-kelas"],
-    queryFn: fetchKelas,
-  });
+  const tim = useQuery({ queryKey: ["bk-tim"], queryFn: fetchTim });
+  const referensi = useQuery({ queryKey: ["bk-referensi-kelas"], queryFn: fetchKelas });
+  const { data } = tim;
+  const kelas = referensi.data || [];
 
-  const tampilkanSukses = (msg) => {
-    setSuccess(msg);
-    setTimeout(() => setSuccess(""), 4000);
-  };
-  const tampilkanGalat = (msg) => {
-    setError(msg);
-    setTimeout(() => setError(""), 5000);
-  };
-
+  const galat = (judul, err, bawaan) => toast({ judul, teks: pesanGalat(err, bawaan), jenis: "galat" });
   const segarkan = () => KUNCI_SEGAR.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 
   const aktifMutation = useMutation({
     mutationFn: async ({ id, aktif }) =>
       (await axiosInstance.patch(`${BK_API}/tim/${id}`, { aktif })).data,
-    onSuccess: (res) => {
+    onSuccess: (res, { aktif, nama }) => {
       setKonfirmasi(null);
       segarkan();
-      tampilkanSukses(res?.msg || "Status akun BK diperbarui");
+      const dipegang = res?.data?.kelas || [];
+      if (!aktif) toast({ judul: `${nama} dinonaktifkan`, teks: "Kelasnya perlu ditugaskan lagi." });
+      else {
+        toast({
+          judul: `${nama} diaktifkan`,
+          teks: dipegang.length
+            ? `Memegang ${dipegang.length} kelas (${jumlahMurid(dipegang)} murid).`
+            : "Tugaskan kelas lewat tombol Atur kelas.",
+        });
+      }
     },
     onError: (err) => {
       setKonfirmasi(null);
       if (isKonflik(err)) segarkan();
-      tampilkanGalat(pesanGalat(err, "Terjadi kesalahan saat mengubah status akun"));
+      galat("Status akun belum berubah", err, "Terjadi kesalahan saat mengubah status akun");
     },
   });
 
@@ -106,205 +166,175 @@ const TimBkList = () => {
         const konfig = { sesiMasihSama: rekamSesi() };
         return (await axiosInstance.post(`${BK_API}/tim/pindah-kelas`, badan, konfig)).data;
       },
-      onSuccess: (res) => {
+      onSuccess: (res, { dariId, keId }) => {
+        setTugaskan(null);
         segarkan();
-        tampilkanSukses(res?.msg || "Tanggung jawab kelas diperbarui");
+        const judul = !keId ? "Kelas dilepas" : dariId ? "Kelas dipindahkan" : "Kelas ditugaskan";
+        toast({ judul, teks: res?.msg || "Tanggung jawab kelas diperbarui" });
       },
       onError: (err) => {
+        setTugaskan(null);
         segarkan();
-        tampilkanGalat(pesanGalat(err, "Gagal memindahkan tanggung jawab kelas"));
+        galat("Kelas belum berubah", err, "Gagal memindahkan tanggung jawab kelas");
       },
     }),
   );
 
-  const anggotaTampil = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    return (data?.list || [])
-      .filter((a) => (status === "semua" ? true : status === "aktif" ? a.aktif : !a.aktif))
-      .filter(
-        (a) =>
-          !q ||
-          [a.pegawai?.nama, a.pegawai?.nip].some((v) => String(v || "").toLowerCase().includes(q)) ||
-          (a.kelas || []).some((k) => k.nama.toLowerCase().includes(q)),
-      );
-  }, [data, cari, status]);
-
+  const semua = data?.list || [];
+  const anggotaTampil = saringAnggota(semua, cari, status);
+  // Anggota yang tersaring keluar dari daftar tidak lagi menyaring peta kelas.
+  const terpilih = anggotaTampil.find((a) => a.id === terpilihId) || null;
   const kelasTanpaBk = data?.kelasTanpaBk || [];
 
-  const tugaskanPertama = () => {
-    const target = kelasTanpaBk[0];
-    if (!target) return;
-    setSorot(target.id);
-    document.getElementById(`kelas-${target.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  const aturUlang = () => {
+    setCari("");
+    setStatus("semua");
+    setTerpilihId(null);
+  };
+  const cobaLagi = () => {
+    tim.refetch();
+    referensi.refetch();
+  };
+  const toggleAktif = (a) =>
+    a.aktif
+      ? setKonfirmasi(a)
+      : aktifMutation.mutate({ id: a.id, aktif: true, nama: namaPendek(a.pegawai?.nama) });
+  const ubahBk = (k, keId) => {
+    if ((k.bk?.id || "") === keId) return;
+    pindahMutation.mutate({ kelasId: k.id, dariId: k.bk?.id || null, keId: keId || null });
   };
 
+  const memuat = tim.isLoading || referensi.isLoading;
+  const kelasDilepas = konfirmasi?.kelas || [];
+
+  let isi;
+  if (memuat) isi = <RangkaTim />;
+  else {
+    isi = (
+      <>
+        {tim.isError && (
+          <BilahGalatBk judul="Tim BK belum bisa dimuat" onCobaLagi={cobaLagi} sibuk={tim.isFetching}>
+            {tim.error?.response?.data?.msg || PESAN_PUTUS}
+          </BilahGalatBk>
+        )}
+        {data && (
+          <>
+            {kelasTanpaBk.length > 0 && semua.length > 0 && (
+              <CatatanKelasKosong kelas={kelasTanpaBk} bolehKelola={bolehKelola} onTugaskan={setTugaskan} />
+            )}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: "380px minmax(0, 1fr)",
+                gap: "24px",
+                alignItems: "start",
+                [LACI_BK]: { gridTemplateColumns: "320px minmax(0, 1fr)" },
+                [TUMPUK_BK]: { gridTemplateColumns: "minmax(0, 1fr)" },
+                [PONSEL_BK]: { gap: "16px" },
+              }}
+            >
+              <DaftarAnggota
+                anggota={anggotaTampil}
+                total={semua.length}
+                cari={cari}
+                onCari={setCari}
+                status={status}
+                onStatus={setStatus}
+                onAturUlang={aturUlang}
+                terpilihId={terpilih?.id}
+                onPilih={(id) => setTerpilihId(terpilih?.id === id ? null : id)}
+                bkSaya={konteks?.id}
+                bolehKelola={bolehKelola}
+                onTambah={() => setForm(null)}
+              />
+              <PetaKelas
+                kelas={kelas}
+                anggota={semua}
+                terpilih={terpilih}
+                bolehKelola={bolehKelola}
+                sedangSimpan={pindahMutation.isPending}
+                sedangUbahStatus={aktifMutation.isPending}
+                galat={referensi.isError && !referensi.data ? referensi.error?.response?.data?.msg || PESAN_PUTUS : ""}
+                sedangMuatUlang={referensi.isFetching}
+                onCobaLagi={cobaLagi}
+                onPilihBk={ubahBk}
+                onTampilkanSemua={() => setTerpilihId(null)}
+                onToggleAktif={toggleAktif}
+                onAturKelas={setForm}
+              />
+            </Box>
+          </>
+        )}
+      </>
+    );
+  }
+
   return (
-    <PageContainer title="Tim BK" description="Anggota Tim BK dan tanggung jawab kelas">
-      <Box
-        sx={{
-          pb: 5,
-          display: "flex",
-          flexDirection: "column",
-          gap: `${JARAK}px`,
-          fontFamily: FONT_ISI,
-          color: t.t9,
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: { xs: "stretch", sm: "flex-end" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: "16px",
-          }}
-        >
-          <Box sx={{ minWidth: 0 }}>
-            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
-              Tim BK
-            </Box>
-            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
-              Anggota tim dan kelas yang menjadi tanggung jawab masing-masing
-            </Box>
-          </Box>
+    <Box sx={{ minWidth: 0, pb: "8px", fontFamily: FONT_ISI }}>
+      <Box sx={{ mb: "28px", [PONSEL_BK]: { mb: "20px", "& > div": { gap: "12px" } } }}>
+        <KepalaHalamanBk judul="Tim BK" sub="Anggota tim dan kelas yang menjadi tanggung jawab masing-masing">
           {bolehKelola && (
             <TombolUtama icon={IconPlus} onClick={() => setForm(null)}>
               Tambah Anggota
             </TombolUtama>
           )}
-        </Box>
-
-        <Alerts
-          error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))}
-          success={success}
-        />
-
-        {kelasTanpaBk.length > 0 && (
-          <Box
-            role="note"
-            sx={{
-              display: "flex",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: "12px 16px",
-              p: "16px 20px",
-              borderRadius: `${RADIUS}px`,
-              bgcolor: t.penanda,
-              fontSize: 15,
-              lineHeight: 1.6,
-              color: t.t9,
-            }}
-          >
-            <Box sx={{ flex: "0 0 18px", display: "flex", color: t.telat }}>
-              <IconAlertTriangle size={18} />
-            </Box>
-            <Box sx={{ flex: 1, minWidth: 220 }}>
-              {kelasTanpaBk.length} kelas belum punya guru BK:{" "}
-              {kelasTanpaBk.map((k, i) => (
-                <Box component="b" key={k.id}>
-                  {i > 0 ? ", " : ""}
-                  {k.nama}
-                  {k.jumlah_siswa != null ? ` (${k.jumlah_siswa} murid)` : ""}
-                </Box>
-              ))}
-              . Pilih guru BK di peta kelas atau tambah anggota baru.
-            </Box>
-            {bolehKelola && (
-              <ButtonBase
-                onClick={tugaskanPertama}
-                sx={{
-                  minHeight: 40,
-                  px: "16px",
-                  border: `1px solid ${t.m500}`,
-                  borderRadius: `${RADIUS}px`,
-                  bgcolor: t.kertas,
-                  color: t.m600,
-                  font: `600 13px/1 ${FONT_ISI}`,
-                  whiteSpace: "nowrap",
-                }}
-              >
-                Tugaskan {kelasTanpaBk[0].nama}
-              </ButtonBase>
-            )}
-          </Box>
-        )}
-
-        <Box
-          sx={{
-            display: "grid",
-            gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "360px minmax(0, 1fr)" },
-            gap: "24px",
-            alignItems: "start",
-          }}
-        >
-          <DaftarAnggota
-            anggota={anggotaTampil}
-            isLoading={isLoading}
-            cari={cari}
-            onCari={setCari}
-            status={status}
-            onStatus={setStatus}
-            bolehKelola={bolehKelola}
-            bkSaya={konteks?.id}
-            onAturKelas={(a) => setForm(a)}
-            onToggleAktif={(a) =>
-              a.aktif ? setKonfirmasi(a) : aktifMutation.mutate({ id: a.id, aktif: true })
-            }
-          />
-
-          <PetaKelas
-            kelas={kelas}
-            anggota={data?.list || []}
-            isLoading={kelasLoading || isLoading}
-            bolehKelola={bolehKelola}
-            sedangSimpan={pindahMutation.isPending}
-            sorot={sorot}
-            onPilihBk={(k, keId) => {
-              setSorot(null);
-              if ((k.bk?.id || "") === keId) return;
-              pindahMutation.mutate({ kelasId: k.id, dariId: k.bk?.id || null, keId: keId || null });
-            }}
-          />
-        </Box>
+        </KepalaHalamanBk>
       </Box>
+
+      <Box sx={{ display: "flex", flexDirection: "column", gap: "24px" }}>{isi}</Box>
 
       {form !== undefined && (
         <TimBkFormDialog
           key={form?.id || "tambah"}
           anggota={form}
           onClose={() => setForm(undefined)}
-          onSuccess={(msg) => {
+          onSuccess={(pesan) => {
             setForm(undefined);
             segarkan();
-            tampilkanSukses(msg);
+            toast(pesan);
           }}
         />
       )}
 
-      <Dialog open={Boolean(konfirmasi)} onClose={() => setKonfirmasi(null)} fullWidth maxWidth="xs">
-        <DialogContent>
-          <Typography variant="h6" sx={{ mb: 1 }}>
-            Nonaktifkan {konfirmasi?.pegawai?.nama}?
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Akun BK ini kehilangan akses ke seluruh data murid binaannya. Kelas tanggung jawabnya
-            menjadi kosong sampai ditugaskan ke guru BK lain.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setKonfirmasi(null)}>Batal</Button>
-          <Button
-            variant="contained"
-            color="error"
-            disabled={aktifMutation.isPending}
-            onClick={() => aktifMutation.mutate({ id: konfirmasi.id, aktif: false })}
-          >
-            Nonaktifkan
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </PageContainer>
+      {tugaskan && (
+        <TugaskanDialog
+          key={tugaskan.id}
+          kelas={tugaskan}
+          anggota={semua}
+          sibuk={pindahMutation.isPending}
+          onClose={() => setTugaskan(null)}
+          onTugaskan={(keId) => pindahMutation.mutate({ kelasId: tugaskan.id, dariId: null, keId })}
+        />
+      )}
+
+      {konfirmasi && (
+        <DialogTim
+          judul={`Nonaktifkan ${namaPendek(konfirmasi.pegawai?.nama)}?`}
+          keterangan="Akses portal Guru BK dicabut."
+          labelUtama="Nonaktifkan"
+          lebar={480}
+          sibuk={aktifMutation.isPending}
+          onClose={() => setKonfirmasi(null)}
+          onUtama={() =>
+            aktifMutation.mutate({ id: konfirmasi.id, aktif: false, nama: namaPendek(konfirmasi.pegawai?.nama) })
+          }
+        >
+          <Box component="p" sx={{ m: 0, fontSize: 14, lineHeight: 1.75, opacity: 0.9 }}>
+            {/* Server menyimpan kelas anggota nonaktif: kelasnya tampil tanpa guru BK, bukan dihapus. */}
+            {kelasDilepas.length > 0 &&
+              `${kelasDilepas.length} kelas (${jumlahMurid(kelasDilepas)} murid) belum punya guru BK sampai ditugaskan ke guru BK lain atau akun ini diaktifkan lagi. `}
+            Catatan penanganan yang sudah ditulis tetap tersimpan. Akun bisa diaktifkan lagi kapan saja.
+          </Box>
+        </DialogTim>
+      )}
+    </Box>
   );
 };
+
+const TimBkList = () => (
+  <HalamanBk judulPeramban="Tim BK" keterangan="Anggota Tim BK dan tanggung jawab kelas">
+    <IsiTimBk />
+  </HalamanBk>
+);
 
 export default TimBkList;
