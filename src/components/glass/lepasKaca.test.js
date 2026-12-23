@@ -161,7 +161,6 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
       .filter(([, jumlah]) => jumlah > 0));
     assert.deepEqual(nyata, {
       'apps/wali/beranda/KartuProgres.jsx': 2, // isian bergaris batang progres
-      'apps/wali/pantau/komponen.jsx': 1, // tab aktif
       'components/dashboard-guru-bk/MeterBk.jsx': 1, // isian meter
       'components/glass/gayaDasbor.js': 4, // isian bergaris batang data
       'views/apps/wali/AjukanIzinWali.jsx': 1, // tombol kirim

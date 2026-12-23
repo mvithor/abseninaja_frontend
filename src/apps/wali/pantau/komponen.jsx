@@ -3,30 +3,42 @@ import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { Alert, Box, Button, ButtonBase, CircularProgress, Skeleton, TextField, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
-import { IconArrowLeft, IconLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowLeft, IconInfoCircle, IconLock, IconRefresh } from '@tabler/icons-react';
 import { useNavigate } from 'react-router-dom';
-import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
-import { lavender, permukaanDasborRingan, RADIUS_DASBOR, UNGU_TUA } from 'src/components/glass/gayaDasbor';
-import { masukBertahap } from 'src/components/glass/glassGaya';
+import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { jenisGalatMobile, PESAN_KEADAAN, pesanMobile, responsTanpaAnak } from 'src/components/wali-mobile/mobileConfig';
 import { masukMobile } from 'src/components/wali-mobile/apiMobile';
-import { warnaNada } from './warna';
+import { HURUF_ISI, HURUF_JUDUL, warnaDesain, warnaNada } from './warna';
 
-// Komponen bersama halaman pemantauan orang tua. Permukaan tanpa blur (performa ponsel), sudut 28px, sama
-// dengan Beranda dan isian data.
+// Komponen bersama halaman pemantauan orang tua, mengikuti rancangan (ortu.html): permukaan solid bergaris, sudut
+// 12px, judul Poppins, isi Open Sans, tanpa bayangan dan tanpa animasi masuk.
 
-/** Kartu permukaan portal wali. */
-export const KartuWali = ({ judul, subjudul, aksi, children, sx, tunda = 0, component = 'section' }) => (
-  <Box component={component} sx={[(theme) => ({ ...permukaanDasborRingan(theme), borderRadius: RADIUS_DASBOR, p: { xs: 2.25, sm: 2.75 }, minWidth: 0, ...masukBertahap(tunda) }), ...(Array.isArray(sx) ? sx : [sx])]}>
+const cincinFokus = (w) => ({ '&.Mui-focusVisible': { outline: `2px solid ${w.merek}`, outlineOffset: 2 } });
+
+/** Kartu permukaan portal wali. `tunda` diterima demi pemakai lama; rancangan tidak memakai animasi masuk. */
+export const KartuWali = ({ judul, subjudul, aksi, children, sx, component = 'section' }) => (
+  <Box
+    component={component}
+    sx={[
+      (theme) => {
+        const w = warnaDesain(theme);
+        return {
+          bgcolor: w.kertas, border: `1px solid ${w.garis}`, borderRadius: '12px', p: { xs: '22px 18px', sm: '28px 32px' },
+          minWidth: 0, fontFamily: HURUF_ISI,
+        };
+      },
+      ...(Array.isArray(sx) ? sx : [sx]),
+    ]}
+  >
     {(judul || aksi) && (
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, mb: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', mb: { xs: '16px', sm: '20px' } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {judul && (
-            <Typography component="h2" sx={{ fontWeight: 600, fontSize: { xs: 18, sm: 20 }, lineHeight: 1.3, letterSpacing: '-0.01em' }}>
+            <Typography component="h2" sx={{ fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: { xs: 16, sm: 18 }, lineHeight: 1.4 }}>
               {judul}
             </Typography>
           )}
-          {subjudul && <Typography sx={{ fontSize: 14, color: 'text.secondary', mt: 0.25 }}>{subjudul}</Typography>}
+          {subjudul && <Typography sx={(theme) => ({ fontSize: 14, color: warnaDesain(theme).redup, mt: '4px' })}>{subjudul}</Typography>}
         </Box>
         {aksi}
       </Box>
@@ -38,7 +50,7 @@ export const KartuWali = ({ judul, subjudul, aksi, children, sx, tunda = 0, comp
 KartuWali.propTypes = { judul: PropTypes.node, subjudul: PropTypes.node, aksi: PropTypes.node, children: PropTypes.node, sx: PropTypes.oneOfType([PropTypes.object, PropTypes.func, PropTypes.array]), tunda: PropTypes.number, component: PropTypes.string };
 
 
-/** Pil status berwarna (teks selalu ada, warna hanya penguat). */
+/** Tag status (teks selalu ada, warna hanya penguat). */
 export const ChipStatus = ({ nada = 'netral', children, besar = false, ikon }) => {
   const [fg, bg] = warnaNada(nada);
   const Ikon = ikon;
@@ -48,13 +60,14 @@ export const ChipStatus = ({ nada = 'netral', children, besar = false, ikon }) =
       sx={(theme) => ({
         display: 'inline-flex',
         alignItems: 'center',
-        gap: 0.5,
-        px: besar ? 1.5 : 1.1,
-        py: besar ? 0.6 : 0.3,
-        borderRadius: '999px',
-        fontSize: besar ? 14 : 12.5,
-        fontWeight: 700,
-        lineHeight: 1.3,
+        gap: besar ? '8px' : '5px',
+        px: besar ? '12px' : '8px',
+        minHeight: besar ? 36 : 24,
+        borderRadius: besar ? '8px' : '6px',
+        fontFamily: HURUF_ISI,
+        fontSize: besar ? 13 : 12,
+        fontWeight: 600,
+        lineHeight: 1,
         whiteSpace: 'nowrap',
         color: theme.palette.mode === 'dark' ? alpha('#fff', 0.92) : fg,
         bgcolor: theme.palette.mode === 'dark' ? alpha(fg, 0.38) : bg,
@@ -72,24 +85,30 @@ ChipStatus.propTypes = { nada: PropTypes.string, children: PropTypes.node, besar
 export const JudulHalaman = ({ judul, sub, kembali, aksi }) => {
   const navigate = useNavigate();
   return (
-    <Box sx={{ ...masukBertahap(0) }}>
+    <Box sx={{ fontFamily: HURUF_ISI, minWidth: 0 }}>
       {kembali && (
-        <Button
+        <ButtonBase
           onClick={() => (typeof kembali === 'string' ? navigate(kembali) : navigate(-1))}
-          startIcon={<IconArrowLeft size={20} />}
-          sx={{ mb: 1.5, minHeight: 44, px: 2, borderRadius: '999px', fontWeight: 600, color: 'text.primary', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', '&:hover': { color: 'text.primary', bgcolor: 'action.hover' } }}
+          sx={(theme) => {
+            const w = warnaDesain(theme);
+            return {
+              mb: '12px', minHeight: 44, gap: '8px', pl: '12px', pr: '16px', borderRadius: '12px', bgcolor: w.kabut, color: w.teks,
+              fontFamily: HURUF_ISI, fontWeight: 600, fontSize: 14, '&:hover': { bgcolor: w.merek100 }, ...cincinFokus(w),
+            };
+          }}
         >
+          <IconArrowLeft size={18} aria-hidden />
           Kembali
-        </Button>
+        </ButtonBase>
       )}
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: 2, flexWrap: 'wrap' }}>
-        <Box sx={{ flex: 1, minWidth: 220 }}>
-          <Typography component="h1" sx={{ fontWeight: 600, fontSize: { xs: 24, lg: 30 }, lineHeight: 1.25, letterSpacing: '-0.02em' }}>
+      <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { xs: 'stretch', sm: 'flex-end' }, justifyContent: 'space-between', flexWrap: 'wrap', gap: { xs: '14px', sm: '16px' } }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography component="h1" sx={{ fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: { xs: 20, sm: 26 }, lineHeight: { xs: 1.3, sm: 1.25 }, overflowWrap: 'anywhere' }}>
             {judul}
           </Typography>
-          {sub && <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>{sub}</Typography>}
+          {sub && <Typography sx={(theme) => ({ fontSize: { xs: 14, sm: 15 }, color: warnaDesain(theme).redup, mt: '6px' })}>{sub}</Typography>}
         </Box>
-        {aksi}
+        {aksi && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px', '& > *': { flex: { xs: '1 1 auto', sm: '0 0 auto' } } }}>{aksi}</Box>}
       </Box>
     </Box>
   );
@@ -97,12 +116,15 @@ export const JudulHalaman = ({ judul, sub, kembali, aksi }) => {
 
 JudulHalaman.propTypes = { judul: PropTypes.node.isRequired, sub: PropTypes.node, kembali: PropTypes.oneOfType([PropTypes.bool, PropTypes.string]), aksi: PropTypes.node };
 
-/** Pemilih anak berbentuk pil (dipakai bila wali punya lebih dari satu anak). */
+/** Pemilih anak bersegmen (dipakai bila wali punya lebih dari satu anak). */
 export const PilihAnak = ({ daftar, terpilih, onPilih }) => (
   <Box
     role="radiogroup"
     aria-label="Pilih anak"
-    sx={(theme) => ({ ...permukaanDasborRingan(theme), display: 'flex', justifySelf: 'start', width: 'fit-content', maxWidth: '100%', gap: 0.5, p: 0.75, borderRadius: '999px', overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' } })}
+    sx={(theme) => ({
+      display: 'flex', justifySelf: 'start', alignSelf: 'flex-start', width: { xs: '100%', sm: 'fit-content' }, maxWidth: '100%',
+      gap: '4px', p: '4px', borderRadius: '12px', bgcolor: warnaDesain(theme).kabut, overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' },
+    })}
   >
     {daftar.map((a) => {
       const aktif = a.id === terpilih;
@@ -112,23 +134,29 @@ export const PilihAnak = ({ daftar, terpilih, onPilih }) => (
           role="radio"
           aria-checked={aktif}
           onClick={() => onPilih(a.id)}
-          sx={(theme) => ({
-            flex: '0 0 auto',
-            gap: 1.25,
-            minHeight: 52,
-            pl: 0.75,
-            pr: 2,
-            borderRadius: '999px',
-            justifyContent: 'flex-start',
-            bgcolor: aktif ? 'primary.light' : 'transparent',
-            color: aktif ? 'text.primary' : 'text.secondary',
-            '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}`, outlineOffset: 2 },
-          })}
+          sx={(theme) => {
+            const w = warnaDesain(theme);
+            return {
+              flex: { xs: '1 1 0', sm: '0 0 auto' }, minWidth: { xs: 112, sm: 0 }, justifyContent: 'flex-start', textAlign: 'left',
+              minHeight: 48, gap: { xs: '8px', sm: '10px' }, p: { xs: '4px 10px 4px 6px', sm: '4px 16px 4px 8px' }, borderRadius: '8px',
+              fontFamily: HURUF_ISI, color: aktif ? w.merekTeks : w.teksKuat, bgcolor: aktif ? w.kertas : 'transparent',
+              boxShadow: aktif ? `0 0 0 1px ${w.garis}` : 'none', '&:hover': { bgcolor: aktif ? w.kertas : w.merek50 }, ...cincinFokus(w),
+            };
+          }}
         >
-          <AvatarInisial nama={a.nama} />
-          <Box sx={{ textAlign: 'left' }}>
-            <Typography sx={{ fontWeight: aktif ? 700 : 600, fontSize: 15, lineHeight: 1.25, color: 'inherit' }}>{a.nama.split(' ')[0]}</Typography>
-            {a.sub && <Typography sx={{ fontSize: 13, lineHeight: 1.25, color: 'inherit', opacity: 0.85 }}>{a.sub}</Typography>}
+          <Box
+            component="span"
+            aria-hidden
+            sx={(theme) => {
+              const w = warnaDesain(theme);
+              return { width: 32, height: 32, flexShrink: 0, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 600, fontSize: 12, bgcolor: w.merek100, color: w.merekTeks };
+            }}
+          >
+            {inisial(a.nama)}
+          </Box>
+          <Box component="span" sx={{ minWidth: 0 }}>
+            <Typography component="span" noWrap sx={{ display: 'block', fontWeight: 600, fontSize: 14, lineHeight: 1.2, color: 'inherit' }}>{a.nama.split(' ')[0]}</Typography>
+            {a.sub && <Typography component="span" noWrap sx={(theme) => ({ display: 'block', mt: '2px', fontSize: 12, lineHeight: 1.2, color: warnaDesain(theme).redup })}>{a.sub}</Typography>}
           </Box>
         </ButtonBase>
       );
@@ -141,7 +169,14 @@ PilihAnak.propTypes = { daftar: PropTypes.array.isRequired, terpilih: PropTypes.
 /** Catatan untuk endpoint "anak pertama saja" (PRD §6.2) bila wali punya lebih dari satu anak. */
 export const CatatanAnakPertama = ({ nama, jumlahAnak }) =>
   jumlahAnak > 1 && nama ? (
-    <Alert severity="info" variant="outlined" sx={{ borderRadius: '16px', bgcolor: 'background.paper' }}>
+    <Alert
+      severity="info"
+      icon={<IconInfoCircle size={20} aria-hidden />}
+      sx={(theme) => {
+        const w = warnaDesain(theme);
+        return { border: 0, borderRadius: '12px', bgcolor: w.merek50, color: w.teks, fontFamily: HURUF_ISI, fontSize: 14, alignItems: 'center', '& .MuiAlert-icon': { color: w.merek } };
+      }}
+    >
       Halaman ini menampilkan data <b>{nama}</b>. Data anak lain belum dapat ditampilkan di halaman ini.
     </Alert>
   ) : null;
@@ -160,11 +195,11 @@ export const KartuSesiPantau = ({ sesi, pesan }) => {
   if (sesi === 'menyiapkan') {
     return (
       <KartuWali>
-        <Box role="status" sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box role="status" sx={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <CircularProgress size={28} />
           <Box>
-            <Typography sx={{ fontWeight: 700, fontSize: 17 }}>Menyiapkan pemantauan anak</Typography>
-            <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>Kehadiran, jadwal, dan tugas akan tampil sebentar lagi.</Typography>
+            <Typography sx={{ fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: 16 }}>Menyiapkan pemantauan anak</Typography>
+            <Typography sx={(theme) => ({ fontSize: 14, color: warnaDesain(theme).redup, mt: '4px' })}>Kehadiran, jadwal, dan tugas akan tampil sebentar lagi.</Typography>
           </Box>
         </Box>
       </KartuWali>
@@ -180,22 +215,28 @@ export const KartuSesiPantau = ({ sesi, pesan }) => {
 
   return (
     <KartuWali>
-      <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
-        <Box aria-hidden sx={(theme) => ({ width: 48, height: 48, flexShrink: 0, borderRadius: '16px', display: 'grid', placeItems: 'center', color: UNGU_TUA, bgcolor: lavender(theme.palette.mode, true) })}>
-          <IconLock size={24} />
+      <Box sx={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
+        <Box
+          aria-hidden
+          sx={(theme) => {
+            const w = warnaDesain(theme);
+            return { width: 44, height: 44, flexShrink: 0, borderRadius: '12px', display: 'grid', placeItems: 'center', color: w.merek, bgcolor: w.merek50 };
+          }}
+        >
+          <IconLock size={22} />
         </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{gagal ? 'Pemantauan anak belum aktif' : 'Aktifkan pemantauan anak'}</Typography>
+          <Typography sx={{ fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: 16 }}>{gagal ? 'Pemantauan anak belum aktif' : 'Aktifkan pemantauan anak'}</Typography>
           {gagal ? (
-            <Alert severity="warning" sx={{ mt: 1, borderRadius: '16px' }}>
+            <Alert severity="warning" sx={{ mt: '8px', borderRadius: '12px' }}>
               {pesan || 'Akun ini belum dapat memakai fitur pemantauan. Silakan hubungi pihak sekolah.'}
             </Alert>
           ) : (
-            <Typography sx={{ fontSize: 15, color: 'text.secondary', mt: 0.5 }}>
+            <Typography sx={(theme) => ({ fontSize: 14, color: warnaDesain(theme).redup, mt: '4px' })}>
               Kehadiran, jadwal, tugas, dan nilai anak memerlukan sesi tersendiri.
             </Typography>
           )}
-          <Box component="form" noValidate onSubmit={aktifkan} sx={{ mt: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
+          <Box component="form" noValidate onSubmit={aktifkan} sx={{ mt: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px' }}>
             <TextField
               type="password"
               label="Kata sandi akun"
@@ -203,9 +244,9 @@ export const KartuSesiPantau = ({ sesi, pesan }) => {
               autoComplete="current-password"
               value={sandi}
               onChange={(e) => setSandi(e.target.value)}
-              sx={{ flex: '1 1 220px', '& .MuiOutlinedInput-root': { borderRadius: '16px', bgcolor: 'background.paper' } }}
+              sx={{ flex: '1 1 220px', '& .MuiOutlinedInput-root': { borderRadius: '12px' } }}
             />
-            <Button type="submit" variant="contained" disableElevation disabled={!sandi} sx={{ minHeight: 52, borderRadius: '999px', px: 3, fontWeight: 700 }}>
+            <Button type="submit" variant="contained" disableElevation disabled={!sandi} sx={{ minHeight: 48, borderRadius: '12px', px: '20px', fontWeight: 600 }}>
               {gagal ? 'Coba lagi' : 'Aktifkan'}
             </Button>
           </Box>
@@ -217,44 +258,93 @@ export const KartuSesiPantau = ({ sesi, pesan }) => {
 
 KartuSesiPantau.propTypes = { sesi: PropTypes.string, pesan: PropTypes.string };
 
-/** Pesan keadaan kosong yang netral (bukan galat). */
-export const Kosong = ({ children, ikon }) => {
+/** Pesan keadaan kosong yang netral (bukan galat). `judul` opsional menjadi baris tebal di atas penjelasan. */
+export const Kosong = ({ children, ikon, judul }) => {
   const Ikon = ikon;
   return (
-    <Box sx={{ textAlign: 'center', py: 4, px: 2, color: 'text.secondary' }}>
+    <Box sx={(theme) => ({ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', p: '20px 8px 12px', textAlign: 'center', fontFamily: HURUF_ISI, color: warnaDesain(theme).redup })}>
       {Ikon && (
-        <Box aria-hidden sx={(theme) => ({ width: 56, height: 56, mx: 'auto', mb: 1.5, borderRadius: '18px', display: 'grid', placeItems: 'center', color: UNGU_TUA, bgcolor: lavender(theme.palette.mode, true) })}>
-          <Ikon size={26} />
+        <Box
+          aria-hidden
+          sx={(theme) => {
+            const w = warnaDesain(theme);
+            return { width: 44, height: 44, mb: '2px', borderRadius: '12px', display: 'grid', placeItems: 'center', color: w.merek, bgcolor: w.merek50 };
+          }}
+        >
+          <Ikon size={22} />
         </Box>
       )}
-      <Typography sx={{ fontSize: 15, maxWidth: 420, mx: 'auto' }}>{children}</Typography>
+      {judul && <Typography component="b" sx={(theme) => ({ fontSize: 14, fontWeight: 600, color: warnaDesain(theme).teks })}>{judul}</Typography>}
+      <Typography sx={{ fontSize: 14, maxWidth: 420 }}>{children}</Typography>
     </Box>
   );
 };
 
-Kosong.propTypes = { children: PropTypes.node, ikon: PropTypes.elementType };
+Kosong.propTypes = { children: PropTypes.node, ikon: PropTypes.elementType, judul: PropTypes.node };
+
+// Rangka memuat rancangan: judul pendek, blok besar, lalu baris-baris.
+const Rangka = ({ tinggi }) => {
+  const gaya = (theme) => ({ borderRadius: '8px', bgcolor: warnaDesain(theme).kabut, transform: 'none' });
+  return (
+    <Box role="status" aria-label="Memuat data" sx={{ display: 'flex', flexDirection: 'column', gap: '14px', minHeight: tinggi }}>
+      <Skeleton animation="wave" variant="rounded" width="40%" height={24} sx={gaya} />
+      <Skeleton animation="wave" variant="rounded" height={64} sx={[gaya, { flex: 1 }]} />
+      <Skeleton animation="wave" variant="rounded" width="70%" height={18} sx={gaya} />
+      <Skeleton animation="wave" variant="rounded" width="55%" height={18} sx={gaya} />
+    </Box>
+  );
+};
+
+Rangka.propTypes = { tinggi: PropTypes.number };
+
+// Galat muat rancangan: panel merah muda berikon dengan tombol coba lagi.
+const Galat = ({ pesan, onUlang }) => (
+  <Box
+    role="alert"
+    sx={(theme) => {
+      const w = warnaDesain(theme);
+      return { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '16px', p: '20px 24px', borderRadius: '12px', bgcolor: w.galatLatar, color: w.teks, fontFamily: HURUF_ISI };
+    }}
+  >
+    <Box aria-hidden component="span" sx={(theme) => ({ display: 'flex', color: warnaDesain(theme).galatTeks })}>
+      <IconAlertTriangle size={24} />
+    </Box>
+    <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
+      <Typography sx={{ fontWeight: 600, fontSize: 14 }}>Data belum bisa dimuat</Typography>
+      <Typography sx={{ fontSize: 14 }}>{pesan}</Typography>
+    </Box>
+    <Button
+      onClick={onUlang}
+      startIcon={<IconRefresh size={16} />}
+      sx={(theme) => {
+        const w = warnaDesain(theme);
+        return { minHeight: 44, px: '16px', borderRadius: '12px', border: `1px solid ${w.garis}`, bgcolor: w.kertas, color: w.teks, fontWeight: 600, fontSize: 13, '&:hover': { bgcolor: w.kabut, color: w.teks } };
+      }}
+    >
+      Coba lagi
+    </Button>
+  </Box>
+);
+
+Galat.propTypes = { pesan: PropTypes.node, onUlang: PropTypes.func };
 
 /**
  * Empat keadaan wajib (PRD §5.2): memuat, galat, kosong, berisi. `children` berupa fungsi (data) => node.
  * `kosong(data)` mengembalikan true bila data kosong; pesan kosong di `pesanKosong`.
  */
-export const KeadaanPantau = ({ query, children, kosong, pesanKosong, ikonKosong, tinggi = 160, bingkai = false, judul }) => {
+export const KeadaanPantau = ({ query, children, kosong, pesanKosong, judulKosong, ikonKosong, tinggi = 160, bingkai = false, judul }) => {
   const bungkus = (isi) => (bingkai ? <KartuWali judul={judul}>{isi}</KartuWali> : isi);
   if (query.sesi && query.sesi !== 'aktif') return <KartuSesiPantau sesi={query.sesi} pesan={query.pesanSesi} />;
-  if (query.isPending) return bungkus(<Skeleton variant="rounded" height={tinggi} sx={{ borderRadius: '12px' }} />);
+  if (query.isPending) return bungkus(<Rangka tinggi={tinggi} />);
   if (query.isError) {
     const jenis = jenisGalatMobile(query.error);
     if (jenis === 'tanpa-sesi') return <KartuSesiPantau sesi="kosong" />;
     if (PESAN_KEADAAN[jenis]) return bungkus(<Kosong ikon={ikonKosong}>{PESAN_KEADAAN[jenis]}</Kosong>);
-    return bungkus(
-      <Alert severity="error" sx={{ borderRadius: '16px' }} action={<Button color="inherit" onClick={() => query.refetch()}>Coba lagi</Button>}>
-        {pesanMobile(query.error, 'Data gagal dimuat.')}
-      </Alert>,
-    );
+    return <Galat pesan={pesanMobile(query.error, 'Data gagal dimuat.')} onUlang={() => query.refetch()} />;
   }
   const data = query.data;
   if (responsTanpaAnak(data)) return bungkus(<Kosong ikon={ikonKosong}>{PESAN_KEADAAN['tanpa-anak']}</Kosong>);
-  if (kosong?.(data)) return bungkus(<Kosong ikon={ikonKosong}>{pesanKosong}</Kosong>);
+  if (kosong?.(data)) return bungkus(<Kosong ikon={ikonKosong} judul={judulKosong}>{pesanKosong}</Kosong>);
   return children(data);
 };
 
@@ -263,6 +353,7 @@ KeadaanPantau.propTypes = {
   children: PropTypes.func.isRequired,
   kosong: PropTypes.func,
   pesanKosong: PropTypes.node,
+  judulKosong: PropTypes.node,
   ikonKosong: PropTypes.elementType,
   tinggi: PropTypes.number,
   bingkai: PropTypes.bool,
@@ -273,19 +364,27 @@ KeadaanPantau.propTypes = {
 export const KotakAngka = ({ label, nilai, nada = 'netral', sub }) => {
   const [fg, bg] = warnaNada(nada);
   return (
-    <Box sx={(theme) => ({ p: 1.75, borderRadius: '12px', bgcolor: theme.palette.mode === 'dark' ? alpha(fg, 0.22) : bg, minWidth: 0 })}>
-      <Typography sx={(theme) => ({ fontSize: 13, fontWeight: 600, color: theme.palette.mode === 'dark' ? alpha('#fff', 0.85) : fg })}>{label}</Typography>
-      <Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.15, mt: 0.25, fontVariantNumeric: 'tabular-nums' }}>{nilai}</Typography>
-      {sub && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{sub}</Typography>}
+    <Box sx={(theme) => ({ p: '16px 18px', borderRadius: '12px', bgcolor: theme.palette.mode === 'dark' ? alpha(fg, 0.22) : bg, minWidth: 0, fontFamily: HURUF_ISI })}>
+      <Typography sx={(theme) => ({ fontSize: 13, fontWeight: 600, color: theme.palette.mode === 'dark' ? alpha('#fff', 0.85) : nada === 'netral' ? warnaDesain(theme).redup : fg })}>{label}</Typography>
+      <Typography sx={{ fontFamily: HURUF_JUDUL, fontSize: { xs: 22, sm: 28 }, fontWeight: 600, lineHeight: 1.15, mt: '4px', fontVariantNumeric: 'tabular-nums' }}>{nilai}</Typography>
+      {sub && <Typography sx={(theme) => ({ fontSize: 13, mt: '2px', color: warnaDesain(theme).redup })}>{sub}</Typography>}
     </Box>
   );
 };
 
 KotakAngka.propTypes = { label: PropTypes.node, nilai: PropTypes.node, nada: PropTypes.string, sub: PropTypes.node };
 
-/** Tab berbentuk pil (pilihan tunggal). */
+/** Tab bersegmen (pilihan tunggal). Opsi boleh membawa `lencana` (angka) dan `peringatan` (angka diberi warna galat). */
 export const TabPil = ({ opsi, nilai, onUbah, label }) => (
-  <Box role="tablist" aria-label={label} sx={(theme) => ({ ...permukaanDasborRingan(theme), display: 'inline-flex', justifySelf: 'start', width: 'fit-content', maxWidth: '100%', gap: 0.5, p: 0.5, borderRadius: '999px', overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' } })}>
+  <Box
+    role="tablist"
+    aria-label={label}
+    sx={(theme) => ({
+      display: 'flex', justifySelf: 'start', width: { xs: '100%', sm: 'fit-content' }, maxWidth: '100%', gap: { xs: '8px', sm: '4px' },
+      p: { xs: '2px', sm: '4px' }, borderRadius: '12px', bgcolor: { xs: 'transparent', sm: warnaDesain(theme).kabut },
+      overflowX: 'auto', '&::-webkit-scrollbar': { display: 'none' },
+    })}
+  >
     {opsi.map((o) => {
       const aktif = o.nilai === nilai;
       return (
@@ -294,23 +393,31 @@ export const TabPil = ({ opsi, nilai, onUbah, label }) => (
           role="tab"
           aria-selected={aktif}
           onClick={() => onUbah(o.nilai)}
-          sx={(theme) => ({
-            flex: '0 0 auto',
-            minHeight: 42,
-            px: 2,
-            gap: 0.75,
-            borderRadius: '999px',
-            fontSize: 14.5,
-            fontWeight: aktif ? 700 : 600,
-            color: aktif ? '#fff' : 'text.secondary',
-            background: aktif ? `linear-gradient(135deg, #7C7AF5, ${UNGU_TUA})` : 'transparent',
-            boxShadow: aktif ? '0 6px 14px rgba(94,92,230,0.28)' : 'none',
-            '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}`, outlineOffset: 2 },
-          })}
+          sx={(theme) => {
+            const w = warnaDesain(theme);
+            return {
+              flex: '0 0 auto', minHeight: 44, px: '14px', gap: '10px', borderRadius: '8px', fontFamily: HURUF_ISI, fontSize: 14,
+              fontWeight: 600, whiteSpace: 'nowrap', color: aktif ? w.merekTeks : w.teksKuat,
+              bgcolor: { xs: aktif ? w.merek100 : w.kabut, sm: aktif ? w.kertas : 'transparent' },
+              boxShadow: { xs: 'none', sm: aktif ? `0 0 0 1px ${w.garis}` : 'none' },
+              '&:hover': { bgcolor: aktif ? { xs: w.merek100, sm: w.kertas } : w.merek50 }, ...cincinFokus(w),
+            };
+          }}
         >
           {o.label}
           {o.lencana ? (
-            <Box component="span" sx={{ minWidth: 20, height: 20, px: 0.5, borderRadius: '999px', display: 'inline-grid', placeItems: 'center', fontSize: 12, fontWeight: 700, bgcolor: aktif ? 'rgba(255,255,255,0.28)' : '#E03131', color: '#fff' }}>
+            <Box
+              component="span"
+              sx={(theme) => {
+                const w = warnaDesain(theme);
+                return {
+                  minWidth: 24, height: 24, px: '6px', borderRadius: '6px', display: 'inline-grid', placeItems: 'center', fontSize: 12,
+                  fontWeight: 600, fontVariantNumeric: 'tabular-nums',
+                  bgcolor: o.peringatan ? w.galatLatar : { xs: w.kertas, sm: aktif ? w.merek100 : w.kertas },
+                  color: o.peringatan ? w.galatTeks : aktif ? w.merekTeks : w.teksKuat,
+                };
+              }}
+            >
               {o.lencana > 99 ? '99+' : o.lencana}
             </Box>
           ) : null}
