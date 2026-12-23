@@ -163,6 +163,16 @@ describe('halaman: keadaan', () => {
     assert.equal(s.navigasi.length, 0);
   });
 
+  it('pekan efektif gagal: satu pesan dengan coba lagi, tab rincian tetap dapat dipakai', () => {
+    const galat = Object.assign(new Error('x'), { info: { jenis: 'server', pesan: 'Laporan sementara tidak tersedia.', bisaCobaLagi: true } });
+    const pohon = pasang({ pekan: () => ({ error: galat, isError: true }) }).r.render();
+    const gagal = semua(pohon, 'KeadaanGagal');
+    assert.deepEqual(gagal.map((g) => g.props.pesan), ['Laporan sementara tidak tersedia.']);
+    assert.equal(typeof gagal[0].props.onUlang, 'function');
+    assert.equal(semua(pohon, 'KartuRincian').length, 1);
+    assert.equal(semua(pohon, 'KartuKalender').length, 0);
+  });
+
   it('kalender akademik gagal: hanya kalender harian yang menawarkan coba lagi', () => {
     const h = pasang({ pekan: () => ({ data: PEKAN }), 'kalender-akademik': () => ({ isError: true, error: new Error('Kalender belum dapat dimuat.') }) });
     const kartu = semua(h.r.render(), 'KartuKalender')[0].props;

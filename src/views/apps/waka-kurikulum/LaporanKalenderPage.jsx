@@ -29,7 +29,7 @@ import KartuRincian from 'src/apps/waka-kurikulum/lapkal/KartuRincian';
 import {
   PanelBulan, PanelGuru, PanelKelas, PanelMurid, PanelPekan,
 } from 'src/apps/waka-kurikulum/lapkal/PanelRincian';
-import { Pilihan, Sumber } from 'src/apps/waka-kurikulum/lapkal/Potongan';
+import { Pilihan } from 'src/apps/waka-kurikulum/lapkal/Potongan';
 import HalamanWaka from 'src/apps/waka-kurikulum/tampilan/HalamanWaka';
 import IkonWaka from 'src/apps/waka-kurikulum/tampilan/IkonWaka';
 import {
@@ -254,18 +254,13 @@ const LaporanKalenderPage = () => {
   ].filter((b) => b && b.total).flatMap((b) => kalimatPeringatan(b.peringatan, { adaAngka: true })))];
 
   const pekanKosong = badanPekan && badanPekan.total === null;
-  const sumberPekan = pekan.isError ? galatLaporan(pekan) : { memuat: !data };
+  const galatPekan = pekan.isError ? galatLaporan(pekan) : null;
 
   const isiTab = () => {
-    if (tab === 'bulan' || tab === 'pekan') {
-      return (
-        <Sumber sumber={sumberPekan} judul="Pekan efektif belum bisa dimuat">
-          {() => (tab === 'bulan'
-            ? <PanelBulan bulan={data.bulan} />
-            : <PanelPekan pekan={data.pekan} penggunaan={data.total.penggunaan} />)}
-        </Sumber>
-      );
-    }
+    // Galat pekan efektif sudah tampil sekali di atas kartu, lengkap dengan "Coba lagi".
+    if ((tab === 'bulan' || tab === 'pekan') && !data) return <p className="lk-em">Angka pekan efektif belum tersedia.</p>;
+    if (tab === 'bulan') return <PanelBulan bulan={data.bulan} />;
+    if (tab === 'pekan') return <PanelPekan pekan={data.pekan} penggunaan={data.total.penggunaan} />;
     if (tab === 'guru') {
       return (
         <PanelGuru
@@ -339,7 +334,7 @@ const LaporanKalenderPage = () => {
             <p key={teks} className="lk-rg"><IkonWaka nama="alert" s={14} w={2} />{teks}</p>
           ))}
           <div className="wkol lk-isi">
-            {pekan.isError && <KeadaanGagal judul="Laporan kalender belum bisa dimuat" pesan={sumberPekan.galat} onUlang={sumberPekan.onUlang} />}
+            {galatPekan && <KeadaanGagal judul="Laporan kalender belum bisa dimuat" pesan={galatPekan.galat} onUlang={galatPekan.onUlang} />}
             {data && (
               <KartuKalender
                 key={`${semesterId}-${tingkatId}`}
