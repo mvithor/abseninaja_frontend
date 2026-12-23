@@ -68,6 +68,7 @@ const SUMBER_ROUTER = `
 const u = () => globalThis.__uji || {};
 export const useNavigate = () => u().navigate || (() => {});
 export const useParams = () => u().params || {};
+export const useSearchParams = () => u().searchParams || [new URLSearchParams(), () => {}];
 export const useLocation = () => u().location || { pathname: '/', search: '' };
 export const Navigate = function Navigate() { return null; };
 export const Outlet = function Outlet() { return null; };
@@ -94,6 +95,8 @@ module.exports = {
   keepPreviousData: inti.keepPreviousData,
   useQueryClient: () => u().queryClient,
   useQuery: (opsi) => u().useQuery(opsi),
+  // Bawaan: tiap kueri lewat useQuery tiruan, supaya uji lama tidak perlu tahu.
+  useQueries: ({ queries }) => (u().useQueries ? u().useQueries(queries) : queries.map((q) => u().useQuery(q))),
   useInfiniteQuery: (opsi) => u().useInfiniteQuery(opsi),
   useMutation: (opsi) => u().useMutation(opsi),
   useIsMutating: (saringan) => u().useIsMutating?.(saringan) ?? 0,

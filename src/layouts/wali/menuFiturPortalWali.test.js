@@ -44,13 +44,21 @@ describe('portal orang tua dan menu berfitur', () => {
 
   it('tata letak wali yang dirender hanya menautkan halaman portal wali, tidak satu pun halaman berfitur', () => {
     globalThis.__uji = {
-      state: { user: WALI },
+      state: { user: WALI, customizer: {} },
       location: { pathname: '/dashboard/wali', search: '' },
       useQuery: () => ({ data: undefined }),
     };
-    const pohon = renderDangkal(m.tata.default, {}).render();
-    const tautan = cariSemua(pohon, (el) => typeof el.props.to === 'string').map((el) => el.props.to);
-    assert.ok(tautan.length >= 5, `bilah navigasi terender (${tautan.length})`);
+    // Tata letak memakai kerangka bersama: tautannya ada pada menu dan bilah atas yang diberikan ke kerangka itu.
+    const { portal } = renderDangkal(m.tata.default, {}).render().props;
+    let butir;
+    renderDangkal(() => { butir = portal.useMenu(); return null; });
+    const bilah = renderDangkal(portal.Bilah, { desktop: false, ponsel: true }).render();
+    const tautan = [
+      portal.akar,
+      ...rata(butir).map((i) => i.href).filter(Boolean),
+      ...cariSemua(bilah, (el) => typeof el.props.to === 'string').map((el) => el.props.to),
+    ];
+    assert.ok(tautan.length >= 5, `menu samping terender (${tautan.length})`);
     assert.deepEqual(tautan.filter((to) => !to.startsWith('/dashboard/wali')), []);
     assert.deepEqual(tautan.filter((to) => hrefBerfitur().includes(to)), []);
   });

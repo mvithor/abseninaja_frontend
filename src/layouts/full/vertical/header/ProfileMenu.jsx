@@ -20,7 +20,7 @@ import { mintaPindah } from 'src/utils/penjagaPindah';
 
 // `avatar`: isi tombol pemicu pengganti, dipakai kerangka admin sekolah (inisial). Menunya mengikuti rancangan admin:
 // kartu 320 px berisi daftar 260 px tanpa judul dan foto, pilihan 44 px; di ponsel lembar dari bawah. Tanpa prop ini
-// tampilan lama untuk portal lain.
+// tampilan lama untuk portal lain. `pilihan`: tautan pengganti "Ganti Password" (portal orang tua), hanya pada menu ber-`avatar`.
 // Kekhususan ganda: MuiMenuItem menyetel min-height auto pada layar lebar.
 const PILIHAN_AKUN = (ponsel) => (t) => ({
   '&.MuiMenuItem-root': { minHeight: ponsel ? 42 : 44 }, '&.Mui-focusVisible': { outlineOffset: -2 },
@@ -56,7 +56,7 @@ const KepalaAkun = ({ nama, keterangan }) => (
 );
 KepalaAkun.propTypes = { nama: PropTypes.string.isRequired, keterangan: PropTypes.string.isRequired, disabled: PropTypes.bool };
 KepalaAkun.muiSkipListHighlight = true;
-const ProfileMenu = ({ avatar, keteranganAkun }) => {
+const ProfileMenu = ({ avatar, keteranganAkun, pilihan }) => {
   const ponsel = useMediaQuery(MEDIA.ponsel);
   const user = useSelector((state) => state.user)
   const [anchorEl2, setAnchorEl2] = useState(null);
@@ -138,12 +138,15 @@ const ProfileMenu = ({ avatar, keteranganAkun }) => {
           }}
         >
           <KepalaAkun disabled nama={user?.name || 'Pengguna'} keterangan={keteranganAkun || user?.email || roleLabel} />
-          {tautanProfil.map((profile) => (
-            <MenuItem key={profile.title} component={Link} to={profile.href} onClick={handleClose2} sx={PILIHAN_AKUN(ponsel)}>
-              <IconLock size={18} stroke={1.6} aria-hidden="true" />
-              {profile.title}
-            </MenuItem>
-          ))}
+          {(pilihan || tautanProfil).map((profile) => {
+            const Ikon = profile.ikon || IconLock;
+            return (
+              <MenuItem key={profile.title} component={Link} to={profile.href} onClick={handleClose2} sx={PILIHAN_AKUN(ponsel)}>
+                <Ikon size={18} stroke={1.6} aria-hidden="true" />
+                {profile.title}
+              </MenuItem>
+            );
+          })}
           {portals.length > 1 && otherPortals.map((portal) => (
             <MenuItem key={portal.key} onClick={() => handleSwitchPortal(portal.path)} sx={PILIHAN_AKUN(ponsel)}>
               <IconSwitchHorizontal size={18} stroke={1.6} aria-hidden="true" />
@@ -293,6 +296,6 @@ const ProfileMenu = ({ avatar, keteranganAkun }) => {
   );
 };
 
-ProfileMenu.propTypes = { avatar: PropTypes.node, keteranganAkun: PropTypes.string };
+ProfileMenu.propTypes = { avatar: PropTypes.node, keteranganAkun: PropTypes.string, pilihan: PropTypes.array };
 
 export default ProfileMenu;
