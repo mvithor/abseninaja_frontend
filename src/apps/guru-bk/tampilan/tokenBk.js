@@ -52,10 +52,9 @@ const TERANG = {
   telat: '#C68100',
   sukses: '#1C9765',
   izin: '#008DB7',
-  // Prototipe memakai gradasi merek untuk tombol utama; portal di repo ini wajib tanpa gradasi,
-  // jadi dipakai warna padat m600 dengan teks putih (kontras 7,5:1).
-  tombolIsi: '#4B48CE',
-  tombolTekan: '#3C38AD',
+  // .btn-p rancangan: merek m500, saat disorot m600 (teks putih, kontras 5:1).
+  tombolIsi: '#5E5CE6',
+  tombolTekan: '#4B48CE',
 };
 
 // Prototipe hanya menyediakan mode terang. Mode gelap diturunkan di sini: skala merek dibalik
@@ -93,11 +92,62 @@ export const RADIUS = 12; // kartu, tombol, baris yang bisa diklik
 export const RADIUS_TAG = 6; // tag, chip faktor
 export const JARAK = 28; // jarak antar kartu (prototipe: gap 28px)
 
-/** Judul kartu: Poppins 600 18px. */
+/**
+ * Titik patah rancangan. Pakai ini, bukan `sm`/`md`/`lg` MUI (600/900/1200) yang tidak sama dengan rancangan.
+ * `lebar` 1280, `laci` 1100 (menu jadi laci), `tumpuk` 900, `ponsel` 720, `sempit` 400, `mini` 360.
+ */
+export const MEDIA_BK = Object.freeze({
+  lebar: '(max-width:1280px)',
+  laci: '(max-width:1100px)',
+  tumpuk: '(max-width:900px)',
+  ponsel: '(max-width:720px)',
+  sempit: '(max-width:400px)',
+  mini: '(max-width:360px)',
+  kasar: '(pointer: coarse)',
+});
+
+/** Kunci siap pakai untuk `sx`: `{ padding: 24, [PONSEL_BK]: { padding: 16 } }`. */
+export const LEBAR_BK = `@media ${MEDIA_BK.lebar}`;
+export const LACI_BK = `@media ${MEDIA_BK.laci}`;
+export const TUMPUK_BK = `@media ${MEDIA_BK.tumpuk}`;
+export const PONSEL_BK = `@media ${MEDIA_BK.ponsel}`;
+export const SEMPIT_BK = `@media ${MEDIA_BK.sempit}`;
+export const MINI_BK = `@media ${MEDIA_BK.mini}`;
+export const KASAR_BK = `@media ${MEDIA_BK.kasar}`;
+
+/** Judul kartu: Poppins 600 18px, 15px di ponsel. */
 export const gayaJudul = (t) => ({
   margin: 0,
   font: `600 18px/1.4 ${FONT_JUDUL}`,
   color: t.t9,
+  [PONSEL_BK]: { fontSize: 15 },
+});
+
+/**
+ * Gaya tabel BK (rancangan .kb-t / .pmt-t) untuk `<Box component="table">`: judul kolom selalu rata
+ * tengah, sel selain kolom pertama rata tengah di atas 720px.
+ */
+export const gayaTabelBk = (t) => ({
+  width: '100%',
+  borderCollapse: 'collapse',
+  '& thead th': {
+    height: 36,
+    padding: '0 10px',
+    font: `600 12px/1.4 ${FONT_ISI}`,
+    color: t.t5,
+    textAlign: 'center',
+    borderBottom: `1px solid ${t.garis}`,
+  },
+  '& tbody td': {
+    padding: '14px 10px',
+    borderBottom: `1px solid ${t.garis}`,
+    verticalAlign: 'middle',
+    fontSize: 14,
+    fontVariantNumeric: 'tabular-nums',
+    color: t.t9,
+  },
+  '& tbody tr:last-of-type td': { borderBottom: 0 },
+  '@media (min-width:721px)': { '& tbody td:not(:first-of-type)': { textAlign: 'center' } },
 });
 
 /** Permukaan kartu: putih, garis 1px, radius 12px, tanpa bayangan. */
