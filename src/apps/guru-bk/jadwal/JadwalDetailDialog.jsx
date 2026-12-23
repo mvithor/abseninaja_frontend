@@ -12,6 +12,7 @@ import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { isKonflik, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
+import { aksesDitolak } from 'src/components/jurnal-bk/aksesBk';
 import DialogBk from '../tampilan/DialogBk';
 import {
   FONT_ISI, KASAR_BK, PONSEL_BK, RADIUS, campurWarna, useToken,
@@ -19,6 +20,7 @@ import {
 import { AvatarInisialBk, TombolGaris, TombolUtama } from '../tampilan/potonganBk';
 import { labelTanggal } from '../tampilan/hariBk';
 import { JUDUL_HASIL, jamTitik, keMenit, ringkasanJadwal, sudahLewat } from './kalenderBkUtil';
+import KeadaanRincian from './KeadaanRincian';
 
 /** Tombol teks di bawah aksi utama (rancangan .btn-t dan .btn-t.dg). */
 const TombolTeks = ({ onClick, merah = false, disabled, children }) => {
@@ -61,7 +63,9 @@ Rincian.propTypes = { label: PropTypes.string.isRequired, lebar: PropTypes.bool,
 
 const TOMBOL_UTAMA = { minHeight: 44, px: '16px', fontSize: '15px', [PONSEL_BK]: { minHeight: 44, fontSize: '14px' } };
 
-const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, onLihatCatatan }) => {
+// `jadwal` hanya berisi jawaban server yang terbukti pada pembukaan ini. Selagi kosong (dimuat, gagal, ditolak) tidak ada
+// data yang tampil, dan alasan pembatalan yang sedang diketik tetap tersimpan.
+const JadwalDetailDialog = ({ jadwal, ditolak, gagal, onCobaLagi, sekarangMenit, onClose, onUbah, onPesan, onLihatCatatan }) => {
   const t = useToken();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -72,21 +76,31 @@ const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, o
   // dicatat pada hari pelaksanaan atau sesudahnya, menurut tanggal di zona sekolah.
   const hariIni = hariIniDi(useSchoolTimezone());
 
+  // Sesi ikut dikirim sebagai variabel, karena `jadwal` bisa dikosongkan selagi permintaan berjalan.
   const mutation = useMutation(jagaMutasiSesi({
-    mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data,
-    onSuccess: (_res, payload) => {
+    mutationFn: async ({ sesi, payload }) => (await axiosInstance.patch(`${BK_API}/jadwal/${sesi.id}`, payload)).data,
+    onSuccess: (_res, { sesi, payload }) => {
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal-detail'] });
-      onPesan({ judul: JUDUL_HASIL[payload.status] || 'Jadwal diperbarui', teks: ringkasanJadwal(jadwal) });
+      onPesan({ judul: JUDUL_HASIL[payload.status] || 'Jadwal diperbarui', teks: ringkasanJadwal(sesi) });
       onClose();
     },
     onError: (err) => {
-      if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
+      if (isKonflik(err) || aksesDitolak(err)) {
+        queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
+        queryClient.invalidateQueries({ queryKey: ['bk-jadwal-detail'] });
+      }
       setError(pesanGalat(err, 'Gagal memperbarui jadwal'));
     },
   }));
 
-  if (!jadwal) return null;
+  if (!jadwal) {
+    return (
+      <DialogBk open onClose={onClose} sibuk={mutation.isPending} judul="Detail jadwal" lebar={520} tanpaBatal>
+        <KeadaanRincian ditolak={ditolak} gagal={gagal} onCobaLagi={onCobaLagi} />
+      </DialogBk>
+    );
+  }
   const kode = jadwal.status?.kode;
   const terjadwal = kode === 'terjadwal';
   const milik = Boolean(jadwal.bisa_ubah);
@@ -94,7 +108,8 @@ const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, o
   // Sesi yang ternyata sudah berubah status (dimuat ulang sesudah konflik) keluar dari mode pembatalan.
   const batalAktif = modeBatal && terjadwal;
   const durasi = keMenit(jadwal.jam_selesai) - keMenit(jadwal.jam_mulai);
-  const ubahStatus = (status) => mutation.mutate({ status });
+  const kirim = (payload) => mutation.mutate({ sesi: jadwal, payload });
+  const ubahStatus = (status) => kirim({ status });
   // Jurnal boleh menyusul untuk sesi yang sudah ditandai selesai tanpa catatan.
   const bisaCatat = milik && !jadwal.jurnal_id && (terjadwal || kode === 'selesai');
   const belumHari = jadwal.tanggal > hariIni;
@@ -204,7 +219,7 @@ const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, o
                   <TombolTeks onClick={() => setModeBatal(false)}>Tidak</TombolTeks>
                   <TombolGaris
                     disabled={alasan.trim().length < 5 || mutation.isPending}
-                    onClick={() => mutation.mutate({ status: 'dibatalkan', alasan_batal: alasan.trim() })}
+                    onClick={() => kirim({ status: 'dibatalkan', alasan_batal: alasan.trim() })}
                     sx={{ minHeight: 40, px: '16px', fontSize: '15px', color: t.darurat, borderColor: campurWarna(t.darurat, t.garis, 45), [KASAR_BK]: { minHeight: 44 } }}
                   >
                     Ya, batalkan
@@ -245,6 +260,9 @@ const JadwalDetailDialog = ({ jadwal, sekarangMenit, onClose, onUbah, onPesan, o
 
 JadwalDetailDialog.propTypes = {
   jadwal: PropTypes.object,
+  ditolak: PropTypes.bool,
+  gagal: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
   sekarangMenit: PropTypes.number,
   onClose: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,

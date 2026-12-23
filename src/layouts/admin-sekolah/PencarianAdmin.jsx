@@ -105,7 +105,7 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = 
   const [terbuka, setTerbuka] = useState(false);
   const [fokus, setFokus] = useState(false);
   const [dipilih, setDipilih] = useState(null);
-  const { kataTertunda, sumber } = useSumber(kata);
+  const { kataTertunda, sumber } = useSumber(kata, { terbuka });
   const hasil = susun({ kata, kataTertunda, menu: menuDatar(menuItems), sumber, hanyaMenu });
 
   const tampil = terbuka && (bukaKosong || kata.trim() !== '');

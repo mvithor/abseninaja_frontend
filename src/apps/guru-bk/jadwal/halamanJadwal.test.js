@@ -65,6 +65,11 @@ beforeEach(() => {
     queryClient: { invalidateQueries: ({ queryKey }) => dibuang.push(queryKey[0]) },
     useQuery: ({ queryKey, enabled }) => {
       if (queryKey[0] === 'bk-pemetaan-siswa-detail') return { data: queryKey[1] ? kueri.murid : undefined };
+      // Rincian jadwal: server yang sama menjawab GET /jadwal/:id.
+      if (queryKey[0] === 'bk-jadwal-detail') {
+        const semua = [kueri.kalender, kueri.agenda, kueri.perlu].flatMap((k) => k?.data || []);
+        return { data: semua.find((j) => j.id === queryKey[1]), refetch() {} };
+      }
       if (queryKey[0] !== 'bk-jadwal') return { data: undefined };
       if (enabled === false) return { data: undefined };
       diminta.push(queryKey[1]);

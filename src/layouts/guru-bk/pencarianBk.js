@@ -77,7 +77,9 @@ export function susunHasilBk({ kata, kataTertunda, menu, sumber }) {
   } else {
     if (sumber.aktif && cukupPanjang(cari)) {
       // Hasil murid disaring server untuk kata yang ditunda: selama masih mengetik, hasil lama tidak ditampilkan.
-      const murid = cari === rapikanKata(kataTertunda) ? keadaan(sumber.murid) : 'memuat';
+      // Nama murid: galat mengalahkan salinan yang masih tersimpan.
+      const hasilMurid = sumber.murid?.isError ? 'galat' : keadaan(sumber.murid);
+      const murid = cari === rapikanKata(kataTertunda) ? hasilMurid : 'memuat';
       semua.push(grup('murid', 'Murid', murid === 'siap' ? tiga(larik(sumber.murid.data).map(keMurid)) : [], {
         memuat: murid === 'memuat', galat: murid === 'galat' ? ['Daftar murid gagal dimuat.'] : [],
       }));

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box } from "@mui/material";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { IconInfoCircle } from "@tabler/icons-react";
 import StripSaring from "src/apps/guru-bk/pemetaan/StripSaring";
 import SebaranDimensi from "src/apps/guru-bk/pemetaan/SebaranDimensi";
@@ -14,6 +13,7 @@ import HalamanBk from "src/apps/guru-bk/tampilan/HalamanBk";
 import KepalaHalamanBk from "src/apps/guru-bk/tampilan/KepalaHalamanBk";
 import { RADIUS, gayaKartu, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
 import {
   BELUM_DIISI,
@@ -144,11 +144,20 @@ const PemetaanSiswaList = () => {
     limit: batas,
   };
 
-  const { data, isLoading, isError, isPlaceholderData, refetch, error: queryError } = useQuery({
-    queryKey: ["bk-pemetaan-siswa", queryParams],
+  // Daftar berisi nama murid: hanya jawaban sukses pada pembukaan dan saringan ini. "Muat lagi" (limit) di luar saringan.
+  const { page: _halaman, limit: _jumlah, ...saringanDaftar } = queryParams;
+  const {
+    data,
+    memuat: isLoading,
+    gagal: isError,
+    isPlaceholderData,
+    refetch,
+    error: queryError,
+  } = useKueriPrivat({
+    kunci: ["bk-pemetaan-siswa", queryParams],
+    saringan: saringanDaftar,
     queryFn: () => fetchSiswa(queryParams),
     enabled: Boolean(konteks?.aktif),
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 

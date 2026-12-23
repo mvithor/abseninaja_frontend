@@ -126,14 +126,19 @@ const DashboardGuruBk = () => {
     tanggal_mulai: hariIni,
     tanggal_selesai: hariIni,
   };
-  const kueriJadwal = useQuery({
-    queryKey: ["bk-jadwal", paramJadwal],
+  // Kartu jadwal dan pengaduan memuat data murid: salinan lama tidak tampil bila pemeriksaan aksesnya gagal.
+  const kueriJadwal = useKueriPrivat({
+    kunci: ["bk-jadwal", paramJadwal],
+    saringan: paramJadwal,
     queryFn: async () =>
       (await axiosInstance.get(`${BK_API}/jadwal`, { params: paramJadwal })).data?.data || [],
     enabled: aktif,
   });
 
-  const statusJadwal = keadaanKueri(kueriJadwal, "Jadwal gagal dimuat.");
+  const statusJadwal = keadaanKueri(
+    { data: kueriJadwal.data, isError: kueriJadwal.gagal, error: kueriJadwal.error },
+    "Jadwal gagal dimuat.",
+  );
   const jadwal = statusJadwal.data || [];
 
   // Hanya selama penyiapan: apakah sudah ada sesi terjadwal dari hari ini ke depan (langkah "Atur jadwal").
@@ -148,8 +153,9 @@ const DashboardGuruBk = () => {
 
   // Pengaduan aktif: angka darurat menempel di tab, jadi diambil dari bagian mana pun.
   const paramPengaduan = { kelompok: "aktif", limit: MAKS_PENGADUAN };
-  const kueriPengaduan = useQuery({
-    queryKey: ["bk-pengaduan", paramPengaduan],
+  const kueriPengaduan = useKueriPrivat({
+    kunci: ["bk-pengaduan", paramPengaduan],
+    saringan: paramPengaduan,
     queryFn: async () => {
       const res = await axiosInstance.get(`${BK_API}/pengaduan`, { params: paramPengaduan });
       return { list: res.data?.data || [], ringkasan: res.data?.meta?.ringkasan || {} };
@@ -158,7 +164,10 @@ const DashboardGuruBk = () => {
     enabled: aktif,
   });
 
-  const statusPengaduan = keadaanKueri(kueriPengaduan, "Pengaduan gagal dimuat.");
+  const statusPengaduan = keadaanKueri(
+    { data: kueriPengaduan.data, isError: kueriPengaduan.gagal, error: kueriPengaduan.error },
+    "Pengaduan gagal dimuat.",
+  );
   const pengaduan = statusPengaduan.data;
 
   // Tindak lanjut: jumlahnya ditampilkan di tab, jadi ikut diambil lebih awal.
