@@ -369,6 +369,7 @@ const RiwayatSiswaDetail = Loadable(lazy(() => import('../views/apps/guru-bk/riw
 const PengaduanList = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanList')));
 const PengaduanDetail = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanDetail')));
 const JadwalKonselingPage = Loadable(lazy(() => import('../views/apps/guru-bk/jadwal/JadwalKonselingPage')));
+const HalamanMurid = Loadable(lazy(() => import('../views/apps/guru-bk/murid/HalamanMurid')));
 const DashboardAdminKantin = Loadable(lazy(() => import('../views/dashboard/AdminKantin')));
 const MenuKantinPage = Loadable(lazy(() => import('../views/apps/admin-kantin/MenuKantinPage')));
 const KasirPosPage = Loadable(lazy(() => import('../views/apps/admin-kantin/KasirPosPage')));
@@ -850,6 +851,8 @@ const Router = [
                     { path: 'jurnal', element: <JurnalHarianPage/> },
                     { path: 'jurnal/tambah', element: <JurnalAdd/> },
                     { path: 'jurnal/edit/:id', element: <JurnalEdit/> },
+                    // Halaman satu murid: profil pemetaan + riwayat penanganan
+                    { path: 'murid/:siswaId', element: <HalamanMurid/> },
                     // Riwayat Permasalahan Siswa
                     { path: 'riwayat-siswa', element: <RiwayatSiswaList/> },
                     { path: 'riwayat-siswa/:siswaId', element: <RiwayatSiswaDetail/> },

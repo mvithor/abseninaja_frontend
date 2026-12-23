@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import PanggungGlass from "src/components/glass/PanggungGlass";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,17 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import { portalLainSelain } from "src/portals/registry";
 import { useKonteksBk } from "./useKonteksBk";
+
+// Urutan revamp mengikuti prototipe tinjauan desain: dasbor, lalu Pemetaan Murid, dan seterusnya.
+const RUTE_REVAMP = [
+  "/dashboard/guru-bk",
+  "/dashboard/guru-bk/pemetaan-siswa",
+  "/dashboard/guru-bk/jadwal",
+  "/dashboard/guru-bk/jurnal",
+  "/dashboard/guru-bk/pengaduan",
+  "/dashboard/guru-bk/riwayat-siswa",
+  "/dashboard/guru-bk/tim-bk",
+];
 
 const Pesan = ({ icon, judul, children }) => {
   const Icon = icon;
@@ -43,6 +54,14 @@ const Pesan = ({ icon, judul, children }) => {
 // daftar persona disegarkan, supaya menu BK hilang tanpa menunggu siklus /konteks berikutnya.
 const GerbangKonteksBk = () => {
   const user = useSelector((state) => state.user);
+  const { pathname } = useLocation();
+  // Halaman BK yang sudah memakai desain datar hasil tinjauan desain (src/apps/guru-bk) tidak
+  // dibungkus panggung kaca. Menu BK lain masih memakai panggung sampai ikut direvamp.
+  const jalur = pathname.replace(/\/$/, "");
+  const revamp =
+    RUTE_REVAMP.includes(jalur) ||
+    jalur.startsWith("/dashboard/guru-bk/riwayat-siswa/") ||
+    jalur.startsWith("/dashboard/guru-bk/murid/");
   const queryClient = useQueryClient();
   const {
     data: konteks,
@@ -120,6 +139,8 @@ const GerbangKonteksBk = () => {
 
   // Satu panggung kaca untuk SELURUH halaman portal BK (dashboard, pemetaan, jurnal, riwayat, pengaduan, jadwal, tim).
   // pb: layout utama tidak memberi jarak bawah.
+  if (revamp) return <Outlet />;
+
   return (
     <Box sx={{ pb: 5 }}>
       <PanggungGlass>

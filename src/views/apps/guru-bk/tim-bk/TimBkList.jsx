@@ -1,117 +1,282 @@
-import { useMemo, useState } from "react";
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, Typography } from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+  Box,
+  Button,
+  ButtonBase,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  Typography,
+} from "@mui/material";
+import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import TimBkTable from "src/apps/guru-bk/tim-bk/List/TimBkTable";
+import DaftarAnggota from "src/apps/guru-bk/tim-bk/DaftarAnggota";
+import PetaKelas from "src/apps/guru-bk/tim-bk/PetaKelas";
 import TimBkFormDialog from "src/apps/guru-bk/tim-bk/TimBkFormDialog";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { isKonflik, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import {
+  FONT_ISI,
+  FONT_JUDUL,
+  JARAK,
+  RADIUS,
+  muatFontBk,
+  useToken,
+} from "src/apps/guru-bk/tampilan/tokenBk";
+import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
+
+const KUNCI_SEGAR = ["bk-tim", "bk-referensi-kelas", "bk-pemetaan-ringkasan", "bk-pemetaan-siswa"];
 
 const fetchTim = async () => {
   const res = await axiosInstance.get(`${BK_API}/tim`);
-  return { list: Array.isArray(res.data?.data) ? res.data.data : [], kelasTanpaBk: res.data?.meta?.kelas_tanpa_bk || [] };
+  return {
+    list: Array.isArray(res.data?.data) ? res.data.data : [],
+    kelasTanpaBk: res.data?.meta?.kelas_tanpa_bk || [],
+  };
 };
 
+const fetchKelas = async () =>
+  (await axiosInstance.get(`${BK_API}/referensi/kelas`)).data?.data || [];
+
 const TimBkList = () => {
+  const t = useToken();
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [search, setSearch] = useState("");
-  // form: undefined = tertutup, null = tambah, objek = atur kelas anggota itu
+  const [cari, setCari] = useState("");
+  const [status, setStatus] = useState("semua");
+  const [sorot, setSorot] = useState(null);
+  // form: undefined = tertutup, null = tambah anggota, objek = atur kelas anggota itu
   const [form, setForm] = useState(undefined);
   const [konfirmasi, setKonfirmasi] = useState(null);
+
+  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
+  useEffect(muatFontBk, []);
 
   const { data: konteks } = useKonteksBk();
   const bolehKelola = Boolean(konteks?.is_koordinator && konteks?.aktif);
 
-  const { data, isLoading, isError, error: queryError } = useQuery({ queryKey: ["bk-tim"], queryFn: fetchTim });
-
-  const timTampil = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = data?.list || [];
-    if (!q) return list;
-    return list.filter(
-      (t) =>
-        [t.pegawai?.nama, t.pegawai?.nip].some((v) => String(v || "").toLowerCase().includes(q)) ||
-        t.kelas.some((k) => k.nama.toLowerCase().includes(q)),
-    );
-  }, [data, search]);
+  const { data, isLoading, isError, error: queryError } = useQuery({
+    queryKey: ["bk-tim"],
+    queryFn: fetchTim,
+  });
+  const { data: kelas = [], isLoading: kelasLoading } = useQuery({
+    queryKey: ["bk-referensi-kelas"],
+    queryFn: fetchKelas,
+  });
 
   const tampilkanSukses = (msg) => {
     setSuccess(msg);
     setTimeout(() => setSuccess(""), 4000);
   };
+  const tampilkanGalat = (msg) => {
+    setError(msg);
+    setTimeout(() => setError(""), 5000);
+  };
+
+  const segarkan = () => KUNCI_SEGAR.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 
   const aktifMutation = useMutation({
-    mutationFn: async ({ id, aktif }) => (await axiosInstance.patch(`${BK_API}/tim/${id}`, { aktif })).data,
+    mutationFn: async ({ id, aktif }) =>
+      (await axiosInstance.patch(`${BK_API}/tim/${id}`, { aktif })).data,
     onSuccess: (res) => {
       setKonfirmasi(null);
-      ["bk-tim", "bk-referensi-kelas", "bk-pemetaan-ringkasan", "bk-pemetaan-siswa"].forEach((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      );
+      segarkan();
       tampilkanSukses(res?.msg || "Status akun BK diperbarui");
     },
     onError: (err) => {
       setKonfirmasi(null);
-      if (isKonflik(err)) ["bk-tim", "bk-referensi-kelas"].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
-      setError(pesanGalat(err, "Terjadi kesalahan saat mengubah status akun"));
-      setTimeout(() => setError(""), 4000);
+      if (isKonflik(err)) segarkan();
+      tampilkanGalat(pesanGalat(err, "Terjadi kesalahan saat mengubah status akun"));
     },
   });
 
-  // Mengaktifkan langsung; menonaktifkan minta konfirmasi karena BK itu kehilangan akses.
-  const handleToggleAktif = (anggota) => {
-    if (anggota.aktif) setKonfirmasi(anggota);
-    else aktifMutation.mutate({ id: anggota.id, aktif: true });
-  };
+  // Satu kelas hanya boleh dipegang satu BK, dan server menolak kelas yang masih dipegang orang lain
+  // (409). Jadi kelas dilepas dulu dari pemegang lama, baru diberikan ke pemegang baru.
+  const pindahMutation = useMutation({
+    mutationFn: async ({ kelasId, dariId, keId }) => {
+      const tim = data?.list || [];
+      const idKelas = (a) => (a?.kelas || []).map((k) => k.id);
+      if (dariId) {
+        const lama = tim.find((a) => a.id === dariId);
+        await axiosInstance.patch(`${BK_API}/tim/${dariId}`, {
+          kelas_ids: idKelas(lama).filter((id) => id !== kelasId),
+        });
+      }
+      if (keId) {
+        const baru = tim.find((a) => a.id === keId);
+        return (
+          await axiosInstance.patch(`${BK_API}/tim/${keId}`, {
+            kelas_ids: [...idKelas(baru), kelasId],
+          })
+        ).data;
+      }
+      return { msg: "Kelas dilepas dari guru BK sebelumnya" };
+    },
+    onSuccess: (res) => {
+      segarkan();
+      tampilkanSukses(res?.msg || "Tanggung jawab kelas diperbarui");
+    },
+    onError: (err) => {
+      segarkan();
+      tampilkanGalat(pesanGalat(err, "Gagal memindahkan tanggung jawab kelas"));
+    },
+  });
+
+  const anggotaTampil = useMemo(() => {
+    const q = cari.trim().toLowerCase();
+    return (data?.list || [])
+      .filter((a) => (status === "semua" ? true : status === "aktif" ? a.aktif : !a.aktif))
+      .filter(
+        (a) =>
+          !q ||
+          [a.pegawai?.nama, a.pegawai?.nip].some((v) => String(v || "").toLowerCase().includes(q)) ||
+          (a.kelas || []).some((k) => k.nama.toLowerCase().includes(q)),
+      );
+  }, [data, cari, status]);
 
   const kelasTanpaBk = data?.kelasTanpaBk || [];
 
+  const tugaskanPertama = () => {
+    const target = kelasTanpaBk[0];
+    if (!target) return;
+    setSorot(target.id);
+    document.getElementById(`kelas-${target.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+
   return (
-    <PageContainer title="Tim BK" description="Manajemen Akun BK per Tanggung Jawab Kelas">
-      <ParentCard title="Tim BK & Tanggung Jawab Kelas">
-        <Alerts error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))} success={success} />
-
-        {!bolehKelola && konteks && (
-          <Alert severity="info" sx={{ mb: 2 }}>
-            Hanya koordinator BK yang dapat menambah anggota dan mengatur kelas tanggung jawab.
-          </Alert>
-        )}
-        {kelasTanpaBk.length > 0 && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {kelasTanpaBk.length} kelas belum memiliki guru BK:{" "}
-            <strong>{kelasTanpaBk.map((k) => `${k.nama} (${k.jumlah_siswa} siswa)`).join(", ")}</strong>.
-            {bolehKelola && " Tugaskan lewat tombol atur kelas atau tambah anggota baru."}
-          </Alert>
-        )}
-
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 2, mb: 3 }}>
-          <SearchButton value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari nama / NIP / kelas" />
+    <PageContainer title="Tim BK" description="Anggota Tim BK dan tanggung jawab kelas">
+      <Box
+        sx={{
+          pb: 5,
+          display: "flex",
+          flexDirection: "column",
+          gap: `${JARAK}px`,
+          fontFamily: FONT_ISI,
+          color: t.t9,
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: { xs: "stretch", sm: "flex-end" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: "16px",
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
+              Tim BK
+            </Box>
+            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
+              Anggota tim dan kelas yang menjadi tanggung jawab masing-masing
+            </Box>
+          </Box>
           {bolehKelola && (
-            <AddButton icon={<IconPlus size={20} color="white" />} onClick={() => setForm(null)}>
+            <TombolUtama icon={IconPlus} onClick={() => setForm(null)}>
               Tambah Anggota
-            </AddButton>
+            </TombolUtama>
           )}
         </Box>
 
-        <TimBkTable
-          timList={timTampil}
-          bolehKelola={bolehKelola}
-          idSaya={konteks?.id}
-          onAturKelas={setForm}
-          onToggleAktif={handleToggleAktif}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat Tim BK"}
+        <Alerts
+          error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))}
+          success={success}
         />
-      </ParentCard>
+
+        {kelasTanpaBk.length > 0 && (
+          <Box
+            role="note"
+            sx={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: "12px 16px",
+              p: "16px 20px",
+              borderRadius: `${RADIUS}px`,
+              bgcolor: t.penanda,
+              fontSize: 15,
+              lineHeight: 1.6,
+              color: t.t9,
+            }}
+          >
+            <Box sx={{ flex: "0 0 18px", display: "flex", color: t.telat }}>
+              <IconAlertTriangle size={18} />
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 220 }}>
+              {kelasTanpaBk.length} kelas belum punya guru BK:{" "}
+              {kelasTanpaBk.map((k, i) => (
+                <Box component="b" key={k.id}>
+                  {i > 0 ? ", " : ""}
+                  {k.nama}
+                  {k.jumlah_siswa != null ? ` (${k.jumlah_siswa} murid)` : ""}
+                </Box>
+              ))}
+              . Pilih guru BK di peta kelas atau tambah anggota baru.
+            </Box>
+            {bolehKelola && (
+              <ButtonBase
+                onClick={tugaskanPertama}
+                sx={{
+                  minHeight: 40,
+                  px: "16px",
+                  border: `1px solid ${t.m500}`,
+                  borderRadius: `${RADIUS}px`,
+                  bgcolor: t.kertas,
+                  color: t.m600,
+                  font: `600 13px/1 ${FONT_ISI}`,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Tugaskan {kelasTanpaBk[0].nama}
+              </ButtonBase>
+            )}
+          </Box>
+        )}
+
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "360px minmax(0, 1fr)" },
+            gap: "24px",
+            alignItems: "start",
+          }}
+        >
+          <DaftarAnggota
+            anggota={anggotaTampil}
+            isLoading={isLoading}
+            cari={cari}
+            onCari={setCari}
+            status={status}
+            onStatus={setStatus}
+            bolehKelola={bolehKelola}
+            bkSaya={konteks?.id}
+            onAturKelas={(a) => setForm(a)}
+            onToggleAktif={(a) =>
+              a.aktif ? setKonfirmasi(a) : aktifMutation.mutate({ id: a.id, aktif: true })
+            }
+          />
+
+          <PetaKelas
+            kelas={kelas}
+            anggota={data?.list || []}
+            isLoading={kelasLoading || isLoading}
+            bolehKelola={bolehKelola}
+            sedangSimpan={pindahMutation.isPending}
+            sorot={sorot}
+            onPilihBk={(k, keId) => {
+              setSorot(null);
+              if ((k.bk?.id || "") === keId) return;
+              pindahMutation.mutate({ kelasId: k.id, dariId: k.bk?.id || null, keId: keId || null });
+            }}
+          />
+        </Box>
+      </Box>
 
       {form !== undefined && (
         <TimBkFormDialog
@@ -120,32 +285,31 @@ const TimBkList = () => {
           onClose={() => setForm(undefined)}
           onSuccess={(msg) => {
             setForm(undefined);
+            segarkan();
             tampilkanSukses(msg);
           }}
         />
       )}
 
-      <Dialog open={Boolean(konfirmasi)} onClose={() => setKonfirmasi(null)} maxWidth="sm" fullWidth>
+      <Dialog open={Boolean(konfirmasi)} onClose={() => setKonfirmasi(null)} fullWidth maxWidth="xs">
         <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 1 }}>
-            Nonaktifkan akun BK {konfirmasi?.pegawai?.nama}?
+          <Typography variant="h6" sx={{ mb: 1 }}>
+            Nonaktifkan {konfirmasi?.pegawai?.nama}?
           </Typography>
-          <Typography variant="body2" align="center" color="text.secondary">
-            Akun ini tidak bisa lagi mengakses data pemetaan siswa. {konfirmasi?.kelas?.length || 0} kelas tanggung jawabnya
-            akan tercatat tanpa guru BK sampai ditugaskan ke BK lain.
+          <Typography variant="body2" color="text.secondary">
+            Akun BK ini kehilangan akses ke seluruh data murid binaannya. Kelas tanggung jawabnya
+            menjadi kosong sampai ditugaskan ke guru BK lain.
           </Typography>
         </DialogContent>
-        <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
-          <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={() => setKonfirmasi(null)}>
-            Batal
-          </Button>
+        <DialogActions>
+          <Button onClick={() => setKonfirmasi(null)}>Batal</Button>
           <Button
-            sx={{ mr: 3, backgroundColor: "#F48C06", "&:hover": { backgroundColor: "#f7a944" } }}
             variant="contained"
-            onClick={() => aktifMutation.mutate({ id: konfirmasi.id, aktif: false })}
+            color="error"
             disabled={aktifMutation.isPending}
+            onClick={() => aktifMutation.mutate({ id: konfirmasi.id, aktif: false })}
           >
-            {aktifMutation.isPending ? "Memproses..." : "Nonaktifkan"}
+            Nonaktifkan
           </Button>
         </DialogActions>
       </Dialog>

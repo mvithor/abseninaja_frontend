@@ -16,7 +16,7 @@ const MenuitemsGuruBk = [
   },
   {
     id: uniqueId(),
-    title: 'Pemetaan Siswa',
+    title: 'Pemetaan Murid',
     icon: IconMapSearch,
     href: '/dashboard/guru-bk/pemetaan-siswa',
   },
@@ -40,7 +40,7 @@ const MenuitemsGuruBk = [
   },
   {
     id: uniqueId(),
-    title: 'Riwayat Siswa',
+    title: 'Riwayat Murid',
     icon: IconHistory,
     href: '/dashboard/guru-bk/riwayat-siswa',
   },

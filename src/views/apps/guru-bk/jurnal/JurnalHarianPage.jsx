@@ -1,57 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import {
-  Box,
-  Button,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  IconButton,
-  MenuItem,
-  ToggleButton,
-  ToggleButtonGroup,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import Grid from "@mui/material/Grid";
-import { IconChevronLeft, IconChevronRight, IconPlus } from "@tabler/icons-react";
+import { Box } from "@mui/material";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
+import { IconLock, IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
-import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
-import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import JurnalHarianList from "src/apps/guru-bk/jurnal/List/JurnalHarianList";
+import RingkasJurnal from "src/apps/guru-bk/jurnal/RingkasJurnal";
+import SaringJurnal from "src/apps/guru-bk/jurnal/SaringJurnal";
+import LinimasaJurnal from "src/apps/guru-bk/jurnal/LinimasaJurnal";
+import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import HapusPenangananDialog from "src/components/jurnal-bk/HapusPenangananDialog";
 import PermintaanAksesBanner from "src/components/jurnal-bk/PermintaanAksesBanner";
-import PemilihLingkup from "src/components/pemetaan-siswa/PemilihLingkup";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
-import {
-  hariIniDi,
-  JENIS_LAYANAN,
-  KATEGORI_MASALAH,
-  STATUS_PENANGANAN_OPTIONS,
-} from "src/components/jurnal-bk/jurnalConfig";
+import { hariIniDi, STATUS_PENANGANAN } from "src/components/jurnal-bk/jurnalConfig";
 import { formatTanggalYMD, parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
+import { FONT_ISI, FONT_JUDUL, JARAK, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
+import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_JURNAL = "/dashboard/guru-bk/jurnal";
-const FILTER_KOSONG = { jenis_layanan: "", kategori: "", status: "" };
-const RENTANG_CEPAT = [
-  { kode: "hari", label: "Hari ini", hari: 0 },
-  { kode: "7", label: "7 hari", hari: 6 },
-  { kode: "30", label: "30 hari", hari: 29 },
-];
+const BATAS_AWAL = 50; // kontrak API: "Tampilkan lebih banyak" menaikkan limit 50 → 100 → 150
+const LANGKAH_MUAT = 50;
+
+const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 const geserTanggal = (ymd, hari) => {
   const d = parseTanggalYMD(ymd);
@@ -59,43 +34,59 @@ const geserTanggal = (ymd, hari) => {
   return formatTanggalYMD(d);
 };
 
-const fetchJurnal = async (params) => {
-  const res = await axiosInstance.get(`${BK_API}/jurnal`, { params });
-  return { list: res.data?.data || [], total: res.data?.meta?.total ?? 0, ringkasan: res.data?.meta?.ringkasan || null };
+/** "16 Nov – 15 Des 2026", atau satu tanggal bila rentangnya sehari. */
+const labelRentang = (dari, sampai) => {
+  const a = parseTanggalYMD(dari);
+  const b = parseTanggalYMD(sampai);
+  if (!a || !b) return "-";
+  const akhir = `${b.getDate()} ${BULAN[b.getMonth()]} ${b.getFullYear()}`;
+  if (dari === sampai) return akhir;
+  const sama = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return `${a.getDate()}${sama ? "" : ` ${BULAN[a.getMonth()]}`} – ${akhir}`;
 };
 
-// Rentang tanggal & filter disimpan di URL (?dari, sampai, lingkup, penulis, jenis_layanan, kategori, status).
+const fetchJurnal = async (params) => {
+  const res = await axiosInstance.get(`${BK_API}/jurnal`, { params });
+  return {
+    list: res.data?.data || [],
+    total: res.data?.meta?.total ?? 0,
+    ringkasan: res.data?.meta?.ringkasan || null,
+  };
+};
+
+// Rentang tanggal dan saringan disimpan di URL (?dari, sampai, lingkup, penulis, jenis_layanan,
+// kategori, status) supaya tautan dari dasbor membuka tampilan yang tepat dan bertahan saat refresh.
 const JurnalHarianPage = () => {
+  const t = useToken();
   const navigate = useNavigate();
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const [searchParams, setSearchParams] = useSearchParams();
-  const dari = searchParams.get("dari") || hariIni;
-  const sampai = searchParams.get("sampai") || dari;
+  const dari = searchParams.get("dari") || geserTanggal(hariIni, -29);
+  const sampai = searchParams.get("sampai") || hariIni;
   // Referensi Date stabil antar render selama tanggalnya sama (MUI membandingkan prop value dengan ===).
   const dariTanggal = useMemo(() => parseTanggalYMD(dari), [dari]);
   const sampaiTanggal = useMemo(() => parseTanggalYMD(sampai), [sampai]);
   const lingkup = searchParams.get("lingkup") || LINGKUP.SAYA;
   const penulis = searchParams.get("penulis") || "";
-  const filters = {
-    jenis_layanan: searchParams.get("jenis_layanan") || "",
-    kategori: searchParams.get("kategori") || "",
-    status: searchParams.get("status") || "",
-  };
+  const jenisLayanan = searchParams.get("jenis_layanan") || "";
+  const kategori = searchParams.get("kategori") || "";
+  const status = searchParams.get("status") || "";
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [draft, setDraft] = useState(FILTER_KOSONG);
+  const [batas, setBatas] = useState(BATAS_AWAL);
   const [detail, setDetail] = useState(null);
   const [hapus, setHapus] = useState(null);
 
+  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
+  useEffect(muatFontBk, []);
+
   const { data: konteks } = useKonteksBk();
   const isKoordinator = Boolean(konteks?.is_koordinator);
+  const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
 
   const setParam = useCallback(
     (perubahan) => {
@@ -107,7 +98,7 @@ const JurnalHarianPage = () => {
         },
         { replace: true },
       );
-      setPage(0);
+      setBatas(BATAS_AWAL);
     },
     [setSearchParams],
   );
@@ -115,24 +106,21 @@ const JurnalHarianPage = () => {
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearch(searchInput.trim());
-      setPage(0);
+      setBatas(BATAS_AWAL);
     }, 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const params = {
+  const dasar = {
     tanggal_mulai: dari,
     tanggal_selesai: sampai,
-    lingkup: isKoordinator ? lingkup : LINGKUP.SAYA,
+    lingkup: lingkupEfektif,
     penulis: penulis || undefined,
-    jenis_layanan: filters.jenis_layanan || undefined,
-    kategori: filters.kategori || undefined,
-    status: filters.status || undefined,
+    jenis_layanan: jenisLayanan || undefined,
+    kategori: kategori || undefined,
     q: search || undefined,
-    // "All" (-1) = tanpa limit; server mengembalikan semua baris.
-    page: rowsPerPage === -1 ? 1 : page + 1,
-    limit: rowsPerPage === -1 ? undefined : rowsPerPage,
   };
+  const params = { ...dasar, status: status || undefined, page: 1, limit: batas };
 
   const { data, isLoading, isError, error: queryError } = useQuery({
     queryKey: ["bk-jurnal", params],
@@ -141,12 +129,34 @@ const JurnalHarianPage = () => {
     refetchOnWindowFocus: false,
   });
 
-  const satuHari = dari === sampai;
-  const rentangAktif = RENTANG_CEPAT.find((r) => sampai === hariIni && dari === geserTanggal(hariIni, -r.hari))?.kode || null;
+  // Penghitung pada tombol status dihitung tanpa saringan status, supaya angkanya tidak ikut
+  // menyusut saat satu status dipilih. Dua permintaan ringan (limit 1) sudah cukup: "Semua" dan
+  // "Perlu tindak lanjut" datang dari ringkasan, "Dirujuk" dari total, sisanya "Selesai".
+  const paramHitung = { ...dasar, page: 1, limit: 1 };
+  const { data: semua } = useQuery({
+    queryKey: ["bk-jurnal", paramHitung],
+    queryFn: () => fetchJurnal(paramHitung),
+    placeholderData: keepPreviousData,
+  });
+  const paramDirujuk = { ...paramHitung, status: STATUS_PENANGANAN.DIRUJUK };
+  const { data: dirujuk } = useQuery({
+    queryKey: ["bk-jurnal", paramDirujuk],
+    queryFn: () => fetchJurnal(paramDirujuk),
+    placeholderData: keepPreviousData,
+  });
 
-  const pilihRentang = (kode) => {
-    const r = RENTANG_CEPAT.find((x) => x.kode === kode);
-    if (r) setParam({ dari: geserTanggal(hariIni, -r.hari), sampai: hariIni });
+  const ringkasan = semua?.ringkasan;
+  const totalSemua = semua?.total;
+  const nTindakLanjut = ringkasan?.tindak_lanjut;
+  const nDirujuk = dirujuk?.total;
+  const hitungStatus = {
+    semua: totalSemua,
+    [STATUS_PENANGANAN.TINDAK_LANJUT]: nTindakLanjut,
+    [STATUS_PENANGANAN.DIRUJUK]: nDirujuk,
+    [STATUS_PENANGANAN.SELESAI]:
+      totalSemua != null && nTindakLanjut != null && nDirujuk != null
+        ? Math.max(0, totalSemua - nTindakLanjut - nDirujuk)
+        : undefined,
   };
 
   const setRentang = (kunci, tanggal) => {
@@ -165,161 +175,121 @@ const JurnalHarianPage = () => {
     if (isUUID(entri.id)) navigate(`${URL_JURNAL}/edit/${entri.id}`);
   };
 
-  const labelFilter = [
-    filters.jenis_layanan && JENIS_LAYANAN.find((j) => j.kode === filters.jenis_layanan)?.label,
-    filters.kategori && KATEGORI_MASALAH.find((k) => k.kode === filters.kategori)?.label,
-    filters.status && STATUS_PENANGANAN_OPTIONS.find((s) => s.kode === filters.status)?.label,
-  ].filter(Boolean);
-
-  const ringkasan = data?.ringkasan;
-  const sxTanggal = { textField: { size: "small", sx: { width: 160 } } };
+  const adaSaringan = Boolean(status || jenisLayanan || kategori || penulis || search);
 
   return (
-    <PageContainer title="Jurnal Harian" description="Jurnal Harian Penanganan Siswa">
-      <ParentCard title="Jurnal Harian Penanganan Siswa">
-        <Alerts error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))} success={success} />
+    <PageContainer title="Jurnal Harian" description="Jurnal harian penanganan murid">
+      <Box
+        sx={{
+          pb: 5,
+          display: "flex",
+          flexDirection: "column",
+          gap: `${JARAK}px`,
+          fontFamily: FONT_ISI,
+          color: t.t9,
+        }}
+      >
         <PermintaanAksesBanner timezone={timezone} onLihatCatatan={setDetail} />
 
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-            <ToggleButtonGroup
-              value={rentangAktif}
-              exclusive
-              size="small"
-              color="primary"
-              onChange={(_e, v) => v && pilihRentang(v)}
-              sx={{ height: 40, "& .MuiToggleButton-root": { textTransform: "none", px: 1.5 } }}
-            >
-              {RENTANG_CEPAT.map((r) => <ToggleButton key={r.kode} value={r.kode}>{r.label}</ToggleButton>)}
-            </ToggleButtonGroup>
-            {satuHari && (
-              <Tooltip title="Hari sebelumnya">
-                <IconButton onClick={() => setParam({ dari: geserTanggal(dari, -1), sampai: geserTanggal(dari, -1) })}>
-                  <IconChevronLeft size={18} />
-                </IconButton>
-              </Tooltip>
-            )}
-            <PemilihTanggal value={dariTanggal} onChange={(d) => setRentang("dari", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
-            <Typography variant="body2" color="text.secondary">s.d.</Typography>
-            <PemilihTanggal value={sampaiTanggal} onChange={(d) => setRentang("sampai", d)} disableFuture fullWidth={false} slotProps={sxTanggal} />
-            {satuHari && (
-              <Tooltip title="Hari berikutnya">
-                <span>
-                  <IconButton
-                    disabled={dari >= hariIni}
-                    onClick={() => setParam({ dari: geserTanggal(dari, 1), sampai: geserTanggal(dari, 1) })}
-                  >
-                    <IconChevronRight size={18} />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            )}
-          </Box>
-          <AddButton icon={<IconPlus size={20} color="white" />} onClick={() => navigate(`${URL_JURNAL}/tambah`)}>
-            Catat Penanganan
-          </AddButton>
-        </Box>
-
-        <Grid container spacing={2} sx={{ mb: 2 }}>
-          {[
-            ["Penanganan", ringkasan?.jumlah_penanganan],
-            ["Siswa ditangani", ringkasan?.jumlah_siswa],
-            ["Perlu tindak lanjut", ringkasan?.tindak_lanjut],
-          ].map(([label, nilai]) => (
-            <Grid key={label} size={{ xs: 4 }}>
-              <Box sx={{ p: 1.5, borderRadius: 2, border: 1, borderColor: "divider" }}>
-                <Typography variant="h4">{nilai ?? "-"}</Typography>
-                <Typography variant="caption" color="text.secondary">{label}</Typography>
-              </Box>
-            </Grid>
-          ))}
-        </Grid>
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <SearchButton value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Cari siswa / masalah" />
-          <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}>
-            {labelFilter.map((l) => <Chip key={l} size="small" label={l} />)}
-            {labelFilter.length > 0 && (
-              <Button size="small" onClick={() => setParam(FILTER_KOSONG)} sx={{ textTransform: "none" }}>Hapus filter</Button>
-            )}
-            <ToggleButtonGroup
-              value={penulis || "semua"}
-              exclusive
-              size="small"
-              color="primary"
-              onChange={(_e, v) => v && setParam({ penulis: v === "saya" ? "saya" : "" })}
-              sx={{ height: 40, "& .MuiToggleButton-root": { textTransform: "none", px: 1.5 } }}
-            >
-              <ToggleButton value="semua">Semua catatan</ToggleButton>
-              <ToggleButton value="saya">Catatan saya</ToggleButton>
-            </ToggleButtonGroup>
-            {isKoordinator && <PemilihLingkup value={lingkup} onChange={(v) => setParam({ lingkup: v === LINGKUP.SAYA ? "" : v })} />}
-            <FilterButton onClick={() => { setDraft(filters); setFilterOpen(true); }} />
-          </Box>
-        </Box>
-
-        <JurnalHarianList
-          entriList={data?.list || []}
-          hariIni={hariIni}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={data?.total ?? 0}
-          handleChangePage={(_e, p) => setPage(p)}
-          handleChangeRowsPerPage={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: { xs: "stretch", sm: "flex-end" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: "16px",
           }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
+              Jurnal Harian
+            </Box>
+            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
+              Catatan penanganan murid oleh guru BK
+            </Box>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: "6px",
+                mt: "4px",
+                fontSize: 14,
+                color: t.t5,
+                "& svg": { color: t.m600, flex: "0 0 14px" },
+              }}
+            >
+              <IconLock size={14} />
+              Data rahasia: hanya guru BK yang dapat melihat halaman ini
+            </Box>
+          </Box>
+          <Box sx={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+            {isKoordinator && (
+              <PemilihLingkupBk
+                value={lingkupEfektif}
+                onChange={(v) => setParam({ lingkup: v === LINGKUP.SAYA ? "" : v })}
+              />
+            )}
+            <TombolUtama icon={IconPlus} onClick={() => navigate(`${URL_JURNAL}/tambah`)}>
+              Catat Penanganan
+            </TombolUtama>
+          </Box>
+        </Box>
+
+        <Alerts
+          error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))}
+          success={success}
+        />
+
+        <RingkasJurnal
+          isLoading={!semua}
+          metrik={[
+            {
+              label: "Penanganan",
+              nilai: ringkasan?.jumlah_penanganan,
+              keterangan: "catatan pada periode ini",
+            },
+            { label: "Murid ditangani", nilai: ringkasan?.jumlah_siswa, keterangan: "murid berbeda" },
+            {
+              label: "Perlu tindak lanjut",
+              nilai: ringkasan?.tindak_lanjut,
+              keterangan: "belum selesai",
+            },
+          ]}
+        />
+
+        <SaringJurnal
+          status={status}
+          hitungStatus={hitungStatus}
+          onStatus={(kode) => setParam({ status: kode })}
+          penulis={penulis}
+          onPenulis={(v) => setParam({ penulis: v === "saya" ? "saya" : "" })}
+          cari={searchInput}
+          onCari={setSearchInput}
+          labelRentang={labelRentang(dari, sampai)}
+          dariTanggal={dariTanggal}
+          sampaiTanggal={sampaiTanggal}
+          onPintasan={(hari) => setParam({ dari: geserTanggal(hariIni, -hari), sampai: hariIni })}
+          onRentang={setRentang}
+          jenisLayanan={jenisLayanan}
+          kategori={kategori}
+          onFilter={setParam}
+        />
+
+        <LinimasaJurnal
+          entriList={data?.list || []}
+          total={data?.total ?? 0}
+          hariIni={hariIni}
           isLoading={isLoading}
           isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat jurnal"}
-          emptyMessage={
-            labelFilter.length || search ? "Tidak ada catatan yang cocok dengan filter" : satuHari ? "Belum ada penanganan pada tanggal ini" : "Belum ada penanganan pada rentang ini"
-          }
+          pesanGalat={queryError?.response?.data?.msg || "Periksa koneksi lalu coba lagi."}
+          adaSaringan={adaSaringan}
           onDetail={setDetail}
           onUbah={handleUbah}
           onHapus={setHapus}
           onTambah={() => navigate(`${URL_JURNAL}/tambah`)}
+          onMuatLagi={() => setBatas((b) => b + LANGKAH_MUAT)}
         />
-      </ParentCard>
-
-      <Dialog open={filterOpen} onClose={() => setFilterOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Filter Jurnal</DialogTitle>
-        <DialogContent>
-          {[
-            ["jenis_layanan", "Jenis layanan", JENIS_LAYANAN],
-            ["kategori", "Kategori masalah", KATEGORI_MASALAH],
-            ["status", "Status", STATUS_PENANGANAN_OPTIONS],
-          ].map(([kunci, label, opsi]) => (
-            <Box key={kunci}>
-              <CustomFormLabel htmlFor={kunci} sx={{ mt: 1.85 }}>{label}</CustomFormLabel>
-              <CustomSelect
-                id={kunci}
-                value={draft[kunci]}
-                onChange={(e) => setDraft((p) => ({ ...p, [kunci]: e.target.value }))}
-                fullWidth
-                displayEmpty
-              >
-                <MenuItem value="">Semua</MenuItem>
-                {opsi.map((o) => <MenuItem key={o.kode} value={o.kode}>{o.label}</MenuItem>)}
-              </CustomSelect>
-            </Box>
-          ))}
-          <Box sx={{ mt: 3, mb: -2, display: "flex", gap: 1 }}>
-            <Button onClick={() => setFilterOpen(false)}>Batal</Button>
-            <Button onClick={() => setDraft(FILTER_KOSONG)} color="secondary" variant="outlined">Reset</Button>
-            <Button
-              variant="contained"
-              onClick={() => {
-                setParam(draft);
-                setFilterOpen(false);
-              }}
-            >
-              Terapkan
-            </Button>
-          </Box>
-        </DialogContent>
-        <DialogActions />
-      </Dialog>
+      </Box>
 
       <PenangananDetailDialog
         entri={detail}

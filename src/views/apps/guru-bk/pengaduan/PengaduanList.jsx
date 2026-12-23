@@ -1,30 +1,60 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, MenuItem, Tab, Tabs, ToggleButton, ToggleButtonGroup } from "@mui/material";
-import { IconShieldLock } from "@tabler/icons-react";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { Box, ButtonBase, InputBase, MenuItem } from "@mui/material";
+import { IconAlertTriangle, IconSearch, IconShieldLock } from "@tabler/icons-react";
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import PengaduanInbox from "src/apps/guru-bk/pengaduan/List/PengaduanInbox";
+import PapanPengaduan, { PapanKosong } from "src/apps/guru-bk/pengaduan/PapanPengaduan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
-import { KATEGORI_PENGADUAN, URGENSI_PENGADUAN } from "src/components/pengaduan-bk/pengaduanConfig";
-import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
+import {
+  KATEGORI_PENGADUAN,
+  URGENSI_PENGADUAN,
+} from "src/components/pengaduan-bk/pengaduanConfig";
+import {
+  FONT_ISI,
+  FONT_JUDUL,
+  JARAK,
+  RADIUS,
+  campurWarna,
+  muatFontBk,
+  useToken,
+} from "src/apps/guru-bk/tampilan/tokenBk";
+import { Segmen } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
+
+const URL_PENGADUAN = "/dashboard/guru-bk/pengaduan";
+// Papan menampilkan seluruh pengaduan pada kelompok yang dipilih, bukan per halaman.
+const BATAS = 100;
+
+const KOLOM_AKTIF = [
+  { kode: "baru", label: "Baru" },
+  { kode: "ditinjau", label: "Ditinjau" },
+  { kode: "ditindaklanjuti", label: "Ditindaklanjuti" },
+];
+const KOLOM_ARSIP = [
+  { kode: "selesai", label: "Selesai" },
+  { kode: "ditutup", label: "Ditutup" },
+];
 
 const fetchPengaduan = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/pengaduan`, { params });
-  return { list: res.data?.data || [], total: res.data?.meta?.total ?? 0, ringkasan: res.data?.meta?.ringkasan || null };
+  return {
+    list: res.data?.data || [],
+    total: res.data?.meta?.total ?? 0,
+    ringkasan: res.data?.meta?.ringkasan || null,
+  };
 };
 
 const PengaduanList = () => {
+  const t = useToken();
   const navigate = useNavigate();
   const location = useLocation();
-  // Pesan dari halaman detail (mis. pengaduan sudah ditugaskan ulang ke BK lain).
+  const queryClient = useQueryClient();
+  // Pesan dari halaman rincian (mis. pengaduan sudah ditugaskan ulang ke BK lain).
   const pesanMasuk = location.state?.pesan;
   const [searchParams, setSearchParams] = useSearchParams();
   const kelompok = searchParams.get("kelompok") === "arsip" ? "arsip" : "aktif";
@@ -33,39 +63,30 @@ const PengaduanList = () => {
   const [urgensi, setUrgensi] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const timezone = useSchoolTimezone();
+  const [pesan, setPesan] = useState("");
+  const [galat, setGalat] = useState("");
+
+  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
+  useEffect(muatFontBk, []);
 
   const { data: konteks } = useKonteksBk();
   const isKoordinator = Boolean(konteks?.is_koordinator);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(0);
-    }, 400);
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
   const setParam = (k, v) => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev);
-      if (v) next.set(k, v);
-      else next.delete(k);
-      return next;
-    }, { replace: true });
-    setPage(0);
-  };
-
-  // Setiap perubahan filter mengembalikan tabel ke halaman pertama.
-  const ubahKategori = (v) => {
-    setKategori(v);
-    setPage(0);
-  };
-  const ubahUrgensi = (v) => {
-    setUrgensi(v);
-    setPage(0);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (v) next.set(k, v);
+        else next.delete(k);
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   const params = {
@@ -74,9 +95,8 @@ const PengaduanList = () => {
     kategori: kategori || undefined,
     urgensi: urgensi || undefined,
     q: search || undefined,
-    // "All" (-1) = tanpa limit; server mengembalikan semua baris.
-    page: rowsPerPage === -1 ? 1 : page + 1,
-    limit: rowsPerPage === -1 ? undefined : rowsPerPage,
+    page: 1,
+    limit: BATAS,
   };
 
   const { data, isLoading, isError, error } = useQuery({
@@ -86,95 +106,253 @@ const PengaduanList = () => {
     refetchInterval: 60_000, // pengaduan bisa masuk kapan saja
   });
 
+  // "Ambil" menugaskan pengaduan ke diri sendiri. Server hanya mengizinkan koordinator menugaskan.
+  const ambil = useMutation({
+    mutationFn: async (id) =>
+      (await axiosInstance.patch(`${BK_API}/pengaduan/${id}`, { ditugaskan_ke: konteks?.id })).data,
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["bk-pengaduan"] });
+      setPesan(res?.msg || "Pengaduan ditugaskan kepada Anda");
+      setTimeout(() => setPesan(""), 4000);
+    },
+    onError: (err) => {
+      setGalat(err?.response?.data?.msg || "Gagal menugaskan pengaduan");
+      setTimeout(() => setGalat(""), 4000);
+    },
+  });
+
   const ringkasan = data?.ringkasan;
+  const kolom = kelompok === "arsip" ? KOLOM_ARSIP : KOLOM_AKTIF;
+  const perKolom = (data?.list || []).reduce((acc, p) => {
+    const kode = p.status?.kode;
+    (acc[kode] = acc[kode] || []).push(p);
+    return acc;
+  }, {});
   const adaFilter = Boolean(kategori || urgensi || search || ditugaskan);
+  const kosong = !isLoading && (data?.list || []).length === 0;
+
+  const gayaKontrol = {
+    minHeight: 40,
+    borderRadius: `${RADIUS}px`,
+    border: `1px solid ${t.t4}`,
+    bgcolor: t.kertas,
+    color: t.t9,
+    fontFamily: FONT_ISI,
+    fontSize: 15,
+    px: "14px",
+  };
 
   return (
-    <PageContainer title="Pengaduan Anonim" description="Pengaduan anonim siswa">
-      <ParentCard title="Pengaduan Anonim Siswa">
-        <Alerts error={isError && (error?.response?.data?.msg || error?.message)} />
-        {pesanMasuk && (
-          <Alert
-            severity="warning"
-            sx={{ mb: 2 }}
-            onClose={() => navigate(`${location.pathname}${location.search}`, { replace: true, state: null })}
-          >
-            {pesanMasuk}
-          </Alert>
-        )}
-        <Alert severity="info" icon={<IconShieldLock size={20} />} sx={{ mb: 2 }}>
-          Identitas pelapor tidak dicatat sistem. Balasan Anda hanya dapat dibaca pelapor melalui kode tiketnya.
-          {!isKoordinator && " Anda melihat pengaduan yang ditugaskan kepada Anda."}
-        </Alert>
-        {ringkasan?.darurat_aktif > 0 && (
-          <Alert
-            severity="error"
-            sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" onClick={() => ubahUrgensi("darurat")}>Tampilkan</Button>}
-          >
-            {ringkasan.darurat_aktif} pengaduan <strong>darurat</strong> belum selesai ditangani.
-          </Alert>
-        )}
-
-        <Tabs value={kelompok} onChange={(_e, v) => setParam("kelompok", v === "aktif" ? "" : v)} sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}>
-          <Tab value="aktif" label={`Aktif${ringkasan ? ` (${ringkasan.aktif})` : ""}`} sx={{ textTransform: "none" }} />
-          <Tab value="arsip" label="Selesai & Ditutup" sx={{ textTransform: "none" }} />
-        </Tabs>
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <SearchButton value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Cari isi / kode tiket" />
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            {isKoordinator && (
-              <ToggleButtonGroup
-                value={ditugaskan || "semua"}
-                exclusive
-                size="small"
-                color="primary"
-                onChange={(_e, v) => v && setParam("ditugaskan", v === "semua" ? "" : v)}
-                sx={{ height: 40, "& .MuiToggleButton-root": { textTransform: "none", px: 1.5 } }}
-              >
-                <ToggleButton value="semua">Semua</ToggleButton>
-                <ToggleButton value="belum">
-                  Belum ditugaskan{ringkasan?.belum_ditugaskan ? ` (${ringkasan.belum_ditugaskan})` : ""}
-                </ToggleButton>
-                <ToggleButton value="saya">Tugas saya</ToggleButton>
-              </ToggleButtonGroup>
-            )}
-            <CustomSelect value={kategori} onChange={(e) => ubahKategori(e.target.value)} displayEmpty size="small" sx={{ minWidth: 180, height: 40 }}>
-              <MenuItem value="">Semua kategori</MenuItem>
-              {KATEGORI_PENGADUAN.map((k) => <MenuItem key={k.kode} value={k.kode}>{k.label}</MenuItem>)}
-            </CustomSelect>
-            <CustomSelect value={urgensi} onChange={(e) => ubahUrgensi(e.target.value)} displayEmpty size="small" sx={{ minWidth: 150, height: 40 }}>
-              <MenuItem value="">Semua urgensi</MenuItem>
-              {URGENSI_PENGADUAN.map((u) => <MenuItem key={u.kode} value={u.kode}>{u.label}</MenuItem>)}
-            </CustomSelect>
+    <PageContainer title="Pengaduan Anonim" description="Pengaduan anonim murid">
+      <Box
+        sx={{
+          pb: 5,
+          display: "flex",
+          flexDirection: "column",
+          gap: `${JARAK}px`,
+          fontFamily: FONT_ISI,
+          color: t.t9,
+        }}
+      >
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: { xs: "stretch", sm: "flex-end" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: "16px",
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
+              Pengaduan Anonim Murid
+            </Box>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: "8px",
+                mt: "4px",
+                fontSize: 15,
+                lineHeight: 1.6,
+                color: t.t7,
+                "& svg": { flex: "0 0 14px", mt: "5px", color: t.m600 },
+              }}
+            >
+              <IconShieldLock size={14} />
+              <span>
+                Identitas pelapor tidak dicatat sistem. Balasan hanya terbaca pelapor lewat kode
+                tiketnya.
+                {!isKoordinator && " Anda melihat pengaduan yang ditugaskan kepada Anda."}
+              </span>
+            </Box>
           </Box>
+          {ringkasan?.darurat_aktif > 0 && (
+            <ButtonBase
+              onClick={() => setUrgensi("darurat")}
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                minHeight: 40,
+                px: "14px",
+                border: `1px solid ${campurWarna(t.darurat, t.garis, 45)}`,
+                borderRadius: `${RADIUS}px`,
+                bgcolor: campurWarna(t.darurat, t.kertas, 6),
+                color: t.darurat,
+                font: `600 13px/1 ${FONT_ISI}`,
+                flex: "0 0 auto",
+              }}
+            >
+              <IconAlertTriangle size={16} />
+              {ringkasan.darurat_aktif} darurat belum ditangani
+            </ButtonBase>
+          )}
         </Box>
 
-        <PengaduanInbox
-          rows={data?.list || []}
-          timezone={timezone}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={data?.total ?? 0}
-          handleChangePage={(_e, p) => setPage(p)}
-          handleChangeRowsPerPage={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
-          }}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={error?.message || "Terjadi kesalahan saat memuat pengaduan"}
-          emptyMessage={
-            adaFilter
-              ? "Tidak ada pengaduan yang cocok dengan filter"
-              : kelompok === "aktif"
-                ? `Tidak ada pengaduan aktif${isKoordinator ? "" : " yang ditugaskan kepada Anda"}. Pengaduan yang dikirim siswa secara anonim akan muncul di sini.`
-                : "Belum ada pengaduan yang selesai atau ditutup"
-          }
-          onBuka={(p) => isUUID(p.id) && navigate(`/dashboard/guru-bk/pengaduan/${p.id}`)}
+        <Alerts
+          error={galat || (isError && (error?.response?.data?.msg || error?.message))}
+          success={pesan}
         />
-      </ParentCard>
+        {pesanMasuk && (
+          <Box
+            role="note"
+            sx={{
+              p: "12px 16px",
+              borderRadius: `${RADIUS}px`,
+              bgcolor: t.penanda,
+              fontSize: 15,
+              lineHeight: 1.6,
+              color: t.t9,
+            }}
+          >
+            {pesanMasuk}
+          </Box>
+        )}
+
+        <Box role="tablist" aria-label="Kelompok pengaduan" sx={{ display: "flex", gap: "4px", borderBottom: `1px solid ${t.garis}` }}>
+          {[
+            { kode: "aktif", label: `Aktif${ringkasan ? ` (${ringkasan.aktif})` : ""}` },
+            { kode: "arsip", label: "Selesai & Ditutup" },
+          ].map((tab) => {
+            const aktif = kelompok === tab.kode;
+            return (
+              <ButtonBase
+                key={tab.kode}
+                role="tab"
+                aria-selected={aktif}
+                onClick={() => setParam("kelompok", tab.kode === "aktif" ? "" : tab.kode)}
+                sx={{
+                  px: "14px",
+                  minHeight: 44,
+                  font: `600 13px/1.4 ${FONT_ISI}`,
+                  color: aktif ? t.m600 : t.t5,
+                  borderBottom: `2px solid ${aktif ? t.m500 : "transparent"}`,
+                  mb: "-1px",
+                  borderRadius: 0,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {tab.label}
+              </ButtonBase>
+            );
+          })}
+        </Box>
+
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 16px" }}>
+          <Box sx={{ position: "relative", flex: "1 1 240px", maxWidth: { sm: 320 } }}>
+            <Box aria-hidden sx={{ position: "absolute", left: 14, top: 11, color: t.t5, display: "flex", pointerEvents: "none" }}>
+              <IconSearch size={18} />
+            </Box>
+            <InputBase
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Cari isi atau kode tiket"
+              inputProps={{ "aria-label": "Cari isi atau kode tiket" }}
+              sx={{ ...gayaKontrol, width: "100%", pl: "40px" }}
+            />
+          </Box>
+          {isKoordinator && (
+            <Segmen
+              ariaLabel="Penugasan"
+              opsi={[
+                { nilai: "semua", label: "Semua" },
+                {
+                  nilai: "belum",
+                  label: `Belum ditugaskan${ringkasan?.belum_ditugaskan ? ` (${ringkasan.belum_ditugaskan})` : ""}`,
+                },
+                { nilai: "saya", label: "Tugas saya" },
+              ]}
+              value={ditugaskan || "semua"}
+              onChange={(v) => setParam("ditugaskan", v === "semua" ? "" : v)}
+            />
+          )}
+          <CustomSelect
+            value={kategori}
+            onChange={(e) => setKategori(e.target.value)}
+            displayEmpty
+            input={<InputBase sx={{ ...gayaKontrol, minWidth: 164 }} />}
+            inputProps={{ "aria-label": "Semua kategori" }}
+          >
+            <MenuItem value="">Semua kategori</MenuItem>
+            {KATEGORI_PENGADUAN.map((k) => (
+              <MenuItem key={k.kode} value={k.kode}>
+                {k.label}
+              </MenuItem>
+            ))}
+          </CustomSelect>
+          <CustomSelect
+            value={urgensi}
+            onChange={(e) => setUrgensi(e.target.value)}
+            displayEmpty
+            input={<InputBase sx={{ ...gayaKontrol, minWidth: 164 }} />}
+            inputProps={{ "aria-label": "Semua urgensi" }}
+          >
+            <MenuItem value="">Semua urgensi</MenuItem>
+            {URGENSI_PENGADUAN.map((u) => (
+              <MenuItem key={u.kode} value={u.kode}>
+                {u.label}
+              </MenuItem>
+            ))}
+          </CustomSelect>
+        </Box>
+
+        {kosong ? (
+          <PapanKosong
+            judul={
+              adaFilter
+                ? "Tidak ada pengaduan yang cocok"
+                : kelompok === "aktif"
+                  ? "Tidak ada pengaduan aktif"
+                  : "Belum ada pengaduan yang selesai atau ditutup"
+            }
+          >
+            {adaFilter
+              ? "Ubah kata kunci atau lepas saringan di atas."
+              : kelompok === "aktif"
+                ? `Pengaduan yang dikirim murid secara anonim akan muncul di sini${isKoordinator ? "" : ", setelah ditugaskan kepada Anda"}.`
+                : "Pengaduan yang sudah selesai atau ditutup akan diarsipkan di sini."}
+          </PapanKosong>
+        ) : (
+          <>
+            <PapanPengaduan
+              kolom={kolom}
+              perKolom={perKolom}
+              isLoading={isLoading}
+              bolehAmbil={isKoordinator}
+              sedangAmbil={ambil.isPending}
+              onAmbil={(p) => ambil.mutate(p.id)}
+              onBuka={(p) => isUUID(p.id) && navigate(`${URL_PENGADUAN}/${p.id}`)}
+            />
+            <Box sx={{ m: 0, fontSize: 13, lineHeight: 1.6, color: t.t5 }}>
+              Buka kartu untuk membaca rincian, membalas pelapor, dan mengubah statusnya di bagian
+              Kelola pengaduan.
+              {data?.total > BATAS &&
+                ` Menampilkan ${data.list.length} dari ${data.total} pengaduan; persempit dengan saringan di atas.`}
+            </Box>
+          </>
+        )}
+      </Box>
     </PageContainer>
   );
 };
