@@ -111,7 +111,7 @@ const EkskulWali = () => {
 
   // Status anak hanya ditempelkan pada ekskul yang memang diikutinya.
   const ikutTerbuka =
-    terbuka && ikut && terbuka.id === ikut.id ? { nama: anak.siswa.nama, disetujui: anak.is_approved, anggota: anak.anggota } : undefined;
+    terbuka && ikut && terbuka.id === ikut.id ? { nama: anak.siswa.nama, disetujui: anak.is_approved, anggota: anak.anggota, jumlah: anak.jumlah_anggota } : undefined;
 
   return (
     <PageContainer title="Ekskul · Orang Tua / Wali" description="Ekstrakurikuler anak">

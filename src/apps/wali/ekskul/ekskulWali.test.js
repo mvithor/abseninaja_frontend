@@ -106,4 +106,11 @@ describe('EkskulWali', () => {
     assert.doesNotMatch(teksPohon(dialog), /Teman satu ekskul/);
     assert.match(teksPohon(gambar({ nama: 'Raka', disetujui: true, anggota: [{ id: 'm', nama: 'Bima' }] }).dialog), /Teman satu ekskul.*Bima/);
   });
+
+  it('rincian: server yang mengirim jumlah anggota tidak menulis anak sendiri sebagai teman', () => {
+    const ikut = { nama: 'Raka', disetujui: true, anggota: [{ id: 'r', nama: 'Raka' }], jumlah: 12 };
+    const teks = teksPohon(renderDangkal(m.rincian.default, { e: PRAMUKA, ikut, onTutup: () => {} }).render());
+    assert.match(teks, /Anggota12 murid/);
+    assert.doesNotMatch(teks, /Teman satu ekskul/);
+  });
 });
