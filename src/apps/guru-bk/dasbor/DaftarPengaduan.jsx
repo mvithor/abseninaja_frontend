@@ -10,12 +10,13 @@ import {
 import { metaUrgensi, waktuRelatif } from 'src/components/pengaduan-bk/pengaduanConfig';
 import { FONT_ISI, RADIUS, useToken } from '../tampilan/tokenBk';
 import { BarisKlik, Kartu, KeadaanKosongBk, RangkaBaris, Tag, TautanKartu } from '../tampilan/potonganBk';
+import GalatPanel from './GalatPanel';
 
 /**
  * Pengaduan anonim yang masih aktif, paling mendesak di atas. Identitas pelapor tidak pernah ada
  * di data ini. Pengaduan darurat diberi bilah penanda di atas daftar (prototipe .bk-bn.dr).
  */
-const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua }) => {
+const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, galat, onCobaLagi }) => {
   const t = useToken();
   const r = ringkasan || {};
   const darurat = r.darurat_aktif || 0;
@@ -25,7 +26,7 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua }) =
       judul="Pengaduan anonim"
       tandaJudul={r.baru > 0 ? <Tag nada="merek">{r.baru} baru</Tag> : null}
       keterangan={
-        isLoading
+        isLoading || galat
           ? undefined
           : `${r.aktif || 0} aktif · ${r.baru || 0} baru · ${r.menunggu_balasan || 0} menunggu balasan. Identitas pelapor dirahasiakan.`
       }
@@ -61,6 +62,12 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua }) =
 
       {isLoading ? (
         <RangkaBaris jumlah={3} tinggi={56} />
+      ) : galat ? (
+        <GalatPanel
+          judul="Pengaduan gagal dimuat"
+          pesan={`Status pengaduan darurat belum diketahui. ${galat}`}
+          onCobaLagi={onCobaLagi}
+        />
       ) : list.length === 0 ? (
         <KeadaanKosongBk icon={IconInbox} judul="Tidak ada pengaduan aktif">
           Pengaduan yang dikirim murid secara anonim akan muncul di sini.
@@ -139,6 +146,8 @@ DaftarPengaduan.propTypes = {
   isLoading: PropTypes.bool,
   onBuka: PropTypes.func.isRequired,
   onLihatSemua: PropTypes.func.isRequired,
+  galat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default DaftarPengaduan;

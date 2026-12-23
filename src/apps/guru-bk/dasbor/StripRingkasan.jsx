@@ -25,7 +25,7 @@ const Putus = () => {
  * Ringkasan angka dasbor: SATU wadah bergaris dengan empat sel berpemisah tipis,
  * bukan empat kartu terpisah (prototipe .strip). Di bawah 760px menjadi dua kolom.
  */
-const StripRingkasan = ({ metrik, isLoading }) => {
+const StripRingkasan = ({ metrik }) => {
   const t = useToken();
   return (
     <Box
@@ -54,7 +54,7 @@ const StripRingkasan = ({ metrik, isLoading }) => {
         >
           <Box sx={{ font: `600 13px/1.4 ${FONT_ISI}`, color: t.t5 }}>{m.label}</Box>
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '6px', mt: '2px' }}>
-            {isLoading ? (
+            {m.memuat ? (
               <Skeleton width={64} height={34} />
             ) : (
               <>
@@ -77,9 +77,9 @@ const StripRingkasan = ({ metrik, isLoading }) => {
             )}
           </Box>
           <Box sx={{ mt: '10px', fontSize: 14, lineHeight: 1.4, color: t.t5 }}>
-            {isLoading ? <Skeleton width={120} /> : m.keterangan}
+            {m.memuat ? <Skeleton width={120} /> : m.keterangan}
           </Box>
-          {!isLoading && m.kosong && <Putus />}
+          {!m.memuat && m.kosong && <Putus />}
         </Box>
       ))}
     </Box>
@@ -94,9 +94,9 @@ StripRingkasan.propTypes = {
       satuan: PropTypes.string,
       keterangan: PropTypes.node,
       kosong: PropTypes.bool,
+      memuat: PropTypes.bool,
     }),
   ).isRequired,
-  isLoading: PropTypes.bool,
 };
 
 export default StripRingkasan;

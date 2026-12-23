@@ -6,9 +6,10 @@ import { FONT_ISI, RADIUS_TAG, useToken } from '../tampilan/tokenBk';
 /**
  * Pemilih bagian dasbor sebagai tab bergaris bawah (prototipe .tabs), menggantikan tiga tombol
  * besar. Lencana merah "⚠ n" pada tab Layanan Hari Ini terlihat dari bagian mana pun, sesuai
- * batasan keselamatan murid di brief.
+ * batasan keselamatan murid di brief. `galat` (kode -> pesan) menandai tab yang angkanya gagal dimuat,
+ * supaya tanda yang hilang tidak terbaca sebagai nol.
  */
-const TabBagian = ({ bagianList, value, onChange, darurat = 0, jumlah = {} }) => {
+const TabBagian = ({ bagianList, value, onChange, darurat = 0, jumlah = {}, galat = {} }) => {
   const t = useToken();
   return (
     <Box
@@ -27,6 +28,7 @@ const TabBagian = ({ bagianList, value, onChange, darurat = 0, jumlah = {} }) =>
         const aktif = b.kode === value;
         const n = jumlah[b.kode];
         const adaDarurat = b.kode === 'layanan' && darurat > 0;
+        const pesanGalat = adaDarurat ? undefined : galat[b.kode];
         return (
           <ButtonBase
             key={b.kode}
@@ -67,7 +69,18 @@ const TabBagian = ({ bagianList, value, onChange, darurat = 0, jumlah = {} }) =>
                 {darurat}
               </Box>
             )}
-            {!adaDarurat && n > 0 && (
+            {pesanGalat && (
+              <Box
+                component="span"
+                role="img"
+                aria-label={pesanGalat}
+                title={pesanGalat}
+                sx={{ display: 'inline-flex', ml: '6px', color: t.telat }}
+              >
+                <IconAlertTriangle size={14} stroke={2.2} />
+              </Box>
+            )}
+            {!adaDarurat && !pesanGalat && n > 0 && (
               <Box component="span" sx={{ ml: '6px', fontSize: 13, fontWeight: 600, color: t.t5 }}>
                 {n}
               </Box>
@@ -86,6 +99,7 @@ TabBagian.propTypes = {
   onChange: PropTypes.func.isRequired,
   darurat: PropTypes.number,
   jumlah: PropTypes.object,
+  galat: PropTypes.object,
 };
 
 export default TabBagian;

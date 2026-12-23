@@ -36,3 +36,35 @@ export const telatHari = (tanggal, hariIni) => {
   if (Number.isNaN(a) || Number.isNaN(b)) return 0;
   return Math.round((b - a) / 86_400_000);
 };
+
+/**
+ * Keadaan satu kueri untuk panel pemiliknya: angka nol dan daftar kosong hanya sah setelah respons sukses.
+ * `galat` berarti tidak ada data untuk ditampilkan; `usang` berarti data lama masih tampil karena pembaruannya
+ * gagal. Penolakan akses (403/404) membuang data lama, bukan menampilkannya.
+ */
+export const keadaanKueri = ({ data, isError, error }, pesanBawaan) => {
+  const ditolak = isError && [403, 404].includes(error?.response?.status);
+  const isi = ditolak ? undefined : data;
+  return {
+    data: isi,
+    memuat: !isError && isi === undefined,
+    galat: isError && isi === undefined ? error?.response?.data?.msg || pesanBawaan : null,
+    usang: Boolean(isError) && isi !== undefined,
+  };
+};
+
+/**
+ * Baris jurnal tanpa isi rahasia, supaya cache dasbor hanya memegang metadata; isinya diambil dialog rincian
+ * lewat GET /jurnal/:id. Aturannya sama dengan `tanpaIsiRahasia` portal jurnal (components/jurnal-bk/aksesBk.js).
+ */
+export const tanpaIsiRahasia = (entri) =>
+  entri.isi_di_detail || (entri.rahasia && !entri.terbatas)
+    ? {
+        ...entri,
+        uraian: null,
+        tindakan: null,
+        hasil: null,
+        tindak_lanjut: entri.tindak_lanjut ? { ...entri.tindak_lanjut, rencana: null } : entri.tindak_lanjut,
+        isi_di_detail: true,
+      }
+    : entri;
