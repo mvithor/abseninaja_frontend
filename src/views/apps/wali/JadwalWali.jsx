@@ -1,5 +1,5 @@
-// Jadwal orang tua, mengikuti rancangan: tab Pelajaran (sepekan) dan Ekskul. Tab Ujian dan Piket belum dibuat karena
-// server belum punya rutenya untuk wali.
+// Jadwal orang tua, mengikuti rancangan: tab Pelajaran (sepekan), Ekskul, Ujian, dan Piket. Ujian dan Piket hanya tampil
+// bila server menyatakannya di `meta.fitur`.
 import PropTypes from 'prop-types';
 import { useSearchParams } from 'react-router-dom';
 import { IconCalendar } from '@tabler/icons-react';
@@ -12,6 +12,9 @@ import BilahAnak from 'src/apps/wali/kehadiran/BilahAnak';
 import { useDaftarAnak } from 'src/apps/wali/kehadiran/usePerAnak';
 import TabPelajaran from 'src/apps/wali/jadwal/TabPelajaran';
 import TabEkskul from 'src/apps/wali/jadwal/TabEkskul';
+import TabUjian from 'src/apps/wali/jadwal/TabUjian';
+import TabPiket from 'src/apps/wali/jadwal/TabPiket';
+import { fiturJadwal } from 'src/apps/wali/jadwal/dataUjianPiket';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/kehadiran/kehadiran.css';
 import 'src/apps/wali/jadwal/jadwal.css';
@@ -19,12 +22,19 @@ import 'src/apps/wali/jadwal/jadwal.css';
 const TANPA_ANAK = 'Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.';
 
 const TAB = Object.freeze({
-  pelajaran: { judul: 'Jadwal pelajaran', sub: 'Jadwal belajar per hari dengan status kehadiran' },
-  ekskul: { judul: 'Jadwal ekskul', sub: 'Kegiatan ekstrakurikuler yang diikuti anak' },
+  pelajaran: { label: 'Pelajaran', judul: 'Jadwal pelajaran', sub: 'Jadwal belajar per hari dengan status kehadiran', Isi: TabPelajaran },
+  ekskul: { label: 'Ekskul', judul: 'Jadwal ekskul', sub: 'Kegiatan ekstrakurikuler yang diikuti anak', Isi: TabEkskul },
+  ujian: { label: 'Ujian', judul: 'Jadwal ujian', sub: 'Ujian dan penilaian yang akan datang', Isi: TabUjian },
+  piket: { label: 'Piket', judul: 'Jadwal piket', sub: 'Giliran piket kebersihan kelas', Isi: TabPiket },
 });
 
-const Isi = ({ tab, hariIni }) => {
-  const { q, daftar, anak, pilih } = useDaftarAnak();
+/** "pelajaran dan ekskul", atau "pelajaran, ekskul, ujian, dan piket" bila tab tambahan ada. */
+const sebutJadwal = (tersedia) => (tersedia.length > 2
+  ? `${tersedia.slice(0, -1).join(', ')}, dan ${tersedia.at(-1)}`
+  : tersedia.join(' dan '));
+
+const Isi = ({ tab, tersedia, hariIni, anakPantau }) => {
+  const { q, daftar, anak, pilih } = anakPantau;
   return (
     <KeadaanPantau query={q} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
       {() => {
@@ -36,24 +46,31 @@ const Isi = ({ tab, hariIni }) => {
                 <div className="kosong">
                   <span className="ki"><IconCalendar size={22} stroke={1.8} aria-hidden="true" /></span>
                   <b>{`${anak.panggil} belum dimasukkan ke kelas`}</b>
-                  <span>{`Jadwal pelajaran dan ekskul muncul setelah sekolah menetapkan kelas ${anak.panggil}. Biasanya diatur admin sekolah di awal semester.`}</span>
+                  <span>{`Jadwal ${sebutJadwal(tersedia)} muncul setelah sekolah menetapkan kelas ${anak.panggil}. Biasanya diatur admin sekolah di awal semester.`}</span>
                 </div>
               </section>
             </>
           );
         }
-        const Tab = tab === 'ekskul' ? TabEkskul : TabPelajaran;
+        const Tab = TAB[tab].Isi;
         return <Tab key={anak.id} daftar={daftar} anak={anak} pilih={pilih} hariIni={hariIni} />;
       }}
     </KeadaanPantau>
   );
 };
-Isi.propTypes = { tab: PropTypes.string.isRequired, hariIni: PropTypes.string.isRequired };
+Isi.propTypes = {
+  tab: PropTypes.string.isRequired, tersedia: PropTypes.array.isRequired, hariIni: PropTypes.string.isRequired,
+  anakPantau: PropTypes.object.isRequired,
+};
 
 const JadwalWali = () => {
   const { status, pesan, timeZone } = useSesiMobile();
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') === 'ekskul' ? 'ekskul' : 'pelajaran';
+  const anakPantau = useDaftarAnak();
+  const fitur = fiturJadwal(anakPantau.q.data);
+  // Pelajaran dan Ekskul tidak punya penanda; Ujian dan Piket hilang bila penandanya tidak ada.
+  const tersedia = Object.keys(TAB).filter((k) => fitur[k] !== false);
+  const tab = tersedia.includes(sp.get('tab')) ? sp.get('tab') : 'pelajaran';
   const gantiTab = (nilai) =>
     setSp(
       (prev) => {
@@ -65,7 +82,7 @@ const JadwalWali = () => {
     );
 
   return (
-    <PageContainer title="Jadwal · Orang Tua / Wali" description="Jadwal pelajaran dan ekskul anak">
+    <PageContainer title="Jadwal · Orang Tua / Wali" description={`Jadwal ${sebutJadwal(tersedia)} anak`}>
       <div className="bw hal" style={VARIABEL}>
         <div className="kepala">
           <div>
@@ -78,12 +95,12 @@ const JadwalWali = () => {
                 label="Jenis jadwal"
                 nilai={tab}
                 onUbah={gantiTab}
-                opsi={[{ nilai: 'pelajaran', label: 'Pelajaran' }, { nilai: 'ekskul', label: 'Ekskul' }]}
+                opsi={tersedia.map((k) => ({ nilai: k, label: TAB[k].label }))}
               />
             </div>
           )}
         </div>
-        {status !== 'aktif' ? <KartuSesiPantau sesi={status} pesan={pesan} /> : <Isi tab={tab} hariIni={tanggalHariIni(timeZone)} />}
+        {status !== 'aktif' ? <KartuSesiPantau sesi={status} pesan={pesan} /> : <Isi tab={tab} tersedia={tersedia} anakPantau={anakPantau} hariIni={tanggalHariIni(timeZone)} />}
       </div>
     </PageContainer>
   );
