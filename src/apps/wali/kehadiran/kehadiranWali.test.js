@@ -202,6 +202,29 @@ describe('halaman kehadiran', () => {
     assert.match(teks, /Rincian per mata pelajaran untuk Sena belum bisa ditampilkan/);
   });
 
+  it('jawaban akhir tanpa anak yang diminta menjadi galat dengan coba lagi, bukan muat terus', () => {
+    const cache = isiCache();
+    cache['wali-mobile/rekap'] = { anak: [], message: 'Tidak ada data anak yang dapat ditampilkan.' };
+    cache['wali-mobile/riwayat'] = { require_selection: true, anak: [] };
+    siapkan(cache);
+    const kueri = new Map();
+    const telusuri = (komponen, props) => {
+      cariSemua(renderDangkal(komponen, props).render(), (el) => typeof el.type === 'function' && !el.type.prototype?.isReactComponent)
+        .forEach((el) => {
+          if (el.type.name === 'KartuRekap' || el.type.name === 'KartuKalender') kueri.set(el.type.name, el.props.query);
+          telusuri(el.type, el.props);
+        });
+    };
+    telusuri(m.halaman.default, {});
+    assert.equal(kueri.size, 2);
+    kueri.forEach((q) => {
+      assert.equal(q.isPending, false);
+      assert.equal(q.isError, true);
+      assert.match(q.error.response.data.msg, /belum bisa ditampilkan/);
+      assert.equal(typeof q.refetch, 'function');
+    });
+  });
+
   it('permintaan membawa anak terpilih, riwayat sekali untuk satu semester, dan jumlahnya tidak mengikuti jumlah catatan', () => {
     const jalankan = (n) => {
       siapkan(isiCache({ n }));

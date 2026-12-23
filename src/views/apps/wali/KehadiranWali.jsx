@@ -27,8 +27,17 @@ import 'src/apps/wali/kehadiran/kehadiran.css';
 
 const TANPA_ANAK = 'Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.';
 
-/** Data milik anak lain (jawaban lama yang masih ditahan) diperlakukan sebagai belum termuat. */
-const milik = (q, anakId) => (q.data && q.data.siswa?.id !== anakId ? { ...q, data: undefined, isPending: true, isError: false } : q);
+const BUKAN_ANAK_INI = Object.freeze({ response: { status: 200, data: { msg: 'Data kehadiran anak ini belum bisa ditampilkan.' } } });
+
+/**
+ * Jawaban anak lain tidak pernah ditampilkan: data pengganti berarti masih dimuat, sedangkan jawaban akhir yang tidak
+ * menyebut anak ini (mis. server lama yang meminta memilih anak) adalah galat dengan tombol coba lagi, bukan muat terus.
+ */
+const milik = (q, anakId) => {
+  if (!q.data || q.data.siswa?.id === anakId) return q;
+  if (q.isPlaceholderData) return { ...q, data: undefined, isPending: true, isError: false };
+  return { ...q, data: undefined, isPending: false, isError: true, error: BUKAN_ANAK_INI };
+};
 
 const tglPendek = (iso) => formatTanggal(iso, { hari: true });
 

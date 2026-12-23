@@ -87,7 +87,8 @@ export const useStatusHariIni = () => useQ(['status-hari-ini'], () => get('/insi
 export const useRekapKehadiran = (siswaId) =>
   useQ(['rekap', siswaId], () => ambilBeranda('/insight-kehadiran-anak', { siswa_id: siswaId }), { enabled: Boolean(siswaId) });
 export const useRiwayatKehadiran = (siswaId, { month, year }) =>
-  useQ(['riwayat', siswaId, year, month], () => ambilBeranda('/insight-kehadiran-anak/riwayat', { siswa_id: siswaId, month, year }), { enabled: Boolean(siswaId), placeholderData: keepPreviousData });
+  // Data pengganti (selagi bulan lain dimuat) hanya dari anak yang sama.
+  useQ(['riwayat', year, month, 'anak', siswaId], () => ambilBeranda('/insight-kehadiran-anak/riwayat', { siswa_id: siswaId, month, year }), { enabled: Boolean(siswaId), placeholderData: keepPreviousData, anakId: siswaId });
 export const useHistoryMapel = ({ month, year }) => useQ(['history-mapel', year, month], () => get('/history/kehadiran-dan-mapel', { month, year }), { placeholderData: keepPreviousData });
 
 // Jadwal

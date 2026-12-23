@@ -96,6 +96,24 @@ describe('hook data per anak', () => {
     assert.equal(dari(['wali-mobile', 'prestasi', 'SEMUA', 7]), undefined);
   });
 
+  it('riwayat dan rekap kehadiran membawa header bersama siswa_id; data pengganti riwayat hanya dari anak yang sama', async () => {
+    for (const [pakai, rute] of [
+      [() => hook.data.useRekapKehadiran('b'), '/insight-kehadiran-anak'],
+      [() => hook.data.useRiwayatKehadiran('b', { month: 12, year: 2026 }), '/insight-kehadiran-anak/riwayat'],
+    ]) {
+      const h = await jalankan(pakai);
+      await h.ambil();
+      assert.equal(h.kirim[0][0], `${A}${rute}`);
+      assert.deepEqual(h.kirim[0][1].headers, TAJUK);
+      assert.equal(h.kirim[0][1].params.siswa_id, 'b');
+    }
+    const { opsi } = await jalankan(() => hook.data.useRiwayatKehadiran('b', { month: 12, year: 2026 }));
+    const dari = (queryKey) => opsi.placeholderData('lama', { queryKey });
+    assert.equal(dari(['wali-mobile', 'riwayat', 2026, 11, 'anak', 'b', 7]), 'lama');
+    assert.equal(dari(['wali-mobile', 'riwayat', 2026, 11, 'anak', 'a', 7]), undefined);
+    assert.equal(dari(opsi.queryKey.map((k) => (k === 'b' ? 'a' : k))), undefined);
+  });
+
   it('jumlah prestasi: dua permintaan untuk satu anak saja, dan jawaban anak lain ditolak', async () => {
     const jumlah = await jalankan(() => hook.data.useJumlahPrestasi(PILIH), () => ({ siswa_id: 'b', meta: { total: 3 } }));
     assert.deepEqual(jumlah.opsi.queryKey, ['wali-mobile', 'prestasi-jumlah', 'anak', 'b', 7]);
