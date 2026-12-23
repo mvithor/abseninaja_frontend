@@ -1,0 +1,86 @@
+// Permintaan halaman Tugas orang tua. Daftar tanpa saringan memakai kunci dan bentuk permintaan yang SAMA dengan Beranda
+// (dasbor/useBeranda.js), sehingga cachenya dipakai bersama dan lencana menu ikut terisi. Jumlah permintaan mengikuti
+// jumlah anak dan saringan, tidak mengikuti jumlah tugas.
+import { useQueries, useQuery } from '@tanstack/react-query';
+import axiosMobile from 'src/components/wali-mobile/apiMobile';
+import { jenisGalatMobile, MOBILE_API, TAJUK_PILIH_ANAK } from 'src/components/wali-mobile/mobileConfig';
+import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
+import { BATAS_DAFTAR } from './dataTugas';
+
+const RUTE = `${MOBILE_API}/tugas-mapel-anak`;
+const SEGAR = 60_000;
+const retry = (n, err) => n < 2 && !err?.response?.status?.toString().startsWith('4') && jenisGalatMobile(err) === 'lainnya';
+
+/** Jawaban untuk anak lain tidak pernah ditampilkan: server yang bisa memilih anak selalu menggemakan `siswa_id`. */
+const untukAnak = (respons, siswaId) => {
+  if (siswaId && respons?.siswa_id && respons.siswa_id !== siswaId) throw new Error('Data tugas bukan milik anak yang dipilih.');
+  return respons;
+};
+
+const ambil = (path, params, siswaId) => () => axiosMobile
+  .get(path, { params, headers: TAJUK_PILIH_ANAK })
+  .then((r) => untukAnak(r.data, siswaId));
+
+/**
+ * @param {{ ids: string[], fitur: boolean, siswaId: string, siap: boolean }} p `ids`: anak yang daftarnya diminta;
+ *   `fitur`: server menghormati `siswa_id`; `siap`: daftar anak sudah diketahui.
+ */
+export const useDaftarDasar = ({ ids, fitur, siap }) => {
+  const { status, userId } = useSesiMobile();
+  const hasil = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['wali-mobile', 'beranda', 'tugas', id, fitur, userId],
+      queryFn: ambil(RUTE, { siswa_id: fitur ? id : undefined, limit: BATAS_DAFTAR }, fitur ? id : null),
+      enabled: status === 'aktif' && siap,
+      staleTime: SEGAR,
+      retry,
+    })),
+  });
+  return Object.fromEntries(ids.map((id, i) => [id, hasil[i]]));
+};
+
+/** Daftar dengan saringan server (mata pelajaran, status, halaman). */
+export const useDaftarSaring = ({ siswaId, fitur, mapel, status, page, aktif }) => {
+  const sesi = useSesiMobile();
+  return useQuery({
+    queryKey: ['wali-mobile', 'tugas-saring', siswaId, fitur, mapel, status, page, sesi.userId],
+    queryFn: ambil(RUTE, {
+      siswa_id: fitur ? siswaId : undefined,
+      mata_pelajaran_id: mapel || undefined,
+      status: status || undefined,
+      page: page > 1 ? page : undefined,
+      limit: BATAS_DAFTAR,
+    }, fitur ? siswaId : null),
+    enabled: sesi.status === 'aktif' && aktif,
+    staleTime: SEGAR,
+    retry,
+  });
+};
+
+export const useMapelAnak = ({ siswaId, fitur, siap }) => {
+  const { status, userId } = useSesiMobile();
+  return useQuery({
+    queryKey: ['wali-mobile', 'tugas-mapel-opsi', siswaId, fitur, userId],
+    queryFn: ambil(`${RUTE}/mapel-options`, { siswa_id: fitur ? siswaId : undefined }, fitur ? siswaId : null),
+    enabled: status === 'aktif' && siap,
+    staleTime: 30 * SEGAR,
+    retry,
+  });
+};
+
+/**
+ * Rincian satu tugas. Dengan `siswaId` (dari daftar) anak dikirim ke server; tanpa itu (tautan Beranda dan notifikasi)
+ * permintaannya sama seperti sebelumnya dan server yang memilih anak.
+ */
+export const useRincianTugas = (id, siswaId, { aktif = true } = {}) => {
+  const { status, userId } = useSesiMobile();
+  return useQuery({
+    queryKey: ['wali-mobile', 'tugas-detail', id, siswaId || '', userId],
+    queryFn: siswaId
+      ? ambil(`${RUTE}/${id}`, { siswa_id: siswaId }, siswaId)
+      : () => axiosMobile.get(`${RUTE}/${id}`).then((r) => r.data),
+    enabled: status === 'aktif' && Boolean(id) && aktif,
+    staleTime: SEGAR,
+    retry,
+  });
+};
