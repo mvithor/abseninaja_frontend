@@ -186,6 +186,15 @@ describe('halaman kehadiran', () => {
     assert.equal(tombol(), '/dashboard/wali/izin/ajukan');
   });
 
+  it('status hari ini dan "Beri keterangan" mengikuti zona sekolah anak', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-23T15:30:00Z') });
+    const cache = isiCache();
+    cache['wali-mobile/beranda/nama-anak'].data[1].timezone_sekolah = 'Asia/Jayapura';
+    Object.assign(cache['wali-mobile/beranda/status-hari-ini'].anak[1], { code: 'TK', tanggal: '24/12/2026' });
+    siapkan(cache);
+    assert.match(teksHalaman(), /Sena belum masuk hari ini/);
+  });
+
   it('menampilkan rekap anak terpilih tanpa menghitung Terlambat dua kali', () => {
     siapkan(isiCache());
     const teks = teksHalaman();

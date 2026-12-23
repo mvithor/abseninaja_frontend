@@ -100,7 +100,7 @@ const JadwalWali = () => {
             </div>
           )}
         </div>
-        {status !== 'aktif' ? <KartuSesiPantau sesi={status} pesan={pesan} /> : <Isi tab={tab} tersedia={tersedia} anakPantau={anakPantau} hariIni={tanggalHariIni(timeZone)} />}
+        {status !== 'aktif' ? <KartuSesiPantau sesi={status} pesan={pesan} /> : <Isi tab={tab} tersedia={tersedia} anakPantau={anakPantau} hariIni={tanggalHariIni(anakPantau.anak?.zona || timeZone)} />}
       </div>
     </PageContainer>
   );

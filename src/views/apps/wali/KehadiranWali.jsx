@@ -154,7 +154,7 @@ const Halaman = ({ timeZone }) => {
   const { q, daftar, anak, pilih } = useDaftarAnak();
   return (
     <KeadaanPantau query={q} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
-      {() => <IsiAnak key={anak.id} daftar={daftar} anak={anak} pilih={pilih} hariIni={tanggalHariIni(timeZone)} kini={bulanIni(timeZone)} />}
+      {() => <IsiAnak key={anak.id} daftar={daftar} anak={anak} pilih={pilih} hariIni={tanggalHariIni(anak.zona || timeZone)} kini={bulanIni(anak.zona || timeZone)} />}
     </KeadaanPantau>
   );
 };

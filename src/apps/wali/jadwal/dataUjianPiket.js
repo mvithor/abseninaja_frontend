@@ -68,12 +68,15 @@ const akhirPekan = (iso) => hariKe(iso) === 0 || hariKe(iso) === 6;
 // Agenda paling panjang yang ditandai di kalender; mencegah tanggal salah ketik membuat putaran panjang.
 const HARI_TANDA_MAKS = 62;
 
-/** Tanggal yang ditandai satu ujian: hari kerja dalam rentangnya; ujian yang seluruhnya di akhir pekan tetap ditandai. */
+/**
+ * Tanggal yang ditandai satu ujian: hari kerja dalam rentangnya, ditambah Sabtu bila rentangnya bermula atau berakhir di
+ * situ (sekolah enam hari); ujian yang seluruhnya di akhir pekan tetap ditandai.
+ */
 const tanggalUjian = ({ mulai, selesai }) => {
   const semua = [];
   for (let d = mulai; d <= selesai && semua.length < HARI_TANDA_MAKS; d = tambahHari(d, 1)) semua.push(d);
-  const kerja = semua.filter((d) => !akhirPekan(d));
-  return kerja.length ? kerja : semua;
+  if (semua.every(akhirPekan)) return semua;
+  return semua.filter((d) => !akhirPekan(d) || (hariKe(d) === 6 && (d === mulai || d === selesai)));
 };
 
 /** Sel kalender ujian satu bulan (Senin kolom pertama). `ujian`: judul-judul pada tanggal itu. */

@@ -197,6 +197,20 @@ describe('halaman riwayat', () => {
     assert.deepEqual(sub(), ['X RPL', undefined]);
   });
 
+  it('kalender, bulan yang diminta, dan formulir memakai zona sekolah anak', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-23T15:30:00Z') });
+    globalThis.__uji.anak = { ...DUA_ANAK, anak: { ...DUA_ANAK.daftar[0], zona: 'Asia/Jayapura' } };
+    const bulan = [];
+    globalThis.__uji.daftar = () => ({ data: [] });
+    globalThis.__uji.hadir = (id, p) => { bulan.push(p); return { data: { siswa: { id: 's1' }, data: [] } }; };
+    const pohon = halaman().render();
+    const [kalender] = bernama(pohon, 'KalenderIzin');
+    assert.equal(kalender.props.hariIni, '2026-12-24');
+    assert.equal(kalender.props.terpilih, '2026-12-24');
+    assert.deepEqual(bulan[0], { month: 12, year: 2026 });
+    assert.equal(bernama(pohon, 'FormIzin')[0].props.timeZone, 'Asia/Jayapura');
+  });
+
   it('membuang pesan sesudah kirim tanpa membuang ?anak=', () => {
     globalThis.__uji.location = { pathname: '/dashboard/wali/izin', search: '?anak=s2', state: { pesan: 'terkirim' } };
     halaman();

@@ -158,6 +158,20 @@ describe('halaman jadwal', () => {
     assert.match(teks, /Hari ini s/);
   });
 
+  it('"hari ini" mengikuti zona sekolah anak terpilih, bukan zona sekolah akun', (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-23T15:30:00Z') });
+    const cache = isiCache();
+    cache['wali-mobile/beranda/nama-anak'].data[1].timezone_sekolah = 'Asia/Jayapura';
+    const hariIni = () => {
+      const [isi] = cariSemua(renderDangkal(m.halaman.default).render(), (_el, n) => n === 'Isi');
+      return isi.props.hariIni;
+    };
+    siapkan(cache);
+    assert.equal(hariIni(), '2026-12-24');
+    siapkan(cache, 'anak=r');
+    assert.equal(hariIni(), '2026-12-23');
+  });
+
   it('jumlah permintaan tidak mengikuti jumlah pelajaran', () => {
     const jalankan = (n) => {
       siapkan(isiCache({ n }));
@@ -241,6 +255,9 @@ describe('data ujian dan piket', () => {
     const tanda = (daftar) => d2.kalenderUjian({ year: 2026, month: 12 }, daftar).sel.filter((s) => s.ujian).map((s) => s.tanggal);
     assert.deepEqual(tanda([{ judul: 'X', mulai: '2026-12-18', selesai: '2026-12-21' }]), [18, 21]);
     assert.deepEqual(tanda([{ judul: 'Y', mulai: '2026-12-19', selesai: '2026-12-19' }]), [19]);
+    // Sekolah enam hari: rentang yang berakhir atau bermula di hari Sabtu menandai Sabtu itu, Ahad tidak.
+    assert.deepEqual(tanda([{ judul: 'Z', mulai: '2026-12-14', selesai: '2026-12-19' }]), [14, 15, 16, 17, 18, 19]);
+    assert.deepEqual(tanda([{ judul: 'W', mulai: '2026-12-19', selesai: '2026-12-21' }]), [19, 21]);
   });
 
   it('piket: giliran berikutnya dari hari anak; anak tanpa hari piket; gema siswa wajib cocok', async () => {
@@ -329,6 +346,22 @@ describe('tab ujian dan piket', () => {
     assert.match(teksHalaman(), /Sena belum punya giliran piket/);
   });
 
+  it('galat semester diteruskan apa adanya; hanya galat milik anak yang diganti', async () => {
+    const x = await muatModulUji({ k: 'src/apps/wali/jadwal/KeadaanAnak.jsx' });
+    const hasil = (status, msg) => {
+      const query = { isError: true, error: { response: { status, data: { msg } } }, refetch: () => {} };
+      return renderDangkal(x.k.default, { query, panggil: 'Sena', children: () => null }).render();
+    };
+    const diteruskan = (status, msg) => hasil(status, msg).props.query?.error.response.data.msg;
+    assert.equal(diteruskan(400, 'Semester aktif belum diatur.'), 'Semester aktif belum diatur.');
+    assert.equal(diteruskan(400, 'siswa_id tidak valid'), 'Permintaan belum bisa diproses. Silakan coba lagi.');
+    assert.equal(diteruskan(404, 'Semester tidak ditemukan.'), 'Semester tidak ditemukan.');
+    assert.equal(diteruskan(404, undefined), undefined);
+    assert.ok(hasil(404, undefined).props.query);
+    assert.match(hasil(404, 'Data anak tidak ditemukan.').props.judul, /Data Sena tidak ditemukan/);
+    assert.match(hasil(409, 'Murid tidak aktif.').props.judul, /Sena sudah tidak aktif/);
+  });
+
   it('belum ada anak terpilih: tidak ada permintaan ujian atau piket', () => {
     for (const tab of ['ujian', 'piket']) {
       const cache = cacheBaru();
@@ -345,7 +378,7 @@ describe('tab ujian dan piket', () => {
       const biasa = globalThis.__uji.useQuery;
       let ulang = 0;
       globalThis.__uji.useQuery = (opsi) => (opsi.queryKey.join('/').includes(kunci)
-        ? { data: undefined, isPending: false, isError: true, error: { response: { status, data: { msg: 'siswa_id dari server' } } }, refetch: () => { ulang += 1; } }
+        ? { data: undefined, isPending: false, isError: true, error: { response: { status, data: { msg: status === 404 ? 'Data anak tidak ditemukan.' : 'siswa_id dari server' } } }, refetch: () => { ulang += 1; } }
         : biasa(opsi));
       const galat = [];
       const teks = [];

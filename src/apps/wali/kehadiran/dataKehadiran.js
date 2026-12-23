@@ -82,6 +82,8 @@ export const daftarAnak = (namaAnak, statusHari) => {
       nama: teks(a.nama_siswa) || 'Ananda',
       panggil: panggil[i],
       sekolah: teks(a.nama_sekolah),
+      // "Hari ini" mengikuti zona sekolah anak, yang bisa berbeda dari sekolah akun.
+      zona: teks(a.timezone_sekolah),
       kelas: teks(r?.kelas),
       tanpaKelas: Boolean(r) && !teks(r.kelas),
       masuk: teks(r?.jam_masuk),

@@ -102,10 +102,14 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
 
   const gabungan = useRingkasanAnak({ ambil: daftarAnak.length > 1 });
 
-  const hariIni = tanggalHariIni(timeZone);
+  // "Hari ini" dan bulan berjalan mengikuti zona sekolah anak terpilih.
+  const zona = anak?.zona || timeZone;
+  const hariIni = tanggalHariIni(zona);
   // Tanggal yang diminta: dari halaman ini lewat state, atau dari alamat (tautan "Beri keterangan" di Kehadiran).
   const tanggalMinta = location.state?.tanggal || tanggalSah(sp.get('tanggal'));
-  const [tanggal, setTanggal] = useState(() => tanggalMinta || hariIni);
+  // Selama belum dipilih, tanggalnya hari ini anak itu (zonanya baru diketahui sesudah daftar anak dimuat).
+  const [tanggalDipilih, setTanggal] = useState(() => tanggalMinta || null);
+  const tanggal = tanggalDipilih || hariIni;
   const [toast, setToast] = useState(location.state?.pesan || '');
   const [idBaru, setIdBaru] = useState(location.state?.baru);
   const [ronde, setRonde] = useState(0);
@@ -130,7 +134,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
 
   const bulan = tanggal.slice(0, 7);
   const idHadir = bolehAjukan && !bukanUtama && !rutaBelumAda ? anak?.id : undefined;
-  const qHadirKini = useRiwayatKehadiran(idHadir, bulanIni(timeZone));
+  const qHadirKini = useRiwayatKehadiran(idHadir, bulanIni(zona));
   const qHadir = useRiwayatKehadiran(idHadir, { year: Number(bulan.slice(0, 4)), month: Number(bulan.slice(5, 7)) });
   const belum = daftar && idHadir ? belumBerketerangan(tanggalTanpaKeterangan(milik(qHadirKini, idHadir)?.data), daftar, hariIni) : [];
   const tk = idHadir ? tanggalTanpaKeterangan(milik(qHadir, idHadir)?.data) : [];
@@ -169,7 +173,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
     navigate(`${URL_WALI}/izin${siswaId ? `?anak=${encodeURIComponent(siswaId)}` : ''}`, { replace: true, state: dipilih ? { tanggal: dipilih } : null });
 
   const propsForm = {
-    timeZone,
+    timeZone: zona,
     userId,
     jumlahAnak: daftarAnak.length,
     pengajuan: daftar ? { siswaId: anak.id, daftar } : undefined,
@@ -361,7 +365,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
         <DialogRincian
           siswaId={params.siswaId}
           izinId={params.izinId}
-          timeZone={zonaSekolah}
+          timeZone={daftarAnak.find((a) => a.id === params.siswaId)?.zona || zonaSekolah}
           anak={daftarAnak.find((a) => a.id === params.siswaId)?.nama}
           bolehAjukan={bolehAjukan}
           onTutup={(dipilih) => tutup(params.siswaId, dipilih)}
