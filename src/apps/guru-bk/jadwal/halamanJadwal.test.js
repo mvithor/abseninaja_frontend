@@ -285,6 +285,15 @@ describe('dialog rincian', () => {
     assert.ok(tombol(d, 'Lihat catatan'));
     assert.ok(tombol(pasangRincian(sesi('j1', 'dibatalkan')), 'Kembalikan ke Terjadwal'));
   });
+
+  it('sesi selesai yang catatannya sudah dihapus bisa dicatat ulang', () => {
+    pindah = [];
+    tombol(pasangRincian(sesi('j1', 'selesai', { jurnal_id: null })), 'Catat hasil').props.onClick();
+    assert.deepEqual(pindah, [['/dashboard/guru-bk/jurnal/tambah?jadwal=j1']]);
+    for (const kode of ['tidak_hadir', 'dibatalkan']) {
+      assert.equal(tombol(pasangRincian(sesi('j1', kode, { jurnal_id: null })), 'Catat hasil'), null, kode);
+    }
+  });
 });
 
 describe('kalender: sesi bertumpang tindih', () => {
