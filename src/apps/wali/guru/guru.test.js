@@ -105,6 +105,13 @@ describe('halaman Guru & Staf', () => {
     assert.deepEqual(satu(isi(pohon), 'KartuOrang').map((e) => e.props.orang.id), ['p3']);
   });
 
+  it('"Lihat jadwal" di profil guru membawa anak terpilih ke Jadwal', () => {
+    const r = renderDangkal(m.halaman.default);
+    satu(r.render(), 'PilihAnak')[0].props.onPilih('s2');
+    satu(isi(r.render()), 'KartuOrang')[0].props.onBuka('p3');
+    assert.equal(satu(r.render(), 'DialogGuru')[0].props.urlJadwal, '/dashboard/wali/jadwal?anak=s2');
+  });
+
   it('server tanpa fitur pilih anak: siswa_id tidak dikirim', () => {
     globalThis.__uji.anak = jadi(namaAnak(undefined));
     renderDangkal(m.halaman.default);

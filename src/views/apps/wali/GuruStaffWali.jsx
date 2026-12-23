@@ -177,7 +177,7 @@ const GuruStaffWali = () => {
         )}
       </Box>
       {orangDibuka && (
-        <DialogGuru orang={orangDibuka} anak={anak} siswaId={siswaId} hariIni={hariIni} urlJadwal={`${URL_WALI}/jadwal`} onTutup={() => setBuka(null)} />
+        <DialogGuru orang={orangDibuka} anak={anak} siswaId={siswaId} hariIni={hariIni} urlJadwal={`${URL_WALI}/jadwal${anak ? `?anak=${encodeURIComponent(anak.id)}` : ''}`} onTutup={() => setBuka(null)} />
       )}
     </PageContainer>
   );

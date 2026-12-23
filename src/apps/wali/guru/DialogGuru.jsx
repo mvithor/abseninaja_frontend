@@ -146,7 +146,7 @@ const DialogGuru = ({ orang, anak, siswaId, hariIni, urlJadwal, onTutup }) => {
         <Button onClick={onTutup} sx={{ minHeight: 44, px: '20px', borderRadius: '12px', fontWeight: 600 }}>Tutup</Button>
         {diKelas && (
           <Button component={Link} to={urlJadwal} variant="contained" disableElevation startIcon={<IconCalendar size={18} />} sx={{ minHeight: 44, px: '20px', borderRadius: '12px', fontWeight: 600 }}>
-            Lihat jadwal pelajaran
+            Lihat jadwal {anak?.panggil || 'pelajaran'}
           </Button>
         )}
       </Box>
