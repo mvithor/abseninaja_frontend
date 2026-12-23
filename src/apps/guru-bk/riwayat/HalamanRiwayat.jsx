@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box } from '@mui/material';
-import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { validate as isUUID } from 'uuid';
 import { IconLock } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
@@ -21,6 +21,8 @@ import {
   cobaUlangBk,
   tanpaIsiRahasia,
 } from 'src/components/jurnal-bk/aksesBk';
+import { mintaBuktiAkses } from 'src/components/jurnal-bk/muridDitolak';
+import { useKueriPrivat } from 'src/components/jurnal-bk/useKueriPrivat';
 import { useKunciBuka } from 'src/components/jurnal-bk/useKunciBuka';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -114,12 +116,12 @@ const HalamanRiwayat = ({ siswaId }) => {
   const halaman = posisi.sidik === sidik ? posisi.n : 1;
   const params = { ...saringan, page: halaman, limit: PER_HALAMAN };
 
-  const { data, isLoading, isError, error, isPlaceholderData, refetch } = useQuery({
-    queryKey: ['bk-riwayat', params],
+  // Daftar berisi nama murid: hanya jawaban sukses pada pembukaan dan saringan ini (useKueriPrivat).
+  const { data, memuat, gagal: daftarGagal, error, isPlaceholderData, refetch } = useKueriPrivat({
+    kunci: ['bk-riwayat', params],
+    saringan,
     queryFn: () => fetchDaftar(params),
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
-    retry: cobaUlangBk,
   });
 
   const daftarDitolak = aksesDitolak(error);
@@ -132,16 +134,17 @@ const HalamanRiwayat = ({ siswaId }) => {
   const buka = useKunciBuka(terpilih);
   const kueriRiwayat = useQuery({
     queryKey: ['bk-riwayat-detail', terpilih, buka],
-    queryFn: () => fetchRiwayat(terpilih),
+    queryFn: () => mintaBuktiAkses(queryClient, () => fetchRiwayat(terpilih), (isi) => (isi ? [terpilih] : [])),
     enabled: Boolean(terpilih) && !sudahDitolak,
     gcTime: 0,
     retry: cobaUlangBk,
   });
   const ditolakBaru = aksesDitolak(kueriRiwayat.error);
   const ditolak = sudahDitolak || ditolakBaru;
-  // Kuncinya baru tiap murid dibuka, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini.
-  const riwayat = ditolak ? undefined : kueriRiwayat.data;
-  const riwayatGagal = !ditolak && !riwayat && belumTerbukti(kueriRiwayat);
+  // Kuncinya baru tiap murid dibuka, jadi data hanya ada sesudah server menjawab sukses pada pembukaan ini, dan
+  // disembunyikan bila pemeriksaan ulangnya gagal.
+  const riwayatGagal = !ditolak && belumTerbukti(kueriRiwayat);
+  const riwayat = ditolak || riwayatGagal ? undefined : kueriRiwayat.data;
 
   useEffect(() => {
     if (!ditolakBaru) return;
@@ -213,7 +216,7 @@ const HalamanRiwayat = ({ siswaId }) => {
 
         <Alerts
           error={
-            (isError && (error?.response?.data?.msg || error?.message)) ||
+            (daftarGagal && (error?.response?.data?.msg || error?.message)) ||
             (!ditolak && kueriRiwayat.error && (kueriRiwayat.error.response?.data?.msg || kueriRiwayat.error.message))
           }
           success={pesan}
@@ -232,8 +235,8 @@ const HalamanRiwayat = ({ siswaId }) => {
           <Box sx={{ borderRight: { lg: `1px solid ${t.garis}` }, borderBottom: { xs: `1px solid ${t.garis}`, lg: 0 }, minWidth: 0 }}>
             <DaftarMurid
               rows={rows}
-              isLoading={isLoading}
-              gagal={isError && !daftarDitolak && !data}
+              isLoading={memuat}
+              gagal={daftarGagal && !daftarDitolak}
               onCobaLagi={() => refetch()}
               halaman={halaman}
               perHalaman={PER_HALAMAN}
@@ -272,13 +275,13 @@ const HalamanRiwayat = ({ siswaId }) => {
             kategori={kategoriRiwayat}
             onKategori={setKategoriRiwayat}
             isLoading={!riwayat}
-            kosong={!isLoading && !terpilih}
+            kosong={!memuat && !terpilih}
             ditolak={ditolak}
             gagal={riwayatGagal}
             onCobaLagi={() => kueriRiwayat.refetch()}
             hariIni={hariIni}
             onCatat={() => bukaDenganMurid(`${URL_JURNAL}/tambah`)}
-            onJadwalkan={() => bukaDenganMurid(`${URL_JADWAL}?buat=1`)}
+            onJadwalkan={() => bukaDenganMurid(URL_JADWAL)}
             onProfil={() => navigate(`/dashboard/guru-bk/murid/${terpilih}`)}
             onUnduh={() => setUnduh(siswa)}
             onDetail={setDetail}
@@ -298,7 +301,7 @@ const HalamanRiwayat = ({ siswaId }) => {
         }}
       />
       <HapusPenangananDialog
-        entri={ditolak ? null : hapus}
+        entri={riwayat ? hapus : null}
         onClose={() => setHapus(null)}
         onSuccess={(msg) => {
           setHapus(null);
@@ -309,7 +312,7 @@ const HalamanRiwayat = ({ siswaId }) => {
           tampilkanPesan(msg);
         }}
       />
-      <ExportProfilBkDialog key={unduh?.id} siswa={ditolak ? null : unduh} onClose={() => setUnduh(null)} />
+      <ExportProfilBkDialog key={unduh?.id} siswa={riwayat ? unduh : null} onClose={() => setUnduh(null)} />
     </PageContainer>
   );
 };

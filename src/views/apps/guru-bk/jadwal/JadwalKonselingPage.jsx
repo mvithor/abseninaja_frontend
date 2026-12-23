@@ -19,6 +19,8 @@ import {
 } from "src/apps/guru-bk/jadwal/kalenderBkUtil";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import PeringatanMurid from "src/components/jurnal-bk/PeringatanMurid";
+import { alamatTanpaSisaLama } from "src/components/jurnal-bk/alamatLama";
+import { labelLibur } from "src/components/pemetaan-siswa/labelLibur";
 import { useMuridTujuan } from "src/components/jurnal-bk/useMuridTujuan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
@@ -64,6 +66,7 @@ const JadwalKonselingPage = () => {
   useEffect(muatFontBk, []);
 
   const { data: konteks } = useKonteksBk();
+  const libur = labelLibur(konteks, hariIni);
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
 
@@ -95,10 +98,11 @@ const JadwalKonselingPage = () => {
   // Murid dari state router dibaca sekali lalu dibuang, supaya muat ulang atau kembali tidak membukanya lagi.
   const muridTerpilih = location.state?.muridTerpilih;
   useEffect(() => {
-    if (!muridTerpilih) return;
-    const muridId = String(muridTerpilih.id || "");
+    const bersih = alamatTanpaSisaLama(location.pathname, location.search);
+    if (!muridTerpilih && bersih === `${location.pathname}${location.search}`) return;
+    const muridId = String(muridTerpilih?.id || "");
     if (isUUID(muridId)) setForm({ awal: {}, muridId });
-    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    navigate(bersih, { replace: true, state: null });
   }, [muridTerpilih, location.pathname, location.search, navigate]);
   const tujuan = useMuridTujuan(form?.muridId || null);
 
@@ -184,6 +188,7 @@ const JadwalKonselingPage = () => {
             </Box>
             <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
               Sesi konseling murid, hari ini {formatTanggalPanjang(hariIni)}
+              {libur && ` · ${libur}`}
             </Box>
             <Box
               sx={{
@@ -284,6 +289,7 @@ const JadwalKonselingPage = () => {
           jadwal={form.jadwal}
           awal={form.muridId ? { ...form.awal, siswa: tujuan.murid ? [tujuan.murid] : [] } : form.awal}
           peringatan={form.muridId ? <PeringatanMurid {...tujuan} /> : null}
+          tahanMurid={Boolean(form.muridId && tujuan.tertahan)}
           onClose={() => setForm(null)}
           onSuccess={(msg) => {
             setForm(null);

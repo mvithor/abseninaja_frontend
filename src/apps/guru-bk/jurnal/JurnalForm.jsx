@@ -2,6 +2,8 @@ import Grid from '@mui/material/Grid';
 import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTolakanMurid } from 'src/components/jurnal-bk/muridDitolak';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
@@ -49,12 +51,18 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
-const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, onCancel, isSubmitting }) => {
+// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid disembunyikan dan simpan ditahan, isian lain tetap.
+// `galatKirim`: penolakan server atas kiriman terakhir, ditampilkan di dekat tombol Simpan.
+const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = false, galatKirim, onSubmit, onCancel, isSubmitting }) => {
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
   const zonaSekolah = useSchoolTimezone();
   const hariIniYMD = hariIniDi(zonaSekolah);
   const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
   useSiswaTujuan(siswaAwal, setForm);
+  // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
+  const { ids: muridDitolak } = useTolakanMurid(useQueryClient());
+  const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
+  const dikeluarkan = form.siswa.length - siswa.length;
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
@@ -67,7 +75,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, o
 
   const butuhTindakLanjut = form.status !== STATUS_PENANGANAN.SELESAI;
   const salah = {
-    siswa: form.siswa.length === 0,
+    siswa: siswa.length === 0,
     kategori: !form.kategori,
     judul: form.judul.trim().length < MIN_JUDUL,
     jam_mulai: !form.jam_mulai,
@@ -76,6 +84,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, o
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (tahan) return;
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
       setError('Lengkapi isian yang ditandai merah.');
@@ -103,7 +112,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, o
       tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
       jam_selesai: form.jam_selesai || null,
-      siswa_ids: form.siswa.map((s) => s.id),
+      siswa_ids: siswa.map((s) => s.id),
       jenis_layanan: form.jenis_layanan,
       kategori: form.kategori,
       judul: form.judul.trim(),
@@ -147,8 +156,15 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, o
 
         <Grid size={{ xs: 12 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Murid</CustomFormLabel>
-          <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
-          {form.siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
+          {tahan ? (
+            <Alert severity="info">Murid disembunyikan sampai akses berhasil diperiksa.</Alert>
+          ) : (
+            <SiswaBinaanAutocomplete value={siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
+          )}
+          {!tahan && dikeluarkan > 0 && (
+            <Alert severity="warning" sx={{ mt: 1 }}>{dikeluarkan} murid dikeluarkan dari isian karena tidak lagi dapat dibuka.</Alert>
+          )}
+          {!tahan && siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
             <Typography variant="caption" color="text.primary">
               Lebih dari satu murid: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
             </Typography>
@@ -243,9 +259,10 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, onSubmit, o
       </Grid>
 
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+      {galatKirim && <Alert severity="error" sx={{ mt: 2 }}>{galatKirim}</Alert>}
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={isSubmitting}>Simpan</SubmitButton>
+        <SubmitButton isLoading={isSubmitting} disabled={tahan}>Simpan</SubmitButton>
         <CancelButton onClick={onCancel}>Batal</CancelButton>
       </Box>
     </Box>
@@ -257,6 +274,8 @@ JurnalForm.propTypes = {
   siswaAwal: PropTypes.array,
   nilaiAwal: PropTypes.object,
   keteranganUraian: PropTypes.string,
+  tahan: PropTypes.bool,
+  galatKirim: PropTypes.string,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   isSubmitting: PropTypes.bool,

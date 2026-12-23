@@ -142,7 +142,7 @@ describe('Tambah Jurnal', () => {
       layar.render();
       await jeda(60);
       const pohon = layar.render();
-      assert.deepEqual(form(pohon).siswaAwal, []);
+      assert.equal(form(pohon), undefined, 'formulir bersumber tidak dibuka tanpa sumbernya');
       assert.doesNotMatch(JSON.stringify(pohon), /Murid Uji Akses|Topik sesi/);
     });
   });

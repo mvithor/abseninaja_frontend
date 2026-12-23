@@ -67,10 +67,11 @@ describe('Jurnal Harian', () => {
     assert.equal(await label('dari=2026-12-01&sampai=2026-12-15'), '1 – 15 Des 2026');
   });
 
-  it('muridTerpilih dari state menjadi saringan pencarian', async () => {
+  it('nama murid dari state router lama tidak lagi dibaca', async () => {
     env.jawab = daftar(1);
     const pohon = await muat(env.pasang(m.harian.default, {}, { state: { muridTerpilih: MURID } }));
-    assert.equal(cariNama(pohon, 'SaringJurnal').props.cari, MURID.nama);
+    assert.equal(cariNama(pohon, 'SaringJurnal').props.cari, '');
+    assert.ok(env.panggilan.every((p) => p.params?.q === undefined));
   });
 });
 

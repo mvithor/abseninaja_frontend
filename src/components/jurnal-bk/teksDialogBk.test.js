@@ -62,7 +62,7 @@ describe('teks dialog BK', () => {
   });
 
   it('rincian catatan dan pilihan murid', () => {
-    const rincian = pasang(m.detail.default, { entri: catatan({ rahasia: false }), onClose() {} });
+    const rincian = pasang(m.detail.default, { entri: catatan({ rahasia: false }), onClose() {} }, catatan({ rahasia: false }));
     assert.equal(cariNama(rincian, 'Bagian').props.judul, 'Murid');
     periksa(teks(rincian));
 

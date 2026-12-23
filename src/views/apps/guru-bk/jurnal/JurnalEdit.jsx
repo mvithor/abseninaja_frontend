@@ -29,20 +29,29 @@ const JurnalEdit = () => {
 
   // Formulir hanya diisi dari GET /jurnal/:id yang baru, tidak pernah dari baris daftar atau cache lama,
   // supaya isi yang disimpan tidak tertimpa kosong atau salinan usang.
-  const { data: entri, ditolak, gagal, cobaLagi } = useIsiCatatan({ id: safeId, privat: true });
-  const memuat = Boolean(safeId) && !entri && !ditolak && !gagal;
+  const { data: entri, ditolak, gagal, cobaLagi } = useIsiCatatan({ id: safeId });
+  // Isian dipasang dari jawaban sukses pertama dan bertahan selama pemeriksaan ulang gagal, supaya ketikan tidak hilang.
+  const [awal, setAwal] = useState(null);
+  if (entri && awal?.untuk !== safeId) setAwal({ untuk: safeId, entri });
+  const isian = !ditolak && awal?.untuk === safeId ? awal.entri : null;
+  const memuat = Boolean(safeId) && !isian && !ditolak && !gagal;
+  const terkini = entri || isian;
+  const [galatKirim, setGalatKirim] = useState("");
 
   const mutation = useMutation({
     mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jurnal/${safeId}`, payload)).data,
     onSuccess: (data) => {
       invalidasiJurnal(queryClient);
       setError("");
+      setGalatKirim("");
       setSuccess(data?.msg || "Catatan penanganan berhasil diperbarui");
       setTimeout(() => navigate(-1), 1200);
     },
     onError: (err) => {
+      const pesan = pesanGalat(err, "Terjadi kesalahan saat memperbarui catatan");
       setSuccess("");
-      setError(pesanGalat(err, "Terjadi kesalahan saat memperbarui catatan"));
+      setError(pesan);
+      setGalatKirim(pesan);
     },
   });
 
@@ -52,20 +61,24 @@ const JurnalEdit = () => {
         <Alerts error={error} success={success} />
         {ditolak && <Alert severity="warning">Catatan ini tidak lagi dapat dibuka.</Alert>}
         {gagal && (
-          <Alert severity="error" action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba lagi</Button>}>
-            Catatan gagal dimuat. Periksa koneksi lalu coba lagi.
+          <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba lagi</Button>}>
+            {isian
+              ? "Akses belum dapat diperiksa ulang. Murid disembunyikan dan perubahan belum bisa disimpan; isian lain tetap ada."
+              : "Catatan gagal dimuat. Periksa koneksi lalu coba lagi."}
           </Alert>
         )}
         {memuat ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
             <CircularProgress />
           </Box>
-        ) : entri && !entri.bisa_ubah ? (
-          <Alert severity="warning">Hanya BK penulis ({entri.bk?.nama}) yang dapat mengubah catatan ini.</Alert>
-        ) : entri ? (
+        ) : terkini && !terkini.bisa_ubah ? (
+          <Alert severity="warning">Hanya BK penulis ({terkini.bk?.nama}) yang dapat mengubah catatan ini.</Alert>
+        ) : isian ? (
           <JurnalForm
-            key={entri.id}
-            entri={entri}
+            key={isian.id}
+            entri={isian}
+            tahan={!entri}
+            galatKirim={galatKirim}
             onSubmit={(payload) => mutation.mutate(payload)}
             onCancel={() => navigate(-1)}
             isSubmitting={mutation.isPending}

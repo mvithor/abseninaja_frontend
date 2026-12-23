@@ -1,10 +1,12 @@
 // Murid tujuan formulir (Tambah Jurnal, jadwal konseling): yang dibawa layar asal hanya id. Nama dan kelas baru ada
-// sesudah server menjawab sukses pada pembukaan ini, dan hilang lagi bila aksesnya kemudian ditolak.
+// sesudah server menjawab sukses pada pembukaan ini, disembunyikan (`tertahan`) bila pemeriksaan ulangnya gagal, dan hilang
+// bila aksesnya kemudian ditolak.
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { aksesDitolak, belumTerbukti, buangCacheMurid, cobaUlangBk } from './aksesBk';
+import { mintaBuktiAkses } from './muridDitolak';
 import { useKunciBuka } from './useKunciBuka';
 
 const ambilMurid = async (id) => {
@@ -21,7 +23,7 @@ export const useMuridTujuan = (id) => {
   const sudahDitolak = Boolean(id) && ditolakId === id;
   const kueri = useQuery({
     queryKey: ['bk-pemetaan-siswa-detail', id, buka],
-    queryFn: () => ambilMurid(id),
+    queryFn: () => mintaBuktiAkses(queryClient, () => ambilMurid(id), (murid) => (murid ? [id] : [])),
     enabled: Boolean(id) && !sudahDitolak,
     gcTime: 0,
     refetchOnWindowFocus: 'always',
@@ -41,11 +43,13 @@ export const useMuridTujuan = (id) => {
 
   const ditolak = sudahDitolak || ditolakBaru;
   const murid = (id && !ditolak && kueri.data) || null;
+  const gagal = Boolean(id) && !ditolak && belumTerbukti(kueri);
   return {
     murid,
+    tertahan: Boolean(murid) && gagal,
     ditolak,
     memuat: Boolean(kueri.isLoading),
-    gagal: Boolean(id) && !ditolak && !murid && belumTerbukti(kueri),
+    gagal,
     cobaLagi: () => kueri.refetch(),
   };
 };

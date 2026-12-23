@@ -1,5 +1,6 @@
 // Aturan akses data murid dan isi catatan rahasia portal Guru BK.
 import { ulangKueri } from '../../utils/semesterKosong.js';
+import { tolakMurid } from './muridDitolak.js';
 
 /** Server menolak objeknya (bukan gangguan jaringan): isi, aksi, dan cache rinciannya harus dibuang. */
 export const aksesDitolak = (galat) => [403, 404].includes(galat?.response?.status);
@@ -7,8 +8,12 @@ export const aksesDitolak = (galat) => [403, 404].includes(galat?.response?.stat
 /** `retry` kueri rincian: penolakan akses berlaku saat itu juga, gangguan lain mengikuti aturan aplikasi. */
 export const cobaUlangBk = (jumlahGagal, galat) => !aksesDitolak(galat) && ulangKueri(jumlahGagal, galat);
 
-/** Kueri yang belum pernah berhasil dan tidak sedang bisa berhasil (galat, atau luring): tampilkan pesan, bukan rangka. */
-export const belumTerbukti = (kueri) => Boolean(kueri.isError) || kueri.fetchStatus === 'paused';
+/**
+ * Akses tidak (atau tidak lagi) terbukti: galat, luring, atau pemeriksaan ulang atas data yang sudah ada gagal dan sedang
+ * diulang. Data privat disembunyikan dan yang tampil pesan gagal. Muatan pertama yang masih diulang tetap rangka.
+ */
+export const belumTerbukti = (kueri) =>
+  Boolean(kueri.isError) || kueri.fetchStatus === 'paused' || (kueri.data !== undefined && kueri.failureCount > 0);
 
 /** Catatan yang isinya hanya boleh diambil lewat GET /jurnal/:id saat dibuka. */
 export const isiLewatDetail = (entri) =>
@@ -35,8 +40,10 @@ export const muatUlangDaftarCatatan = (queryClient) =>
     queryClient.invalidateQueries({ queryKey: [kunci] }),
   );
 
-/** Sesudah akses ke seorang murid ditolak: buang rinciannya dan muat ulang daftar lingkup. */
+/** Sesudah akses ke seorang murid ditolak: tahan id-nya, buang rincian dan hasil pencarian, muat ulang daftar lingkup. */
 export const buangCacheMurid = (queryClient, siswaId) => {
+  tolakMurid(queryClient, siswaId);
+  queryClient.removeQueries({ queryKey: ['bk-siswa-cari'] });
   queryClient.removeQueries({ queryKey: ['bk-pemetaan-siswa-detail', siswaId] });
   queryClient.removeQueries({ queryKey: ['bk-riwayat-detail', siswaId] });
   queryClient.removeQueries({ queryKey: ['bk-jurnal-detail'] });

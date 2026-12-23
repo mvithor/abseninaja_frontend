@@ -101,7 +101,7 @@ IsiCatatan.propTypes = { entri: PropTypes.object.isRequired, hariIni: PropTypes.
 /** Isi catatan rahasia: diminta ke server saat barisnya dibuka, jadi keputusan akses terbaru yang berlaku. */
 export const RincianRahasia = ({ id, hariIni }) => {
   const generasi = useGenerasiSesi();
-  const { data, ditolak, gagal, cobaLagi } = useIsiCatatan({ id, generasi, privat: true });
+  const { data, ditolak, gagal, cobaLagi } = useIsiCatatan({ id, generasi });
 
   if (ditolak) {
     return <Keterangan>Isi catatan tidak dapat dibuka. Izin baca mungkin sudah dicabut atau catatan sudah dihapus.</Keterangan>;

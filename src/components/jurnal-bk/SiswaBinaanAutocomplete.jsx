@@ -1,46 +1,66 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Autocomplete, Box, TextField, Typography } from '@mui/material';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API, LINGKUP, teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
+import { belumTerbukti, cobaUlangBk } from './aksesBk';
+import { mintaBuktiAkses, useTolakanMurid } from './muridDitolak';
+import { useKunciBuka } from './useKunciBuka';
 
 // Pilih siswa binaan (multi). Pencarian ke server; anggota BK otomatis dibatasi ke kelasnya.
 const SiswaBinaanAutocomplete = ({ value, onChange, error }) => {
+  const queryClient = useQueryClient();
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
+  const { ids: ditolak, tolakan } = useTolakanMurid(queryClient);
 
   useEffect(() => {
     const timer = setTimeout(() => setQ(input.trim()), 300);
     return () => clearTimeout(timer);
   }, [input]);
 
-  const { data: options = [], isFetching } = useQuery({
-    queryKey: ['bk-siswa-cari', q],
-    queryFn: async () => {
-      const res = await axiosInstance.get(`${BK_API}/pemetaan/siswa`, {
-        params: { lingkup: LINGKUP.SEMUA, q: q || undefined, limit: 20 },
-      });
-      return (res.data?.data || []).map((s) => ({ id: s.id, nama: s.nama, nis: s.nis, kelas: s.kelas }));
-    },
-    staleTime: 30_000,
+  // Hasil milik pembukaan, sesi, dan penolakan terakhir ini: salinan lama tidak pernah menjadi opsi.
+  const buka = useKunciBuka(`${q}|${tolakan}`);
+  const kueri = useQuery({
+    queryKey: ['bk-siswa-cari', q, buka],
+    queryFn: () =>
+      mintaBuktiAkses(
+        queryClient,
+        async () => {
+          const res = await axiosInstance.get(`${BK_API}/pemetaan/siswa`, {
+            params: { lingkup: LINGKUP.SEMUA, q: q || undefined, limit: 20 },
+          });
+          return (res.data?.data || []).map((s) => ({ id: s.id, nama: s.nama, nis: s.nis, kelas: s.kelas }));
+        },
+        (hasil) => hasil.map((s) => s.id),
+      ),
+    gcTime: 0,
+    retry: cobaUlangBk,
   });
+  const gagal = belumTerbukti(kueri);
+  const options = gagal ? [] : (kueri.data || []).filter((s) => !ditolak.has(s.id));
 
   return (
     <Autocomplete
       multiple
       filterSelectedOptions
       options={options}
-      loading={isFetching}
+      loading={!gagal && kueri.isFetching}
       value={value}
-      onChange={(_e, v) => onChange(v)}
+      onChange={(_e, v) => onChange(v.filter((s) => !ditolak.has(s.id)))}
+      onOpen={() => { if (gagal) kueri.refetch(); }}
       inputValue={input}
       onInputChange={(_e, v, alasan) => alasan !== 'reset' && setInput(v)}
       // Penyaringan dilakukan server
       filterOptions={(x) => x}
       getOptionLabel={(o) => o.nama}
       isOptionEqualToValue={(o, v) => o.id === v.id}
-      noOptionsText={q ? 'Murid tidak ditemukan di kelas binaan' : 'Ketik nama atau NIS'}
+      noOptionsText={
+        gagal
+          ? 'Pencarian murid gagal. Periksa koneksi lalu buka lagi daftar ini.'
+          : q ? 'Murid tidak ditemukan di kelas binaan' : 'Ketik nama atau NIS'
+      }
       renderOption={(props, o) => {
         const { key, ...rest } = props;
         return (
