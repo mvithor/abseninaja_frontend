@@ -12,7 +12,7 @@ import { MEDIA, UKURAN } from '../../theme/admin/token.js';
 import { inisial, tanpaGerak } from '../admin-sekolah/gayaBersama.js';
 import PencarianAdmin from '../admin-sekolah/PencarianAdmin.jsx';
 import { pintasanCari } from '../admin-sekolah/pintasan.js';
-import LogoBk from './LogoBk.jsx';
+import LogoAbseninaja from '../full/shared/logo/LogoAbseninaja.jsx';
 
 const SEDANG = '@media (max-width:1100px)';
 const PONSEL = `@media ${MEDIA.ponsel}`;
@@ -132,7 +132,7 @@ const BilahAtasBk = ({ desktop, ponsel, menuItems, portal }) => {
       </IconButton>
       {!desktop && (
         <Beranda to={akar} aria-label="Abseninaja, ke dasbor">
-          <LogoBk diBilah />
+          <LogoAbseninaja diBilah />
         </Beranda>
       )}
       {!ponsel && (

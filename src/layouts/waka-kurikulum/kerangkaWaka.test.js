@@ -221,9 +221,9 @@ describe('bilah atas', () => {
   it('portal tanpa pencarian hanya memuat tombol menu dan akun, dengan logo saat sidebar tersembunyi', () => {
     const lebar = render({ tanpaCari: true });
     assert.equal(cariNama(lebar, 'PencarianAdmin'), null);
-    assert.equal(cariSemua(lebar, (e) => e.props.alt === 'abseninaja').length, 0);
+    assert.equal(cariNama(lebar, 'LogoAbseninaja'), null);
     const sempit = render({ tanpaCari: true }, { desktop: false, ponsel: true });
-    assert.equal(cariSemua(sempit, (e) => e.props.alt === 'abseninaja').length, 1);
+    assert.ok(cariNama(sempit, 'LogoAbseninaja'));
     assert.ok(!tombol(sempit).includes('Cari'));
   });
 

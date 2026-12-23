@@ -1,8 +1,8 @@
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
-import logoDark from 'src/assets/images/logos/dark-logo.svg';
-import logoLight from 'src/assets/images/logos/light-logo.png';
 import { styled } from '@mui/material';
+import LogoAbseninaja from './LogoAbseninaja';
 
 const Header = styled('header')({
   display: 'flex',
@@ -13,27 +13,24 @@ const Header = styled('header')({
 });
 
 const LogoWrapper = styled(Link)({
-  display: 'block',
+  display: 'flex',
+  alignItems: 'center',
   height: '32px',
-  '& img': {
-    height: '100%',
-    width: 'auto',
-  },
+  textDecoration: 'none',
 });
 
-const Logo = () => {
+const Logo = ({ ciut = false }) => {
   const customizer = useSelector((state) => state.customizer);
 
   return (
     <Header>
       <LogoWrapper to="/">
-        <img
-          src={customizer.activeMode === 'dark' ? logoLight : logoDark}
-          alt="Logo"
-        />
+        <LogoAbseninaja ciut={ciut} putih={customizer.activeMode === 'dark'} />
       </LogoWrapper>
     </Header>
   );
 };
+
+Logo.propTypes = { ciut: PropTypes.bool };
 
 export default Logo;

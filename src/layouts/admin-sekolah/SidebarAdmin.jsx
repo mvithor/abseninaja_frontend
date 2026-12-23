@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Avatar, Drawer, IconButton, styled } from '@mui/material';
 import { IconX } from '@tabler/icons-react';
 import { toggleMobileSidebar } from 'src/store/customizer/CustomizerSlice';
-import logoTerang from 'src/assets/images/logos/dark-logo.svg';
+import LogoAbseninaja from '../full/shared/logo/LogoAbseninaja.jsx';
 import { AKAR_ADMIN, rapikanJalur } from '../../theme/admin/rute.js';
 import { UKURAN } from '../../theme/admin/token.js';
 import { inisial, tanpaGerak } from './gayaBersama.js';
@@ -43,7 +43,7 @@ const labelAdmin = () => 'Admin Sekolah';
 
 const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal = {} }) => {
   const {
-    akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu, jalurMenu, Logo,
+    akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu, jalurMenu,
   } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
@@ -61,21 +61,13 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal
     if (desktop && customizer.isMobileSidebar) dispatch(toggleMobileSidebar());
   }, [desktop, customizer.isMobileSidebar, dispatch]);
 
-  // Menu ciut hanya menampilkan huruf "a" dari logo yang sama (19 dari 181 satuan lebarnya). Portal boleh memberi logonya sendiri.
-  const logo = Logo ? <Logo ciut={ciut} /> : (
-    <img
-      src={logoTerang}
-      alt="abseninaja"
-      style={ciut ? { height: 30, width: 17, objectFit: 'cover', objectPosition: 'left' } : { height: 30, width: 'auto' }}
-    />
-  );
   const nama = user?.name || 'Pengguna';
 
   const isi = (
     <Rangka>
       <KepalaLogo style={ciut ? { padding: 0, justifyContent: 'center' } : undefined}>
         <Link to={akar} onClick={tutup} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex' }}>
-          {logo}
+          <LogoAbseninaja ciut={ciut} />
         </Link>
         {!desktop && (
           <IconButton

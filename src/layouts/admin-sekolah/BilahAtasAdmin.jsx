@@ -6,7 +6,7 @@ import { Avatar, IconButton, styled } from '@mui/material';
 import { IconMenu2, IconSearch } from '@tabler/icons-react';
 import ProfileMenu from 'src/layouts/full/vertical/header/ProfileMenu';
 import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/CustomizerSlice';
-import logoTerang from 'src/assets/images/logos/dark-logo.svg';
+import LogoAbseninaja from '../full/shared/logo/LogoAbseninaja.jsx';
 import { AKAR_ADMIN } from '../../theme/admin/rute.js';
 import { MEDIA, UKURAN } from '../../theme/admin/token.js';
 import { inisial, tanpaGerak } from './gayaBersama.js';
@@ -92,8 +92,8 @@ const BilahAtasAdmin = ({ desktop, ponsel, menuItems, portal = {} }) => {
 
   const nama = user?.name || 'Pengguna';
   const logo = (
-    <Link to={akar} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0 }}>
-      <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
+    <Link to={akar} aria-label="Abseninaja, ke dasbor" style={{ display: 'flex', minWidth: 0, marginLeft: 8 }}>
+      <LogoAbseninaja diBilah />
     </Link>
   );
   return (
