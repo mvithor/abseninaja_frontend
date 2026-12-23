@@ -23,6 +23,8 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocomplete';
 import { useSiswaTujuan } from 'src/components/jurnal-bk/useMuridTujuan';
 import { useTolakanMurid } from 'src/components/jurnal-bk/muridDitolak';
+import { useMuridKeluar } from 'src/components/jurnal-bk/useMuridKeluar';
+import PersetujuanKeluar from 'src/components/jurnal-bk/PersetujuanKeluar';
 import { JENIS_LAYANAN } from 'src/components/jurnal-bk/jurnalConfig';
 import { LOKASI_SARAN } from 'src/components/jadwal-bk/jadwalConfig';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
@@ -70,9 +72,13 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, onClos
   // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
   const { ids: muridDitolak } = useTolakanMurid(queryClient);
   const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
-  const dikeluarkan = form.siswa.length - siswa.length;
+  // Mode Ubah: murid lama yang ditolak perlu persetujuan dan tetap tersimpan (tersembunyi) di isian, supaya kembali bila
+  // aksesnya terbukti lagi.
+  const keluar = useMuridKeluar(jadwal?.siswa, muridDitolak);
+  const dikeluarkan = form.siswa.filter((s) => muridDitolak.has(s.id) && !keluar.idLama.has(s.id)).length;
   const [error, setError] = useState('');
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+  const ubahMurid = (v) => set('siswa', [...v, ...form.siswa.filter((s) => muridDitolak.has(s.id) && keluar.idLama.has(s.id))]);
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
   const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
   const jamSelesai = useMemo(() => hmKeTanggal(form.jam_selesai), [form.jam_selesai]);
@@ -93,7 +99,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, onClos
   });
 
   const handleSimpan = () => {
-    if (tahanMurid) return undefined;
+    if (tahanMurid || keluar.perluSetuju) return undefined;
     if (!siswa.length) return setError('Pilih minimal satu murid');
     if (form.topik.trim().length < 3) return setError('Topik minimal 3 karakter');
     if (!form.jam_mulai || !form.jam_selesai || form.jam_selesai <= form.jam_mulai) return setError('Jam selesai harus setelah jam mulai');
@@ -154,7 +160,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, onClos
             {tahanMurid ? (
               <Alert severity="info">Murid disembunyikan sampai akses berhasil diperiksa.</Alert>
             ) : (
-              <SiswaBinaanAutocomplete value={siswa} onChange={(v) => set('siswa', v)} />
+              <SiswaBinaanAutocomplete value={siswa} onChange={ubahMurid} />
             )}
             {!tahanMurid && dikeluarkan > 0 && (
               <Alert severity="warning" sx={{ mt: 1 }}>{dikeluarkan} murid dikeluarkan dari isian karena tidak lagi dapat dibuka.</Alert>
@@ -193,10 +199,13 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, onClos
           </Grid>
         </Grid>
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+        {!tahanMurid && keluar.jumlah > 0 && (
+          <PersetujuanKeluar jumlah={keluar.jumlah} objek="jadwal" disetujui={keluar.disetujui} onSetuju={keluar.setSetuju} />
+        )}
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose} disabled={mutation.isPending}>Batal</Button>
-        <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || tahanMurid}>
+        <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || tahanMurid || keluar.perluSetuju}>
           {mutation.isPending ? 'Menyimpan...' : 'Simpan'}
         </Button>
       </DialogActions>
