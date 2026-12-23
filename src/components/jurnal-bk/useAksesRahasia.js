@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { invalidasiJurnal } from './jurnalConfig';
+import { tanpaIsiRahasia } from './aksesBk';
 
 // Izin baca catatan rahasia: koordinator meminta, penulis (anggota) memutuskan atau mencabut.
 
@@ -9,7 +10,10 @@ import { invalidasiJurnal } from './jurnalConfig';
 export const useDaftarAksesRahasia = () =>
   useQuery({
     queryKey: ['bk-akses-rahasia'],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/akses-rahasia`)).data?.data || { masuk: [], keluar: [] },
+    queryFn: async () => {
+      const data = (await axiosInstance.get(`${BK_API}/akses-rahasia`)).data?.data;
+      return { masuk: (data?.masuk || []).map(tanpaIsiRahasia), keluar: (data?.keluar || []).map(tanpaIsiRahasia) };
+    },
     staleTime: 30_000,
   });
 

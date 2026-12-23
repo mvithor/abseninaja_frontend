@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Skeleton } from '@mui/material';
 import {
+  IconAlertTriangle,
   IconCalendarPlus,
   IconDownload,
+  IconLock,
   IconMapSearch,
   IconPlus,
   IconUsers,
@@ -62,6 +64,9 @@ const PanelRiwayat = ({
   onKategori,
   isLoading,
   kosong,
+  ditolak,
+  gagal,
+  onCobaLagi,
   hariIni,
   onCatat,
   onJadwalkan,
@@ -78,6 +83,23 @@ const PanelRiwayat = ({
       <Box sx={{ p: { xs: '16px', sm: '24px' } }}>
         <KeadaanKosongBk icon={IconUsers} judul="Pilih murid di daftar sebelah">
           Riwayat penanganan tiap murid dihimpun dari catatan Jurnal Harian.
+        </KeadaanKosongBk>
+      </Box>
+    );
+  }
+
+  if (ditolak || gagal) {
+    return (
+      <Box sx={{ p: { xs: '16px', sm: '24px' } }}>
+        <KeadaanKosongBk
+          icon={ditolak ? IconLock : IconAlertTriangle}
+          judul={ditolak ? 'Data murid tidak dapat dibuka' : 'Riwayat gagal dimuat'}
+          aksiLabel={ditolak ? undefined : 'Coba lagi'}
+          onAksi={onCobaLagi}
+        >
+          {ditolak
+            ? 'Murid ini sudah tidak berada di kelas tanggung jawab akun ini. Pilih murid lain di daftar.'
+            : 'Periksa koneksi lalu coba lagi.'}
         </KeadaanKosongBk>
       </Box>
     );
@@ -230,6 +252,9 @@ PanelRiwayat.propTypes = {
   onKategori: PropTypes.func.isRequired,
   isLoading: PropTypes.bool,
   kosong: PropTypes.bool,
+  ditolak: PropTypes.bool,
+  gagal: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
   hariIni: PropTypes.string.isRequired,
   onCatat: PropTypes.func.isRequired,
   onJadwalkan: PropTypes.func.isRequired,

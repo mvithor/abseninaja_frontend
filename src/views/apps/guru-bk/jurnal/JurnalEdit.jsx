@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Alert, Box, CircularProgress } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, Box, Button, CircularProgress } from "@mui/material";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
@@ -9,6 +9,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
+import { useIsiCatatan } from "src/components/jurnal-bk/useIsiCatatan";
 import { pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
 
@@ -26,11 +27,10 @@ const JurnalEdit = () => {
     if (!safeId) navigate(URL_JURNAL);
   }, [safeId, navigate]);
 
-  const { data: entri, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["bk-jurnal-detail", safeId],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/jurnal/${safeId}`)).data?.data,
-    enabled: !!safeId,
-  });
+  // Formulir hanya diisi dari GET /jurnal/:id yang baru, tidak pernah dari baris daftar atau cache lama,
+  // supaya isi yang disimpan tidak tertimpa kosong atau salinan usang.
+  const { data: entri, ditolak, gagal, cobaLagi } = useIsiCatatan({ id: safeId, privat: true });
+  const memuat = Boolean(safeId) && !entri && !ditolak && !gagal;
 
   const mutation = useMutation({
     mutationFn: async (payload) => (await axiosInstance.patch(`${BK_API}/jurnal/${safeId}`, payload)).data,
@@ -49,8 +49,14 @@ const JurnalEdit = () => {
   return (
     <PageContainer title="Ubah Catatan Penanganan" description="Jurnal Harian Penanganan Siswa">
       <ParentCard title="Ubah Catatan Penanganan">
-        <Alerts error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))} success={success} />
-        {isLoading ? (
+        <Alerts error={error} success={success} />
+        {ditolak && <Alert severity="warning">Catatan ini tidak lagi dapat dibuka.</Alert>}
+        {gagal && (
+          <Alert severity="error" action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba lagi</Button>}>
+            Catatan gagal dimuat. Periksa koneksi lalu coba lagi.
+          </Alert>
+        )}
+        {memuat ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
             <CircularProgress />
           </Box>
