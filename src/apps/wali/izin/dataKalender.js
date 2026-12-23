@@ -138,3 +138,16 @@ export const ringkasRekap = (a) => {
     .join(', ');
   return { sakit: a?.rekap_perizinan?.sakit ?? 0, izin: izin?.total ?? 0, rinci };
 };
+
+/**
+ * Bulan pertama dan terakhir yang bisa dibuka di kalender: rentang semester aktif, diperlebar sampai bulan ini dan bulan
+ * pengajuan yang ada supaya tidak ada yang tersembunyi. null (tanpa batas) bila server tidak mengirim tanggal semester.
+ */
+export const batasBulan = (semester, daftar, hariIni) => {
+  const mulai = tanggalSah(semester?.tanggal_mulai);
+  const selesai = tanggalSah(semester?.tanggal_selesai);
+  if (!mulai || !selesai) return null;
+  const bulan = [mulai, selesai, hariIni, ...daftar.flatMap((z) => [z.mulai, z.selesai])]
+    .filter(Boolean).map((t) => String(t).slice(0, 7)).sort();
+  return { awal: bulan[0], akhir: bulan[bulan.length - 1] };
+};

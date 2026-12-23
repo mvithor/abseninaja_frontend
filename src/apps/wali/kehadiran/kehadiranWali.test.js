@@ -212,6 +212,9 @@ describe('halaman kehadiran', () => {
     assert.deepEqual(jalankan(120), sedikit);
     const riwayat = globalThis.__panggilan.filter((p) => p.url.endsWith('/riwayat'));
     assert.ok(riwayat.every((p) => p.params.siswa_id === 's' && p.params.month === undefined));
+    const semuaAnak = globalThis.__panggilan.filter((p) => p.url.includes('/insight-kehadiran-anak') && p.params?.siswa_id);
+    assert.ok(semuaAnak.length >= 2);
+    assert.ok(semuaAnak.every((p) => p.headers?.['X-Client-Features'] === 'wali-pilih-anak-v1'), 'siswa_id selalu disertai header');
     const mapel = globalThis.__panggilan.filter((p) => p.url.endsWith('/kehadiran-dan-mapel'));
     assert.ok(mapel.length > 0);
     assert.ok(mapel.every((p) => p.params.siswa_id === 's' && p.headers['X-Client-Features'] === 'wali-pilih-anak-v1'));

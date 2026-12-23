@@ -14,13 +14,15 @@ import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useRekapIzin, useRiwayatKehadiran } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
+import { agregatMemuat } from 'src/apps/wali/dasbor/dataBeranda';
+import { useRingkasanAnak } from 'src/apps/wali/dasbor/useAgregat';
 import { bacaIzinLokal, hapusIzinLokal } from 'src/apps/wali/pantau/izinLokal';
 import useAnakPantau from 'src/apps/wali/pantau/useAnakPantau';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import AnakTunggal from 'src/apps/wali/pantau/AnakTunggal';
 import { gabungIzin } from './dataIzin';
 import {
-  belumBerketerangan, geserBulanIso, izinPadaTanggal, ringkasRekap, tanggalPanjang, tanggalSah, tanggalTanpaKeterangan,
+  batasBulan, belumBerketerangan, geserBulanIso, izinPadaTanggal, ringkasRekap, tanggalPanjang, tanggalSah, tanggalTanpaKeterangan,
   tanggalUntukBulan,
 } from './dataKalender';
 import FormIzin from './FormIzin';
@@ -39,8 +41,8 @@ const JUDUL = {
 
 const urlAjukan = (siswaId) => `${URL_WALI}/izin/ajukan${siswaId ? `?anak=${encodeURIComponent(siswaId)}` : ''}`;
 
-// Riwayat kehadiran anak lain atau bulan lain (data pengganti selagi memuat) tidak pernah dipakai.
-const harian = (q) => (q.isPlaceholderData || q.isError ? [] : q.data?.data);
+// Hanya riwayat yang menggemakan anak terpilih; anak lain atau bulan lain (data pengganti selagi memuat) tidak dipakai.
+const milik = (q, siswaId) => (q.isPlaceholderData || q.isError || q.data?.siswa?.id !== siswaId ? null : q.data);
 
 export const Ringkasan = ({ rekap, menunggu, nama }) => {
   const r = ringkasRekap(rekap);
@@ -98,6 +100,8 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const { q: qAnak, daftar: daftarAnak, anak: anakUrl, pilih } = useAnakPantau();
   const anak = (mode === 'rincian' && daftarAnak.find((a) => a.id === params.siswaId)) || anakUrl;
 
+  const gabungan = useRingkasanAnak({ ambil: daftarAnak.length > 1 });
+
   const hariIni = tanggalHariIni(timeZone);
   // Tanggal yang diminta: dari halaman ini lewat state, atau dari alamat (tautan "Beri keterangan" di Kehadiran).
   const tanggalMinta = location.state?.tanggal || tanggalSah(sp.get('tanggal'));
@@ -128,8 +132,10 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const idHadir = bolehAjukan && !bukanUtama && !rutaBelumAda ? anak?.id : undefined;
   const qHadirKini = useRiwayatKehadiran(idHadir, bulanIni(timeZone));
   const qHadir = useRiwayatKehadiran(idHadir, { year: Number(bulan.slice(0, 4)), month: Number(bulan.slice(5, 7)) });
-  const belum = daftar && idHadir ? belumBerketerangan(tanggalTanpaKeterangan(harian(qHadirKini)), daftar, hariIni) : [];
-  const tk = idHadir ? tanggalTanpaKeterangan(harian(qHadir)) : [];
+  const belum = daftar && idHadir ? belumBerketerangan(tanggalTanpaKeterangan(milik(qHadirKini, idHadir)?.data), daftar, hariIni) : [];
+  const tk = idHadir ? tanggalTanpaKeterangan(milik(qHadir, idHadir)?.data) : [];
+  // Rentang semester anak terpilih ikut pada riwayat yang memang diminta; tidak ada permintaan tambahan.
+  const batas = batasBulan(milik(qHadirKini, idHadir)?.semester, daftar || [], hariIni);
 
   useEffect(() => {
     if (location.state?.pesan) navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null });
@@ -241,6 +247,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
             <>
               <KalenderIzin
                 bulan={bulan}
+                batas={batas}
                 daftar={daftar}
                 tk={tk}
                 hariIni={hariIni}
@@ -282,8 +289,16 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const kelas = rekapAnak?.kelas?.nama;
   const semester = rekapAnak?.semester ? labelSemester(rekapAnak.semester) : '';
   const sub = [kelas, semester].filter(Boolean).join(' · ') || 'Ajukan izin atau sakit untuk anak, lalu pantau rekapnya.';
+  // "n menunggu" per anak hanya bila ringkasan server memuat semua anak; selain itu nama kelas seperti semula. Anak
+  // terpilih memakai daftar yang sedang tampil, supaya angkanya sama dengan ringkasan di bawahnya.
+  const adaJumlah = agregatMemuat(gabungan, daftarAnak.map((a) => a.id), 'izin');
+  const ketAnak = (a) => {
+    if (!adaJumlah) return rekapList.find((r) => r.id === a.id)?.kelas?.nama;
+    const n = a.id === anak?.id && daftar ? daftar.filter((z) => z.status === 'Menunggu').length : gabungan[a.id].izin;
+    return `${n} menunggu`;
+  };
   const pemilih = daftarAnak.length > 1
-    ? <PilihAnak daftar={daftarAnak.map((a) => ({ ...a, sub: rekapList.find((r) => r.id === a.id)?.kelas?.nama }))} terpilih={anak?.id} onPilih={gantiAnak} />
+    ? <PilihAnak daftar={daftarAnak.map((a) => ({ ...a, sub: ketAnak(a) }))} terpilih={anak?.id} onPilih={gantiAnak} />
     : anak && <AnakTunggal id={anak.id} nama={anak.nama} kelas={kelas} />;
 
   const [judulDokumen, deskripsi] = JUDUL[mode];

@@ -25,7 +25,8 @@
 .iz .lnk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;border:0;background:transparent;color:var(--m600);font:600 13px/1 'Open Sans',sans-serif;white-space:nowrap}
 .iz .lnk:hover{text-decoration:underline}
 .iz .ib{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7)}
-.iz .ib:hover{background:var(--kb);color:var(--t9)}
+.iz .ib:hover:not(:disabled){background:var(--kb);color:var(--t9)}
+.iz .ib:disabled{opacity:.4;cursor:default}
 .iz .spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:iz-putar .7s linear infinite}
 
 /* kartu, tag, pesan */

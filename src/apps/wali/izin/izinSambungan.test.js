@@ -55,6 +55,7 @@ before(async () => {
         export const useJenisIzin = () => ({ data: { data: u().jenis } });
         export const useAjukanIzin = () => ({ mutateAsync: async (fd) => { u().terkirim.push([...fd.entries()]); if (u().galatKirim) throw u().galatKirim; return u().jawabanKirim; } });`,
       'wali/pantau/useAnakPantau$': 'export default () => globalThis.__uji.anak;',
+      'wali/dasbor/useAgregat$': 'export const useRingkasanAnak = () => globalThis.__uji.gabungan || {};',
       'wali/izin/useIzinServer$|^\\./useIzinServer$': `
         export const useDaftarIzin = (...a) => globalThis.__uji.daftar(...a);
         export const useRincianIzin = (...a) => { globalThis.__uji.argumenRincian = a; return { isPending: true }; };`,
@@ -153,7 +154,7 @@ describe('halaman riwayat', () => {
 
   it('kehadiran anak sebelumnya (data pengganti) tidak dipakai untuk anak terpilih', () => {
     const tanggal = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
-    const tk = { data: { data: [{ tanggal, status: 'Tanpa Keterangan' }] } };
+    const tk = { data: { siswa: { id: 's1' }, data: [{ tanggal, status: 'Tanpa Keterangan' }] } };
     globalThis.__uji.daftar = () => ({ data: [] });
     globalThis.__uji.hadir = () => ({ ...tk, isPlaceholderData: true });
     assert.deepEqual(bernama(halaman().render(), 'KalenderIzin')[0].props.tk, []);
@@ -161,6 +162,39 @@ describe('halaman riwayat', () => {
     const pohon = halaman().render();
     assert.deepEqual(bernama(pohon, 'KalenderIzin')[0].props.tk, [tanggal]);
     assert.match(teksPohon(pohon), /belum ada keterangan/);
+  });
+
+  it('riwayat yang tidak menggemakan anak terpilih tidak dipakai, juga tanggal semesternya', () => {
+    const tanggal = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    globalThis.__uji.daftar = () => ({ data: [] });
+    globalThis.__uji.hadir = () => ({ data: { siswa: { id: 's2' }, semester: { tanggal_mulai: '2020-01-06', tanggal_selesai: '2020-06-20' }, data: [{ tanggal, status: 'Tanpa Keterangan' }] } });
+    const [kalender] = bernama(halaman().render(), 'KalenderIzin');
+    assert.deepEqual(kalender.props.tk, []);
+    assert.equal(kalender.props.batas, null);
+  });
+
+  it('batas kalender mengikuti semester, diperlebar sampai bulan ini dan bulan pengajuan; tanpa tanggal tidak ada batas', () => {
+    const bulanIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
+    globalThis.__uji.daftar = () => ({ data: [] });
+    const jawab = (semester) => { globalThis.__uji.hadir = () => ({ data: { siswa: { id: 's1' }, semester, data: [] } }); return bernama(halaman().render(), 'KalenderIzin')[0].props.batas; };
+    assert.deepEqual(jawab({ tanggal_mulai: '2020-07-13', tanggal_selesai: '2099-12-19' }), { awal: '2020-07', akhir: '2099-12' });
+    assert.deepEqual(jawab({ tanggal_mulai: '2020-01-06', tanggal_selesai: '2020-06-20' }), { awal: '2020-01', akhir: bulanIni });
+    assert.equal(jawab({ semester: 'Ganjil', tanggal_mulai: null, tanggal_selesai: null }), null);
+    assert.equal(jawab(undefined), null);
+  });
+
+  it('tab anak menulis "n menunggu" dari ringkasan server; tanpa ringkasan tetap nama kelas', () => {
+    const sub = () => bernama(halaman().render(), 'PilihAnak')[0].props.daftar.map((a) => a.sub);
+    assert.deepEqual(sub(), ['X RPL', undefined]);
+    globalThis.__uji.gabungan = { s1: { izin: 4 }, s2: { izin: 2 } };
+    assert.deepEqual(sub(), ['4 menunggu', '2 menunggu']);
+    // Anak terpilih memakai daftar yang sedang tampil.
+    globalThis.__uji.daftar = terisi;
+    const menunggu = data().filter((z) => z.status === 'Menunggu').length;
+    assert.deepEqual(sub(), [`${menunggu} menunggu`, '2 menunggu']);
+    // Ringkasan yang tidak memuat semua anak tidak dipakai setengah-setengah.
+    globalThis.__uji.gabungan = { s1: { izin: 4 } };
+    assert.deepEqual(sub(), ['X RPL', undefined]);
   });
 
   it('membuang pesan sesudah kirim tanpa membuang ?anak=', () => {

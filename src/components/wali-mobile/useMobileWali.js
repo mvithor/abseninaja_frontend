@@ -12,8 +12,9 @@ const A = MOBILE_API;
 const get = (path, params) => axiosMobile.get(`${A}${path}`, { params }).then((r) => r.data);
 
 // Beranda menyatakan mampu memilih anak (backend: src/murid/fitur-wali.js), sehingga daftar anak, status hari ini, dan
-// jadwalnya mencakup semua sekolah. Kunci kuerinya sendiri: halaman lain tetap mendapat jawaban tanpa header.
-const ambilBeranda = (path) => axiosMobile.get(`${A}${path}`, { headers: TAJUK_PILIH_ANAK }).then((r) => r.data);
+// jadwalnya mencakup semua sekolah. Kunci kuerinya sendiri: halaman lain tetap mendapat jawaban tanpa header. Rekap dan
+// riwayat kehadiran per anak memakainya juga, sebab `siswa_id` selalu disertai header ini.
+const ambilBeranda = (path, params) => axiosMobile.get(`${A}${path}`, { headers: TAJUK_PILIH_ANAK, params }).then((r) => r.data);
 
 // Galat 4xx (wali utama, kelas, semester) tidak akan berubah dengan dicoba ulang.
 const retry = (n, err) => n < 2 && !err?.response?.status?.toString().startsWith('4') && jenisGalatMobile(err) === 'lainnya';
@@ -83,9 +84,10 @@ export const useUbahProfil = () => {
 
 // Kehadiran
 export const useStatusHariIni = () => useQ(['status-hari-ini'], () => get('/insight-kehadiran-anak/status'), { refetchInterval: 5 * 60_000 });
-export const useRekapKehadiran = (siswaId) => useQ(['rekap', siswaId], () => get('/insight-kehadiran-anak', { siswa_id: siswaId }), { enabled: Boolean(siswaId) });
+export const useRekapKehadiran = (siswaId) =>
+  useQ(['rekap', siswaId], () => ambilBeranda('/insight-kehadiran-anak', { siswa_id: siswaId }), { enabled: Boolean(siswaId) });
 export const useRiwayatKehadiran = (siswaId, { month, year }) =>
-  useQ(['riwayat', siswaId, year, month], () => get('/insight-kehadiran-anak/riwayat', { siswa_id: siswaId, month, year }), { enabled: Boolean(siswaId), placeholderData: keepPreviousData });
+  useQ(['riwayat', siswaId, year, month], () => ambilBeranda('/insight-kehadiran-anak/riwayat', { siswa_id: siswaId, month, year }), { enabled: Boolean(siswaId), placeholderData: keepPreviousData });
 export const useHistoryMapel = ({ month, year }) => useQ(['history-mapel', year, month], () => get('/history/kehadiran-dan-mapel', { month, year }), { placeholderData: keepPreviousData });
 
 // Jadwal

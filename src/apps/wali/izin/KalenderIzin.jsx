@@ -19,16 +19,16 @@ const labelSel = (s) => {
   return `${tanggalPanjang(s.iso)}, ${s.jenis === 'tk' ? 'tanpa keterangan' : 'belum ada pengajuan'}`;
 };
 
-const KalenderIzin = ({ bulan, daftar, tk, hariIni, terpilih, onPilih, onBulan }) => {
+const KalenderIzin = ({ bulan, batas = null, daftar, tk, hariIni, terpilih, onPilih, onBulan }) => {
   const { kosongAwal, sel, jumlah } = selBulan({ bulan, daftar, tk, hariIni });
   return (
     <section className="kt izkal" aria-labelledby="h-izkal">
       <div className="izcal-h">
-        <button type="button" className="ib" aria-label="Bulan sebelumnya" onClick={() => onBulan(-1)}>
+        <button type="button" className="ib" aria-label="Bulan sebelumnya" disabled={Boolean(batas) && bulan <= batas.awal} onClick={() => onBulan(-1)}>
           <IconChevronLeft size={20} stroke={1.8} aria-hidden="true" />
         </button>
         <h2 id="h-izkal" aria-live="polite">{`${namaBulan(bulan)} ${bulan.slice(0, 4)}`}</h2>
-        <button type="button" className="ib" aria-label="Bulan berikutnya" onClick={() => onBulan(1)}>
+        <button type="button" className="ib" aria-label="Bulan berikutnya" disabled={Boolean(batas) && bulan >= batas.akhir} onClick={() => onBulan(1)}>
           <IconChevronRight size={20} stroke={1.8} aria-hidden="true" />
         </button>
       </div>
@@ -76,6 +76,7 @@ KalenderIzin.propTypes = {
   tk: PropTypes.array.isRequired,
   hariIni: PropTypes.string.isRequired,
   terpilih: PropTypes.string.isRequired,
+  batas: PropTypes.shape({ awal: PropTypes.string, akhir: PropTypes.string }),
   onPilih: PropTypes.func.isRequired,
   onBulan: PropTypes.func.isRequired,
 };
