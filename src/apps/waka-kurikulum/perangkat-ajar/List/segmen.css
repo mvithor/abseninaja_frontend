@@ -1,0 +1,13 @@
+/* Segmen status, legenda, dan batang kelengkapan dari rancangan dasbor-waka-kurikulum.html. */
+.wk .wseg{display:inline-flex;align-items:center;gap:2px}
+.wk .wseg i{display:block;width:8px;height:14px;border-radius:3px}
+.wk .wseg .sB{background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--alpa-t) 55%,var(--kp))}
+.wk .wseg .sR{background-image:repeating-linear-gradient(135deg,rgba(255,255,255,.6) 0 2px,transparent 2px 4px),linear-gradient(color-mix(in srgb,var(--terlambat-t) 62%,var(--kp)),color-mix(in srgb,var(--terlambat-t) 62%,var(--kp)))}
+.wk .wlg2{list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0}
+.wk .wlg2 li{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--t7)}
+.wk .wlg2 b{font:600 13px 'Open Sans',sans-serif;color:var(--t9);font-variant-numeric:tabular-nums}
+.wk .wpb{display:flex;flex:1 1 72px;min-width:56px;height:8px;border-radius:4px;background:var(--gr);overflow:hidden;padding:0}
+.wk .wpb.wpb-t{height:10px;flex:none;width:100%;border-radius:5px}
+.wk .wpb i{display:block;height:100%}
+.wk .wpb i+i{box-shadow:inset 2px 0 0 var(--kp)}
+@media (max-width:720px){.wk .wlg2{gap:8px 16px}}

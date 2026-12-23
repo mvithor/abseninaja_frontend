@@ -1,0 +1,7 @@
+/* Kepala halaman daftar dan rincian guru (.kepala.wkp pada rancangan). */
+.wk.wk-guru .kepala{align-items:center;flex-wrap:wrap}
+@media (max-width:720px){
+ .wk.wk-guru .kepala .wk-kanan{align-self:stretch}
+ .wk.wk-guru .kepala .sub{flex-direction:column;align-items:flex-start;gap:2px}
+ .wk.wk-guru .kepala .sub span[aria-hidden=true]{display:none}
+}

@@ -1,0 +1,50 @@
+/* Daftar Guru dan Perangkat Ajar (rancangan dasbor-waka-kurikulum.html): alat, saringan, dan kartu guru. */
+.wk .wdg{display:flex;flex-direction:column;gap:24px;min-width:0;max-width:100%}
+.wk .wdg .wkh{margin:0}
+.wk #wlist{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:100%}
+.wk .wurut{position:relative;display:flex;align-items:center;flex:0 0 232px}
+.wk .wurut select{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;padding:0 40px 0 14px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);font:400 14px/1.5 'Open Sans',sans-serif;color:var(--t9)}
+.wk .wurut select:focus-visible{outline:none;border-color:var(--m500);box-shadow:0 0 0 3px var(--m100)}
+.wk .wurut svg{position:absolute;right:12px;pointer-events:none;color:var(--t5)}
+.wk .wchips{display:flex;flex-wrap:wrap;gap:12px}
+.wk .wchip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);font:600 13px/1 'Open Sans',sans-serif;color:var(--t7)}
+.wk .wchip span{min-width:22px;padding:4px 6px;border-radius:6px;background:var(--kb);font-size:12px;text-align:center}
+.wk .wchip:hover{background:var(--kb)}
+.wk .wchip[aria-pressed=true]{background:var(--m100);border-color:var(--m200);color:var(--m800)}
+.wk .wchip[aria-pressed=true] span{background:var(--kp)}
+.wk .wchip.aktif{background:var(--m100);border-color:var(--m200);color:var(--m800)}
+.wk .wjml{margin:0;font-size:13px;color:var(--t5)}
+
+.wk .wgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.wk .wgk{display:flex;flex-direction:column;gap:24px;padding:28px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.wk .wgk-h{display:flex;align-items:flex-start;gap:16px}
+.wk .wgk-h .wbt{gap:4px;min-width:0}
+.wk .wgk-h .wbt span{font-size:13px;color:var(--t7)}
+.wk .wgk-h .wbt small{font-size:12px;color:var(--t5)}
+.wk .wnm{padding:0;border:0;background:transparent;font:600 14px/1.5 'Open Sans',sans-serif;color:var(--t9);text-align:left}
+.wk .wnm:hover{color:var(--m700);text-decoration:underline}
+.wk .wgp{display:flex;flex-direction:column;align-items:flex-end;margin-left:auto}
+.wk .wgp b{font:600 22px/1.2 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
+.wk .wgk-p{display:flex;flex-direction:column;gap:10px}
+.wk .wgk-p p{margin:0;font-size:13px;color:var(--t5)}
+.wk .wgs{display:flex;flex-direction:column;flex:1;gap:20px;padding-top:20px;border-top:1px solid var(--gr)}
+.wk .wgr{display:flex;flex-direction:column;gap:12px}
+.wk .wgh{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--t7)}
+.wk .wgh b{font:600 13px 'Open Sans',sans-serif;color:var(--t9)}
+.wk .wchs{display:flex;flex-wrap:wrap;gap:10px}
+.wk .wch{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:var(--r-tag);background:var(--kb);font:600 12px/1 'Open Sans',sans-serif;color:var(--t9)}
+.wk .wch small{font-size:11px;color:var(--t5)}
+.wk .wsem{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--t7)}
+.wk .wgk-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;padding-top:20px;border-top:1px solid var(--gr)}
+.wk .wgk-f .dabt{position:relative;margin:0;min-width:0;min-height:36px;padding:0 16px;border-radius:8px}
+.wk .wgk-f .dabt.polos{border:1px solid var(--gr)}
+.wk .wgk-f .dabt::after{content:'';position:absolute;inset:-4px 0}
+
+@media (max-width:900px){.wk .wgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+ .wk .walat{gap:12px}
+ .wk .wurut{flex:1 1 100%}
+ .wk .wurut select{font-size:16px}
+ .wk .wgk{padding:20px;gap:20px}
+ .wk .wgk-f .dabt{flex:1 1 calc(50% - 6px)}
+}
