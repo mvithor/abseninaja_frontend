@@ -128,7 +128,8 @@ export const petaRiwayat = (data) => new Map(daftar(data).flatMap((r) => {
 
 /** Butir kartu "Perlu perhatian" dari catatan satu semester. */
 export const perhatian = (peta, formatTgl, hariIni) => {
-  const urut = [...peta.entries()].sort(([a], [b]) => a.localeCompare(b));
+  // Hari libur bukan hari sekolah: tidak memutus deret hadir.
+  const urut = [...peta.entries()].filter(([, c]) => c.kode !== 'libur').sort(([a], [b]) => a.localeCompare(b));
   if (!urut.length) return [];
   const tk = urut.filter(([, c]) => c.kode === 'tk');
   const telat = urut.filter(([, c]) => c.kode === 'telat');
@@ -157,7 +158,8 @@ export const perhatian = (peta, formatTgl, hariIni) => {
   } else if (terpanjang) {
     const [iso, akhir] = urut.at(-1);
     let judul = `Catatan terakhir: ${akhir.label}`;
-    if (iso === hariIni) judul = akhir.kode === 'telat' ? 'Hari ini terlambat' : 'Hari ini tidak masuk';
+    if (iso === hariIni && akhir.kode === 'telat') judul = 'Hari ini terlambat';
+    if (iso === hariIni && ['tk', 'izin', 'sakit'].includes(akhir.kode)) judul = 'Hari ini tidak masuk';
     hasil.push({ id: 'beruntun', ikon: 'telat', judul, rinci: `Hadir tepat waktu terpanjang semester ini ${terpanjang} hari` });
   }
   return hasil;

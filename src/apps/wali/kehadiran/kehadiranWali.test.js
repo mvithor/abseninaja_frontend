@@ -126,6 +126,19 @@ describe('data kehadiran', () => {
     assert.deepEqual(d.perhatian(new Map(), (x) => x), []);
   });
 
+  it('perlu perhatian: hari libur tidak memutus deret hadir; hanya izin, sakit, dan tanpa keterangan disebut tidak masuk', () => {
+    const peta = d.petaRiwayat([{ tanggal: '2026-12-21', status: 'Terlambat' }, { tanggal: '2026-12-22', status: 'Hadir' }]);
+    peta.set('2026-12-23', { kode: 'libur', label: 'Libur' });
+    assert.equal(d.perhatian(peta, (x) => x, '2026-12-23').at(-1).judul, '1 hari hadir tepat waktu berturut-turut');
+    const akhir = (status) => d.perhatian(
+      d.petaRiwayat([{ tanggal: '2026-12-21', status: 'Terlambat' }, { tanggal: '2026-12-22', status: 'Hadir' }, { tanggal: '2026-12-23', status }]),
+      (x) => x, '2026-12-23',
+    ).at(-1).judul;
+    assert.equal(akhir('Sakit'), 'Hari ini tidak masuk');
+    assert.equal(akhir('Terlambat'), 'Hari ini terlambat');
+    assert.equal(akhir('Dispensasi'), 'Catatan terakhir: Dispensasi');
+  });
+
   it('kalender: Senin kolom pertama; hari bercatatan, akhir pekan, dan hari depan dibedakan', () => {
     const k = d.susunKalender({ year: 2026, month: 12 }, d.petaRiwayat([{ tanggal: '2026-12-01', status: 'Izin' }]), '2026-12-10');
     assert.equal(k.geser, 1);
