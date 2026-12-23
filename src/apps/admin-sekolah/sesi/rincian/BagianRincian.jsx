@@ -10,6 +10,8 @@ import { HURUF_ISI, HURUF_JUDUL } from '../../../../theme/admin/token.js';
 import { PONSEL } from '../../dasbor/umum/layar.js';
 import { isiJurnal, keteranganStatus, ringkasKehadiran, riwayatPengingat } from './aturanRincian.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
+import { usePortalSesi } from '../konteksPortal.js';
+import { TEKS_DISEMBUNYIKAN } from '../../../../portals/aksesLayar.js';
 import { IkonBerhalangan, IkonBerlangsung } from '../Ikon.jsx';
 
 const IKON_KOTAK = {
@@ -84,7 +86,12 @@ Kosong.propTypes = { judul: PropTypes.string.isRequired, teks: PropTypes.string.
 const IKON_MURID = { sakit: IconPlus, izin: IconFile, alpa: IconCircleX, lain: IconInfoCircle };
 
 const Kehadiran = ({ sesi }) => {
-  const { teksHadir, teksTotal, murid, semuaHadir } = ringkasKehadiran(sesi);
+  const { sembunyikan = {} } = usePortalSesi();
+  const ringkas = ringkasKehadiran(sesi);
+  const { teksHadir, teksTotal } = ringkas;
+  // Daftar yang disembunyikan tidak boleh terbaca sebagai "tidak ada yang absen".
+  const murid = sembunyikan.tidakHadir ? [] : ringkas.murid;
+  const semuaHadir = !sembunyikan.tidakHadir && ringkas.semuaHadir;
   return (
     <Seksi judul="Kehadiran murid" ikon={IconUsers}>
       {teksTotal && (
@@ -125,13 +132,18 @@ const Kehadiran = ({ sesi }) => {
         </Box>
       )}
       {semuaHadir && <Box component="p" sx={redup}>Semua murid hadir.</Box>}
+      {sembunyikan.tidakHadir && <Box component="p" sx={redup}>Daftar murid yang tidak hadir disembunyikan.</Box>}
     </Seksi>
   );
 };
 Kehadiran.propTypes = { sesi: PropTypes.object.isRequired };
 
 const Jurnal = ({ sesi }) => {
-  const jurnal = isiJurnal(sesi);
+  const { sembunyikan = {} } = usePortalSesi();
+  // Catatan yang disembunyikan: jurnal tanpa materi tetap jurnal yang sudah ditulis, bukan "belum ditulis".
+  const jurnal = sembunyikan.catatanJurnal && sesi.jurnal
+    ? { materi: sesi.jurnal.materi.trim() || '-', catatan: TEKS_DISEMBUNYIKAN }
+    : isiJurnal(sesi);
   return (
     <Seksi judul="Jurnal mengajar" ikon={IconNotebook}>
       {jurnal ? (
@@ -185,6 +197,18 @@ const Riwayat = ({ sesi, meta, zona }) => {
 };
 Riwayat.propTypes = { sesi: PropTypes.object.isRequired, meta: bentukMeta, zona: PropTypes.string.isRequired };
 
+const BelumAdaData = () => {
+  const { sembunyikan = {} } = usePortalSesi();
+  return (
+    <Kosong
+      judul="Belum ada data"
+      teks={sembunyikan.tidakHadir
+        ? 'Jumlah kehadiran dan materi jurnal muncul setelah guru mengisi sesi ini.'
+        : 'Murid yang tidak hadir, materi, dan catatan jurnal muncul setelah guru mengisi sesi ini.'}
+    />
+  );
+};
+
 /** `rincian`: hasil `petakanRincian`. */
 const BagianRincian = ({ rincian, meta = null, zona }) => (
   <>
@@ -197,7 +221,7 @@ const BagianRincian = ({ rincian, meta = null, zona }) => (
     )}
     {['belum_diisi', 'berlangsung', 'guru_nonaktif', 'guru_berhalangan'].includes(rincian.status) && (
       <Seksi judul="Kehadiran murid dan jurnal" ikon={IconNotebook}>
-        <Kosong judul="Belum ada data" teks="Murid yang tidak hadir, materi, dan catatan jurnal muncul setelah guru mengisi sesi ini." />
+        <BelumAdaData />
       </Seksi>
     )}
     <Riwayat sesi={rincian} meta={meta} zona={zona} />
