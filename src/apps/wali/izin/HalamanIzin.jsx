@@ -20,7 +20,8 @@ import { URL_WALI } from 'src/apps/wali/navWali';
 import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
 import { gabungIzin } from './dataIzin';
 import {
-  belumBerketerangan, geserBulanIso, izinPadaTanggal, ringkasRekap, tanggalPanjang, tanggalTanpaKeterangan, tanggalUntukBulan,
+  belumBerketerangan, geserBulanIso, izinPadaTanggal, ringkasRekap, tanggalPanjang, tanggalSah, tanggalTanpaKeterangan,
+  tanggalUntukBulan,
 } from './dataKalender';
 import FormIzin from './FormIzin';
 import KalenderIzin from './KalenderIzin';
@@ -98,7 +99,9 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const anak = (mode === 'rincian' && daftarAnak.find((a) => a.id === params.siswaId)) || anakUrl;
 
   const hariIni = tanggalHariIni(timeZone);
-  const [tanggal, setTanggal] = useState(() => location.state?.tanggal || hariIni);
+  // Tanggal yang diminta: dari halaman ini lewat state, atau dari alamat (tautan "Beri keterangan" di Kehadiran).
+  const tanggalMinta = location.state?.tanggal || tanggalSah(sp.get('tanggal'));
+  const [tanggal, setTanggal] = useState(() => tanggalMinta || hariIni);
   const [toast, setToast] = useState(location.state?.pesan || '');
   const [idBaru, setIdBaru] = useState(location.state?.baru);
   const [ronde, setRonde] = useState(0);
@@ -334,16 +337,16 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
         <DialogIzin
           ikon={location.state?.keterangan ? IconAlertCircle : IconFileText}
           judul={location.state?.keterangan ? 'Beri keterangan' : 'Ajukan izin atau sakit'}
-          ket={`${location.state?.keterangan ? `Untuk ${tanggalPanjang(location.state.tanggal)}. ` : ''}Dikirim ke admin sekolah dan berstatus menunggu sampai disetujui.`}
-          onTutup={() => tutup(sp.get('anak'), location.state?.tanggal)}
+          ket={`${location.state?.keterangan && tanggalMinta ? `Untuk ${tanggalPanjang(tanggalMinta)}. ` : ''}Dikirim ke admin sekolah dan berstatus menunggu sampai disetujui.`}
+          onTutup={() => tutup(sp.get('anak'), tanggalMinta)}
         >
           <FormIzin
             dialog
             {...propsForm}
             siswaAwal={sp.get('anak') || undefined}
-            tanggalAwal={location.state?.tanggal}
+            tanggalAwal={tanggalMinta || undefined}
             onTerkirim={terkirimDiDialog}
-            onBatal={() => tutup(sp.get('anak'), location.state?.tanggal)}
+            onBatal={() => tutup(sp.get('anak'), tanggalMinta)}
           />
         </DialogIzin>
       )}

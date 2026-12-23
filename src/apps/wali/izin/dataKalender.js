@@ -18,6 +18,9 @@ export const tambahHari = (iso, n) => {
   return isoDari(d);
 };
 
+/** Tanggal `YYYY-MM-DD` yang benar-benar ada (isian dari alamat); selain itu null. */
+export const tanggalSah = (teks) => (/^\d{4}-\d{2}-\d{2}$/.test(teks || '') && tambahHari(teks, 0) === teks ? teks : null);
+
 /** 0 = Minggu. */
 export const hariKe = (iso) => keUTC(iso).getUTCDay();
 

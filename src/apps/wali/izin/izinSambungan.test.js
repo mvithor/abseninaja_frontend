@@ -328,6 +328,31 @@ describe('dialog pengajuan dan panel tanggal', () => {
   });
 });
 
+describe('alamat "Beri keterangan"', () => {
+  const dialog = (sp, state = { keterangan: true }) => {
+    globalThis.__uji.sp = sp;
+    globalThis.__uji.location = { pathname: '/dashboard/wali/izin/ajukan', search: `?${sp}`, state };
+    const pohon = halaman('ajukan').render();
+    return { dialog: bernama(pohon, 'DialogIzin')[0].props, form: bernama(pohon, 'FormIzin').find((e) => e.props.dialog).props };
+  };
+
+  it('anak dan tanggal dari alamat terisi di formulir', () => {
+    const { dialog: d, form } = dialog('anak=s2&tanggal=2026-12-08');
+    assert.equal(form.siswaAwal, 's2');
+    assert.equal(form.tanggalAwal, '2026-12-08');
+    assert.equal(d.judul, 'Beri keterangan');
+    assert.match(d.ket, /^Untuk .*8 Des 2026\./);
+  });
+
+  it('tanggal yang tidak sah diabaikan', () => {
+    ['2026-02-30', '2026-13-01', 'besok', '2026-12-8', ''].forEach((t) => {
+      const { dialog: d, form } = dialog(`anak=s2&tanggal=${t}`);
+      assert.equal(form.tanggalAwal, undefined, t);
+      assert.doesNotMatch(d.ket, /Untuk /, t);
+    });
+  });
+});
+
 describe('hook data izin', () => {
   const opsiDari = (hook, ...argumen) => {
     let opsi;

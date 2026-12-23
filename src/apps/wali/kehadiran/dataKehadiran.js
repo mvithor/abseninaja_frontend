@@ -52,6 +52,9 @@ export const kodeStatus = (nama) => {
   return 'lain';
 };
 
+/** Alamat "Beri keterangan": formulir izin terbuka dengan anak dan tanggal ini sudah terisi. */
+export const kueriKeterangan = (siswaId, tanggal) => `?${new URLSearchParams({ anak: siswaId, tanggal })}`;
+
 // ─── Anak ────────────────────────────────────────────────────────────────────
 
 const KODE_HARI_INI = Object.freeze({ H: 'hadir', T: 'telat', I: 'izin', S: 'sakit', TK: 'tk' });

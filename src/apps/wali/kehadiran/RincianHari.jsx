@@ -11,7 +11,7 @@ import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import Info from 'src/apps/wali/dasbor/Info';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { pelajaranHariIni } from 'src/apps/wali/jadwal/dataJadwal';
-import { bulanDari, hariKe, KEPALA_HARI, mapelTanggal, tambahHari, urutanBulan } from './dataKehadiran';
+import { bulanDari, hariKe, KEPALA_HARI, kueriKeterangan, mapelTanggal, tambahHari, urutanBulan } from './dataKehadiran';
 import { PENJELASAN } from './penjelasan';
 import TagHadir from './TagHadir';
 import TagPelajaran from './TagPelajaran';
@@ -136,7 +136,7 @@ const JUDUL_ABSEN = Object.freeze({
   tk: 'Tidak masuk, belum ada keterangan', izin: 'Tidak masuk dengan izin', sakit: 'Tidak masuk karena sakit',
 });
 
-const Alasan = ({ catatan }) => {
+const Alasan = ({ catatan, siswaId, tanggal }) => {
   const Ikon = catatan.kode === 'tk' ? IconAlertCircle : IconFileText;
   return (
     <div className={`abs${catatan.kode === 'tk' ? ' bad' : ''}`}>
@@ -144,12 +144,14 @@ const Alasan = ({ catatan }) => {
       <div>
         <b>{JUDUL_ABSEN[catatan.kode] || catatan.label}</b>
         {catatan.catatan && <span className="ket-abs">{catatan.catatan}</span>}
-        {catatan.kode === 'tk' && <Link className="btn-s sm" to={`${URL_WALI}/izin/ajukan`}>Beri keterangan</Link>}
+        {catatan.kode === 'tk' && (
+          <Link className="btn-s sm" to={`${URL_WALI}/izin/ajukan${kueriKeterangan(siswaId, tanggal)}`} state={{ keterangan: true }}>Beri keterangan</Link>
+        )}
       </div>
     </div>
   );
 };
-Alasan.propTypes = { catatan: PropTypes.object.isRequired };
+Alasan.propTypes = { catatan: PropTypes.object.isRequired, siswaId: PropTypes.string.isRequired, tanggal: PropTypes.string.isRequired };
 
 /**
  * Pelajaran satu tanggal. Hari ini dari `jadwal-mapel-anak` (jam, guru, status); tanggal lain dari riwayat absensi mata
@@ -222,7 +224,7 @@ const Isi = ({ anak, pilih, hariIni, awal, catatan, history, jadwal }) => {
     <>
       {!catatan && <Kosong judul="Belum ada catatan hari ini" teks="Status muncul setelah absen masuk tercatat." />}
       {catatan && (catatan.kode === 'hadir' || catatan.kode === 'telat') && <Jam anak={anak} catatan={catatan} hariIniDipilih={hariIniDipilih} />}
-      {catatan && catatan.kode !== 'hadir' && catatan.kode !== 'telat' && <Alasan catatan={catatan} />}
+      {catatan && catatan.kode !== 'hadir' && catatan.kode !== 'telat' && <Alasan catatan={catatan} siswaId={anak.id} tanggal={pilih} />}
       <DaftarPelajaran anak={anak} pilih={pilih} hariIni={hariIni} history={history} jadwal={jadwal} />
     </>
   );

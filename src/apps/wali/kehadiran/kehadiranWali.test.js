@@ -159,6 +159,25 @@ describe('data kehadiran', () => {
 });
 
 describe('halaman kehadiran', () => {
+  it('"Beri keterangan" membawa anak terpilih dan tanggalnya ke formulir izin', () => {
+    const cache = isiCache();
+    cache['wali-mobile/beranda/status-hari-ini'].anak[1].code = 'TK';
+    siapkan(cache);
+    const tautan = [];
+    const telusuri = (komponen, props) => {
+      cariSemua(renderDangkal(komponen, props).render(), () => true).forEach((el) => {
+        if (String(el.props.to).includes('/izin/ajukan') && el.props.children === 'Beri keterangan') tautan.push(el.props);
+        if (typeof el.type === 'function' && !el.type.prototype?.isReactComponent) telusuri(el.type, el.props);
+      });
+    };
+    telusuri(m.halaman.default, {});
+    assert.ok(tautan.length >= 1, 'tautan tampil');
+    tautan.forEach((t) => {
+      assert.equal(t.to, `/dashboard/wali/izin/ajukan?anak=s&tanggal=${hariIni()}`);
+      assert.deepEqual(t.state, { keterangan: true });
+    });
+  });
+
   it('menampilkan rekap anak terpilih tanpa menghitung Terlambat dua kali', () => {
     siapkan(isiCache());
     const teks = teksHalaman();

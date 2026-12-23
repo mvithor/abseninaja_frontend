@@ -13,7 +13,9 @@ import {
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { KartuSesiPantau, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
-import { bulanDari, isoDari, NAMA_STATUS, perhatian, petaRiwayat, teksSemester, urutanBulan } from 'src/apps/wali/kehadiran/dataKehadiran';
+import {
+  bulanDari, isoDari, kueriKeterangan, NAMA_STATUS, perhatian, petaRiwayat, teksSemester, urutanBulan,
+} from 'src/apps/wali/kehadiran/dataKehadiran';
 import { useDaftarAnak, useHistoryAnak } from 'src/apps/wali/kehadiran/usePerAnak';
 import BilahAnak from 'src/apps/wali/kehadiran/BilahAnak';
 import { KartuPerhatian, KartuRekap } from 'src/apps/wali/kehadiran/Ringkasan';
@@ -97,7 +99,7 @@ const IsiAnak = ({ daftar, anak, pilih, hariIni, kini }) => {
                 <b>{`${anak.panggil} belum masuk hari ini`}</b>
                 <span>Belum ada keterangan untuk hari ini.</span>
               </div>
-              <Link className="btn" to={`${URL_WALI}/izin/ajukan`}>Beri keterangan</Link>
+              <Link className="btn" to={`${URL_WALI}/izin/ajukan${kueriKeterangan(anak.id, hariIni)}`} state={{ keterangan: true }}>Beri keterangan</Link>
             </div>
           )}
           <div className="khg">
