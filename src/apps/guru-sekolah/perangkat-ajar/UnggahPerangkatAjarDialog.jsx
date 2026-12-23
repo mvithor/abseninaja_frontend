@@ -45,7 +45,9 @@ const TOMBOL_LAMPIRKAN = 'tombol Lampirkan Word pada daftar di halaman Perangkat
 
 // `target` = { penugasan, dokumen } yang akan diunggah. Dialog dirender ulang (key) per target
 // oleh induknya, jadi state file/progres selalu mulai bersih.
-const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSuccess }) => {
+const UnggahPerangkatAjarDialog = ({
+  target, lampiranWord = false, draf = false, onClose, onSuccess,
+}) => {
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
   // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
@@ -103,6 +105,7 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
       jenis: dokumen.jenis?.kode,
       pdf: file,
       word: wordAktif,
+      draf,
       duaLangkah: opsi?.duaLangkah ?? perluDuaLangkah(file, wordAktif),
       tersimpan,
       wordMasihTersedia: () => lampiranWordRef.current,
@@ -132,11 +135,12 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
         return;
       }
       const label = dokumen.jenis?.label || 'Perangkat ajar';
+      const hasil = draf ? 'tersimpan sebagai draf, kirim ke Waka Kurikulum lewat Finalisasi' : 'berhasil diunggah dan menunggu validasi';
       if (lampiranVersi) {
-        onSuccess(`${label} berhasil diunggah dan menunggu validasi. Word terlampir pada versi ${lampiranVersi}.`);
+        onSuccess(`${label} ${hasil}. Word terlampir pada versi ${lampiranVersi}.`);
         return;
       }
-      const pesan = badan?.msg || `${label} berhasil diunggah dan menunggu validasi`;
+      const pesan = badan?.msg || `${label} ${hasil}`;
       const lanjutan = lampiranWordRef.current ? `; gunakan ${TOMBOL_LAMPIRKAN}` : '';
       onSuccess(wordTertunda ? `${pesan}. Word belum terkirim${lanjutan}.` : pesan);
     },
@@ -352,8 +356,10 @@ const UnggahPerangkatAjarDialog = ({ target, lampiranWord = false, onClose, onSu
         )}
 
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Unggah ulang hanya bisa dilakukan bila Waka
-          Kurikulum meminta revisi.{lampiranWord ? ' Word yang sudah terkirim tidak dapat diganti selain lewat unggah ulang itu.' : ''}
+          {draf
+            ? 'Berkas disimpan sebagai draf dan belum dikirim ke Waka Kurikulum. Kirim lewat Finalisasi; unggahan baru menggantikan draf ini.'
+            : 'Setelah diunggah, dokumen menunggu validasi Waka Kurikulum. Unggah ulang hanya bisa dilakukan bila Waka Kurikulum meminta revisi.'}
+          {lampiranWord && !draf ? ' Word yang sudah terkirim tidak dapat diganti selain lewat unggah ulang itu.' : ''}
         </Typography>
       </DialogContent>
       <DialogActions>
@@ -379,6 +385,7 @@ UnggahPerangkatAjarDialog.propTypes = {
     dokumen: PropTypes.object.isRequired,
   }).isRequired,
   lampiranWord: PropTypes.bool,
+  draf: PropTypes.bool,
   onClose: PropTypes.func.isRequired,
   onSuccess: PropTypes.func.isRequired,
 };

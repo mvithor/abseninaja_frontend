@@ -2,9 +2,8 @@ import PropTypes from 'prop-types';
 import { Box, Typography, Button, CircularProgress, useTheme } from '@mui/material';
 import { IconPrinter } from '@tabler/icons-react';
 
-// [TODO] "Lihat Detail Rencana PKL" belum punya halaman/route tujuan —
-// tombol ditampilkan tapi sengaja non-aktif sampai route-nya diputuskan,
-// bukan diarahkan ke path yang saya karang sendiri.
+// [TODO] "Lihat Detail Rencana PKL" belum punya halaman/route tujuan. Tombolnya hanya dirender saat pengembangan
+// (`import.meta.env.DEV`, false di build produksi): di produksi tidak ada tombol nonaktif yang tampak seperti fitur.
 //
 // Tombol "Cetak" memicu export PDF Profil Kesiapan Kerja lewat prop `onCetak`
 // (logika penarikan API ada di layer Views: profilSiswaExportApi.jsx).
@@ -19,14 +18,16 @@ const CatatanRencanaPklCard = ({ catatan, onCetak, exporting = false }) => {
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>{catatan}</Typography>
       </Box>
       <Box sx={{ display: 'flex', gap: 1 }}>
-        <Button variant="contained" fullWidth disabled sx={{ borderRadius: '8px' }}>
-          Lihat Detail Rencana PKL
-        </Button>
+        {import.meta.env.DEV && (
+          <Button variant="contained" fullWidth disabled sx={{ borderRadius: '8px' }}>
+            Lihat Detail Rencana PKL
+          </Button>
+        )}
         <Button
           variant="outlined"
           disabled={exporting || !onCetak}
           onClick={onCetak}
-          startIcon={exporting ? <CircularProgress size={16} color="inherit" /> : <IconPrinter size={16} />}
+          startIcon={exporting ? <CircularProgress size={16} color="inherit" aria-hidden="true" /> : <IconPrinter size={16} aria-hidden="true" />}
           sx={{ borderRadius: '8px', whiteSpace: 'nowrap' }}
         >
           {exporting ? 'Menyiapkan...' : 'Cetak'}

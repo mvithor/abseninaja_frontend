@@ -10,59 +10,60 @@ import {
   Collapse,
   styled,
   ListItemText,
-  useTheme,
 } from '@mui/material';
 import NavItem from '../NavItem';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
+
+// Komponen gaya di luar render (lihat catatan di NavItem): nilai yang berubah dikirim sebagai prop.
+const PROP_GAYA = ['radius', 'nivel', 'terbuka', 'aktifPath'];
+
+const ListItemStyled = styled(ListItem, {
+  shouldForwardProp: (prop) => !PROP_GAYA.includes(prop),
+})(({ theme, radius, nivel, terbuka, aktifPath }) => ({
+  marginBottom: '2px',
+  padding: 0,
+  paddingLeft: 0,
+  whiteSpace: 'nowrap',
+  borderRadius: `${radius}px`,
+  backgroundColor: terbuka && nivel < 2 ? theme.palette.primary.main : '',
+  '&:hover': {
+    backgroundColor: aktifPath || terbuka ? theme.palette.primary.main : theme.palette.primary.light,
+    color: aktifPath || terbuka ? theme.palette.primary.contrastText : theme.palette.primary.main,
+  },
+  color:
+    terbuka && nivel < 2
+      ? theme.palette.primary.contrastText
+      : nivel > 1 && terbuka
+      ? theme.palette.primary.main
+      : theme.palette.text.secondary,
+}));
 
 // FC Component For Dropdown Menu
 const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hideMenu }) => {
   const customizer = useSelector((state) => state.customizer);
   const Icon = menu.icon;
-  const theme = useTheme();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const menuIcon =
-    level > 1 ? <Icon stroke={1.5} size="1rem" /> : <Icon stroke={1.5} size="1.3rem" />;
+    level > 1
+      ? <Icon stroke={1.5} size="1rem" aria-hidden="true" />
+      : <Icon stroke={1.5} size="1.3rem" aria-hidden="true" />;
 
   const handleClick = () => {
     setOpen(!open);
   };
 
-  // menu collapse for sub-levels
+  // Grup terbuka bila rute sekarang adalah salah satu anaknya. Hanya nilai boolean ini (bukan rujukan `menu.children`)
+  // yang menjadi dependensi: daftar anak disusun ulang tiap kali menu disaring (mis. fiturAktif dari /konteks berubah),
+  // dan itu tidak boleh menutup grup yang dibuka pengguna di rute yang sama.
+  const adaAnakAktif = (menu.children ?? []).some((item) => item.href === pathname);
+  const pathSebelumnya = React.useRef(null);
   React.useEffect(() => {
-    setOpen(false);
-    menu.children.forEach((item) => {
-      if (item.href === pathname) {
-        setOpen(true);
-      }
-    });
-  }, [pathname, menu.children]);
-
-  const ListItemStyled = styled(ListItem)(() => ({
-    marginBottom: '2px',
-    padding: 0,
-    paddingLeft: 0,
-    whiteSpace: 'nowrap',
-    borderRadius: `${customizer.borderRadius}px`,
-    backgroundColor: open && level < 2 ? theme.palette.primary.main : '',
-    '&:hover': {
-      backgroundColor:
-        pathname.includes(menu.href) || open
-          ? theme.palette.primary.main
-          : theme.palette.primary.light,
-      color:
-        pathname.includes(menu.href) || open
-          ? theme.palette.primary.contrastText
-          : theme.palette.primary.main,
-    },
-    color:
-      open && level < 2
-        ? theme.palette.primary.contrastText
-        : level > 1 && open
-        ? theme.palette.primary.main
-        : theme.palette.text.secondary,
-  }));
+    const pindahRute = pathSebelumnya.current !== pathname;
+    pathSebelumnya.current = pathname;
+    if (pindahRute) setOpen(adaAnakAktif);
+    else if (adaAnakAktif) setOpen(true);
+  }, [pathname, adaAnakAktif]);
 
   // If Menu has Children
   const submenus = menu.children?.map((item) => {
@@ -75,6 +76,7 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hi
           pathWithoutLastPart={pathWithoutLastPart}
           pathDirect={pathDirect}
           hideMenu={hideMenu}
+          onClick={onClick}
         />
       );
     } else {
@@ -93,11 +95,21 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hi
 
   return (
     <React.Fragment key={menu.id}>
-      <ListItemStyled component="li">
+      <ListItemStyled
+        component="li"
+        radius={customizer.borderRadius}
+        nivel={level}
+        terbuka={open}
+        aktifPath={pathname.includes(menu.href)}
+      >
         <Box
           onClick={handleClick}
           role="button"
           tabIndex={0}
+          aria-expanded={open}
+          // Sidebar ringkas menyembunyikan teks: nama aksesibel tetap ada.
+          aria-label={hideMenu ? menu.title : undefined}
+          data-nav-id={menu.id}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') handleClick();
           }}
@@ -125,7 +137,7 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hi
           <ListItemText color="inherit">
             {hideMenu ? '' : <>{menu.title}</>}
           </ListItemText>
-          {!open ? <IconChevronDown size="1rem" /> : <IconChevronUp size="1rem" />}
+          {!open ? <IconChevronDown size="1rem" aria-hidden="true" /> : <IconChevronUp size="1rem" aria-hidden="true" />}
         </Box>
       </ListItemStyled>
       <Collapse in={open} timeout="auto" unmountOnExit>

@@ -30,6 +30,7 @@ import {
   IconAlertTriangle,
 } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const NILAI_STATUS_LABEL = {
   GRADED: 'Sudah dinilai',
@@ -89,13 +90,6 @@ const getAttendanceChipProps = (attendanceStatus) => {
   if (s === 'DISQUALIFIED') return { label: ATTENDANCE_LABEL.DISQUALIFIED, color: 'error', variant: 'filled' };
 
   return { label: s ? `Legacy: ${s}` : '-', color: 'default', variant: 'outlined' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const clampNumber = (val) => {
@@ -288,6 +282,7 @@ const PpdbInputNilaiTable = ({
 
 // ===== Row component =====
 const RowWithMenu = ({ r, index, baseIndex, handleViewParticipant, handleOpenApp }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
 

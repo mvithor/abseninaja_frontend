@@ -3,7 +3,7 @@ import { Box, Button, Card, Typography } from '@mui/material';
 import { IconChecks, IconChevronRight, IconFileText, IconUpload } from '@tabler/icons-react';
 import KeadaanKosong from 'src/components/dashboard-guru-bk/KeadaanKosong';
 import { permukaanGlass, sorotKaca } from 'src/components/glass/glassGaya';
-import { RADIUS_DASBOR, ubinIkon } from 'src/components/glass/gayaDasbor';
+import { merahTeks, RADIUS_DASBOR, ubinIkon } from 'src/components/glass/gayaDasbor';
 import {
   formatTanggalWaktu,
   isKunciDibuka,
@@ -79,19 +79,24 @@ const PerluTindakanCard = ({ items, timezone, onUnggah, onLihatSemua }) => {
                 <Button
                   onClick={() => onUnggah(penugasan, dokumen)}
                   startIcon={<IconUpload size={16} />}
-                  sx={(theme) => ({
-                    gridColumn: { xs: '2', sm: 'auto' },
-                    justifySelf: { xs: 'start', sm: 'end' },
-                    minHeight: 40,
-                    px: 2,
-                    borderRadius: '999px',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    color: revisi ? 'error.dark' : 'text.primary',
-                    bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-                    boxShadow: theme.palette.mode === 'dark' ? 'none' : '0 4px 14px rgba(76,84,180,0.12)',
-                    '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.14)' : '#fff', boxShadow: '0 8px 20px rgba(94,92,230,0.2)' },
-                  })}
+                  sx={({ palette }) => {
+                    // Warna wajib diulang di hover karena tema mengisi tombol text dengan `contrastText`.
+                    const warna = revisi ? merahTeks(palette) : palette.text.primary;
+                    return {
+                      gridColumn: { xs: '2', sm: 'auto' },
+                      justifySelf: { xs: 'start', sm: 'end' },
+                      minHeight: 40,
+                      px: 2,
+                      borderRadius: '999px',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      color: warna,
+                      bgcolor: 'background.paper',
+                      border: '1px solid',
+                      borderColor: 'divider',
+                      '&:hover': { color: warna, bgcolor: 'action.hover' },
+                    };
+                  }}
                 >
                   {revisi ? 'Unggah ulang' : 'Unggah'}
                 </Button>

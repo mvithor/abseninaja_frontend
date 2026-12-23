@@ -6,36 +6,8 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PegawaiGuruEditForm from "src/apps/admin-sekolah/data-guru/Edit/PegawaiEditForm";
-
-const toISODateOnly = (value) => {
-  // backend contoh: "1984-08-03" (date only)
-  if (!value) return null;
-
-  // jika sudah string yyyy-mm-dd
-  if (typeof value === "string") {
-    const s = value.trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-
-    const d = new Date(s);
-    if (Number.isNaN(d.getTime())) return null;
-
-    const yyyy = d.getFullYear();
-    const mm = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
-  // Date object
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return null;
-    const yyyy = value.getFullYear();
-    const mm = String(value.getMonth() + 1).padStart(2, "0");
-    const dd = String(value.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  }
-
-  return null;
-};
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { tanggalKeYMD } from 'src/components/forms/pemilih/formatPemilih';
 
 const fetchPegawaiGuruById = async (id) => {
   try {
@@ -47,7 +19,6 @@ const fetchPegawaiGuruById = async (id) => {
       ...pegawai,
       name: pegawai?.AkunPegawai?.name || "",
       email: pegawai?.AkunPegawai?.email || "",
-      current_password: "",
     };
   } catch (error) {
     if (process.env.NODE_ENV !== "production") {
@@ -66,7 +37,6 @@ const PegawaiGuruEdit = () => {
   const [guruData, setGuruData] = useState({
     name: "",
     email: "",
-    current_password: "",
     nip: "",
     tempat_lahir: "",
     tanggal_lahir: null,
@@ -76,7 +46,6 @@ const PegawaiGuruEdit = () => {
     subkategori_pegawai_id: "",
   });
 
-  const [originalData, setOriginalData] = useState(null);
   const queryClient = useQueryClient();
 
   const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
@@ -87,14 +56,11 @@ const PegawaiGuruEdit = () => {
   useEffect(() => {
     if (data) {
       setGuruData(data);
-      setOriginalData(data);
     }
   }, [data]);
 
   const mutation = useMutation({
     mutationFn: async (payload) => {
-      // ✅ payload harus body object sesuai backend: { data: {...} } ATAU flat
-      // backend kamu sudah support kedua bentuk (normalize payload). Kita tetap kirim flat yang bersih.
       const response = await axiosInstance.put(`/api/v1/admin-sekolah/pegawai/${id}`, payload);
       return response.data;
     },
@@ -102,6 +68,7 @@ const PegawaiGuruEdit = () => {
       setSuccess(res.msg || "Data pegawai berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["PegawaiGuru", id] });
       queryClient.invalidateQueries({ queryKey: ["pegawaiGuru"] });
+      muatUlangDasborGuru(queryClient);
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/pegawai/guru");
       }, 1500);
@@ -128,30 +95,25 @@ const PegawaiGuruEdit = () => {
     event.preventDefault();
     if (!guruData) return;
 
-    const originalEmail = String(originalData?.email || "").trim();
-    const nextEmail = String(guruData?.email || "").trim();
-    const isEmailChanged = originalData && nextEmail !== originalEmail;
-
-    // ✅ schema backend: current_password wajib saat email berubah
-    if (isEmailChanged && !String(guruData?.current_password || "").trim()) {
-      setError("Password saat ini wajib diisi untuk mengubah email.");
-      setTimeout(() => setError(""), 3000);
-      return;
-    }
+    // Pemilih memberi Date: dikirim sebagai tanggal kalendernya. Teks tersimpan diteruskan apa adanya.
+    const { tanggal_lahir } = guruData;
 
     const payload = {
-      kategori_pegawai_id: guruData.kategori_pegawai_id,
-      subkategori_pegawai_id: guruData.subkategori_pegawai_id || null,
-      nip: guruData.nip || null,
-      tempat_lahir: guruData.tempat_lahir || null,
-      tanggal_lahir: toISODateOnly(guruData.tanggal_lahir),
-      alamat: guruData.alamat || null,
-      nomor_telepon: guruData.nomor_telepon || null,
-
-      User: {
-        name: guruData.name,
-        email: guruData.email,
-        current_password: isEmailChanged ? guruData.current_password : "",
+      data: {
+        id: guruData.id,
+        kategori_pegawai_id: guruData.kategori_pegawai_id,
+        subkategori_pegawai_id: guruData.subkategori_pegawai_id || null,
+        nip: guruData.nip || null,
+        tempat_lahir: guruData.tempat_lahir || null,
+        tanggal_lahir: tanggal_lahir instanceof Date ? tanggalKeYMD(tanggal_lahir) : tanggal_lahir,
+        alamat: guruData.alamat || null,
+        nomor_telepon: guruData.nomor_telepon || null,
+        user_id: guruData.user_id,
+        sekolah_id: guruData.sekolah_id,
+        User: {
+          name: guruData.name,
+          email: guruData.email,
+        },
       },
     };
 
@@ -173,7 +135,6 @@ const PegawaiGuruEdit = () => {
           handleSubmit={handleSubmit}
           handleCancel={handleCancel}
           isLoading={isFetching || mutation.isPending}
-          originalEmail={originalData?.email || ""}
         />
       </ParentCard>
     </PageContainer>

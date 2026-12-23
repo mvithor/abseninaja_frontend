@@ -11,14 +11,17 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import { IconBuilding } from '@tabler/icons-react'; 
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { opsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
+import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const sanitizeForNamaKelas = (text) => (text || "").replace(/[^a-zA-Z0-9\s]/g, "").trim();
 
 const TambahKelasForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const [loading, setLoading] = useState(false);
     const [namaKelasTouched, setNamaKelasTouched] = useState(false);
     const [formState, setFormState] = useState({
@@ -27,13 +30,7 @@ const TambahKelasForm = ({ setSuccess, setError }) => {
         jurusan_id: '',
     });
 
-    const { data: tingkatOptions = [], isError: tingkatError } = useQuery({
-        queryKey: ["kelasOptions"],
-        queryFn: async () => {
-            const response = await axiosInstance.get('/api/v1/admin-sekolah/tingkat');
-            return response.data.data;
-        }
-    });
+    const { data: tingkatOptions = [], isError: tingkatError } = useQuery(opsiTingkat(axiosInstance));
 
     const { data: fiturStatus } = useQuery({
         queryKey: ["jurusanFiturStatus"],
@@ -63,6 +60,7 @@ const TambahKelasForm = ({ setSuccess, setError }) => {
             return response.data;
         },
         onSuccess: (data) => {
+            usangkanOpsiKelas(queryClient);
             setSuccess(data.msg);
             setError("");
             setTimeout(() => navigate('/dashboard/admin-sekolah/kelas'), 3000);

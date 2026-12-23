@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin.js';
+import { AJAKAN_MASUK_KEMBALI, PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin.js';
 
 const galat = (data, status = 403) => ({ response: { status, data } });
 
@@ -52,4 +52,18 @@ test('tiketGantiSandiDariGalat: hanya 403 WAJIB_GANTI_SANDI dengan tiket teks ta
   assert.equal(tiketGantiSandiDariGalat(galat({ kode: 'AKUN_NONAKTIF', tiket: 'abc' })), null);
   assert.equal(tiketGantiSandiDariGalat(galat({ kode: 'WAJIB_GANTI_SANDI', tiket: 'abc' }, 401)), null);
   assert.equal(tiketGantiSandiDariGalat(undefined), null);
+});
+
+test('503 PERSONA_BELUM_LENGKAP: msg server ditampilkan disusul ajakan masuk kembali', () => {
+  const pesan = pesanDariGalatLogin(galat({ kode: 'PERSONA_BELUM_LENGKAP', msg: 'Pemeriksaan akun sedang gagal.' }, 503));
+  assert.equal(pesan, `Pemeriksaan akun sedang gagal. ${AJAKAN_MASUK_KEMBALI}`);
+  assert.equal(
+    pesanDariGalatLogin(galat({ kode: 'PERSONA_BELUM_LENGKAP', msg: 'Pemeriksaan akun sedang gagal' }, 503)),
+    `Pemeriksaan akun sedang gagal. ${AJAKAN_MASUK_KEMBALI}`,
+  );
+  // tanpa msg: kalimat klien yang tetap mengajak masuk kembali
+  assert.equal(pesanDariGalatLogin(galat({ kode: 'PERSONA_BELUM_LENGKAP' }, 503)), PESAN_LOGIN.PERSONA_BELUM_LENGKAP);
+  assert.match(PESAN_LOGIN.PERSONA_BELUM_LENGKAP, /masuk kembali/);
+  // kontrol positif: kode lain tidak mendapat ajakan ini
+  assert.doesNotMatch(pesanDariGalatLogin(galat({ kode: 'KODE_BARU', msg: 'cadangan' }, 503)), /masuk kembali/);
 });

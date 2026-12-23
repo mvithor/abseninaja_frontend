@@ -4,6 +4,8 @@
 
 export const MOBILE_AUTH = '/api/v1/mobile/auth';
 export const MOBILE_API = '/api/v1/mobile/wali-siswa';
+/** Menyatakan klien mampu memilih anak (backend: src/murid/fitur-wali.js). Dipakai kueri Beranda saja. */
+export const TAJUK_PILIH_ANAK = Object.freeze({ 'X-Client-Features': 'wali-pilih-anak-v1' });
 
 // ─── Galat ───────────────────────────────────────────────────────────────────
 
@@ -12,7 +14,7 @@ export const pesanMobile = (err, cadangan = 'Terjadi kesalahan. Silakan coba lag
   if (err?.kode === 'TANPA_SESI') return 'Sesi pemantauan belum aktif.';
   const body = err?.response?.data;
   const status = err?.response?.status;
-  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
   if (status >= 500) return 'Server sedang bermasalah. Silakan coba lagi.';
   return (typeof body?.msg === 'string' && body.msg) || (typeof body?.message === 'string' && body.message) || cadangan;
 };
@@ -66,9 +68,14 @@ export const PESAN_KEADAAN = {
   'tanpa-anak': 'Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.',
   'tanpa-kelas': 'Anak belum terdaftar di kelas mana pun. Silakan hubungi pihak sekolah.',
   semester: 'Semester aktif belum diatur oleh sekolah. Data akan muncul setelah semester dibuka.',
-  'bukan-utama': 'Fitur ini hanya tersedia untuk wali utama. Hubungi sekolah bila Anda wali utama anak ini.',
-  peran: 'Akun Anda tidak diizinkan memakai fitur pemantauan orang tua.',
+  'bukan-utama': 'Fitur ini hanya tersedia untuk wali utama. Bila Bapak/Ibu wali utama anak ini, hubungi sekolah.',
+  peran: 'Akun ini tidak diizinkan memakai fitur pemantauan orang tua.',
 };
+
+/** "Semester ganjil 2026/2027"; sebagian jawaban tidak membawa tahun ajaran. Spasi bila semesternya tidak ada. */
+// Profil perizinan mengirim angka Romawi, endpoint lain mengirim kata.
+const SEMESTER_ROMAWI = { I: 'ganjil', II: 'genap' };
+export const labelSemester = (s) => (s?.semester ? ['Semester', SEMESTER_ROMAWI[s.semester] || s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
 
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────
 
@@ -152,7 +159,7 @@ export const geserBulan = ({ year, month }, n) => {
 // Nada → warna di komponen ChipStatus. Satu sumber untuk seluruh layar.
 // Status absensi hari ini (PRD §7.3 `label`).
 export const NADA_STATUS_HARI_INI = {
-  Masuk: 'sukses',
+  Masuk: 'hadir',
   Pulang: 'info',
   Terlambat: 'peringatan',
   Izin: 'info',
@@ -164,7 +171,7 @@ export const NADA_STATUS_HARI_INI = {
 
 // Status kehadiran harian/rekap (Hadir, Terlambat, Izin, Sakit, Tanpa Keterangan), juga dipakai mapel.
 export const STATUS_KEHADIRAN = [
-  { kode: 'Hadir', nada: 'sukses' },
+  { kode: 'Hadir', nada: 'hadir' },
   { kode: 'Terlambat', nada: 'peringatan' },
   { kode: 'Izin', nada: 'info' },
   { kode: 'Sakit', nada: 'ungu' },
@@ -174,7 +181,7 @@ export const STATUS_KEHADIRAN = [
 export const nadaKehadiran = (status) => {
   const s = String(status || '').trim().toLowerCase();
   if (!s) return 'netral';
-  if (s === 'hadir' || s === 'masuk') return 'sukses';
+  if (s === 'hadir' || s === 'masuk') return 'hadir';
   if (s === 'terlambat') return 'peringatan';
   if (s === 'izin') return 'info';
   if (s === 'sakit') return 'ungu';
@@ -197,6 +204,7 @@ export const nadaBadge = (code) => {
     case 'SEGERA':
       return 'peringatan';
     case 'HADIR':
+      return 'hadir';
     case 'SELESAI':
       return 'sukses';
     case 'IZIN':

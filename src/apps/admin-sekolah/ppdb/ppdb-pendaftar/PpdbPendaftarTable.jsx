@@ -19,6 +19,7 @@ import {
 } from '@mui/material';
 import { IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const STATUS_LABEL = {
   FINALIZED: 'Perlu Verifikasi',
@@ -54,13 +55,6 @@ const getKondisiChipProps = (flags) => {
   return { label: '-', color: 'default', variant: 'outlined' };
 };
 
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
 const formatJk = (val) => {
   const v = String(val || '').toLowerCase();
   if (v === 'laki-laki') return 'Laki-laki';
@@ -80,6 +74,7 @@ const PpdbPendaftarTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (

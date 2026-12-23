@@ -17,6 +17,8 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
+import { tanggalLamaKeYMD } from '../aturanHari.js';
 
 const HariTable = ({
     hari,
@@ -29,7 +31,10 @@ const HariTable = ({
     isLoading,
     isError,
     errorMessage,
+    denganTanggal = false,
 }) => {
+    // Kolom tanggal hanya milik tabel "Data lama".
+    const jumlahKolom = denganTanggal ? 8 : 7;
 
     return (
         <Paper variant='outlined'>
@@ -67,11 +72,13 @@ const HariTable = ({
                                     Status
                                 </Typography>
                             </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Tanggal Khusus
-                                </Typography>
-                            </TableCell>
+                            {denganTanggal && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
+                                        Tanggal Khusus
+                                    </Typography>
+                                </TableCell>
+                            )}
                             <TableCell align="center">
                                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>
                                     Aksi
@@ -82,7 +89,7 @@ const HariTable = ({
                     <TableBody>
                         {isLoading ? (
                             <TableRow>
-                                <TableCell colSpan={8}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -97,7 +104,7 @@ const HariTable = ({
                             </TableRow>
                         ) : isError ? (
                             <TableRow>
-                                <TableCell colSpan={8}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -114,7 +121,7 @@ const HariTable = ({
                             </TableRow>
                         ) : hari.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={8}>
+                                <TableCell colSpan={jumlahKolom}>
                                     <Box
                                         sx={{
                                             display: 'flex',
@@ -167,13 +174,13 @@ const HariTable = ({
                                             {hariSekolah.is_aktif ? "Aktif" : "Nonaktif"}
                                         </Typography>
                                     </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.tanggal_khusus
-                                                ? new Date(hariSekolah.tanggal_khusus).toLocaleDateString()
-                                                : 'Tidak tersedia'}
-                                        </Typography>
-                                    </TableCell>
+                                    {denganTanggal && (
+                                        <TableCell align="center">
+                                            <Typography sx={{ fontSize: '1rem' }}>
+                                                {formatTanggal(tanggalLamaKeYMD(hariSekolah.tanggal_khusus))}
+                                            </Typography>
+                                        </TableCell>
+                                    )}
                                     <TableCell>
                                         <Box
                                             sx={{
@@ -203,7 +210,7 @@ const HariTable = ({
                         <TableRow>
                             <TablePagination
                                 rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                                colSpan={8}
+                                colSpan={jumlahKolom}
                                 count={hari.length}
                                 rowsPerPage={rowsPerPage}
                                 page={page}
@@ -230,6 +237,7 @@ HariTable.propTypes = {
     isLoading: PropTypes.bool.isRequired,
     isError: PropTypes.bool.isRequired,
     errorMessage: PropTypes.string,
+    denganTanggal: PropTypes.bool,
 };
 
 export default HariTable;

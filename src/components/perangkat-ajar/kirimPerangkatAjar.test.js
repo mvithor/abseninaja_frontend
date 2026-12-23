@@ -10,8 +10,8 @@ const DOKUMEN = { id: 'd-1', versi_terakhir: 3, status: 'menunggu_validasi' };
 /** Server tiruan: mencatat kiriman, menjawab berurutan; galat dilempar. */
 const server = (...jawaban) => {
   const kiriman = [];
-  const kirim = async ({ url, data }) => {
-    kiriman.push({ url, isi: Object.fromEntries(data.entries()) });
+  const kirim = async ({ url, data, headers }) => {
+    kiriman.push({ url, headers, isi: Object.fromEntries(data.entries()) });
     const hasil = jawaban[kiriman.length - 1];
     if (hasil instanceof Error) throw hasil;
     return { data: hasil };
@@ -37,6 +37,35 @@ describe('kirimPerangkatAjar: satu langkah', () => {
     const s = server({ msg: 'ok', data: DOKUMEN });
     await kirimPerangkatAjar({ ...dasar, word: null, kirim: s.kirim });
     assert.deepEqual(Object.keys(s.kiriman[0].isi), ['penugasan_id', 'jenis', 'file']);
+  });
+});
+
+describe('kirimPerangkatAjar: draf dan penanda klien', () => {
+  it('draf=1 hanya dikirim bila diminta, dan penanda klien selalu menyertai', async () => {
+    const s = server({ msg: 'ok', data: DOKUMEN }, { msg: 'ok', data: DOKUMEN });
+    await kirimPerangkatAjar({ ...dasar, word: null, draf: true, kirim: s.kirim });
+    await kirimPerangkatAjar({ ...dasar, word: null, kirim: s.kirim });
+    assert.deepEqual(Object.keys(s.kiriman[0].isi), ['penugasan_id', 'jenis', 'file', 'draf']);
+    assert.equal(s.kiriman[0].isi.draf, '1');
+    assert.deepEqual(Object.keys(s.kiriman[1].isi), ['penugasan_id', 'jenis', 'file']);
+    assert.equal(s.kiriman[0].headers['x-client-features'], 'perangkat-ajar-finalisasi-v1');
+    assert.equal(s.kiriman[1].headers['x-client-features'], 'perangkat-ajar-finalisasi-v1');
+  });
+});
+
+describe('kirimPerangkatAjar: dua langkah pada draf', () => {
+  it('Word dilampirkan ke versi draf, bukan ke versi terkirim', async () => {
+    const besar = { name: 'besar.pdf', size: 9_000_000, type: 'application/pdf' };
+    const wordBesar = new File(['PK'], 'besar.docx');
+    Object.defineProperty(wordBesar, 'size', { value: 9_000_000 });
+    const s = server({ msg: 'ok', data: { id: 'd-1', status: 'perlu_revisi', versi_terakhir: 1, draf: { versi: 2 } } }, { data: {} });
+    const pdfBesar = new File(['%PDF-1.7'], besar.name, { type: besar.type });
+    Object.defineProperty(pdfBesar, 'size', { value: besar.size });
+    const hasil = await kirimPerangkatAjar({
+      ...dasar, pdf: pdfBesar, word: wordBesar, draf: true, duaLangkah: true, kirim: s.kirim,
+    });
+    assert.equal(s.kiriman[1].isi.versi, '2');
+    assert.deepEqual(hasil, { lampiranVersi: 2 });
   });
 });
 

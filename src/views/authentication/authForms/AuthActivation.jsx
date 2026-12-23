@@ -1,96 +1,31 @@
-import { useState } from 'react';
-import {
-  Alert,
-  Box,
-  Typography,
-  Button,
-  Stack,
-  InputAdornment,
-  IconButton,
-  CircularProgress,
-} from '@mui/material';
-import axiosInstance from 'src/utils/axiosInstance';
-import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { useCallback, useState } from 'react';
+import { Alert, Button, Typography } from '@mui/material';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
-import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import { Visibility, VisibilityOff } from '@mui/icons-material';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import useMetaHalaman from 'src/utils/useMetaHalaman';
 import {
-  KETERANGAN_SANDI_BARU,
+  META_AKTIVASI,
+  OPSI_META_AKTIVASI,
   PESAN_GALAT_TAUTAN_AKTIVASI,
   adalahTokenAktivasiValid,
-  bacaPesanGalatAktivasi,
-  buatUrlFormAktivasi,
   infoSuksesAktivasi,
-  prosesKirimAktivasi,
-  tentukanTampilanAktivasi,
 } from './aktivasi';
+import FormAktivasi from './FormAktivasi';
 
-const fetchActivationForm = async (token) => {
-  const response = await axiosInstance.get(buatUrlFormAktivasi(token));
-  return response.data;
-};
-
+// Induk hanya memegang `berhasil` (boolean). Formulir, kueri validasi, isian sandi, dan mutasi hidup di `FormAktivasi` dan
+// ikut lepas saat sukses: layar sukses tidak membuat pengamat berkunci token di cache TanStack.
 const AuthActivation = ({ title, subtext }) => {
   const { token } = useParams();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const tokenValid = adalahTokenAktivasiValid(token);
   const infoSukses = infoSuksesAktivasi(pathname);
-  const [password, setPassword] = useState('');
-  const [confPassword, setConfPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
+  const [berhasil, setBerhasil] = useState(false);
+  const tandaiBerhasil = useCallback(() => setBerhasil(true), []);
 
-  const mutation = useMutation({
-    mutationFn: async (payload) => {
-      // [FIX] Sama seperti di atas — '/api/v1/aktivasi', bukan '/api/v1/activation'.
-      const response = await axiosInstance.post('/api/v1/aktivasi', payload);
-      return response.data;
-    },
-    onSuccess: () => {
-      setError('');
-    },
-    onError: (err) => {
-      setError(bacaPesanGalatAktivasi(err));
-    },
-  });
+  // Tautan memuat token: tanpa Referer dan tanpa indeks selama halaman aktif.
+  useMetaHalaman(META_AKTIVASI, OPSI_META_AKTIVASI);
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ['activation-form', token],
-    queryFn: () => fetchActivationForm(token),
-    enabled: tokenValid && !mutation.isSuccess,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (mutation.isPending) return;
-    setError('');
-    prosesKirimAktivasi({
-      password,
-      confPassword,
-      userId: data?.userId,
-      token,
-      isPending: mutation.isPending,
-      onGalat: setError,
-      onKirim: (payload) => mutation.mutate(payload),
-    });
-  };
-
-  const tampilan = tentukanTampilanAktivasi({
-    isSuccess: mutation.isSuccess,
-    tokenValid,
-    isActivated: Boolean(data?.is_activated),
-    isLoading,
-    isError,
-    adaData: Boolean(data),
-  });
-
-  if (tampilan === 'sukses') {
+  if (berhasil) {
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
@@ -109,101 +44,17 @@ const AuthActivation = ({ title, subtext }) => {
     );
   }
 
-  if (tampilan === 'memuat') {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" minHeight="200px">
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (tampilan === 'galat_tautan' || tampilan === 'galat') {
-    const pesanGalat = tampilan === 'galat_tautan'
-      ? PESAN_GALAT_TAUTAN_AKTIVASI
-      : (queryError?.response?.data?.msg || PESAN_GALAT_TAUTAN_AKTIVASI);
+  if (!tokenValid) {
     return (
       <>
         <Typography fontWeight={700} variant="h4" mb={2}>{title}</Typography>
-        <Alert severity="error">{pesanGalat}</Alert>
+        <Alert severity="error" role="alert">{PESAN_GALAT_TAUTAN_AKTIVASI}</Alert>
       </>
     );
   }
 
   return (
-    <>
-      {error && (
-        <AlertOtomatis
-          severity="error"
-          durasi={0}
-          tombolTutup
-          onTutup={() => setError('')}
-          sx={{ mb: 2 }}
-        >
-          {error}
-        </AlertOtomatis>
-      )}
-      <Typography fontWeight={700} variant="h4" mb={1}>
-        {title}
-      </Typography>
-      {subtext}
-      <Stack>
-        <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 2 }}>
-          <CustomFormLabel>Email</CustomFormLabel>
-          <CustomTextField value={data?.email || ''} fullWidth disabled />
-
-          <CustomFormLabel htmlFor="password">Password Baru</CustomFormLabel>
-          <CustomTextField
-            id="password"
-            name="password"
-            type={showPassword ? 'text' : 'password'}
-            variant="outlined"
-            fullWidth
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            InputProps={{
-              endAdornment: (
-                <InputAdornment position="end">
-                  <IconButton onClick={() => setShowPassword((s) => !s)} onMouseDown={(e) => e.preventDefault()} edge="end">
-                    {showPassword ? <Visibility /> : <VisibilityOff />}
-                  </IconButton>
-                </InputAdornment>
-              ),
-            }}
-          />
-          <Typography variant="caption" color="textSecondary" sx={{ mt: 0.5, display: 'block' }}>
-            {KETERANGAN_SANDI_BARU}
-          </Typography>
-
-          <CustomFormLabel htmlFor="confPassword">Konfirmasi Password</CustomFormLabel>
-          <CustomTextField
-            id="confPassword"
-            name="confPassword"
-            type={showPassword ? 'text' : 'password'}
-            variant="outlined"
-            fullWidth
-            value={confPassword}
-            onChange={(e) => setConfPassword(e.target.value)}
-            required
-          />
-
-          <Button
-            type="submit"
-            variant="contained"
-            size="large"
-            fullWidth
-            disabled={mutation.isPending}
-            sx={{
-              mt: 3,
-              color: '#fff', backgroundColor: '#973BE0',
-              '&:hover': { backgroundColor: '#2A85FF' },
-            }}
-          >
-            {mutation.isPending ? 'Menyimpan...' : 'Aktivasi Akun'}
-          </Button>
-        </Box>
-      </Stack>
-    </>
+    <FormAktivasi token={token} tokenValid={tokenValid} title={title} subtext={subtext} onBerhasil={tandaiBerhasil} />
   );
 };
 

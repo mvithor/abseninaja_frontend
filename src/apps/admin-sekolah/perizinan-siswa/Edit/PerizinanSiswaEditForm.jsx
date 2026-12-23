@@ -20,6 +20,8 @@ import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
+import IsianCatatanAdmin from 'src/apps/admin-sekolah/IsianCatatanAdmin';
+import { catatanTerlaluPanjang } from 'src/apps/admin-sekolah/catatanIzin';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import TombolBerkas from 'src/components/berkas/TombolBerkas';
 import DialogPratinjauBerkas from 'src/components/berkas/DialogPratinjauBerkas';
@@ -253,16 +255,7 @@ const PerizinanSiswaEditForm = ({
           />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="catatan_admin" sx={{ mt: 1.5 }}>Catatan Admin</CustomFormLabel>
-          <CustomOutlinedInput
-            id="catatan_admin"
-            name="catatan_admin"
-            value={perizinanData.catatan_admin || ''}
-            onChange={handleChange}
-            fullWidth
-            multiline
-            minRows={2}
-          />
+          <IsianCatatanAdmin nilai={perizinanData.catatan_admin || ''} onChange={handleChange} />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="lampiran" sx={{ mt: 1.5 }}>
@@ -366,7 +359,7 @@ const PerizinanSiswaEditForm = ({
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton disabled={tombolNonaktif}>Simpan</SubmitButton>
+        <SubmitButton disabled={tombolNonaktif || catatanTerlaluPanjang(perizinanData.catatan_admin)}>Simpan</SubmitButton>
         <CancelButton onClick={handleCancel} />
       </Box>
       <Dialog

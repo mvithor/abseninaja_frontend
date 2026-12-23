@@ -1,4 +1,4 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive } from '@tabler/icons-react';
+import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -28,11 +28,23 @@ const MenuitemsWakaKurikulum = [
       },
       {
         id: uniqueId(),
+        title: 'Permintaan Buka Kunci',
+        icon: IconLockOpen,
+        href: '/dashboard/waka-kurikulum/perangkat-ajar/permintaan-buka-kunci',
+      },
+      {
+        id: uniqueId(),
         title: 'Tenggat',
         icon: IconCalendarDue,
         href: '/dashboard/waka-kurikulum/deadline',
       },
     ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Laporan Kalender',
+    icon: IconCalendarStats,
+    href: '/dashboard/waka-kurikulum/laporan-kalender',
   },
   {
     id: uniqueId(),

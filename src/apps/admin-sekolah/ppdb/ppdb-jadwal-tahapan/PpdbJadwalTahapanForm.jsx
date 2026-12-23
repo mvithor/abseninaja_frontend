@@ -22,6 +22,7 @@ import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { Switch, FormControlLabel } from "@mui/material";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const toIntOrNull = (val) => {
   if (val === undefined || val === null) return null;
@@ -32,44 +33,6 @@ const toIntOrNull = (val) => {
   const i = parseInt(String(n), 10);
   if (Number.isNaN(i)) return null;
   return i;
-};
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base =
-    dateVal && dateVal.isValid()
-      ? dateVal
-      : timeVal && timeVal.isValid()
-        ? timeVal
-        : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
 };
 
 const normalizeIsoOrEmpty = (iso) => {
@@ -102,6 +65,7 @@ const TypographyNote = ({ text }) => {
 };
 
 const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -609,7 +573,7 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               disabled={isPeriodArchived}
@@ -667,7 +631,7 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               disabled={isPeriodArchived}

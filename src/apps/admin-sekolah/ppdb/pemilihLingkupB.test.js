@@ -28,7 +28,7 @@ import {
 } from '../../../components/forms/pemilih/formatPemilih.js';
 import { FORMAT_JAM_DAYJS, FORMAT_TANGGAL_DAYJS } from './formatPemilihDayjs.js';
 import { jamDariPemilih, tanggalDariPemilih } from '../../kepala-jurusan/pembekalan-pkl/nilaiPemilihJadwal.js';
-import { tanggalFilterDariPemilih } from '../../../views/apps/admin-kantin/nilaiPemilihKantin.js';
+import { nilaiUntukInduk } from '../../../components/forms/pemilih/useTanggalString.js';
 import { bacaTanggalMitra } from '../../kepala-jurusan/mitra-industri/tanggalMitra.js';
 
 const AKAR = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -145,7 +145,9 @@ describe('berkas yang dimigrasi memakai komponen baku', () => {
       assert.match(s, /<PenyediaTanggalDayjs>/);
       assert.match(s, /<PemilihTanggalDayjs\b/);
       assert.match(s, /<PemilihJamDayjs\b/);
-      assert.match(s, /from "dayjs"/, 'nilai pemilih tetap Dayjs');
+      // Nilai pemilih tetap Dayjs, kini dibuat pembantu zona sekolah.
+      assert.match(s, /= useWaktuPpdb\(\)/);
+      assert.match(baca('src/apps/admin-sekolah/ppdb/waktuPpdb.js'), /from 'dayjs'/);
       assert.doesNotMatch(s, /DD MMM YYYY/);
       assert.doesNotMatch(s, /PICKER_TEXTFIELD_PROPS/);
     });
@@ -264,12 +266,14 @@ describe('konversi nilai di tepi pemilih: state dan payload tetap string seperti
     assert.equal(hmKeTanggal('24:00'), null);
   });
 
-  it('tanggalFilterDariPemilih: filter riwayat transaksi kantin tetap YYYY-MM-DD atau kosong', () => {
-    assert.equal(tanggalFilterDariPemilih(new Date(2025, 0, 31)), '2025-01-31');
-    assert.equal(tanggalFilterDariPemilih(null, '2025-01-31'), '');
-    assert.equal(tanggalFilterDariPemilih(undefined, '2025-01-31'), '');
-    assert.equal(tanggalFilterDariPemilih(new Date('x'), '2025-01-31'), '2025-01-31');
-    assert.equal(tanggalFilterDariPemilih(new Date('x')), '');
+  it('filter riwayat transaksi kantin (IsianTanggalString): induk hanya menerima YYYY-MM-DD atau kosong', () => {
+    // Filter TransaksiKantinPage dan TransaksiSekolahPage memakai IsianTanggalString -> useTanggalString -> nilaiUntukInduk.
+    // (Helper lama nilaiPemilihKantin.js tidak dipakai UI lagi dan sudah dihapus; perilaku "pertahankan nilai lama saat
+    // Invalid Date" tidak berlaku: pemilih menahan Invalid Date sendiri dan induk melihat '' sampai tanggalnya sah.)
+    assert.equal(nilaiUntukInduk(new Date(2025, 0, 31)), '2025-01-31');
+    assert.equal(nilaiUntukInduk(null), '');
+    assert.equal(nilaiUntukInduk(undefined), '');
+    assert.equal(nilaiUntukInduk(new Date('x')), '');
   });
 
   it('format Dayjs PPDB menghasilkan tampilan yang sama dengan format baku date-fns', () => {

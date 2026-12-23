@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconCirclesRelation } from '@tabler/icons-react';
+import { IconCirclesRelation, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const AdminSekolahTable = ({
@@ -25,6 +25,7 @@ const AdminSekolahTable = ({
     handleChangePage,
     handleChangeRowsPerPage,
     handleAdd,
+    handleAturSandi,
     isLoading,
     isError,
     errorMessage
@@ -90,6 +91,21 @@ const AdminSekolahTable = ({
                                 </Box>
                             </TableCell>
                         </TableRow>
+                    ) : admin.length === 0 ? (
+                        <TableRow>
+                            <TableCell colSpan={6}>
+                                <Box
+                                    sx={{
+                                        display: 'flex',
+                                        justifyContent: 'center',
+                                        alignItems: 'center',
+                                        minHeight: '100px'
+                                    }}
+                                >
+                                    <Typography variant="h6">Tidak ada admin sekolah ditemukan</Typography>
+                                </Box>
+                            </TableCell>
+                        </TableRow>
                     ) : (
                         (rowsPerPage > 0
                         ? admin.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
@@ -118,6 +134,14 @@ const AdminSekolahTable = ({
                                 <IconCirclesRelation width={22} />
                                 </IconButton>
                             </Tooltip>
+                            <Tooltip title="Atur ulang sandi admin" placement="bottom">
+                                <IconButton
+                                    aria-label={`Atur ulang sandi admin ${adminSekolah.nama}`}
+                                    onClick={() => handleAturSandi(adminSekolah)}
+                                >
+                                    <IconKey width={22} />
+                                </IconButton>
+                            </Tooltip>
                             </Box>
                         </TableCell>
                         </TableRow>
@@ -141,7 +165,6 @@ const AdminSekolahTable = ({
                             inputProps: {
                                 'aria-label': 'baris per halaman',
                             },
-                            native: true,
                             }}
                             onPageChange={handleChangePage}
                             onRowsPerPageChange={handleChangeRowsPerPage}
@@ -162,6 +185,7 @@ AdminSekolahTable.propTypes = {
     handleChangePage: PropTypes.func.isRequired,
     handleChangeRowsPerPage: PropTypes.func.isRequired,
     handleAdd: PropTypes.func.isRequired,
+    handleAturSandi: PropTypes.func.isRequired,
     isLoading: PropTypes.bool.isRequired, 
     isError: PropTypes.bool.isRequired, 
     errorMessage: PropTypes.string 

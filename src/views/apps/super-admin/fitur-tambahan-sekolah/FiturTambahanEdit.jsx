@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -15,6 +15,9 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
+import {
+  daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer,
+} from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
   const response = await axiosInstance.get(`/api/v1/super-admin/fitur-tambahan/${sekolahId}`);
@@ -29,6 +32,27 @@ const FiturTambahanEdit = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [suksesMenetap, setSuksesMenetap] = useState(false);
+  // Satu pewaktu per jenis pesan: pesan atau aksi baru membatalkan pewaktu lama supaya pesan baru tidak dihapus olehnya.
+  const pewaktuSukses = useRef(null);
+  const pewaktuGalat = useRef(null);
+  // Ref, bukan state: jawaban permintaan yang tumpang tindih dapat memakai closure dari render lama.
+  const adaPesanMenetap = useRef(false);
+
+  const tampilkanSukses = (teks, menetap = false) => {
+    // Jawaban sakelar lain yang tiba belakangan tidak menimpa pesan menetap; aksi baru mengosongkannya lebih dulu (teks "").
+    if (teks && !menetap && adaPesanMenetap.current) return;
+    adaPesanMenetap.current = menetap;
+    clearTimeout(pewaktuSukses.current);
+    setSuccess(teks);
+    setSuksesMenetap(menetap);
+    if (teks && !menetap) pewaktuSukses.current = setTimeout(() => setSuccess(""), 3000);
+  };
+  const tampilkanGalat = (teks) => {
+    clearTimeout(pewaktuGalat.current);
+    setError(teks);
+    if (teks) pewaktuGalat.current = setTimeout(() => setError(""), 4000);
+  };
   const [togglingKey, setTogglingKey] = useState(null);
   // Deaktivasi dua tahap: null = tidak ada dialog terbuka. Kalau backend
   // balas peringatan:true (preview dampak tanpa eksekusi), state ini diisi
@@ -86,46 +110,56 @@ const FiturTambahanEdit = () => {
         setTogglingKey(null);
         setConfirmDialog({
           fiturKey: variables.fiturKey,
+          ...isiKonfirmasiNonaktif(variables.fiturKey, response.pesan, kunciFiturDikenal(fiturList)),
           jumlahJurusanAktif: response.jumlah_jurusan_aktif,
           jumlahKepalaJurusanAktif: response.jumlah_kepala_jurusan_aktif,
-          pesan: response.pesan,
         });
         return;
       }
 
       setTogglingKey(null);
       setConfirmDialog(null);
-      setSuccess(response.msg || "Fitur berhasil diperbarui");
-      setTimeout(() => setSuccess(""), 3000);
+      // `kurang` (presensi pegawai menyala sebelum lengkap): msg berisi langkah lanjutan, jadi tidak hilang sendiri.
+      tampilkanSukses(
+        pesanFiturServer(response.msg, "Fitur berhasil diperbarui", kunciFiturDikenal(fiturList, variables.fiturKey)),
+        response.kurang?.length > 0,
+      );
       queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
     },
-    onError: (err) => {
+    onError: (err, variables) => {
       setTogglingKey(null);
       const data = err?.response?.data;
+      const dikenal = kunciFiturDikenal(fiturList, variables?.fiturKey, data?.missing_dependencies, data?.blocking_dependents);
       const parts = [
-        data?.msg,
+        pesanFiturServer(data?.msg, null, dikenal),
         data?.missing_dependencies?.length
-          ? `Perlu aktif dulu: ${data.missing_dependencies.join(', ')}`
+          ? `Perlu aktif dulu: ${daftarNamaFitur(data.missing_dependencies)}`
           : null,
         data?.blocking_dependents?.length
-          ? `Nonaktifkan dulu: ${data.blocking_dependents.join(', ')}`
+          ? `Nonaktifkan dulu: ${daftarNamaFitur(data.blocking_dependents)}`
           : null,
       ].filter(Boolean);
-      setError(parts.join(' — ') || "Terjadi kesalahan saat memperbarui fitur");
-      setTimeout(() => setError(""), 4000);
+      tampilkanGalat(parts.join(' | ') || "Terjadi kesalahan saat memperbarui fitur");
     },
   });
 
   // Aktivasi maupun deaktivasi sama-sama mulai dengan confirm:false —
   // backend yang menentukan apakah itu langsung dieksekusi (aktivasi) atau
   // baru preview dampak (deaktivasi). Tidak perlu percabangan di FE.
+  const bersihkanPesan = () => {
+    tampilkanSukses("");
+    tampilkanGalat("");
+  };
+
   const handleToggle = (fiturKey, nextEnabled) => {
+    bersihkanPesan();
     setTogglingKey(fiturKey);
     toggleMutation.mutate({ fiturKey, enabled: nextEnabled, confirm: false });
   };
 
   const handleConfirmDeactivate = () => {
     if (!confirmDialog) return;
+    bersihkanPesan();
     setTogglingKey(confirmDialog.fiturKey);
     toggleMutation.mutate({
       fiturKey: confirmDialog.fiturKey,
@@ -147,7 +181,12 @@ const FiturTambahanEdit = () => {
   return (
     <PageContainer title="Kelola Fitur Sekolah" description="Kelola Fitur Tambahan Sekolah">
       <ParentCard title="Kelola Fitur Tambahan">
-        <Alerts error={error || (isError && queryError?.message)} success={success} />
+        <Alerts
+          error={error || (isError && queryError?.message)}
+          success={success}
+          durasiSukses={suksesMenetap ? 0 : undefined}
+          onTutupSukses={suksesMenetap ? () => tampilkanSukses("") : undefined}
+        />
         <FiturSekolahEditForm
           meta={meta}
           fiturList={fiturList}
@@ -164,12 +203,16 @@ const FiturTambahanEdit = () => {
           <DialogContentText sx={{ mb: 2 }}>
             {confirmDialog?.pesan}
           </DialogContentText>
-          <DialogContentText>
-            Jurusan aktif terdampak: <strong>{confirmDialog?.jumlahJurusanAktif ?? 0}</strong>
-          </DialogContentText>
-          <DialogContentText>
-            Kepala Jurusan ter-assign: <strong>{confirmDialog?.jumlahKepalaJurusanAktif ?? 0}</strong>
-          </DialogContentText>
+          {confirmDialog?.tampilkanJurusan !== false && (
+            <>
+              <DialogContentText>
+                Jurusan aktif terdampak: <strong>{confirmDialog?.jumlahJurusanAktif ?? 0}</strong>
+              </DialogContentText>
+              <DialogContentText>
+                Kepala Jurusan ter-assign: <strong>{confirmDialog?.jumlahKepalaJurusanAktif ?? 0}</strong>
+              </DialogContentText>
+            </>
+          )}
         </DialogContent>
         <DialogActions>
           <Button onClick={handleCancelDialog} disabled={toggleMutation.isPending}>

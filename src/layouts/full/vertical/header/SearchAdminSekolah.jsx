@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   IconButton,
   Dialog,
@@ -18,6 +20,10 @@ import { IconSearch, IconX } from '@tabler/icons-react';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import MenuitemsAdminSekolah from '../sidebar/MenuItemsAdminSekolah';
+import { susunMenuPortal } from '../sidebar/menuSekolah';
+import { menuDatar } from 'src/layouts/admin-sekolah/pencarian';
+import { QUERY_KEY_WHATSAPP_STATUS, evaluasiStatusWhatsapp } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
+import { fiturAktifUntukMenu } from 'src/utils/sekolahSesi';
 
 
 const SearchAdminSekolah = () => {
@@ -29,15 +35,22 @@ const SearchAdminSekolah = () => {
     setShowDrawer2(false);
   };
 
-  const filterRoutes = (rotr, cSearch) => {
-    if (rotr.length > 1)
-      return rotr.filter((t) =>
-        t.title ? t.href.toLocaleLowerCase().includes(cSearch.toLocaleLowerCase()) : '',
-      );
-    return rotr;
-  };
-
-  const searchData = filterRoutes(MenuitemsAdminSekolah, search);
+  // Menu yang sama dengan sidebar (gerbang fitur, tanpa menu tak berhalaman), sampai tingkat ketiga. Header tidak
+  // meminta apa pun: status gerbang dibaca dari cache yang diisi sidebar di halaman yang sama.
+  const user = useSelector((state) => state.user);
+  const klien = useQueryClient();
+  const wa = klien.getQueryState(QUERY_KEY_WHATSAPP_STATUS);
+  const menuTampil = susunMenuPortal('admin-sekolah', MenuitemsAdminSekolah, {
+    fiturEnabledMap: { jurusan_kompetensi: Boolean(klien.getQueryData(['jurusan-fitur-status'])?.enabled) },
+    whatsappNonaktif: evaluasiStatusWhatsapp({
+      data: wa?.data, isPending: false, isError: wa?.status === 'error', error: wa?.error,
+    }).fiturNonaktif,
+    fiturAktif: fiturAktifUntukMenu(user),
+  });
+  const kata = search.trim().toLocaleLowerCase();
+  const searchData = menuDatar(menuTampil).filter((menu) => (
+    [menu.judul, menu.keterangan, menu.href].some((teks) => teks.toLocaleLowerCase().includes(kata))
+  ));
 
   return (
     <>
@@ -118,62 +131,31 @@ const SearchAdminSekolah = () => {
           <Box>
             <List component="nav">
               {searchData.map((menu) => (
-                <Box key={menu.title ? menu.id : menu.subheader}>
-                  {menu.title && !menu.children ? (
-                    <ListItemButton
-                      sx={{
-                        py: 0.5,
-                        px: 1,
-                        borderRadius: '8px',
-                        bgcolor: theme.palette.background.paper, // Background warna dasar
-                        border: 'none', // Tidak ada outline untuk hasil pencarian
-                        '&:hover': {
-                          bgcolor: theme.palette.action.hover,
-                        },
-                      }}
-                      to={menu.href}
-                      component={Link}
-                    >
-                      <ListItemText
-                        primary={menu.title}
-                        secondary={menu.href}
-                        sx={{
-                          color: theme.palette.text.primary,
-                          my: 0,
-                          py: 0.5,
-                        }}
-                      />
-                    </ListItemButton>
-                  ) : null}
-                  {menu.children &&
-                    menu.children.map((child) => (
-                      <ListItemButton
-                        sx={{
-                          py: 0.5,
-                          px: 1,
-                          borderRadius: '8px',
-                          bgcolor: theme.palette.background.paper,
-                          border: 'none', // Tidak ada outline
-                          '&:hover': {
-                            bgcolor: theme.palette.action.hover,
-                          },
-                        }}
-                        to={child.href}
-                        component={Link}
-                        key={child.title ? child.id : menu.subheader}
-                      >
-                        <ListItemText
-                          primary={child.title}
-                          secondary={child.href}
-                          sx={{
-                            color: theme.palette.text.primary,
-                            my: 0,
-                            py: 0.5,
-                          }}
-                        />
-                      </ListItemButton>
-                    ))}
-                </Box>
+                <ListItemButton
+                  key={menu.id}
+                  sx={{
+                    py: 0.5,
+                    px: 1,
+                    borderRadius: '8px',
+                    bgcolor: theme.palette.background.paper, // Background warna dasar
+                    border: 'none', // Tidak ada outline untuk hasil pencarian
+                    '&:hover': {
+                      bgcolor: theme.palette.action.hover,
+                    },
+                  }}
+                  to={menu.href}
+                  component={Link}
+                >
+                  <ListItemText
+                    primary={menu.judul}
+                    secondary={menu.keterangan || menu.href}
+                    sx={{
+                      color: theme.palette.text.primary,
+                      my: 0,
+                      py: 0.5,
+                    }}
+                  />
+                </ListItemButton>
               ))}
             </List>
           </Box>

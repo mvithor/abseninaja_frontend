@@ -33,11 +33,11 @@ import TingkatTable from "src/apps/admin-sekolah/tingkat/List/TingkatTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { ambilTingkat, usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchTingkat = async () => {
     try {
-        const response = await axiosInstance.get('/api/v1/admin-sekolah/tingkat')
-        return response.data.data;
+        return await ambilTingkat(axiosInstance);
     } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching tingkat:', error);
@@ -83,6 +83,7 @@ const TingkatList = () => {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['tingkatKelas'] });
+      usangkanOpsiTingkat(queryClient);
       const hasil = bacaHasilHapus(data, { pesanBawaan: "Tingkat kelas berhasil dihapus" });
       dispatchHapus({ type: 'HAPUS_BERHASIL', pesan: hasil.pesan });
       setError("");
@@ -99,6 +100,7 @@ const TingkatList = () => {
       setError('');
       if (perluMuatUlangSetelahGalatHapus(penolakan)) {
         queryClient.invalidateQueries({ queryKey: ['tingkatKelas'] });
+      usangkanOpsiTingkat(queryClient);
       }
     },
     onSettled: () => {

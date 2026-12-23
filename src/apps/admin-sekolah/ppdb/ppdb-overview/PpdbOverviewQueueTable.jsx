@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const STATUS_LABEL = {
   FINALIZED: 'Perlu Verifikasi',
@@ -43,13 +44,6 @@ const getStatusChipProps = (status) => {
   return { label: s ? `Legacy: ${s}` : '-', color: 'default' };
 };
 
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
 const PpdbOverviewQueueTable = ({
   applicantList,
   page,
@@ -62,6 +56,7 @@ const PpdbOverviewQueueTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (

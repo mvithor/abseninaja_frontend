@@ -85,7 +85,7 @@ const LinimasaJurnal = ({
         >
           {adaSaringan
             ? 'Ubah kata kunci, rentang tanggal, atau lepas saringan di atas.'
-            : 'Catatan penanganan yang Anda tulis akan muncul di sini, dikelompokkan per hari.'}
+            : 'Catatan penanganan guru BK akan muncul di sini, dikelompokkan per hari.'}
         </KeadaanKosongBk>
       </Box>
     );

@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Box,
   Dialog,
@@ -16,15 +15,17 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import UserWaliSiswaTable from "src/apps/admin-sekolah/user-wali-siswa/list/UserWaliSiswaTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-wali-siswa/prefs/NotificationPrefsDrawer";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchKelasList = async () => {
   try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/kelas");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
+    return await ambilKelasDropdown(axiosInstance);
   } catch (e) {
     if (process.env.NODE_ENV !== "production") console.error("Error kelas list:", e);
     return [];
@@ -72,6 +73,7 @@ const UserWaliSiswaList = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [success, setSuccess] = useState("");
+  const [aksiAkun, setAksiAkun] = useState(null);
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: "" });
   const [filterOpen, setFilterOpen] = useState(false);
@@ -85,7 +87,7 @@ const UserWaliSiswaList = () => {
 
   const [draftFilters, setDraftFilters] = useState(filters);
   const [kelasOptions, setKelasOptions] = useState([]);
-  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const load = async () => {
@@ -137,8 +139,12 @@ const UserWaliSiswaList = () => {
     setPage(0);
   };
 
-  const handleEdit = () => {
-    navigate(`#`);
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userWaliSiswa');
   };
 
   const handleOpenPrefs = (userId, name) => {
@@ -197,6 +203,7 @@ const UserWaliSiswaList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleChangeRowsPerPage}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleOpenPrefs={handleOpenPrefs}
           isLoading={isLoading}
           isError={isError}
@@ -286,6 +293,7 @@ const UserWaliSiswaList = () => {
         </DialogContent>
         <DialogActions />
       </Dialog>
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
       <NotificationPrefsDrawer
         open={prefsOpen}
         onClose={handleClosePrefs}

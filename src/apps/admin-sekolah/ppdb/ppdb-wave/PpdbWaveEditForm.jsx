@@ -16,47 +16,9 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const upper = (v) => String(v || "").trim().toUpperCase();
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  // dateVal & timeVal: dayjs|null
-  if (!dateVal && !timeVal) return "";
-
-  const base = dateVal?.isValid()
-    ? dateVal
-    : timeVal?.isValid()
-      ? timeVal
-      : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal?.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
 
 const PpdbWaveEditForm = ({
   waveData,
@@ -65,6 +27,7 @@ const PpdbWaveEditForm = ({
   handleCancel,
   isLoading
 }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const status = upper(waveData?.status);
   const isDraft = status === "DRAFT";
 
@@ -182,7 +145,7 @@ const PpdbWaveEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || val, val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               disabled={!isDraft}
@@ -240,7 +203,7 @@ const PpdbWaveEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || val, val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               disabled={!isDraft}

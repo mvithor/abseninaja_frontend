@@ -22,6 +22,8 @@ import UserSiswaTable from "src/apps/admin-sekolah/user-siswa/list/UserSiswaTabl
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchUserSiswa = async () => {
@@ -37,6 +39,7 @@ const UserSiswaList = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [aksiAkun, setAksiAkun] = useState(null);
   const dialogHapus = useDialogHapus();
 
   const [prefsOpen, setPrefsOpen] = useState(false);
@@ -96,8 +99,13 @@ const UserSiswaList = () => {
   const handleChangePage = (_e, newPage) => setPage(newPage);
   const handleRowsPerPageChange = (e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); };
 
-  const handleEdit = () => navigate(`#`);
-  // const handleEdit = (userId) => navigate(`/dashboard/admin-sekolah/users/${userId}/edit`);
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userSiswa');
+  };
 
   const handleOpenPrefs = (userId, userName) => {
     setPrefsUser({ id: userId, name: userName || "" });
@@ -147,6 +155,7 @@ const UserSiswaList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleOpenPrefs={handleOpenPrefs}  
           handleDelete={handleOpenConfirmDialog}
           isLoading={isLoading}
@@ -167,6 +176,8 @@ const UserSiswaList = () => {
         onAksiSaran={handleAksiSaranHapus}
         labelAksiSaran="Buka Data Murid"
       />
+
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
 
       {/* drawer preferensi notifikasi (reusable) */}
       <NotificationPrefsDrawer

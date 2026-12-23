@@ -5,6 +5,8 @@ import {
 } from '@mui/material';
 import { tampilAngka } from '../rentang';
 import { tanggalPanjang } from '../kehadiran/kehadiran';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalDiSekolah } from 'src/utils/waktuSekolah';
 import {
   TEKS_LAIN, labelValidasi, perluRevisi, pisahPeringatan, ringkasIsi, tampilanPratinjau,
 } from './perangkat';
@@ -26,15 +28,16 @@ const Judul = ({ children }) => (
 );
 Judul.propTypes = { children: PropTypes.node.isRequired };
 
-const uraiBerkas = (x) => [
+const uraiBerkas = (x, zona) => [
   x.nama_word ?? 'Belum ada Word (hanya PDF)',
   x.semester ? `semester ${x.semester}` : null,
   x.versi ? `versi ${x.versi}` : null,
-  x.diunggah_pada ? `diunggah ${tanggalPanjang(String(x.diunggah_pada).slice(0, 10))}` : null,
+  x.diunggah_pada ? `diunggah ${tanggalPanjang(tanggalDiSekolah(x.diunggah_pada, zona))}` : null,
 ].filter(Boolean).join(', ');
 
 /** Calon yang berbeda (28.4 `pilihan`). Memilih memanggil pratinjau lagi dengan `versi_id` calon itu. */
 export function DaftarBerkas({ pilihan, dipakai, nonaktif, onPilih }) {
+  const zona = useSchoolTimezone();
   return (
     <Box>
       <Judul>Berkas KKTP yang dapat dipakai</Judul>
@@ -49,7 +52,7 @@ export function DaftarBerkas({ pilihan, dipakai, nonaktif, onPilih }) {
             >
               <Box sx={{ minWidth: 0, flex: '1 1 220px' }}>
                 <Typography sx={{ ...gayaTeks, fontWeight: 600 }}>{x.nama_kelas}</Typography>
-                <Typography sx={gayaTeks}>{uraiBerkas(x)}</Typography>
+                <Typography sx={gayaTeks}>{uraiBerkas(x, zona)}</Typography>
                 {label && <Typography sx={gayaTeks}>{label}</Typography>}
               </Box>
               {x.versi_id === dipakai
@@ -182,7 +185,8 @@ Peringatan.propTypes = { p: PropTypes.object.isRequired };
 export default function IsiPratinjau({
   data, nonaktif, berkasTerkunci, onPilihBerkas, onIsiManual,
 }) {
-  const t = tampilanPratinjau(data);
+  const zona = useSchoolTimezone();
+  const t = tampilanPratinjau(data, zona);
   const { sumber } = data;
   const label = data.validasi ? labelValidasi(data.validasi.status, sumber?.terkirim) : null;
   const { atas, perTp } = pisahPeringatan(data);
@@ -195,7 +199,7 @@ export default function IsiPratinjau({
       {sumber && (
         <Box>
           <Judul>{`Sumber: KKTP ${sumber.nama_kelas}`}</Judul>
-          <Catatan>{uraiBerkas(sumber)}</Catatan>
+          <Catatan>{uraiBerkas(sumber, zona)}</Catatan>
           {label && <Catatan>{`Status: ${label}`}</Catatan>}
         </Box>
       )}

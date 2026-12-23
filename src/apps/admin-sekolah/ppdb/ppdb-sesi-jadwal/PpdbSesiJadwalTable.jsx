@@ -18,24 +18,12 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { OPSI_RINCI, useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 
 const safeText = (val) => {
   const s = String(val ?? '').trim();
   return s.length > 0 ? s : null;
-};
-
-const formatDateTime = (v) => {
-  if (!v) return '-';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
 };
 
 const formatNumber = (v) => {
@@ -123,6 +111,7 @@ const PpdbSesiJadwalTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb(OPSI_RINCI);
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
   const COL_COUNT = 13;
 

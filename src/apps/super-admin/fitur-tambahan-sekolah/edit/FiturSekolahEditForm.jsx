@@ -9,16 +9,7 @@ import {
 } from '@mui/material';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CancelButton from 'src/components/button-group/CancelButton';
-
-// Katalog label FITUR_KEYS belum ada di response backend — ini fallback
-// humanisasi tampilan saja (underscore -> spasi, title case), BUKAN nama
-// resmi fitur. Kalau nanti ada field label/deskripsi dari server, pakai itu.
-const humanizeFiturKey = (key = '') =>
-  key
-    .toLowerCase()
-    .split('_')
-    .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
-    .join(' ');
+import { namaFitur } from '../teksFitur';
 
 const formatUpdatedAt = (value) => {
   if (!value) return null;
@@ -95,9 +86,9 @@ const FiturSekolahEditForm = ({
             // Aktivasi diblok kalau dependency belum aktif. Deaktivasi
             // diblok kalau ada fitur lain yang masih aktif dan butuh ini.
             const blockedReason = !f.enabled && missingDeps.length > 0
-              ? `Butuh aktif dulu: ${missingDeps.map(humanizeFiturKey).join(', ')}`
+              ? `Butuh aktif dulu: ${missingDeps.map(namaFitur).join(', ')}`
               : f.enabled && dependents.length > 0
-              ? `Nonaktifkan dulu: ${dependents.map(humanizeFiturKey).join(', ')}`
+              ? `Nonaktifkan dulu: ${dependents.map(namaFitur).join(', ')}`
               : null;
 
             const updatedLabel = formatUpdatedAt(f.updated_at);
@@ -115,7 +106,7 @@ const FiturSekolahEditForm = ({
                 >
                   <Box>
                     <Typography variant="body1" fontWeight={600}>
-                      {humanizeFiturKey(f.fitur_key)}
+                      {namaFitur(f.fitur_key)}
                     </Typography>
                     {blockedReason && (
                       <Typography variant="caption" color="text.secondary">

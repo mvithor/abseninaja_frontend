@@ -4,25 +4,19 @@ import { useNavigate } from 'react-router-dom';
 import { Box, Button, ButtonBase, CircularProgress, FormControlLabel, Switch, Typography } from '@mui/material';
 import { IconBellOff, IconChecks, IconClipboardList, IconInfoCircle } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { lavender, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
+import { ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
 import { formatWaktu, TAB_NOTIF } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useNotifikasi, useNotifSummary, useTandaiNotif } from 'src/components/wali-mobile/useMobileWali';
 import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, TabPil } from 'src/apps/wali/pantau/komponen';
-import { URL_WALI } from 'src/apps/wali/navWali';
+import { tujuanNotifikasi } from 'src/apps/wali/dasbor/tujuanNotif';
 
 const JARAK = { xs: 2, lg: 2.5 };
-
-// Skema deeplink belum disepakati (PRD §9 Q8). Yang dikenali: .../tugas/<id> dan .../prestasi/<id>.
-const tujuanDeeplink = (deeplink) => {
-  const m = /\/(tugas|prestasi)\/([^/?#]+)/.exec(String(deeplink || ''));
-  return m ? `${URL_WALI}/${m[1]}/${m[2]}` : null;
-};
 
 const ItemNotif = ({ n, timeZone, onBaca }) => {
   const navigate = useNavigate();
   const [buka, setBuka] = useState(false);
-  const tujuan = tujuanDeeplink(n.deeplink);
+  const tujuan = tujuanNotifikasi(n);
   const Ikon = n.type === 'TASK' ? IconClipboardList : IconInfoCircle;
   const klik = () => {
     if (!n.read_at) onBaca(n.id);
@@ -34,18 +28,17 @@ const ItemNotif = ({ n, timeZone, onBaca }) => {
       <ButtonBase
         onClick={klik}
         aria-expanded={tujuan ? undefined : buka}
-        sx={(theme) => ({
+        sx={{
           width: '100%',
           justifyContent: 'flex-start',
           alignItems: 'flex-start',
           textAlign: 'left',
           gap: 1.5,
           p: 1.5,
-          borderRadius: '20px',
-          bgcolor: n.read_at ? 'transparent' : theme.palette.mode === 'dark' ? 'rgba(124,122,245,0.14)' : '#fff',
-          boxShadow: !n.read_at && theme.palette.mode !== 'dark' ? '0 4px 14px rgba(76,84,180,0.10)' : 'none',
-          '&:hover': { bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : lavender(theme.palette.mode) },
-        })}
+          borderRadius: '12px',
+          bgcolor: n.read_at ? 'transparent' : 'primary.light',
+          '&:hover': { bgcolor: 'action.hover' },
+        }}
       >
         <Box aria-hidden sx={(theme) => ubinIkon(theme, n.type === 'TASK' ? UNGU_TUA : '#1864AB', 44)}>
           <Ikon size={22} />
@@ -60,7 +53,8 @@ const ItemNotif = ({ n, timeZone, onBaca }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
             <ChipStatus nada={n.type === 'TASK' ? 'primer' : 'info'}>{n.label || (n.type === 'TASK' ? 'Tugas' : 'Informasi')}</ChipStatus>
             {n.siswa_name && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{n.siswa_name}</Typography>}
-            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>· {formatWaktu(n.created_at, timeZone)}</Typography>
+            {/* Di ponsel tanggal sering turun ke baris sendiri: titik pemisahnya hanya dipasang di layar lebih lebar. */}
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', '&::before': { content: { xs: 'none', sm: '"· "' } } }}>{formatWaktu(n.created_at, timeZone)}</Typography>
           </Box>
         </Box>
       </ButtonBase>

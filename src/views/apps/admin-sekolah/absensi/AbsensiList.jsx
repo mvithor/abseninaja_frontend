@@ -31,6 +31,9 @@ import moment from "moment-timezone";
 import axiosInstance from "src/utils/axiosInstance";
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
+import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { sekarangSekolah, tanggalSekolah } from 'src/utils/waktuSekolah';
 
 // ===========================================================================
 // HELPER: Ekstrak tanggal lokal dari Date object tanpa konversi timezone
@@ -75,8 +78,7 @@ const fetchAbsensi = async ({ queryKey }) => {
 
 const fetchKelasList = async () => {
   try {
-    const response = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/kelas");
-    return response.data.data;
+    return await ambilKelasDropdown(axiosInstance);
   } catch (error) {
     console.error("Error fetching kelas list:", error);
     return [];
@@ -94,20 +96,22 @@ const AbsensiList = () => {
   // ▶️ Modal Bulk Pulang
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkLoading, setBulkLoading] = useState(false);
-  const [bulkForm, setBulkForm] = useState({
+  // Tanggal dan jam bawaan adalah hari dan jam di sekolah, bukan di perangkat admin.
+  const zona = useSchoolTimezone();
+  const [bulkForm, setBulkForm] = useState(() => ({
     tipe: "Pulang Cepat",
-    tanggal: new Date(),
-    jam_pulang: new Date(),
+    tanggal: tanggalSekolah(zona),
+    jam_pulang: sekarangSekolah(zona),
     kelas_id: "",
     override: false,
-  });
+  }));
 
   const navigate = useNavigate();
-  const [filters, setFilters] = useState({
-    tanggal_mulai: new Date(),
-    tanggal_akhir: new Date(),
+  const [filters, setFilters] = useState(() => ({
+    tanggal_mulai: tanggalSekolah(zona),
+    tanggal_akhir: tanggalSekolah(zona),
     kelas_id: "",
-  });
+  }));
   const [kelasOptions, setKelasOptions] = useState([]);
 
   // Load Kelas List dari Backend
@@ -196,7 +200,7 @@ const AbsensiList = () => {
         mode: bulkForm.tipe === 'Pulang Cepat' ? 'pulang_cepat' : 'pulang',
         // [FIX] fmtLocalDate — admin WITA/WIT pilih tanggal → ambil nilai lokal
         // tanpa konversi ke WIB yang bisa geser satu hari di mendekati midnight
-        tanggal: fmtLocalDate(bulkForm.tanggal) || fmtLocalDate(new Date()),
+        tanggal: fmtLocalDate(bulkForm.tanggal) || fmtLocalDate(tanggalSekolah(zona)),
         // [FIX] fmtLocalTime — admin WITA pilih 13:00 → kirim "13:00:00"
         // moment().tz("Asia/Jakarta") akan mengubahnya jadi "12:00:00" (salah)
         jam_pulang: fmtLocalTime(bulkForm.jam_pulang),
@@ -381,7 +385,7 @@ const AbsensiList = () => {
             id="tanggal-bulk"
             name="tanggal-bulk"
             value={bulkForm.tanggal}
-            onChange={(val) => setBulkForm((p) => ({ ...p, tanggal: val || new Date() }))}
+            onChange={(val) => setBulkForm((p) => ({ ...p, tanggal: val || tanggalSekolah(zona) }))}
           />
 
           <CustomFormLabel htmlFor="jam_pulang-bulk" sx={{ mt: 1.85 }}>

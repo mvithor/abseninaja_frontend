@@ -4,7 +4,9 @@ import { logDev } from './konsolDev.js';
 
 // Logout butuh token, tapi 401-nya tidak boleh memicu pengalihan sendiri:
 // useLogout sudah membersihkan sesi lokal dan berpindah ke /login.
-export const isLogoutRequest = (url) => Boolean(url?.includes('/api/v1/logout'));
+export const isLogoutRequest = (url) => Boolean(
+  url?.includes('/api/v1/logout') || url?.includes('/api/v1/presensi-pegawai/logout'),
+);
 
 const ambilHeaderAuthorization = (headers) => {
   if (!headers) return null;

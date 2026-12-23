@@ -8,7 +8,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hmKeTanggal, jamKeHM, tanggalKeYMD, ymdKeTanggal } from '../../components/forms/pemilih/formatPemilih.js';
-import { tanggalKhususKePemilih } from './Hari/tanggalKhusus.js';
 import { tanggalUntukPemilih } from './semester-ajaran/tanggalUntukPemilih.js';
 import { PENANDA_TANGGAL_TIDAK_SAH, PESAN_TANGGAL_TIDAK_SAH, rencanaSimpanTanggal } from './semester-ajaran/tanggalSemester.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
@@ -71,8 +70,6 @@ const DIMIGRASI = {
   'data-siswa/Nonaktif/DialogAktifkanMurid.jsx': ['CustomSelect'],
   'data-staf/Add/PegawaiStafForm.jsx': ['PemilihTanggal'],
   'data-staf/Edit/PegawaiStafEditForm.jsx': ['PemilihTanggal'],
-  'Hari/Add/HariForm.jsx': ['PemilihTanggal'],
-  'Hari/Edit/HariEditForm.jsx': ['PemilihTanggal'],
   'jurusan/Edit/JurusanEditForm.jsx': ['CustomSelect'],
 };
 
@@ -183,32 +180,6 @@ describe('nilai ke API tidak berubah: konversi jam', () => {
   });
 });
 
-describe('tanggalKhususKePemilih (Hari edit: string dari API ke Date)', () => {
-  it('YYYY-MM-DD menjadi tengah malam lokal; ISO lengkap dibaca Date; kosong atau sampah menjadi null', () => {
-    const t = tanggalKhususKePemilih('2026-12-25');
-    assert.deepEqual([t.getFullYear(), t.getMonth(), t.getDate(), t.getHours()], [2026, 11, 25, 0]);
-    const iso = tanggalKhususKePemilih('2026-12-24T17:00:00.000Z');
-    assert.equal(iso.getTime(), Date.parse('2026-12-24T17:00:00.000Z'));
-    assert.equal(tanggalKhususKePemilih(''), null);
-    assert.equal(tanggalKhususKePemilih(null), null);
-    assert.equal(tanggalKhususKePemilih('bukan tanggal'), null);
-    assert.equal(tanggalKhususKePemilih('2026-02-30'), null);
-  });
-
-  it('Date dari pemilih diteruskan apa adanya, termasuk Invalid Date (ketikan parsial tidak dikosongkan)', () => {
-    const d = new Date(2026, 11, 25);
-    assert.equal(tanggalKhususKePemilih(d), d);
-    const takSah = new Date('x');
-    assert.equal(tanggalKhususKePemilih(takSah), takSah);
-  });
-
-  it('string kosong atau sampah dari API tetap null walau Invalid Date dipertahankan', () => {
-    for (const nilai of ['', '   ', 'bukan tanggal', '2026-13-45', undefined, 0, {}]) {
-      assert.equal(tanggalKhususKePemilih(nilai), null, String(nilai));
-    }
-  });
-});
-
 describe('tanggalUntukPemilih (semester: string induk ke Date pemilih)', () => {
   it('string sah menjadi Date lokal; kosong menjadi null', () => {
     assert.equal(tanggalKeYMD(tanggalUntukPemilih('2026-07-13', undefined)), '2026-07-13');
@@ -245,8 +216,6 @@ describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
         isian: 'src/apps/admin-sekolah/semester-ajaran/IsianTanggalSemester.jsx',
         waktu: 'src/apps/admin-sekolah/waktu/Add/WaktuForm.jsx',
         jadwal: 'src/apps/admin-sekolah/jadwal-ekskul/Add/JadwalEkskulForm.jsx',
-        hari: 'src/apps/admin-sekolah/Hari/Add/HariForm.jsx',
-        hariUbah: 'src/apps/admin-sekolah/Hari/Edit/HariEditForm.jsx',
         ubahPeriode: 'src/apps/admin-sekolah/pengaturan-jam/Edit/PengaturanJamEditForm.jsx',
       },
       { tiruan: { '(^|/)axiosInstance$': 'export default {};' } },
@@ -343,40 +312,6 @@ describe('perilaku komponen: yang dikirim ke induk dan ke API', () => {
       assert.equal(terkirim[0].jam_selesai, '23.59');
     });
   }
-
-  it('HariForm: tanggal_khusus tetap Date di state dan dikirim apa adanya', () => {
-    pasangGlobal();
-    const r = renderDangkal(m.hari.default, { setSuccess() {}, setError() {} });
-    const form = () => r.render();
-    // Tanggal Khusus hanya tampil untuk kategori selain KBM
-    cariSemua(form(), (el) => el.props.name === 'kategori_hari' && typeof el.props.onChange === 'function')[0]
-      .props.onChange({ target: { name: 'kategori_hari', value: 'LIBUR' } });
-    const tanggal = new Date(2026, 11, 25);
-    pemilih(form(), 'tanggal_khusus', 'PemilihTanggal').props.onChange(tanggal);
-    assert.equal(pemilih(form(), 'tanggal_khusus', 'PemilihTanggal').props.value, tanggal);
-    form().props.onSubmit({ preventDefault() {} });
-    assert.equal(terkirim[0].tanggal_khusus, tanggal);
-  });
-
-  it('HariEditForm: Date tidak sah dari pemilih kembali ke pemilih apa adanya, bukan dikosongkan', () => {
-    const takSah = new Date('x');
-    const dasar = {
-      handleChange() {}, handleDateChange() {}, handleSubmit() {}, handleCancel() {}, isLoading: false,
-    };
-    const render = (tanggal) => pemilih(
-      renderDangkal(m.hariUbah.default, { ...dasar, hariData: { tipe_hari: 'Libur Khusus', tanggal_khusus: tanggal } }).render(),
-      'tanggal_khusus', 'PemilihTanggal',
-    );
-    assert.equal(render(takSah).props.value, takSah);
-    assert.equal(render('2026-12-25').props.value.getDate(), 25);
-    assert.equal(render('').props.value, null);
-  });
-
-  it('HariEdit: Date tidak sah tetap lolos pemeriksaan wajib dan terkirim sama seperti sebelum migrasi (serialisasi null)', () => {
-    // perilaku lama DatePicker: Invalid Date truthy disimpan di state dan dikirim; JSON.stringify -> null
-    assert.equal(JSON.stringify({ tanggal_khusus: new Date('x') }), '{"tanggal_khusus":null}');
-    assert.equal(Boolean(new Date('x')), true);
-  });
 
   it('PengaturanJamEditForm: nilai dari API dibaca ke Date, perubahan diteruskan ke induk tanpa diubah', () => {
     const diteruskan = [];

@@ -5,6 +5,7 @@ import Grid from '@mui/material/Grid';
 import { IconId, IconUser } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import PageContainer from 'src/components/container/PageContainer';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import KartuHalaman from 'src/apps/guru-lad/komponen/KartuHalaman';
@@ -38,7 +39,8 @@ export default function LadProfil() {
     if (profil.data && form === null) setForm(formDariProfil(profil.data.profil));
   }, [profil.data, form]);
 
-  const simpan = useMutation({
+  // Jawaban yang tiba sesudah keluar atau ganti akun tidak menulis cache dan tidak mengisi formulir (jagaMutasiSesi).
+  const simpan = useMutation(jagaMutasiSesi({
     mutationFn: ubahProfil,
     onSuccess: (hasil) => {
       qc.setQueryData(kunciProfil, hasil);
@@ -52,7 +54,7 @@ export default function LadProfil() {
       setGalatKolom(galatPerKolom(err?.response?.data));
       setGalat(pesanGalat(err, 'Profil laporan belum tersimpan. Coba lagi.'));
     },
-  });
+  }));
 
   const ubah = (kunci) => (e) => {
     setForm((prev) => ({ ...prev, [kunci]: e.target.value }));

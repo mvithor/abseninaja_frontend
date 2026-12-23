@@ -107,7 +107,7 @@ describe('halaman admin Rekap Ekskul', () => {
     assert.deepEqual(bagian.map((el) => el.props.sumber), [v.sumber.SUMBER_EKSKUL_ADMIN]);
   });
 
-  it('rute hanya di bawah pagar admin sekolah dan menu ada pada Manajemen Ekskul', () => {
+  it('rute hanya di bawah pagar admin sekolah dan menu ada pada Ekstrakurikuler', () => {
     const baca = (jalur) => readFileSync(new URL(jalur, import.meta.url), 'utf8');
     const router = baca('../../../routes/Router.jsx');
     const awal = router.indexOf("path: 'dashboard/admin-sekolah'");
@@ -118,8 +118,8 @@ describe('halaman admin Rekap Ekskul', () => {
     assert.equal(router.split('<RekapEkskul').length, 2, 'satu rute saja');
 
     const menu = baca('../../../layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx');
-    const ekskul = menu.slice(menu.indexOf("title: 'Manajemen Ekskul'"), menu.indexOf("title: 'Manajemen Kelas'"));
-    assert.match(ekskul, /title: 'Rekap Ekskul'/);
+    const ekskul = menu.slice(menu.indexOf("title: 'Ekstrakurikuler'"), menu.indexOf("title: 'Prestasi'"));
+    assert.match(ekskul, /title: 'Rekap'/);
     assert.ok(ekskul.includes(`href: '${JALUR_HALAMAN}'`));
   });
 

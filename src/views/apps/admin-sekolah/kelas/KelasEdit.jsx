@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import KelasEditForm from "src/apps/admin-sekolah/kelas/Edit/KelasEditForm";
+import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchKelasById = async (id) => {
     try {
@@ -54,6 +55,7 @@ const KelasEdit = () => {
         onSuccess: (response) => {
             setSuccess(response.msg);
             queryClient.invalidateQueries({ queryKey: ["kelas", id] });
+            usangkanOpsiKelas(queryClient);
             setTimeout(() => navigate("/dashboard/admin-sekolah/kelas"), 3000);
         },
         onError: (error) => {

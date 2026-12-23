@@ -23,24 +23,7 @@ import {
   IconX,
   IconBolt,
 } from "@tabler/icons-react";
-
-const fmtDateTime = (val) => {
-  if (!val) return "-";
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
-  } catch {
-    return "-";
-  }
-};
+import { OPSI_RINCI, useFormatWaktuPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const statusChipProps = (status) => {
   const s = String(status || "").toUpperCase();
@@ -120,6 +103,8 @@ const PpdbPeriodDetailContent = ({
   onArchive,
   isActionLoading,
 }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const [tab, setTab] = useState(0);
 
   const period = useMemo(() => detail || {}, [detail]);
@@ -254,11 +239,11 @@ const PpdbPeriodDetailContent = ({
                 <TableBody>
                   <MetaRow
                     label="Jadwal Buka"
-                    value={`${fmtDateTime(period?.open_at)} WIB`}
+                    value={`${fmtDateTime(period?.open_at)} ${labelZona}`}
                   />
                   <MetaRow
                     label="Jadwal Tutup"
-                    value={`${fmtDateTime(period?.close_at)} WIB`}
+                    value={`${fmtDateTime(period?.close_at)} ${labelZona}`}
                   />
                   <MetaRow
                     label="Tahun Ajaran Target"
@@ -281,11 +266,11 @@ const PpdbPeriodDetailContent = ({
                   />
                   <MetaRow
                     label="Dibuat"
-                    value={`${fmtDateTime(period?.created_at)} WIB`}
+                    value={`${fmtDateTime(period?.created_at)} ${labelZona}`}
                   />
                   <MetaRow
                     label="Diupdate"
-                    value={`${fmtDateTime(period?.updated_at)} WIB`}
+                    value={`${fmtDateTime(period?.updated_at)} ${labelZona}`}
                   />
                 </TableBody>
               </Table>
@@ -393,8 +378,8 @@ const PpdbPeriodDetailContent = ({
                     <TableRow key={w.id}>
                       <TableCell sx={{ fontWeight: 700 }}>{w.nama}</TableCell>
                       <TableCell>{String(w.status || "-")}</TableCell>
-                      <TableCell>{fmtDateTime(w.open_at)} WIB</TableCell>
-                      <TableCell>{fmtDateTime(w.close_at)} WIB</TableCell>
+                      <TableCell>{fmtDateTime(w.open_at)} {labelZona}</TableCell>
+                      <TableCell>{fmtDateTime(w.close_at)} {labelZona}</TableCell>
                       <TableCell>{w.quota_global ?? "-"}</TableCell>
                     </TableRow>
                   ))}

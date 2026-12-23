@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, InputAdornment, MenuItem } from "@mui/material";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { IconCalendarEvent } from "@tabler/icons-react";
-import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -11,19 +10,9 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
-
-const kategoriHariOptions = [
-    { value: "KBM", label: "KBM" },
-    { value: "Ekstrakurikuler", label: "Ekstrakurikuler" },
-    { value: "Libur", label: "Libur" },
-    { value: "Pulang Cepat", label: "Pulang Cepat" },
-];
-
-const tipeHariOptions = [
-    { value: "Reguler", label: "Reguler" },
-    { value: "Akhir Pekan", label: "Akhir Pekan" },
-    { value : "Libur Khusus", label: "Libur Khusus"}
-];
+import PemberitahuanAgenda from "../PemberitahuanAgenda";
+import { KATEGORI_HARI, TIPE_HARI_POLA, badanTambahHari } from "../aturanHari.js";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const isAktifOptions = [
     { value: 'true', label: "Aktif" },
@@ -32,14 +21,14 @@ const isAktifOptions = [
 
 const HariForm = ({ setSuccess, setError }) => {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const [formState, setFormState] = useState({
         nama_hari: '',
         kategori_hari: '',
         tipe_hari: '',
         deskripsi_hari: '',
-        is_aktif: 'true', 
-        tanggal_khusus: null, 
+        is_aktif: 'true',
     });
 
     const mutation = useMutation({
@@ -50,6 +39,7 @@ const HariForm = ({ setSuccess, setError }) => {
         },
         onSuccess: (data) => {
             setSuccess(data.msg);
+            muatUlangAngkaDasbor(queryClient);
             setError("");
             setTimeout(() => navigate("/dashboard/admin-sekolah/hari"), 3000);
         },
@@ -74,26 +64,12 @@ const HariForm = ({ setSuccess, setError }) => {
 
     const handleChange = (event) => {
         const { name, value } = event.target;
-        setFormState((prevState) => ({
-            ...prevState,
-            [name]: value,
-            ...(name === "kategori_hari" && value === "KBM" ? { tanggal_khusus: null } : {}),
-        }));
-    };
-
-    const handleDateChange = (date) => {
-        setFormState((prevState) => ({
-            ...prevState,
-            tanggal_khusus: date,
-        }));
+        setFormState((prevState) => ({ ...prevState, [name]: value }));
     };
 
     const handleSubmit = (event) => {
         event.preventDefault();
-        mutation.mutate({
-            ...formState,
-            is_aktif: formState.is_aktif === 'true',
-        });
+        mutation.mutate(badanTambahHari(formState));
     };
 
     const handleCancel = () => {
@@ -103,6 +79,9 @@ const HariForm = ({ setSuccess, setError }) => {
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
             <Grid container spacing={2} rowSpacing={1}>
+                <Grid size={{ xs: 12 }} sx={{ mt: 4 }}>
+                    <PemberitahuanAgenda />
+                </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                     <CustomFormLabel htmlFor="nama_hari" sx={{ mt: 1.85 }}>Nama Hari</CustomFormLabel>
                     <CustomOutlinedInput
@@ -126,9 +105,9 @@ const HariForm = ({ setSuccess, setError }) => {
                         required
                     >
                         <MenuItem value="">Pilih Kategori</MenuItem>
-                        {kategoriHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {KATEGORI_HARI.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
@@ -144,24 +123,13 @@ const HariForm = ({ setSuccess, setError }) => {
                         required
                     >
                         <MenuItem value="">Pilih Tipe</MenuItem>
-                        {tipeHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {TIPE_HARI_POLA.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
                 </Grid>
-                {formState.kategori_hari !== "KBM" && (
-                    <Grid size={{ xs: 12, sm: 6 }}>
-                        <CustomFormLabel htmlFor="tanggal_khusus" sx={{ mt: 1.85 }}>Tanggal Khusus</CustomFormLabel>
-                        <PemilihTanggal
-                            id="tanggal_khusus"
-                            name="tanggal_khusus"
-                            value={formState.tanggal_khusus || null}
-                            onChange={handleDateChange}
-                        />
-                    </Grid>
-                )}
                 <Grid size={{ xs: 12, md: 6 }}>
                     <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>Status Aktif</CustomFormLabel>
                     <CustomSelect

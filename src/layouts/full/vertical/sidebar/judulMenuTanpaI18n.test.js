@@ -13,11 +13,22 @@ const TIRUAN_ROUTER = {
   `,
 };
 
+// Teks yang terlihat. `aria-label` (nama aksesibel saat menu diciutkan) bukan teks tampil, jadi dilewati di sini dan
+// diperiksa tersendiri.
 const kumpulkanTeks = (nilai, hasil = []) => {
   if (typeof nilai === 'string') { hasil.push(nilai); return hasil; }
   if (Array.isArray(nilai)) { nilai.forEach((n) => kumpulkanTeks(n, hasil)); return hasil; }
   if (nilai && typeof nilai === 'object' && nilai.props) {
-    Object.values(nilai.props).forEach((n) => kumpulkanTeks(n, hasil));
+    Object.entries(nilai.props).filter(([kunci]) => kunci !== 'aria-label').forEach(([, n]) => kumpulkanTeks(n, hasil));
+  }
+  return hasil;
+};
+
+const kumpulkanAriaLabel = (nilai, hasil = []) => {
+  if (Array.isArray(nilai)) { nilai.forEach((n) => kumpulkanAriaLabel(n, hasil)); return hasil; }
+  if (nilai && typeof nilai === 'object' && nilai.props) {
+    if (typeof nilai.props['aria-label'] === 'string') hasil.push(nilai.props['aria-label']);
+    Object.values(nilai.props).forEach((n) => kumpulkanAriaLabel(n, hasil));
   }
   return hasil;
 };
@@ -43,6 +54,9 @@ test('judul menu NavItem tampil persis seperti judul pada data menu, dan kosong 
 
   const diciutkan = renderDangkal(navItem.default, { item, level: 1, pathDirect: '/', hideMenu: true }).render();
   assert.ok(!kumpulkanTeks(diciutkan).includes(judul));
+  // nama aksesibel tetap ada saat teks disembunyikan, dan tidak dobel saat teks tampil
+  assert.deepEqual(kumpulkanAriaLabel(diciutkan), [judul]);
+  assert.deepEqual(kumpulkanAriaLabel(terbuka), []);
 });
 
 test('judul menu NavCollapse tampil persis seperti judul pada data menu, dan kosong saat menu diciutkan', async () => {
@@ -61,4 +75,6 @@ test('judul menu NavCollapse tampil persis seperti judul pada data menu, dan kos
     menu, level: 1, pathWithoutLastPart: '/', pathDirect: '/', hideMenu: true,
   }).render();
   assert.ok(!kumpulkanTeks(diciutkan).includes(judul));
+  assert.deepEqual(kumpulkanAriaLabel(diciutkan), [judul]);
+  assert.deepEqual(kumpulkanAriaLabel(pohon), []);
 });

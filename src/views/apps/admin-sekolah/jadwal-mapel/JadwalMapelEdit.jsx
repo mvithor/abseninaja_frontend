@@ -5,9 +5,9 @@ import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
-import JadwalMapelEditForm, {
-  buildUpdateErrorMessage,
-} from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
+import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
+import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchJadwalById = async (id) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
@@ -51,7 +51,8 @@ const JadwalMapelEdit = () => {
       hari_id: data.hari_id ?? "",
       waktu_id: data.waktu_id ?? "",
       kategori: data.kategori || "",
-      // kelas_id di-prefill via form (matching nama_kelas → id)
+      // Bila server tidak mengirimnya, form masih mencocokkan nama_kelas → id.
+      kelas_id: data.kelas_id ?? "",
       offering_id: data.offering_id ?? "",
       guru_id: data.guru_id ?? "",
       hari: data.hari || "",
@@ -64,7 +65,7 @@ const JadwalMapelEdit = () => {
   }, [data]);
 
   const mutation = useMutation({
-    mutationFn: async ({ isKBM, body }) => {
+    mutationFn: async ({ body }) => {
       // reset alert sebelum submit
       setError("");
       setSuccess("");
@@ -78,6 +79,7 @@ const JadwalMapelEdit = () => {
       setSuccess(response?.msg || "Jadwal berhasil diperbarui");
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel", id] });
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+      muatUlangAngkaDasbor(queryClient);
       setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 3000);
     },
     onError: (err) => {

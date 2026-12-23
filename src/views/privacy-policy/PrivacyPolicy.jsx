@@ -46,14 +46,15 @@ export default function PrivacyPolicySection() {
       <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 4, mb: 8 }, borderRadius: 3 }}>
         {/* Header */}
         <Typography variant="h4" gutterBottom>
-          Kebijakan Privasi – AbseninAja
+          Kebijakan Privasi – Abseninaja
         </Typography>
         {/* Ringkasan */}
         <Box sx={{ mb: 2, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
           <Chip size="small" label="Ringkasan" color="default" />
           <Typography variant="body1">
-            Kami memproses data akun sekolah, admin, guru, siswa, dan wali untuk menghadirkan layanan absensi berbasis
-            QR, komunikasi sekolah, serta pelaporan. <b>Tidak ada iklan pihak ketiga</b> di aplikasi siswa/wali/guru.
+            Kami memproses data akun sekolah, admin, guru, staf, siswa, dan wali untuk menghadirkan layanan absensi berbasis
+            QR, presensi pegawai, komunikasi sekolah, serta pelaporan. <b>Tidak ada iklan pihak ketiga</b> di aplikasi siswa/wali/guru.
+            Untuk presensi, lokasi presisi hanya diminta dari pegawai sekolah (guru dan staf), bukan dari murid atau wali.
           </Typography>
         </Box>
 
@@ -62,8 +63,9 @@ export default function PrivacyPolicySection() {
         {/* 1. Cakupan & Definisi */}
         <SectionHeading id="cakupan">1. Cakupan & Definisi</SectionHeading>
         <Typography variant="body1" sx={{ mb: 1.5 }}>
-          Kebijakan ini berlaku untuk aplikasi Android <b>AbseninAja</b> dan portal web admin/super admin. Peran
-          pengguna: Super Admin, Admin Sekolah, Guru, Siswa, dan Wali. “Data pribadi” adalah informasi yang
+          Kebijakan ini berlaku untuk aplikasi Android <b>Abseninaja</b> dan portal web admin, super admin, serta pegawai
+          sekolah. Abseninaja dikelola oleh PT Wiyata Kompetensia Teknologi. Peran pengguna: Super Admin, Admin Sekolah,
+          Kepala Sekolah, Guru, Staf, Siswa, dan Wali. “Data pribadi” adalah informasi yang
           mengidentifikasi individu atau dapat dikaitkan dengan individu. “Pemrosesan” mencakup pengumpulan, penyimpanan,
           penggunaan, berbagi, serta penghapusan data.
         </Typography>
@@ -83,12 +85,18 @@ export default function PrivacyPolicySection() {
           <ListItem>
             <ListItemText primary="Perizinan siswa: alasan izin/sakit dan lampiran (jika diunggah oleh wali siswa)" />
           </ListItem>
+          <ListItem>
+            <ListItemText primary="Perizinan pegawai: alasan izin/sakit dan lampiran (jika diunggah)." />
+          </ListItem>
         </BulletList>
 
         <Typography variant="subtitle1">2.2 Dikumpulkan secara otomatis saat penggunaan</Typography>
         <BulletList>
           <ListItem>
             <ListItemText primary="Log absensi: waktu scan masuk/pulang, status (Masuk/Terlambat/Hadir/Alpa/Izin/Sakit)" />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data galat dan kinerja aplikasi (lihat 2.6)." />
           </ListItem>
         </BulletList>
 
@@ -100,12 +108,87 @@ export default function PrivacyPolicySection() {
           <ListItem>
             <ListItemText primary="Pengiriman notifikasi (termasuk melalui gateway WhatsApp sisi server)." />
           </ListItem>
+          <ListItem>
+            <ListItemText primary="Pemantauan galat dan kinerja melalui layanan Sentry (lihat 2.6)." />
+          </ListItem>
+        </BulletList>
+
+        <Typography variant="subtitle1">2.4 Presensi pegawai dan lokasi</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Bila sekolah memakai presensi pegawai, lokasi presisi diminta dari pegawai sekolah (guru dan staf) untuk presensi masuk dan pulang, lewat aplikasi Android atau lokasi peramban di portal web. Murid dan wali tidak diminta lokasi." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Selain lokasi presisi, perangkat juga dapat memberi lokasi perkiraan." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Lokasi diambil hanya saat pegawai menekan Masuk atau Pulang ketika aplikasi atau halaman sedang terbuka. Tidak ada pelacakan di latar belakang." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Pada presensi masuk, lokasi dipakai untuk memeriksa apakah pegawai berada di dalam radius sekolah yang diatur admin sekolah." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Koordinat lintang dan bujur pegawai tidak disimpan. Dari lokasi presensi masuk, yang disimpan hanya hasil pemeriksaan, jarak ke titik sekolah (dibulatkan ke 10 meter), dan akurasi. Lokasi saat pulang tidak disimpan." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data presensi juga memuat jam masuk dan pulang, status, menit terlambat, sumber, tanda (misalnya perangkat baru), dan pengenal perangkat." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data presensi dapat dilihat oleh pegawai yang bersangkutan, kepala sekolah (rekap dan riwayat pegawai sekolahnya, serta dapat mengoreksi), dan pengelola platform yang memiliki akses basis data." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Admin sekolah hanya mengatur titik sekolah, radius, dan jam kerja. Saat mengatur titik, admin dapat memakai lokasi perambannya, dan koordinat itu disimpan sebagai titik sekolah." />
+          </ListItem>
+        </BulletList>
+
+        <Typography variant="subtitle1">2.5 Pengaduan BK dari aplikasi murid</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Murid dapat mengirim pengaduan kepada Guru BK sekolah dari aplikasi murid. Datanya: isi pengaduan (termasuk balasan lanjutan), kategori, urgensi, keterangan lokasi kejadian bila diisi, dan tingkat kelas hanya bila murid memilih menyertakannya." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Isi pengaduan dapat memuat informasi kesehatan, termasuk kesehatan mental." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data pengaduan dipakai untuk fungsi aplikasi, yaitu agar ditindaklanjuti oleh Guru BK sekolah, dan tidak dibagikan ke pihak lain." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Identitas pengirim tidak disimpan bersama pengaduan. Akun murid dipakai untuk menentukan sekolah dan membatasi jumlah kiriman, dan log server tetap mencatat bahwa sebuah akun mengakses aplikasi pada suatu waktu." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Kode tiket disimpan di ponsel. Bila kode itu hilang, pengaduan tidak bisa dibuka lagi dari aplikasi murid." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Pengaduan BK tidak ikut terhapus saat akun dihapus karena tidak terikat akun. Pengaduan disimpan selama sekolah memakai layanan, dan dapat dihapus atas permintaan sekolah atau dengan menyebut kode tiket." />
+          </ListItem>
+        </BulletList>
+
+        <Typography variant="subtitle1">2.6 Pemantauan galat dan kinerja (Sentry)</Typography>
+        <BulletList>
+          <ListItem>
+            <ListItemText primary="Aplikasi Android dan portal web memakai layanan pihak ketiga Sentry untuk mendeteksi dan memperbaiki galat aplikasi, serta mengukur kecepatan layar dan permintaan ke server. Data ini tidak dipakai untuk iklan dan tidak dipakai untuk melacak pengguna." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Data diproses di wilayah Amerika Serikat. Perjanjian pemrosesan data (DPA) dengan Sentry sudah ditandatangani." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Yang dikirim hanya dari daftar izin tertutup, yaitu jenis dan pesan galat yang sudah disaring, jejak tumpukan, ID sekolah, peran, ID pengguna berupa angka atau UUID (tanpa nama), versi dan build aplikasi, sistem operasi dan model perangkat, kode galat, pola rute atau layar (misalnya /siswa/:id, bukan alamat aslinya), metode dan status HTTP, serta jenis operasi dan lama proses." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Yang tidak dikirim: nama, email, nomor telepon, NIS/NISN/NIK, sandi, PIN, token, cookie, isi permintaan dan jawaban server, query string (bagian alamat setelah tanda tanya), tautan bertoken, isi notifikasi, catatan izin atau kesehatan, alamat IP (tidak disimpan), tangkapan layar atau rekaman layar, lampiran, dan koordinat lokasi." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Rekaman layar (replay), profiling, dan log konsol dimatikan." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Di aplikasi murid, layar dan rute pengaduan BK tidak diukur kinerjanya sama sekali." />
+          </ListItem>
         </BulletList>
 
         <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
           <Chip label="Tidak dikumpulkan" size="small" sx={{ mr: 1, fontWeight: 600 }} />
           <Typography variant="body1">
-            geolokasi presisi, SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan.
+            SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan di luar keterangan dan lampiran pada pengajuan izin sakit serta isi pengaduan BK.
           </Typography>
         </Box>
 
@@ -119,10 +202,13 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Keamanan & pencegahan kecurangan" />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Peningkatan keandalan/performa (analitik agregat & crash)" />
+            <ListItemText primary="Peningkatan keandalan dan kinerja (analitik agregat, serta pemantauan galat dan kecepatan lewat Sentry, lihat 2.6)" />
           </ListItem>
           <ListItem>
             <ListItemText primary="Komunikasi operasional (pengumuman/pengingat)" />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Tindak lanjut pengaduan BK oleh Guru BK sekolah" />
           </ListItem>
         </BulletList>
 
@@ -151,7 +237,7 @@ export default function PrivacyPolicySection() {
         <SectionHeading id="berbagi">6. Berbagi Data</SectionHeading>
         <Typography variant="body1" sx={{ mb: 2 }}>
           Kami <b>tidak menjual</b> data pribadi. Kami dapat membagikan data kepada penyedia hosting/CDN/bucket, gateway
-          pesan (server-side), layanan crash/monitoring, sekolah (berbasis peran dengan isolasi)
+          pesan (server-side), Sentry untuk pemantauan galat dan kinerja (data diproses di Amerika Serikat, lihat 2.6), sekolah (berbasis peran dengan isolasi)
           <Box
             component="code"
             sx={{
@@ -173,10 +259,10 @@ export default function PrivacyPolicySection() {
             <ListItemText primary="Enkripsi saat transit (HTTPS), kontrol akses berbasis peran, audit admin, proteksi brute force." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan." />
+            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan. Pengecualian: data presensi pegawai tidak dihapus otomatis dan disimpan selama data sekolah ada. Pengaduan BK juga dikecualikan (lihat 2.5)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai." />
+            <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai. Data pemantauan galat dan kinerja diproses oleh Sentry di Amerika Serikat, dengan perjanjian pemrosesan data (DPA) yang sudah ditandatangani." />
           </ListItem>
         </BulletList>
 
@@ -193,7 +279,11 @@ export default function PrivacyPolicySection() {
           <li>Ajukan via menu akun di aplikasi atau email.</li>
           <li>Verifikasi kepemilikan.</li>
           <li>Nonaktifkan akun & hentikan notifikasi.</li>
-          <li>Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit.</li>
+          <li>
+            Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit. Pegawai yang memiliki catatan
+            presensi tidak dihapus permanen oleh admin, hanya dinonaktifkan. Pengaduan BK tidak ikut terhapus saat akun dihapus
+            (lihat 2.5).
+          </li>
           <li>Konfirmasi kepada pemohon dalam 30 hari.</li>
         </Box>
 
@@ -201,20 +291,26 @@ export default function PrivacyPolicySection() {
         <SectionHeading id="izin">10. Izin Android & SDK</SectionHeading>
         <BulletList>
           <ListItem>
-            <ListItemText primary="Camera — pemindaian QR absensi." />
+            <ListItemText primary="Camera: pemindaian QR absensi." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Photos/Media — unggah foto profil (opsional)." />
+            <ListItemText primary="Photos/Media: unggah foto profil (opsional)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Post Notifications (Android 13+) — pengingat operasional (opsional, dapat dimatikan pengguna)." />
+            <ListItemText primary="Post Notifications (Android 13+): pengingat operasional (opsional, dapat dimatikan pengguna)." />
           </ListItem>
           <ListItem>
-            <ListItemText primary="Internet/Network — koneksi API." />
+            <ListItemText primary="Internet/Network: koneksi API." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="Location (lokasi presisi dan perkiraan): presensi pegawai, hanya saat menekan Masuk atau Pulang, tanpa pelacakan di latar belakang." />
+          </ListItem>
+          <ListItem>
+            <ListItemText primary="SDK Sentry: pemantauan galat dan kinerja aplikasi (lihat 2.6)." />
           </ListItem>
         </BulletList>
         <Typography variant="body1" sx={{ mb: 2 }}>
-          <em>Tidak</em> meminta SMS/Log Panggilan, Kontak, Lokasi presisi, atau Mikrofon.
+          <em>Tidak</em> meminta SMS/Log Panggilan, Kontak, atau Mikrofon.
         </Typography>
 
         {/* 11. Keamanan Data (ringkas untuk Data safety) */}
@@ -258,11 +354,11 @@ export default function PrivacyPolicySection() {
               </TableRow>
               <TableRow>
                 <TableCell>Info aplikasi & performa</TableCell>
-                <TableCell>Crash log, diagnostik</TableCell>
+                <TableCell>Crash log, diagnostik, data kinerja (Sentry, lihat 2.6)</TableCell>
                 <TableCell>Ya</TableCell>
                 <TableCell>Tidak</TableCell>
-                <TableCell>Keandalan aplikasi</TableCell>
-                <TableCell>Tidak</TableCell>
+                <TableCell>Keandalan dan kinerja aplikasi</TableCell>
+                <TableCell>Ya (ID pengguna berupa angka atau UUID, tanpa nama)</TableCell>
               </TableRow>
               <TableRow>
                 <TableCell>ID perangkat/aplikasi</TableCell>
@@ -271,6 +367,30 @@ export default function PrivacyPolicySection() {
                 <TableCell>Tidak</TableCell>
                 <TableCell>Keamanan</TableCell>
                 <TableCell>Ya</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Lokasi</TableCell>
+                <TableCell>Lokasi presisi dan perkiraan (presensi pegawai)</TableCell>
+                <TableCell>Ya (pegawai sekolah)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Presensi pegawai</TableCell>
+                <TableCell>Ya</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Kesehatan</TableCell>
+                <TableCell>Informasi kesehatan, termasuk kesehatan mental, bila ditulis dalam pengaduan BK</TableCell>
+                <TableCell>Opsional (murid)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Fungsi aplikasi (tindak lanjut Guru BK)</TableCell>
+                <TableCell>Identitas tidak disimpan bersama pengaduan</TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>Konten buatan pengguna</TableCell>
+                <TableCell>Pengaduan BK: isi, kategori, urgensi, lokasi kejadian (opsional), tingkat kelas (opsional)</TableCell>
+                <TableCell>Opsional (murid)</TableCell>
+                <TableCell>Tidak</TableCell>
+                <TableCell>Fungsi aplikasi (tindak lanjut Guru BK)</TableCell>
+                <TableCell>Identitas tidak disimpan bersama pengaduan</TableCell>
               </TableRow>
             </TableBody>
           </Table>
@@ -289,7 +409,7 @@ export default function PrivacyPolicySection() {
           }}
         >
           <Typography variant="body2" color="text.secondary" align="center">
-            © 2025 AbseninAja / Pixel Learning
+            © 2026 Abseninaja / PT Wiyata Kompetensia Teknologi
           </Typography>
         </Box>
       </Paper>

@@ -2,14 +2,17 @@
 import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 const JALUR_ARSIP = '/dashboard/guru-sekolah/arsip';
 
 let m;
 
 before(async () => {
-  m = await muatModulUji({ menu: 'src/layouts/full/vertical/sidebar/SidebarItems.jsx' }, {
+  m = await muatModulUji({
+    menu: 'src/layouts/full/vertical/sidebar/SidebarItems.jsx',
+    daftar: 'src/layouts/full/vertical/sidebar/DaftarMenuSidebar.jsx',
+  }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: () => new Promise(() => {}) };',
       '^react-router$': 'export const useLocation = () => ({ pathname: "/dashboard/guru-sekolah" });'
@@ -25,7 +28,9 @@ before(async () => {
 function tautanMenu(user) {
   // Tidak ada data kueri sama sekali: sama dengan sekolah tanpa semester aktif atau server tanpa kemampuan `arsip`.
   globalThis.__uji = { state: { user, customizer: {} }, useQuery: () => ({ data: undefined }), dispatch: () => {} };
-  const pohon = renderDangkal(m.menu.default).render();
+  // SidebarItems menyusun menu lalu menyerahkannya ke DaftarMenuSidebar; render dangkal kedua membaca item yang digambar.
+  const disusun = cariNama(renderDangkal(m.menu.default).render(), 'DaftarMenuSidebar');
+  const pohon = renderDangkal(m.daftar.default, disusun.props).render();
   return cariSemua(pohon, (_el, nama) => nama === 'NavItem').map((el) => el.props.item);
 }
 

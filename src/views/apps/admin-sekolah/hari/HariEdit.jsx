@@ -6,6 +6,8 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import HariEditForm from "src/apps/admin-sekolah/Hari/Edit/HariEditForm";
+import { badanUbahHari, isianUbahHari } from "src/apps/admin-sekolah/Hari/aturanHari";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchHariById = async (id) => {
     try {
@@ -30,7 +32,7 @@ const HariEdit = () => {
         tipe_hari: '',
         deskripsi_hari: '',
         is_aktif: '',
-        tanggal_khusus: ''
+        tanggal_khusus: null
     });
 
     const queryClient = useQueryClient();
@@ -42,14 +44,7 @@ const HariEdit = () => {
 
     useEffect(() => {
         if (data) {
-            setHariData({
-                nama_hari: data.nama_hari || "",
-                kategori_hari: data.kategori_hari || "",
-                tipe_hari: data.tipe_hari || "",
-                deskripsi_hari: data.deskripsi_hari || "",
-                is_aktif: data.is_aktif || "",
-                tanggal_khusus: data.tanggal_khusus || ""
-            });
+            setHariData(isianUbahHari(data));
         }
     }, [data]);
 
@@ -60,6 +55,7 @@ const HariEdit = () => {
         onSuccess: (response) => {
             setSuccess(response.data.msg);
             queryClient.invalidateQueries({ queryKey: ['hari'] });
+            muatUlangAngkaDasbor(queryClient);
             setTimeout(() => {
                 navigate('/dashboard/admin-sekolah/hari');
             }, 3000);
@@ -79,11 +75,7 @@ const HariEdit = () => {
     const handleChange = (event) => {
         const { name, value } = event.target;
 
-        setHariData((prevState) => ({
-            ...prevState,
-            [name]: value,
-            ...(name === "kategori_hari" && value === "KBM" ? { tanggal_khusus: null } : {}),
-        }));
+        setHariData((prevState) => ({ ...prevState, [name]: value }));
     };
 
     const handleSubmit = (event) => {
@@ -94,27 +86,7 @@ const HariEdit = () => {
             return;
         }
 
-        if (hariData.tipe_hari === "Libur Khusus" && !hariData.tanggal_khusus) {
-            setError("Tanggal Khusus wajib diisi untuk tipe Libur Khusus");
-            return;
-        }
-
-        const updatedHariData = {
-            ...hariData,
-            tanggal_khusus:
-                hariData.tipe_hari === "Libur Khusus"
-                    ? hariData.tanggal_khusus
-                    : null,
-        };
-
-        mutation.mutate(updatedHariData);
-    };
-
-    const handleDateChange = (date) => {
-        setHariData((prevState) => ({
-            ...prevState,
-            tanggal_khusus: date,
-        }));
+        mutation.mutate(badanUbahHari(hariData));
     };
 
     const handleCancel = () => {
@@ -130,7 +102,6 @@ const HariEdit = () => {
                     handleChange={handleChange}
                     handleSubmit={handleSubmit}
                     handleCancel={handleCancel}
-                    handleDateChange={handleDateChange}
                     isLoading={isFetching || mutation.isPending}
                 />
             </ParentCard>

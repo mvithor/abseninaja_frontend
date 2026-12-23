@@ -40,11 +40,38 @@ export function saringMenuWhatsapp(menuItems, { sembunyikanWhatsapp = false } = 
 }
 
 /**
- * Menu portal admin sekolah (M7): saring menu berfitur (`requiredFitur`) lalu cabang WhatsApp bila nonaktif.
+ * Item ber-`requiredFitur` hanya tampil bila fiturnya menyala, di tingkat mana pun. `judulTanpaFitur` mengganti nama
+ * induk saat fiturnya mati ("Kelas dan jurusan" menjadi "Kelas").
+ */
+function saringMenuFitur(menu, fiturEnabledMap) {
+  return menu.flatMap((item) => {
+    if (item?.requiredFitur && !fiturEnabledMap[item.requiredFitur]) return [];
+    const tanpa = item?.judulTanpaFitur;
+    const dasar = tanpa && !fiturEnabledMap[tanpa.fitur] ? { ...item, title: tanpa.judul } : item;
+    return [Array.isArray(dasar?.children) ? { ...dasar, children: saringMenuFitur(dasar.children, fiturEnabledMap) } : dasar];
+  });
+}
+
+/** Item tanpa halaman (href kosong atau '#') tidak tampil; induk yang tidak tersisa anaknya ikut tersembunyi. */
+export function saringMenuTanpaHalaman(menu) {
+  return menu.flatMap((item) => {
+    if (Array.isArray(item?.children)) {
+      const children = saringMenuTanpaHalaman(item.children);
+      return children.length ? [{ ...item, children }] : [];
+    }
+    if (item?.navlabel) return [item];
+    return item?.href && !item.href.includes('#') ? [item] : [];
+  });
+}
+
+/**
+ * Menu portal admin sekolah (M7): saring menu berfitur (`requiredFitur`), cabang WhatsApp bila
+ * nonaktif, lalu menu tanpa halaman.
  * `SidebarItems` memanggil fungsi ini, jadi aturan penyaringan diuji di sini.
  */
 export function susunMenuAdminSekolah(menu, { fiturEnabledMap = {}, whatsappNonaktif = false } = {}) {
   if (!Array.isArray(menu)) return [];
-  const tersaringFitur = menu.filter((item) => !item?.requiredFitur || Boolean(fiturEnabledMap[item.requiredFitur]));
-  return saringMenuWhatsapp(tersaringFitur, { sembunyikanWhatsapp: whatsappNonaktif === true });
+  return saringMenuTanpaHalaman(
+    saringMenuWhatsapp(saringMenuFitur(menu, fiturEnabledMap), { sembunyikanWhatsapp: whatsappNonaktif === true }),
+  );
 }

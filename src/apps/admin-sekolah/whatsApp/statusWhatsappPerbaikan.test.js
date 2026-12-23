@@ -45,7 +45,14 @@ test('M7: menu admin sekolah menyembunyikan WhatsApp saat nonaktif dan tetap men
 
 test('M7 sambungan: sidebar memakai susunMenuAdminSekolah dengan status WhatsApp', () => {
   const sidebar = baca('../../../layouts/full/vertical/sidebar/SidebarItems.jsx');
-  assert.match(sidebar, /return susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\);/);
+  // Menu portal disusun lewat susunMenuPortal (menuSekolah.js); status WhatsApp dan fitur jurusan diteruskan ke sana
+  // dan hasilnya dikembalikan ke sidebar.
+  assert.match(sidebar, /susunMenuPortal\(portal\.key, MENU_BY_PORTAL\[portal\.key\] \|\| \[\], opsiMenu\)/);
+  assert.match(sidebar, /getUserPortals\(user\)\.flatMap\(\(portal\) => \(\s*susunMenuPortal\(/);
+  assert.match(sidebar, /fiturEnabledMap,\s*whatsappNonaktif,/);
+  // Di cabang admin, hasil penyaringan WhatsApp dan fitur jurusan benar-benar dikembalikan.
+  const menuSekolah = baca('../../../layouts/full/vertical/sidebar/menuSekolah.js');
+  assert.match(menuSekolah, /return susunMenuSekolah\(susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\), dataSekolah\);/);
   assert.match(sidebar, /const \{ fiturNonaktif: whatsappNonaktif \} = useStatusWhatsapp\(/);
 });
 
@@ -64,7 +71,8 @@ test('M9: aktivasi tidak mengirim tanpa pemeriksaan sandi dan konfirmasi', () =>
 });
 
 test('M9 sambungan: form aktivasi mengirim lewat prosesKirimAktivasi', () => {
-  const form = baca('../../../views/authentication/authForms/AuthActivation.jsx');
-  assert.match(form, /prosesKirimAktivasi\(\{[\s\S]*onKirim: \(payload\) => mutation\.mutate\(payload\),/);
+  const form = baca('../../../views/authentication/authForms/FormAktivasi.jsx');
+  // Sesudah selesai, variabel mutasi (token dan sandi) di-reset lewat onSettled pada panggilan yang sama (FIT-W butir 4).
+  assert.match(form, /prosesKirimAktivasi\(\{[\s\S]*onKirim: \(payload\) => mutation\.mutate\(payload, \{ onSettled: \(\) => mutation\.reset\(\) \}\),/);
   assert.equal((form.match(/mutation\.mutate\(/g) || []).length, 1);
 });

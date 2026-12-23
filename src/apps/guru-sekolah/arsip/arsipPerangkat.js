@@ -2,8 +2,11 @@
 // Bentuk jawabannya BERBEDA dari Arsip rekap (32.4): `data.tahun_ajaran[].aktif` dan `data.dipilih`, bukan
 // `is_aktif` dan `tahun_ajaran_dipilih` di akar. Karena itu pengurainya sendiri, bukan `SUMBER_*` rekap.
 import { teksServerAman } from '../../../utils/hasilTidakPasti.js';
-import { bersihkanNamaBerkas, formatUkuranBerkas } from '../../../utils/berkas.js';
+import { bersihkanNamaBerkas } from '../../../utils/berkas.js';
 import { namaDariDisposition } from './arsipRekap.js';
+import { formatUkuranFile, STATUS_PERANGKAT } from '../../../components/perangkat-ajar/perangkatAjarConfig.js';
+import { LABEL_KATEGORI } from '../../../components/perangkat-ajar/statusGuru.js';
+import { RUPA } from '../desain/tagKategori.js';
 
 export const URL_ARSIP_PERANGKAT = '/api/v1/guru/perangkat-ajar/arsip';
 
@@ -17,16 +20,13 @@ export const FORMAT_PERANGKAT = Object.freeze([
   },
 ]);
 
-const STATUS = Object.freeze({
-  belum_unggah: { label: 'Belum diunggah', warna: 'default' },
-  menunggu_validasi: { label: 'Menunggu validasi', warna: 'warning' },
-  perlu_revisi: { label: 'Perlu revisi', warna: 'error' },
-  disetujui: { label: 'Disetujui', warna: 'success' },
-});
-const STATUS_LAIN = Object.freeze({ label: 'Status lain', warna: 'default' });
-
-/** Label dan warna chip status; status yang belum dikenal tampil netral. */
-export const tampilanStatus = (status) => (Object.hasOwn(STATUS, status) ? STATUS[status] : STATUS_LAIN);
+// Label empat status dari kamus bersama (satu sumber dengan Waka), rupa tag sama dengan Perangkat Ajar guru.
+/** @returns {{ teks: string, nada: string|null, ikon: string }|null} `null` untuk status yang tidak dikenal (tanpa tag). */
+export const tampilanStatusArsip = (status) => (
+  Object.values(STATUS_PERANGKAT).includes(status)
+    ? { teks: LABEL_KATEGORI[status], nada: RUPA[status].nada, ikon: RUPA[status].ikon }
+    : null
+);
 
 const objek = (nilai) => (nilai && typeof nilai === 'object' && !Array.isArray(nilai) ? nilai : null);
 const teks = (nilai) => (typeof nilai === 'string' && nilai.trim() !== '' ? nilai.trim() : null);
@@ -86,42 +86,8 @@ export function uraiArsipPerangkat(badan) {
   };
 }
 
-/** Kelompok per semester dengan urutan server dipertahankan. */
-export function kelompokPerSemesterPerangkat(dokumen) {
-  const kelompok = new Map();
-  (dokumen ?? []).forEach((d) => {
-    const kunci = d.semester.id ?? d.semester.label;
-    if (!kelompok.has(kunci)) kelompok.set(kunci, { id: kunci, judul: d.semester.label, dokumen: [] });
-    kelompok.get(kunci).dokumen.push(d);
-  });
-  return [...kelompok.values()];
-}
-
-/** "2026/2027 (Aktif), 12 dokumen" untuk pemilih tahun. */
-export function labelTahunPerangkat(tahun) {
-  const aktif = tahun.aktif ? ' (Aktif)' : '';
-  const jumlah = tahun.jumlah === null ? '' : `, ${tahun.jumlah} dokumen`;
-  return `${tahun.nama}${aktif}${jumlah}`;
-}
-
-const NAMA_BULAN = [
-  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
-];
-
-/**
- * Tanggal saja dari string ISO server ("2026-12-22T09:00:00+07:00" -> "22 Desember 2026"). Bagian tanggal dibaca
- * apa adanya (zona sekolah, dari server) tanpa `Date`, jadi zona peramban tidak menggeser hari. `null` bila tidak sah.
- */
-export function tanggalUnggah(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(typeof iso === 'string' ? iso.trim() : '');
-  if (!m) return null;
-  const [y, bln, tgl] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const d = new Date(Date.UTC(y, bln - 1, tgl));
-  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== bln - 1 || d.getUTCDate() !== tgl) return null;
-  return `${tgl} ${NAMA_BULAN[bln - 1]} ${y}`;
-}
-
-export const ukuranTerbaca = (berkas) => (berkas?.ukuran === null ? '' : formatUkuranBerkas(berkas?.ukuran));
+// Satuan KB dan MB seperti rancangan dan halaman Perangkat Ajar guru.
+export const ukuranTerbaca = (berkas) => (Number.isFinite(berkas?.ukuran) ? formatUkuranFile(berkas.ukuran) : '');
 
 /**
  * Jalur unduhan PDF atau Word satu versi dokumen. Versi selalu dikirim: tanpa `versi` server memberi versi terakhir,
@@ -149,27 +115,6 @@ export const namaDariHeaderPerangkat = (format) => {
   const pola = FORMAT_PERANGKAT.find((f) => f.kunci === format)?.pola ?? /\.pdf$/i;
   return (headers) => namaDariDisposition(headers, pola);
 };
-
-// 404 tanpa `kode` = rute belum terpasang (server lama); 404 tahun selalu berkode `TIDAK_DITEMUKAN`.
-export const ruteBelumAda = (error) => error?.response?.status === 404 && !teks(objek(error.response.data)?.kode);
-
-/** @returns {{ jenis: 'ditolak'|'tahun'|'parameter'|'umum', pesan: string }} */
-export function galatDaftarPerangkat(error) {
-  const status = error?.response?.status;
-  const data = objek(error?.response?.data);
-  const dariServer = teksServerAman(data?.message) || teksServerAman(data?.msg);
-  if (status === 403) return { jenis: 'ditolak', pesan: dariServer || 'Akses ke Arsip ditolak.' };
-  if (status === 404 && teks(data?.kode) === 'TIDAK_DITEMUKAN') {
-    return { jenis: 'tahun', pesan: 'Tahun ajaran itu tidak tersedia di Arsip perangkat ajar.' };
-  }
-  if (status === 400 && teks(data?.kode)) {
-    return { jenis: 'parameter', pesan: dariServer || 'Pilihan tahun ajaran tidak sah.' };
-  }
-  if (!error?.response) {
-    return { jenis: 'umum', pesan: 'Gagal terhubung ke server. Periksa koneksi internet lalu coba lagi.' };
-  }
-  return { jenis: 'umum', pesan: dariServer || 'Daftar perangkat ajar gagal dimuat.' };
-}
 
 const PESAN_UNDUH_GAGAL = 'Berkas gagal diunduh. Coba lagi.';
 

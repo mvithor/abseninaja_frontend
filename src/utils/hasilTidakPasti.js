@@ -14,6 +14,9 @@
  *   resendActivationLink), `wa-session-controller.js`, dan `wa-send-notification-controller.js`
  *   jawaban itu dikirim pada baris pertama handler, sebelum transaksi atau kueri apa pun
  *   (`utils/saklar-whatsapp.js`).
+ *   Dan 503 `KALENDER_SIBUK` (operasional.MD bagian 37.1): API tulis agenda dan libur nasional menunggu kunci
+ *   advisori kalender paling lama lima detik SEBELUM menulis; bila habis, server menjawab 503 tanpa menulis apa pun.
+ *   Pengguna boleh langsung mencoba lagi, jadi layar tidak dikunci.
  * - Galat lokal yang ditandai `tanpaKirim: true` (permintaan tidak pernah dikirim) bukan belum pasti.
  *
  * Mutasi memakai `OPSI_MUTASI_TANPA_JEDA` (`networkMode: 'always'`, tanpa ulang otomatis): saat
@@ -36,6 +39,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { muatUlangKueriAktif, pesanGalatMuatUlang } from '../components/berkas/muatUlangDaftar.js';
+import { ambilGenerasiSesi, daftarkanPendengarGenerasi, naikkanGenerasiSesi } from './cacheSesi.js';
 
 export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
   networkMode: 'always',
@@ -47,6 +51,8 @@ export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
 /** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
 export const KODE_5XX_PASTI_TANPA_TULIS = Object.freeze({
   WHATSAPP_NONAKTIF: 503,
+  // operasional.MD bagian 37.1: kunci kalender tidak didapat dalam lima detik, penulisan belum dimulai.
+  KALENDER_SIBUK: 503,
 });
 
 export const PESAN_LAYANAN_BELUM_TERSEDIA = 'Fitur ini belum tersedia di server yang sedang dipakai.';
@@ -134,17 +140,22 @@ export function adalahEndpointBelumAda(galat) {
  * Penyimpan kunci murni (tanpa React). Setiap entri tidak dapat diubah; perubahan membuat objek baru
  * supaya `useSyncExternalStore` membaca potret yang stabil.
  */
-export function buatPenyimpanKunci() {
+export function buatPenyimpanKunci(sumberGenerasi = null) {
   const peta = new Map();
   // Catatan yang tetap terbaca sesudah muat ulang membuka kunci, sampai ditutup atau ada kiriman baru (R-M1).
   const petaCatatan = new Map();
   const pendengar = new Set();
   let nomorSesi = 0;
   const beritahu = () => { pendengar.forEach((fn) => fn()); };
+  const kosongkan = () => {
+    peta.clear();
+    petaCatatan.clear();
+    beritahu();
+  };
 
   return {
     sesi() {
-      return nomorSesi;
+      return sumberGenerasi ? sumberGenerasi.ambil() : nomorSesi;
     },
     ambil(kunci) {
       return (typeof kunci === 'string' && peta.get(kunci)) || null;
@@ -179,11 +190,16 @@ export function buatPenyimpanKunci() {
     },
     bersihkan() {
       // Pendengar selalu diberi tahu: pergantian sesi sendiri adalah perubahan (jeda ulang unggahan menunggunya).
+      // Dengan sumber generasi bersama, nomor naik di sana dan pendengar generasi memanggil `kosongkanIsi`.
+      if (sumberGenerasi) {
+        sumberGenerasi.naikkan();
+        return;
+      }
       nomorSesi += 1;
-      peta.clear();
-      petaCatatan.clear();
-      beritahu();
+      kosongkan();
     },
+    /** Mengosongkan isi tanpa menaikkan nomor (nomor dikelola sumber generasi bersama). */
+    kosongkanIsi: kosongkan,
     langgan(fn) {
       pendengar.add(fn);
       return () => { pendengar.delete(fn); };
@@ -191,7 +207,10 @@ export function buatPenyimpanKunci() {
   };
 }
 
-export const penyimpanKunciHasilTidakPasti = buatPenyimpanKunci();
+// Nomor sesi penyimpan ini SAMA dengan generasi sesi bersama (`cacheSesi.js`): setiap jalur penghentian sesi (logout, keluar
+// paksa, kedaluwarsa pasif, penghentian karena tab lain, ganti akun) menaikkannya, dan isinya ikut dikosongkan.
+export const penyimpanKunciHasilTidakPasti = buatPenyimpanKunci({ ambil: ambilGenerasiSesi, naikkan: naikkanGenerasiSesi });
+daftarkanPendengarGenerasi(() => penyimpanKunciHasilTidakPasti.kosongkanIsi());
 
 /** Kirim (pertama atau ulang) hanya boleh bila sasaran tidak terkunci dan tidak sedang diproses. */
 export function bolehKirimSasaran({ entriKunci = null, memproses = false } = {}) {

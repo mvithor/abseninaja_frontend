@@ -1,0 +1,54 @@
+/* Layar "Isi absensi" guru. Tidak ada rancangan khusus; susunan memakai komponen dan variabel desain guru, dibatasi ke .kp. */
+.kp .ia{display:flex;flex-direction:column;gap:20px;max-width:880px}
+.kp .ia-atas{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kp .ia-atas .seg button:disabled{opacity:.55}
+.kp .ia-ringkas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.kp .ia-n{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 12px;border-radius:var(--r-tag);background:var(--kb);color:var(--t7);font-size:13px}
+.kp .ia-n b{font:600 15px/1 'Poppins',sans-serif;font-variant-numeric:tabular-nums;color:var(--t9)}
+.kp .ia-alat{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.kp .ia-daftar{list-style:none;margin:0;padding:0}
+.kp .ia-daftar li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:14px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .ia-daftar li:first-child{border-top:0}
+.kp .ia-nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.kp .ia-nm b{font:600 14px/1.4 'Open Sans',sans-serif;color:var(--t9);overflow-wrap:anywhere}
+.kp .ia-aksi{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.kp .ia-aksi .seg button{min-width:44px;min-height:40px}
+.kp .ia-aksi .seg button:disabled{opacity:.55}
+.kp .ia-aksi .seg button.ia-H[aria-pressed=true]{background:var(--hadir-l);color:var(--hadir-t)}
+.kp .ia-aksi .seg button.ia-I[aria-pressed=true]{background:var(--izin-l);color:var(--izin-t)}
+.kp .ia-aksi .seg button.ia-S[aria-pressed=true]{background:var(--sakit-l);color:var(--sakit-t)}
+.kp .ia-aksi .seg button.ia-TK[aria-pressed=true]{background:var(--alpa-l);color:var(--alpa-t)}
+.kp .ia-cat,.kp .ia-daftar .ia-ket{grid-column:1/-1}
+.kp .ia-ket{margin:0;font-size:14px;line-height:1.5;color:var(--t5)}
+.kp .ia-ket.ia-cakupan{margin-bottom:8px}
+.kp .ia-beda{margin-top:16px}
+.kp .ia-beda .bt{margin-top:8px;margin-right:8px}
+.kp .ia-lengkapi{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.kp .ia-jam{margin-bottom:12px;flex-wrap:wrap}
+.kp .ia-beda li b{display:inline}
+.kp .ia-beda ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px}
+.kp .ia-pesan{margin-top:16px}
+.kp .ia-kaki{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px;padding:12px 0;position:sticky;bottom:0;z-index:2;background:var(--kp)}
+.kp .ia-absen{padding:12px 16px;border-radius:var(--r-btn);background:var(--kb)}
+.kp .ia-absen b{font:600 14px/1.4 'Open Sans',sans-serif}
+.kp .ia-absen p{margin:4px 0 0;font-size:14px;line-height:1.6;color:var(--t7)}
+.kp .ia-bidang{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:18px}
+.kp .ia-bidang .inp{align-self:stretch}
+.kp .ia-label{font:600 13px/1.4 'Open Sans',sans-serif}
+.kp .ia-tp{list-style:none;margin:0;padding:0;align-self:stretch}
+.kp .ia-tp li{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--garis-halus,#ECECF5);font-size:14px;line-height:1.55}
+.kp .ia-kegiatan{display:flex;flex-wrap:wrap;gap:8px}
+.kp .ia-pil{min-height:40px;padding:0 14px;border-radius:var(--r-tag);border:1px solid var(--gr);background:var(--kp);color:var(--t7);font:600 13px/1.2 'Open Sans',sans-serif;cursor:pointer}
+.kp .ia-pil[aria-pressed=true]{border-color:var(--m400);background:var(--m50);color:var(--m600)}
+.kp .ia-pil:disabled{opacity:.55;cursor:default}
+.kp .ia-bab{margin:0 0 12px;padding:0;border:0}
+.kp .ia-bab legend{font:600 14px/1.4 'Poppins',sans-serif;margin-bottom:6px}
+.kp .ia-bab label{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:8px 0;font-size:14px;line-height:1.55;cursor:pointer}
+.kp .ia-bab input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--m500)}
+@media (max-width:600px){
+  .kp .ia-daftar li{grid-template-columns:minmax(0,1fr)}
+  .kp .ia-aksi{justify-content:space-between}
+  .kp .ia-aksi .seg{flex:1}
+  .kp .ia-aksi .seg button{flex:1;min-height:44px}
+  .kp .ia-kaki>button{flex:1}
+}

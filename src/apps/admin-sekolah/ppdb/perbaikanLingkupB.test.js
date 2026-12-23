@@ -199,10 +199,8 @@ describe('Temuan 2: tanggal dan jam tidak sah tidak mereset atau membungkam gala
   });
 
   it('komentar nilaiPemilih*.js sesuai perilaku: Backspace mengirim null, tanggal mustahil mengirim Invalid Date', () => {
-    for (const jalur of [
-      'src/apps/kepala-jurusan/pembekalan-pkl/nilaiPemilihJadwal.js',
-      'src/views/apps/admin-kantin/nilaiPemilihKantin.js',
-    ]) {
+    // nilaiPemilihKantin.js dihapus: hanya dirujuk uji, UI memakai IsianTanggalString.
+    for (const jalur of ['src/apps/kepala-jurusan/pembekalan-pkl/nilaiPemilihJadwal.js']) {
       const isi = baca(jalur);
       assert.match(isi, /Backspace/, jalur);
       assert.match(isi, /Invalid Date/, jalur);
@@ -274,9 +272,9 @@ describe('Temuan 4: pembungkus pemilihDayjs menormalkan value dan error', () => 
     assert.match(render(createElement(PemilihJamDayjs, { value: null, error: true, onChange() {} })), KELAS_GALAT);
   });
 
-  it('sumber: value ?? null dan error || undefined ada di kedua pembungkus', () => {
+  it('sumber: nilai ?? null dan error || undefined ada di kedua pembungkus', () => {
     const isi = baca('src/apps/admin-sekolah/ppdb/pemilihDayjs.jsx');
-    assert.equal(isi.match(/value=\{value \?\? null\}/g)?.length, 2);
+    assert.equal(isi.match(/value=\{nilai \?\? null\}/g)?.length, 2);
     assert.match(isi, /error: error \|\| undefined/);
   });
 });

@@ -20,18 +20,12 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const getActiveChipProps = (isActive) => {
   if (isActive === true) return { label: 'AKTIF', color: 'success' };
   if (isActive === false) return { label: 'NONAKTIF', color: 'default' };
   return { label: '-', color: 'default' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const safeText = (val) => {
@@ -102,6 +96,7 @@ const PpdbJadwalTahapanTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
   const COLSPAN = 11;
 

@@ -4,6 +4,7 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
+  FormHelperText,
 } from "@mui/material";
 import axiosInstance from "src/utils/axiosInstance";
 import { useQuery } from "@tanstack/react-query";
@@ -14,6 +15,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCancel, isLoading }) => {
   const { data: kategoriOptions = [], isLoading: isKategoriLoading } = useQuery({
@@ -75,23 +77,9 @@ const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCance
               startAdornment={<InputAdornment position="start"><IconMail /></InputAdornment>}
               fullWidth
               readOnly
+              aria-describedby="email-keterangan"
             />
-          </Grid>
-
-          {/* NOTE: backend kamu minta current_password saat email berubah */}
-          <Grid size={{ xs: 12, md: 6 }}>
-            <CustomFormLabel htmlFor="current_password" sx={{ mt: 1.85 }}>
-              Password Saat Ini (wajib jika email diubah)
-            </CustomFormLabel>
-            <CustomOutlinedInput
-              id="current_password"
-              name="current_password"
-              type="password"
-              value={stafData.current_password || ""}
-              onChange={handleChange}
-              fullWidth
-              readOnly
-            />
+            <FormHelperText id="email-keterangan">Ubah di menu Pengguna</FormHelperText>
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>
@@ -177,7 +165,7 @@ const PegawaiStafEditForm = ({ stafData, handleChange, handleSubmit, handleCance
             <PemilihTanggal
               id="tanggal_lahir"
               name="tanggal_lahir"
-              value={stafData.tanggal_lahir ? new Date(stafData.tanggal_lahir) : null}
+              value={stafData.tanggal_lahir ? bacaTanggalPolos(stafData.tanggal_lahir) : null}
               onChange={(date) =>
                 handleChange({ target: { name: "tanggal_lahir", value: date } })
               }

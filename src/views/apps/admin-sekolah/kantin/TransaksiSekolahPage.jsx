@@ -77,7 +77,7 @@ const TransaksiSekolahPage = () => {
     limit: rowsPerPage,
     ...(kantinFilter ? { kantin_id: Number(kantinFilter) } : {}),
     ...(jenisTransaksi ? { jenis_transaksi: jenisTransaksi } : {}),
-    ...rentangTanggalQuery(dariTanggal, sampaiTanggal),
+    ...rentangTanggalQuery(dariTanggal, sampaiTanggal, timeZone),
   };
 
   const transaksiQuery = useQuery({

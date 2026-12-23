@@ -8,6 +8,11 @@ import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import PapanPengaduan, { PapanKosong } from "src/apps/guru-bk/pengaduan/PapanPengaduan";
+import {
+  paramsDaftarPengaduan,
+  pesanDaftarPengaduanTerpotong,
+  PILIHAN_SEMUA_PENGADUAN,
+} from "src/apps/guru-bk/pengaduan/List/paramsDaftarPengaduan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import {
@@ -27,8 +32,6 @@ import { Segmen } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_PENGADUAN = "/dashboard/guru-bk/pengaduan";
-// Papan menampilkan seluruh pengaduan pada kelompok yang dipilih, bukan per halaman.
-const BATAS = 100;
 
 const KOLOM_AKTIF = [
   { kode: "baru", label: "Baru" },
@@ -89,17 +92,19 @@ const PengaduanList = () => {
     );
   };
 
-  const params = {
+  // Papan menampilkan seluruh pengaduan pada kelompok yang dipilih, bukan per halaman, jadi memakai
+  // pilihan "Semua" yang meminta batas maksimum server (tanpa limit server memotong di 50 baris).
+  const params = paramsDaftarPengaduan({
     kelompok,
-    ditugaskan: ditugaskan || undefined,
-    kategori: kategori || undefined,
-    urgensi: urgensi || undefined,
-    q: search || undefined,
-    page: 1,
-    limit: BATAS,
-  };
+    ditugaskan,
+    kategori,
+    urgensi,
+    search,
+    page: 0,
+    rowsPerPage: PILIHAN_SEMUA_PENGADUAN,
+  });
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, error } = useQuery({
     queryKey: ["bk-pengaduan", params],
     queryFn: () => fetchPengaduan(params),
     placeholderData: keepPreviousData,
@@ -112,7 +117,7 @@ const PengaduanList = () => {
       (await axiosInstance.patch(`${BK_API}/pengaduan/${id}`, { ditugaskan_ke: konteks?.id })).data,
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ["bk-pengaduan"] });
-      setPesan(res?.msg || "Pengaduan ditugaskan kepada Anda");
+      setPesan(res?.msg || "Pengaduan ditugaskan ke akun ini");
       setTimeout(() => setPesan(""), 4000);
     },
     onError: (err) => {
@@ -122,6 +127,14 @@ const PengaduanList = () => {
   });
 
   const ringkasan = data?.ringkasan;
+  const pesanTerpotong =
+    isError || isPlaceholderData
+      ? null
+      : pesanDaftarPengaduanTerpotong({
+          rowsPerPage: PILIHAN_SEMUA_PENGADUAN,
+          total: data?.total,
+          diterima: data?.list?.length,
+        });
   const kolom = kelompok === "arsip" ? KOLOM_ARSIP : KOLOM_AKTIF;
   const perKolom = (data?.list || []).reduce((acc, p) => {
     const kode = p.status?.kode;
@@ -183,7 +196,7 @@ const PengaduanList = () => {
               <span>
                 Identitas pelapor tidak dicatat sistem. Balasan hanya terbaca pelapor lewat kode
                 tiketnya.
-                {!isKoordinator && " Anda melihat pengaduan yang ditugaskan kepada Anda."}
+                {!isKoordinator && " Daftar ini hanya memuat pengaduan yang ditugaskan kepada akun ini."}
               </span>
             </Box>
           </Box>
@@ -330,7 +343,7 @@ const PengaduanList = () => {
             {adaFilter
               ? "Ubah kata kunci atau lepas saringan di atas."
               : kelompok === "aktif"
-                ? `Pengaduan yang dikirim murid secara anonim akan muncul di sini${isKoordinator ? "" : ", setelah ditugaskan kepada Anda"}.`
+                ? `Pengaduan yang dikirim murid secara anonim akan muncul di sini${isKoordinator ? "" : ", setelah ditugaskan ke akun ini"}.`
                 : "Pengaduan yang sudah selesai atau ditutup akan diarsipkan di sini."}
           </PapanKosong>
         ) : (
@@ -347,8 +360,7 @@ const PengaduanList = () => {
             <Box sx={{ m: 0, fontSize: 13, lineHeight: 1.6, color: t.t5 }}>
               Buka kartu untuk membaca rincian, membalas pelapor, dan mengubah statusnya di bagian
               Kelola pengaduan.
-              {data?.total > BATAS &&
-                ` Menampilkan ${data.list.length} dari ${data.total} pengaduan; persempit dengan saringan di atas.`}
+              {pesanTerpotong ? ` ${pesanTerpotong}` : ""}
             </Box>
           </>
         )}

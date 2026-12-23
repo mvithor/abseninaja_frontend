@@ -148,7 +148,6 @@ const BERKAS_MIGRASI = {
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
   'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
-  'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx': { tanggal: 0, jam: 0, isian: 1 },
 };
 const hitung = (isi, pola) => (isi.match(pola) ?? []).length;
 
@@ -174,16 +173,21 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     });
   }
 
-  it('SaringJurnal: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari ini', () => {
+  // Rentang tanggal Jurnal Harian pindah ke SaringJurnal saat halaman direvamp; batas atasnya tetap
+  // hari sekolah (maxDate), bukan disableFuture milik jam peramban.
+  it('SaringJurnal: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari sekolah', () => {
     const isi = baca('apps/guru-bk/jurnal/SaringJurnal.jsx');
     assert.match(isi, /const sxTanggal = \{ textField: \{ size: ['"]small['"], sx: \{ width: 160 \} \} \}/);
-    assert.equal(hitung(isi, /disableFuture/g), 2);
+    assert.equal(hitung(isi, /maxDate=\{batasHariIni\}/g), 2);
     assert.equal(hitung(isi, /fullWidth=\{false\}/g), 2);
+    assert.doesNotMatch(isi, /disableFuture/);
   });
 
   it('BukaKunciDialog tetap melarang tanggal lampau dan JurnalForm tetap membatasi hari ini', () => {
-    assert.match(baca('apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx'), /<PemilihTanggal[^>]*disablePast/);
-    assert.match(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /<PemilihTanggal[\s\S]*?disablePast/);
+    assert.match(baca('apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx'), /<PemilihTanggal[^>]*minDate=\{tanggalSekolah\(zona\)\}/);
+    // Jadwal BK: batas bawah memakai hari sekolah (minDate), bukan disablePast milik jam peramban.
+    assert.match(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /<PemilihTanggal[\s\S]*?minDate=\{batasBawah \?\? undefined\}[\s\S]*?shouldDisableDate=\{tanggalDilarang\}/);
+    assert.doesNotMatch(baca('apps/guru-bk/jadwal/JadwalFormDialog.jsx'), /disablePast/);
     assert.match(baca('apps/guru-bk/jurnal/JurnalForm.jsx'), /<PemilihTanggal[^\n]*maxDate=\{hariIniSekolah\}/);
   });
 
@@ -198,15 +202,13 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     assert.match(add, /jam_deadline: formState\.jam_deadline,/);
     const buka = baca('apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx');
     assert.match(buka, /jam_batas: jam,/);
-    const ekspor = baca('components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx');
-    assert.match(ekspor, /tanggal_mulai: tanggalMulai, tanggal_akhir: tanggalAkhir/);
   });
 
   it('AbsensiList tetap mengirim jam lokal HH:mm:00 dari Date dan tanggal lokal dari fmtLocalDate', () => {
     const isi = baca('views/apps/admin-sekolah/absensi/AbsensiList.jsx');
     assert.match(isi, /return `\$\{hh\}:\$\{mm\}:00`/);
     assert.match(isi, /tanggal_mulai: fmtLocalDate\(filters\.tanggal_mulai\)/);
-    assert.match(isi, /tanggal: fmtLocalDate\(bulkForm\.tanggal\) \|\| fmtLocalDate\(new Date\(\)\)/);
+    assert.match(isi, /tanggal: fmtLocalDate\(bulkForm\.tanggal\) \|\| fmtLocalDate\(tanggalSekolah\(zona\)\)/);
   });
 
   it('kontrol positif: sumber tanpa pemilih baku gagal hitungan', () => {
@@ -503,9 +505,8 @@ describe('Temuan 2: isian tanggal bernilai string mempertahankan nilai tidak sah
     assert.doesNotMatch(kosong, KELAS_GALAT);
   });
 
-  it('tiga berkas dengan state string memakai IsianTanggalString, bukan konversi langsung ke value', () => {
+  it('berkas dengan state string memakai IsianTanggalString, bukan konversi langsung ke value', () => {
     for (const jalur of [
-      'components/dashboards-admin-sekolah/ExportLaporanKehadiranDialog.jsx',
       'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx',
     ]) {
       const isi = baca(jalur);

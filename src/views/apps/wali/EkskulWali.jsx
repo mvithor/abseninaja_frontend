@@ -1,156 +1,175 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Collapse, Typography, ButtonBase } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconBallFootball, IconChevronDown, IconTrophy } from '@tabler/icons-react';
+import { useSearchParams } from 'react-router-dom';
+import { IconSearch, IconUsersGroup } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
-import { lavender, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
-import { formatJam, rentangJam } from 'src/components/wali-mobile/mobileConfig';
+import { hariIni, labelSemester, PESAN_KEADAAN } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useEkskulAnak, useKatalogEkskul } from 'src/components/wali-mobile/useMobileWali';
-import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong } from 'src/apps/wali/pantau/komponen';
+import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
+import useAnakPilihan from 'src/apps/wali/pantau/useAnakPilihan';
+import RincianEkskul from 'src/apps/wali/ekskul/RincianEkskul';
+import SaringHari from 'src/apps/wali/ekskul/SaringHari';
+import { KartuDiikuti, KartuJelajah } from 'src/apps/wali/ekskul/SampulEkskul';
+import { bedaSekolah, jumlahPerHari, saringKatalog } from 'src/apps/wali/ekskul/dataEkskul';
+import 'src/apps/wali/dasbor/beranda.css';
+import 'src/apps/wali/prestasi/prestasi.css';
+import 'src/apps/wali/ekskul/ekskul.css';
 
-const JARAK = { xs: 2, lg: 2.5 };
+const namaDepan = (nama) => String(nama || '').split(' ')[0];
 
-const Logo = ({ url, nama, ukuran = 48 }) =>
-  url ? (
-    <Box component="img" src={url} alt="" sx={{ width: ukuran, height: ukuran, borderRadius: '14px', objectFit: 'cover', flexShrink: 0 }} />
-  ) : (
-    <Box aria-hidden sx={(theme) => ubinIkon(theme, UNGU_TUA, ukuran)} title={nama}>
-      <IconBallFootball size={ukuran / 2} />
-    </Box>
-  );
-Logo.propTypes = { url: PropTypes.string, nama: PropTypes.string, ukuran: PropTypes.number };
+const statusIkut = (disetujui, nama) => (disetujui ? `Diikuti ${namaDepan(nama)}` : 'Menunggu verifikasi');
 
-const Jadwal = ({ jadwal }) =>
-  jadwal?.length ? (
-    <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-      {jadwal.map((j, i) => (
-        <ChipStatus key={`${j.hari}-${i}`} nada="primer">
-          {j.hari || j.nama_hari} {j.jam ? formatJam(j.jam) : rentangJam(j.jam_mulai, j.jam_selesai)}
-        </ChipStatus>
-      ))}
-    </Box>
-  ) : (
-    <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>Jadwal belum diatur.</Typography>
-  );
-Jadwal.propTypes = { jadwal: PropTypes.array };
+/** Ekskul anak terpilih, digabung dengan data katalog (deskripsi dan prestasi) bila ada. */
+const gabung = (anak, katalog = []) => {
+  if (!anak?.terdaftar || !anak.ekskul) return null;
+  const dariKatalog = katalog.find((e) => e.id === anak.ekskul.id);
+  return {
+    ...dariKatalog,
+    ...anak.ekskul,
+    logo_url: anak.ekskul.logo_url || dariKatalog?.logo_url,
+    jadwal: anak.jadwal?.length ? anak.jadwal : dariKatalog?.jadwal || [],
+    pembina: anak.pembina?.length ? anak.pembina : dariKatalog?.pembina || [],
+  };
+};
 
-const EkskulAnak = () => {
-  const q = useEkskulAnak();
+export const Jelajah = ({ daftar, anak, ikut, onBuka }) => {
+  const [cari, setCari] = useState('');
+  const [hari, setHari] = useState('');
+  const saring = Boolean(cari.trim() || hari);
+  // Tanpa saringan, ekskul yang sudah diikuti tidak diulang di sini.
+  const hasil = saringKatalog(daftar, { cari, hariIni: hari }).filter((e) => saring || e.id !== ikut?.id);
   return (
-    <KeadaanPantau query={q} kosong={(d) => !d?.anak?.length} pesanKosong="Belum ada anak yang terhubung." bingkai judul="Ekskul anak">
-      {(d) => (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK }}>
-          {d.anak.map((a, i) => (
-            <KartuWali key={a.siswa.id} judul={a.siswa.nama} subjudul={a.siswa.kelas || 'Belum ada kelas'} tunda={60 + i * 60}>
-              {!a.terdaftar ? (
-                <Typography sx={{ fontSize: 15, color: 'text.secondary' }}>Belum terdaftar di ekskul mana pun semester ini.</Typography>
-              ) : (
-                <Box sx={{ display: 'grid', gap: 1.5 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                    <Logo url={a.ekskul?.logo_url} nama={a.ekskul?.nama_ekskul} />
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography sx={{ fontWeight: 700, fontSize: 17 }}>{a.ekskul?.nama_ekskul}</Typography>
-                      {a.pembina?.length > 0 && <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>Pembina: {a.pembina.join(', ')}</Typography>}
-                    </Box>
-                    <ChipStatus nada={a.status === 'disetujui' ? 'sukses' : 'peringatan'}>{a.status === 'disetujui' ? 'Terdaftar' : 'Menunggu verifikasi'}</ChipStatus>
-                  </Box>
-                  <Jadwal jadwal={a.jadwal} />
-                  {a.anggota?.length > 0 && (
-                    <Box>
-                      <Typography sx={{ fontSize: 13.5, fontWeight: 700, color: 'text.secondary', mb: 0.75 }}>Teman satu ekskul ({a.anggota.length})</Typography>
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
-                        {a.anggota.slice(0, 8).map((m) => (
-                          <Box key={m.id} sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 0.75, pl: 0.5, pr: 1.25, py: 0.5, borderRadius: '999px', bgcolor: lavender(theme.palette.mode) })}>
-                            <AvatarInisial nama={m.nama} />
-                            <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>{m.nama}</Typography>
-                          </Box>
-                        ))}
-                      </Box>
-                    </Box>
-                  )}
-                </Box>
-              )}
-            </KartuWali>
-          ))}
-        </Box>
+    <>
+      <div className="ekalat">
+        <label className="prcari">
+          <span className="vh">Cari ekskul atau pembina</span>
+          <IconSearch size={18} aria-hidden="true" />
+          <input type="search" placeholder="Cari ekskul atau pembina" value={cari} onChange={(e) => setCari(e.target.value)} autoComplete="off" />
+        </label>
+        <SaringHari nilai={hari} jumlah={jumlahPerHari(daftar)} onUbah={setHari} />
+      </div>
+      {hari && hasil.length > 0 && (
+        <div className="ekinfo" role="status">
+          <span><b>{hasil.length} ekskul</b> latihan hari {hari}</span>
+          <button type="button" onClick={() => setHari('')}>Tampilkan semua</button>
+        </div>
       )}
-    </KeadaanPantau>
-  );
-};
-
-const ItemKatalog = ({ e }) => {
-  const [buka, setBuka] = useState(false);
-  return (
-    <Box component="li" sx={(theme) => ({ borderRadius: '20px', bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.75)' })}>
-      <ButtonBase onClick={() => setBuka((b) => !b)} aria-expanded={buka} sx={{ width: '100%', justifyContent: 'flex-start', textAlign: 'left', gap: 1.5, p: 1.5, borderRadius: '20px' }}>
-        <Logo url={e.logo_url} nama={e.nama_ekskul} ukuran={44} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 15.5 }}>{e.nama_ekskul}</Typography>
-          <Typography noWrap sx={{ fontSize: 13.5, color: 'text.secondary' }}>{e.jadwal?.map((j) => j.hari).join(', ') || 'Jadwal belum diatur'}</Typography>
-        </Box>
-        {e.prestasi?.length > 0 && <ChipStatus nada="peringatan" ikon={IconTrophy}>{e.prestasi.length}</ChipStatus>}
-        <Box component="span" sx={{ display: 'inline-flex', transform: buka ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}>
-          <IconChevronDown size={20} aria-hidden />
-        </Box>
-      </ButtonBase>
-      <Collapse in={buka} unmountOnExit>
-        <Box sx={{ px: 1.75, pb: 1.75, display: 'grid', gap: 1.25 }}>
-          {e.deskripsi && <Typography sx={{ fontSize: 14.5 }}>{e.deskripsi}</Typography>}
-          <Jadwal jadwal={e.jadwal} />
-          {e.pembina?.length > 0 && <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>Pembina: {e.pembina.join(', ')}</Typography>}
-          {e.prestasi?.length > 0 && (
-            <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-              {e.prestasi.map((p) => (
-                <Typography component="li" key={p.id} sx={{ fontSize: 14 }}>
-                  {p.nama_prestasi} <Box component="span" sx={{ color: 'text.secondary' }}>({p.tingkat})</Box>
-                </Typography>
-              ))}
-            </Box>
+      {hasil.length > 0 ? (
+        <ul className="ekgr">
+          {hasil.map((e) => (
+            <li key={e.id}>
+              <KartuJelajah e={e} ikut={e.id === ikut?.id ? statusIkut(anak.is_approved, anak.siswa.nama) : ''} onBuka={() => onBuka(e)} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <KartuWali>
+          {saring ? (
+            <>
+              <Kosong ikon={IconSearch} judul="Tidak ada yang cocok">Coba kata lain atau hari lain.</Kosong>
+              <div className="prhal">
+                <button type="button" className="btn-s" onClick={() => { setCari(''); setHari(''); }}>Hapus saringan</button>
+              </div>
+            </>
+          ) : (
+            <Kosong ikon={IconUsersGroup}>Belum ada ekskul lain di sekolah.</Kosong>
           )}
-        </Box>
-      </Collapse>
-    </Box>
+        </KartuWali>
+      )}
+    </>
   );
 };
-ItemKatalog.propTypes = { e: PropTypes.object.isRequired };
-
-const Katalog = () => {
-  const q = useKatalogEkskul();
-  return (
-    <KartuWali judul="Ekskul di sekolah" subjudul={q.data?.semester ? `Semester ${q.data.semester.semester} ${q.data.semester.tahun_ajaran}` : ' '} tunda={100}>
-      <KeadaanPantau query={q} kosong={(d) => !d?.daftar_ekskul?.length} pesanKosong="Sekolah belum memiliki ekskul." ikonKosong={IconBallFootball} tinggi={300}>
-        {(d) => (
-          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
-            {d.daftar_ekskul.map((e) => <ItemKatalog key={e.id} e={e} />)}
-          </Box>
-        )}
-      </KeadaanPantau>
-    </KartuWali>
-  );
-};
+Jelajah.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object.isRequired, ikut: PropTypes.object, onBuka: PropTypes.func.isRequired };
 
 const EkskulWali = () => {
-  const { status, pesan } = useSesiMobile();
+  const { status, pesan, timeZone } = useSesiMobile();
+  const [sp] = useSearchParams();
+  const { pilihan, pilih, fitur, anak: dipilih, tanpaAnak, galat, param } = useAnakPilihan();
+  // Dengan server yang bisa memilih anak, keduanya hanya berisi anak terpilih dan katalog sekolahnya.
+  const q = useEkskulAnak(param);
+  const qKatalog = useKatalogEkskul(param);
+  const [terbuka, setTerbuka] = useState(null);
+  const daftar = q.data?.anak || [];
+  const anak = (!fitur && daftar.find((a) => a.siswa.id === sp.get('anak'))) || daftar[0] || null;
+  const katalog = qKatalog.data?.daftar_ekskul || [];
+  // Hanya server lama: semester dan katalognya milik sekolah anak pertama.
+  const lain = !fitur && bedaSekolah(anak, daftar);
+  const zona = (fitur && dipilih?.zona) || timeZone;
+  const ikut = lain ? null : gabung(anak, katalog);
+  const semester = labelSemester(qKatalog.data?.semester).trim();
+
+  const gantiAnak = (id) => {
+    setTerbuka(null);
+    pilih(id);
+  };
+  const bilahLama = daftar.map((a) => ({
+    id: a.siswa.id, nama: a.siswa.nama, sub: bedaSekolah(a, daftar) ? a.siswa.sekolah : `${a.terdaftar ? 1 : 0} ekskul`,
+  }));
+
+  // Status anak hanya ditempelkan pada ekskul yang memang diikutinya.
+  const ikutTerbuka =
+    terbuka && ikut && terbuka.id === ikut.id ? { nama: anak.siswa.nama, disetujui: anak.is_approved, anggota: anak.anggota, jumlah: anak.jumlah_anggota } : undefined;
+
   return (
     <PageContainer title="Ekskul · Orang Tua / Wali" description="Ekstrakurikuler anak">
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK }}>
-        <JudulHalaman judul="Ekstrakurikuler" sub="Ekskul yang diikuti anak dan pilihan ekskul di sekolah." />
+      <div className="bw hal" style={VARIABEL}>
+        <JudulHalaman
+          judul="Ekskul"
+          sub={anak ? [anak.siswa.kelas, lain ? '' : semester].filter(Boolean).join(' · ') : 'Ekskul yang diikuti anak dan pilihan ekskul di sekolah.'}
+        />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : galat ? (
+          <KeadaanPantau query={galat}>{() => null}</KeadaanPantau>
+        ) : tanpaAnak ? (
+          <KartuWali><Kosong ikon={IconUsersGroup}>{PESAN_KEADAAN['tanpa-anak']}</Kosong></KartuWali>
         ) : (
-          <Grid container spacing={JARAK}>
-            <Grid size={{ xs: 12, lg: 5 }}>
-              <EkskulAnak />
-            </Grid>
-            <Grid size={{ xs: 12, lg: 7 }}>
-              <Katalog />
-            </Grid>
-          </Grid>
+          <>
+            {fitur && <BilahPilihAnak daftar={pilihan} terpilih={param.siswaId} onPilih={gantiAnak} kelas={anak?.siswa.kelas} />}
+            <KeadaanPantau query={q} kosong={(d) => !d?.anak?.length} pesanKosong="Belum ada anak yang terhubung." bingkai tinggi={300}>
+              {() => (
+                <>
+                  {!fitur && <BilahPilihAnak daftar={bilahLama} terpilih={anak.siswa.id} onPilih={gantiAnak} kelas={anak.siswa.kelas} />}
+                  {lain ? (
+                    <KartuWali>
+                      <Kosong ikon={IconUsersGroup} judul={`Ekskul ${namaDepan(anak.siswa.nama)} belum bisa ditampilkan`}>
+                        Halaman ini baru bisa menampilkan ekskul dari satu sekolah. Untuk sementara, tanyakan ke {anak.siswa.sekolah}.
+                      </Kosong>
+                    </KartuWali>
+                  ) : (
+                    <>
+                      <section aria-labelledby="h-ekm">
+                        <h2 className="ekjd" id="h-ekm">Diikuti {namaDepan(anak.siswa.nama)}</h2>
+                        {ikut ? (
+                          <div className="ekbigs">
+                            <KartuDiikuti ekskul={ikut} disetujui={anak.status === 'disetujui'} jadwal={ikut.jadwal} pembina={ikut.pembina} hari={hariIni(zona)} onBuka={() => setTerbuka(ikut)} />
+                          </div>
+                        ) : (
+                          <KartuWali>
+                            <Kosong ikon={IconUsersGroup} judul={`${namaDepan(anak.siswa.nama)} belum ikut ekskul semester ini`}>
+                              Lihat pilihan ekskul di sekolah. Pendaftaran dilakukan lewat sekolah.
+                            </Kosong>
+                          </KartuWali>
+                        )}
+                      </section>
+                      <section aria-labelledby="h-eks">
+                        <h2 className="ekjd" id="h-eks">Jelajahi ekskul sekolah</h2>
+                        <KeadaanPantau query={qKatalog} kosong={(d) => !d?.daftar_ekskul?.length} pesanKosong="Sekolah belum memiliki ekskul." ikonKosong={IconUsersGroup} tinggi={300} bingkai>
+                          {() => <Jelajah key={anak.siswa.id} daftar={katalog} anak={anak} ikut={ikut} onBuka={setTerbuka} />}
+                        </KeadaanPantau>
+                      </section>
+                    </>
+                  )}
+                </>
+              )}
+            </KeadaanPantau>
+          </>
         )}
-      </Box>
+      </div>
+      {terbuka && <RincianEkskul e={terbuka} ikut={ikutTerbuka} onTutup={() => setTerbuka(null)} />}
     </PageContainer>
   );
 };

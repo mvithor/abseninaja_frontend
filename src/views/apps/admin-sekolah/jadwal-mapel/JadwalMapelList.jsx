@@ -24,11 +24,12 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchKelasList = async () => {
   try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/kelas");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
+    return await ambilKelasDropdown(axiosInstance);
   } catch (e) {
     if (process.env.NODE_ENV !== "production") console.error("Error kelas:", e);
     return [];
@@ -169,6 +170,7 @@ const JadwalMapelList = () => {
     },
     onSuccess: (resp) => {
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+      muatUlangAngkaDasbor(queryClient);
       setSuccess(resp?.msg || "Jadwal Mapel berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },

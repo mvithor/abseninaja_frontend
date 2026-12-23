@@ -5,7 +5,7 @@ import { FORMAT_JAM, gabungSlotProps } from './formatPemilih';
 
 // Pemilih jam baku (24 jam, HH:mm). Pola yang dipakai form jam yang sudah ada: ampm dimatikan,
 // dialog mode ponsel di semua lebar layar, isian teks CustomTextField ukuran medium.
-// Bergantung pada LocalizationProvider di src/index.jsx. error hanya diteruskan bila benar, supaya
+// Bergantung pada PenyediaPemilih (dipasang di FullLayout). error hanya diteruskan bila benar, supaya
 // validasi bawaan MUI (minTime, jam tidak sah) tetap tampil.
 const PemilihJam = ({
   value,

@@ -5,6 +5,8 @@
 //   ekonomi · geografis · kesehatan · kendaraan  (ekskul tidak diisi wali: diambil dari data sekolah).
 
 export const WALI_API = '/api/v1/wali';
+/** Saringan invalidasi ringkasan Beranda. Data null = server belum punya rutenya (404), jadi tidak ditanya lagi. */
+export const SARINGAN_RINGKASAN = Object.freeze({ queryKey: ['wali-beranda'], predicate: (q) => q.state.data !== null });
 /** Role akun wali di token. */
 export const ROLE_WALI = 'wali siswa';
 
@@ -62,6 +64,10 @@ export const MODA = [
 const cari = (daftar, kode) => daftar.find((x) => x.kode === kode);
 const adaTeks = (v) => typeof v === 'string' && v.trim().length > 0;
 const angka = (v) => (v === '' || v === null || v === undefined ? NaN : Number(v));
+// Server menyimpan jarak dengan satu desimal dan memeriksa rentang SESUDAH dibulatkan (backend src/wali/skema.js).
+const satuDesimal = (n) => Math.round(n * 10) / 10;
+/** Teks di-trim, yang kosong dan kembar dibuang, seperti server. */
+const unik = (arr = []) => [...new Set(arr.map((x) => (typeof x === 'string' ? x.trim() : x)).filter(Boolean))];
 
 /**
  * Validasi isian satu bagian. Mengembalikan { [field]: pesan }. Objek kosong = valid.
@@ -84,17 +90,21 @@ export const validasiBagian = (kode, v = {}) => {
     else if (v.kecamatan.trim().length > 100) e.kecamatan = 'Nama kecamatan maksimal 100 karakter.';
     if (!adaTeks(v.desa) || v.desa.trim().length < 2) e.desa = 'Isi nama desa / kelurahan.';
     else if (v.desa.trim().length > 100) e.desa = 'Nama desa maksimal 100 karakter.';
-    const j = angka(v.jarak_km);
-    if (!(j > 0) || j > 200) e.jarak_km = 'Isi jarak rumah ke sekolah (0,5–200 km).';
+    const j = satuDesimal(angka(v.jarak_km));
+    if (!(j > 0) || j > 200) e.jarak_km = 'Isi jarak rumah ke sekolah (0,1–200 km).';
     const w = angka(v.waktu_tempuh_menit);
     if (!Number.isInteger(w) || w < 1 || w > 300) e.waktu_tempuh_menit = 'Isi lama perjalanan (1–300 menit).';
   } else if (kode === 'kesehatan') {
     if (!cari(STATUS_KESEHATAN, v.status)) e.status = 'Pilih kondisi kesehatan anak.';
     if (!cari(GOLONGAN_DARAH, v.golongan_darah)) e.golongan_darah = 'Pilih golongan darah (atau "Tidak tahu").';
-    const kondisi = v.kondisi ?? [];
-    if (!Array.isArray(kondisi) || kondisi.length > 10 || kondisi.some((k) => !adaTeks(k) || k.trim().length > 60)) e.kondisi = 'Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).';
-    else if (v.status && v.status !== 'sehat' && kondisi.length === 0) e.kondisi = 'Sebutkan kondisinya, atau pilih "Sehat".';
-    if ((v.alergi ?? '').length > 200) e.alergi = 'Keterangan alergi maksimal 200 karakter.';
+    // Seperti server: kondisi hanya diperiksa bila status sah dan bukan "sehat", sesudah trim dan buang kembar.
+    if (!e.status && v.status !== 'sehat') {
+      const mentah = v.kondisi ?? [];
+      const kondisi = Array.isArray(mentah) && mentah.every((k) => typeof k === 'string') ? unik(mentah) : null;
+      if (kondisi?.length === 0) e.kondisi = 'Sebutkan kondisinya, atau pilih "Sehat".';
+      else if (!kondisi || kondisi.length > 10 || kondisi.some((k) => k.length > 60)) e.kondisi = 'Daftar kondisi tidak valid (maksimal 10, tiap kondisi maksimal 60 karakter).';
+    }
+    if ((v.alergi ?? '').trim().length > 200) e.alergi = 'Keterangan alergi maksimal 200 karakter.';
   } else if (kode === 'kendaraan') {
     if (!cari(MODA, v.moda)) e.moda = 'Pilih cara anak berangkat ke sekolah.';
     if (v.moda === 'motor' && typeof v.punya_sim !== 'boolean') e.punya_sim = 'Jawab apakah anak sudah punya SIM.';
@@ -110,12 +120,11 @@ export const statusBagian = (kode, v) => (v && Object.keys(validasiBagian(kode, 
 /** Bersihkan isian sebelum dikirim: trim teks, buang duplikat, bentuk bantuan/kondisi selalu larik. */
 export const bersihkanBagian = (kode, v = {}) => {
   const teks = (x) => (typeof x === 'string' ? x.trim() : x);
-  const unik = (arr = []) => [...new Set(arr.map(teks).filter(Boolean))];
   if (kode === 'ekonomi') {
     return { penghasilan_rentang: v.penghasilan_rentang, bantuan: unik(v.bantuan), tanggungan: angka(v.tanggungan), pekerjaan_ayah: teks(v.pekerjaan_ayah), pekerjaan_ibu: teks(v.pekerjaan_ibu) };
   }
   if (kode === 'geografis') {
-    return { kecamatan: teks(v.kecamatan), desa: teks(v.desa), jarak_km: angka(v.jarak_km), waktu_tempuh_menit: angka(v.waktu_tempuh_menit) };
+    return { kecamatan: teks(v.kecamatan), desa: teks(v.desa), jarak_km: satuDesimal(angka(v.jarak_km)), waktu_tempuh_menit: angka(v.waktu_tempuh_menit) };
   }
   if (kode === 'kesehatan') {
     return { status: v.status, kondisi: v.status === 'sehat' ? [] : unik(v.kondisi), golongan_darah: v.golongan_darah, alergi: teks(v.alergi) || null };
@@ -186,6 +195,36 @@ const pesanServer = (err) => err?.response?.data?.msg || err?.response?.data?.me
  */
 export const anakTidakDitemukan = (err) => statusGalat(err) === 404 && pesanServer(err) !== PESAN_BAGIAN_TIDAK_DITEMUKAN;
 
+/** 503 portal wali: basis data sedang sibuk; server menyertakan Retry-After (detik). */
+export const PESAN_SIBUK = 'Layanan sibuk, coba lagi';
+export const JEDA_SIBUK_DETIK = 2;
+const JEDA_SIBUK_MAKS_DETIK = 10;
+
+/** Detik menunggu menurut Retry-After, dibatasi; bawaan 2 bila header tidak ada atau bukan angka. */
+export const jedaSibuk = (err) => {
+  const n = Number(err?.response?.headers?.['retry-after']);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.ceil(n), JEDA_SIBUK_MAKS_DETIK) : JEDA_SIBUK_DETIK;
+};
+
+/** Jeda ulangan otomatis GET: 503 mengikuti Retry-After, selain itu naik bertahap. */
+export const jedaUlang = (percobaan, err) => (statusGalat(err) === 503 ? jedaSibuk(err) * 1000 : Math.min(1000 * 2 ** percobaan, 30_000));
+
+/** 409 kontrol versi: isian sudah diubah dari tab atau perangkat lain sejak formulir ini dimuat. */
+export const PESAN_DATA_BERUBAH = 'Data sudah diubah dari tab atau perangkat lain. Muat ulang untuk melihat perubahan.';
+export const dataBerubah = (err) => statusGalat(err) === 409 && err.response.data?.kode === 'DATA_BERUBAH';
+
+/**
+ * Versi satu bagian pada DataAnak (GET dan PUT): teks, null bila bagian belum pernah diisi, atau undefined bila server
+ * tidak mengirim versi sama sekali (server tanpa kontrol versi).
+ */
+export const versiBagian = (dataAnak, bagian) => (dataAnak?.versi ? dataAnak.versi[bagian] ?? null : undefined);
+
+/**
+ * Query PUT. "Belum pernah diisi" WAJIB dikirim sebagai teks "null": tanpa query, server tidak memeriksa apa pun dan
+ * isian pertama dari perangkat lain tertimpa.
+ */
+export const paramsVersi = (versi) => (versi === undefined ? undefined : { versi: versi ?? 'null' });
+
 /** Kebijakan retry React Query: 4xx tidak diulang (jawabannya tidak akan berubah); jaringan/5xx maks 2x. */
 export const bolehUlang = (jumlahGagal, err) => {
   const s = statusGalat(err);
@@ -206,7 +245,8 @@ export const petaGalatServer = (err) => {
  */
 export const pesanGalatWali = (err, cadangan = 'Terjadi kesalahan. Silakan coba lagi.') => {
   const s = statusGalat(err);
-  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet Anda, isian Anda tetap tersimpan di ponsel ini.';
-  if (s >= 500) return 'Server sedang bermasalah. Isian Anda tetap tersimpan di ponsel ini, silakan coba lagi nanti.';
+  if (s === null) return 'Tidak dapat terhubung. Periksa koneksi internet; isian tetap ada di tab ini.';
+  if (s === 503) return PESAN_SIBUK;
+  if (s >= 500) return 'Server sedang bermasalah. Isian tetap ada di tab ini, silakan coba lagi nanti.';
   return pesanServer(err) || cadangan;
 };

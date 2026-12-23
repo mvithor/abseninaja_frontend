@@ -1,927 +1,320 @@
+// Menu admin sekolah menurut pekerjaan (Usulan Susunan Menu Admin Sekolah, disetujui 14 Des 2026), paling banyak tiga
+// tingkat. Item ber-href '#' belum punya halaman: tidak ditampilkan (menuWhatsapp.js) dan muncul sendiri begitu diberi
+// rute. `navlabel` memulai grup; Dashboard berada sebelum grup pertama, tanpa label.
 import {
-    IconBook2, IconBriefcase, IconBuilding, IconQrcode, IconScan, IconCalendarTime, 
-    IconPhotoDown, IconFiles, IconSchool, IconWallet, IconDashboard, IconSettings, 
-    IconDownload, IconUsers, IconClock, IconMapPin, IconCategory, IconCalendarEvent, 
-    IconChartBar, IconUser, IconBuildingArch, IconBooks, IconCategory2, IconCalendar, 
-    IconBell, IconCoin, IconCreditCard, IconPoint, IconClipboardText, IconMessage,IconKey, 
-    IconTemplate, IconBroadcast, IconClock2, IconTrophy, IconBrandWhatsapp, IconPhone, 
-    IconLicense, IconUsersGroup, IconDatabase, IconActivity, IconFileDownload, IconCalendarClock, IconUserOff, IconToolsKitchen2
-  } from '@tabler/icons-react';
-  
-  import { uniqueId } from 'lodash';
-  
-  const MenuitemsAdminSekolah = [
-    {
-        navlabel: true,
-        subheader: 'Dashboard Admin Sekolah',
-    },
-    {
-      id: uniqueId(),
-      title: 'Dashboard',
-      icon: IconDashboard,
-      href: '/dashboard/admin-sekolah',
-      chipColor: 'secondary'
-    },
-    {
-        id: uniqueId(),
-        title: 'Identitas Sekolah',
-        icon: IconBuilding,
-        href: '/dashboard/admin-sekolah/identitas-sekolah',
-    },
-    {
-        id: uniqueId(),
-        title: 'Absensi',
-        icon: IconCalendarTime,
-        href: '/dashboard/admin-sekolah/absensi-siswa'
-    },
-    {
-        id: uniqueId(),
-        title: 'Scan QR-Code',
-        icon: IconScan,
-        href: '/dashboard/admin-sekolah/absensi',
-    },
-    {
-        id: uniqueId(),
-        title: 'Murid',
-        icon: IconSchool,
-        href: '/dashboard/admin-sekolah/siswa'
-    },
-    {
-        id: uniqueId(),
-        title: 'Murid Tidak di Sekolah',
-        icon: IconUserOff,
-        href: '/dashboard/admin-sekolah/siswa/nonaktif'
-    },
-    {
-        id: uniqueId(),
-        title: 'Wali Murid',
-        icon: IconUsers,
-        href: '/dashboard/admin-sekolah/wali-siswa'
-    },
-    {
-        id: uniqueId(),
-        title: 'Alumni',
-        icon: IconUsersGroup,
-        href: '/dashboard/admin-sekolah/alumni'
-    },
-    {
-        id: uniqueId(),
-        title: 'Pesan',
-        icon: IconMessage,
-        href: '#'
-    },
+  IconBook2, IconBriefcase, IconBuilding, IconCalendarCheck, IconCalendarEvent, IconClipboardText, IconCoin,
+  IconDashboard, IconDeviceDesktop, IconFileDownload, IconFileText, IconMessage, IconPoint, IconQrcode, IconSchool, IconSettings,
+  IconStar, IconTrophy, IconVolume,
+} from '@tabler/icons-react';
+import { uniqueId } from 'lodash';
 
-    {
-        navlabel: true,
-        subheader: 'ABSENINAJA',
-    },
-    {
+const MenuitemsAdminSekolah = [
+  { id: uniqueId(), title: 'Dashboard', icon: IconDashboard, href: '/dashboard/admin-sekolah', chipColor: 'secondary' },
+  { navlabel: true, subheader: 'Harian' },
+  { id: uniqueId(), title: 'Absensi', icon: IconCalendarCheck, href: '/dashboard/admin-sekolah/absensi-siswa' },
+  { id: uniqueId(), title: 'Sesi Mengajar', icon: IconDeviceDesktop, href: '/dashboard/admin-sekolah/sesi' },
+  { id: uniqueId(), title: 'Scan QR-Code', icon: IconQrcode, href: '/dashboard/admin-sekolah/absensi' },
+  {
+    id: uniqueId(),
+    title: 'Perizinan',
+    icon: IconFileText,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Izin murid', icon: IconPoint, href: '/dashboard/admin-sekolah/perizinan-siswa' },
+      { id: uniqueId(), title: 'Izin pegawai', icon: IconPoint, href: '/dashboard/admin-sekolah/perizinan-pegawai' },
+    ],
+  },
+  { id: uniqueId(), title: 'Pengumuman', icon: IconVolume, href: '/dashboard/admin-sekolah/pengumuman' },
+  { id: uniqueId(), title: 'Pesan', icon: IconMessage, href: '#' },
+  { navlabel: true, subheader: 'Data sekolah' },
+  {
+    id: uniqueId(),
+    title: 'Murid',
+    icon: IconSchool,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Daftar murid', icon: IconPoint, href: '/dashboard/admin-sekolah/siswa' },
+      { id: uniqueId(), title: 'Wali murid', icon: IconPoint, href: '/dashboard/admin-sekolah/wali-siswa' },
+      { id: uniqueId(), title: 'Murid tidak di sekolah', icon: IconPoint, href: '/dashboard/admin-sekolah/siswa/nonaktif' },
+      { id: uniqueId(), title: 'Alumni', icon: IconPoint, href: '/dashboard/admin-sekolah/alumni' },
+      { id: uniqueId(), title: 'Kartu pelajar', icon: IconPoint, href: '/dashboard/admin-sekolah/generate-student-card' },
+      { id: uniqueId(), title: 'Aktivasi kartu', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Blokir kartu', icon: IconPoint, href: '#' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Guru dan pegawai',
+    icon: IconBriefcase,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Guru', icon: IconPoint, href: '/dashboard/admin-sekolah/pegawai/guru' },
+      { id: uniqueId(), title: 'Staf', icon: IconPoint, href: '/dashboard/admin-sekolah/pegawai/staf' },
+      { id: uniqueId(), title: 'Nonaktif', icon: IconPoint, href: '/dashboard/admin-sekolah/pegawai/nonaktif' },
+      { id: uniqueId(), title: 'Perlu pengganti', icon: IconPoint, href: '/dashboard/admin-sekolah/pegawai/perlu-pengganti' },
+      { id: uniqueId(), title: 'Kategori pegawai', icon: IconPoint, href: '/dashboard/admin-sekolah/kategori-pegawai' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Kelas dan jurusan',
+    icon: IconBuilding,
+    href: '',
+    judulTanpaFitur: { fitur: 'jurusan_kompetensi', judul: 'Kelas' },
+    children: [
+      { id: uniqueId(), title: 'Daftar kelas', icon: IconPoint, href: '/dashboard/admin-sekolah/kelas' },
+      { id: uniqueId(), title: 'Wali kelas', icon: IconPoint, href: '/dashboard/admin-sekolah/wali-kelas' },
+      { id: uniqueId(), title: 'Tingkat', icon: IconPoint, href: '/dashboard/admin-sekolah/tingkat' },
+      { id: uniqueId(), title: 'Jurusan', icon: IconPoint, href: '/dashboard/admin-sekolah/jurusan', requiredFitur: 'jurusan_kompetensi' },
+    ],
+  },
+  { navlabel: true, subheader: 'Akademik' },
+  {
+    id: uniqueId(),
+    title: 'Pembelajaran',
+    icon: IconBook2,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Jadwal pelajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/jadwal-mapel' },
+      { id: uniqueId(), title: 'Mata pelajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/mata-pelajaran' },
+      { id: uniqueId(), title: 'Guru mata pelajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-mapel' },
+      { id: uniqueId(), title: 'Guru piket', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-piket' },
+      { id: uniqueId(), title: 'Guru pengganti', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-pengganti' },
+      { id: uniqueId(), title: 'Jadwal kelas', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Jadwal ujian', icon: IconPoint, href: '#' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Ekstrakurikuler',
+    icon: IconStar,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Daftar', icon: IconPoint, href: '/dashboard/admin-sekolah/ekskul' },
+      { id: uniqueId(), title: 'Anggota', icon: IconPoint, href: '/dashboard/admin-sekolah/anggota-ekskul' },
+      { id: uniqueId(), title: 'Jadwal', icon: IconPoint, href: '/dashboard/admin-sekolah/jadwal-ekskul' },
+      { id: uniqueId(), title: 'Rekap', icon: IconPoint, href: '/dashboard/admin-sekolah/ekskul/rekap' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Prestasi',
+    icon: IconTrophy,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Prestasi murid', icon: IconPoint, href: '/dashboard/admin-sekolah/prestasi-siswa' },
+      { id: uniqueId(), title: 'Prestasi sekolah', icon: IconPoint, href: '/dashboard/admin-sekolah/prestasi-institusi' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Kalender akademik',
+    icon: IconCalendarEvent,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Agenda', icon: IconPoint, href: '/dashboard/admin-sekolah/agenda-akademik' },
+      { id: uniqueId(), title: 'Laporan kalender', icon: IconPoint, href: '/dashboard/admin-sekolah/laporan-kalender' },
+      { id: uniqueId(), title: 'Tahun ajaran', icon: IconPoint, href: '/dashboard/admin-sekolah/tahun-ajaran' },
+      { id: uniqueId(), title: 'Semester', icon: IconPoint, href: '/dashboard/admin-sekolah/semester-ajaran' },
+    ],
+  },
+  { navlabel: true, subheader: 'Layanan' },
+  {
+    id: uniqueId(),
+    title: 'Keuangan',
+    icon: IconCoin,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Unit kantin', icon: IconPoint, href: '/dashboard/admin-sekolah/kantin' },
+      { id: uniqueId(), title: 'Dompet dan PIN', icon: IconPoint, href: '/dashboard/admin-sekolah/kantin/dompet' },
+      { id: uniqueId(), title: 'Transaksi', icon: IconPoint, href: '/dashboard/admin-sekolah/kantin/transaksi' },
+      { id: uniqueId(), title: 'Pencairan dan rekonsiliasi', icon: IconPoint, href: '/dashboard/admin-sekolah/kantin/pencairan' },
+      { id: uniqueId(), title: 'Tagihan SPP', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Tagihan Non-SPP', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Kategori biaya', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Riwayat pembayaran', icon: IconPoint, href: '#' },
+      { id: uniqueId(), title: 'Bukti pembayaran', icon: IconPoint, href: '#' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Penerimaan murid baru',
+    icon: IconClipboardText,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Ringkasan', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-overview' },
+      {
         id: uniqueId(),
-        title: 'Manajemen Absensi',
-        icon: IconQrcode,
+        title: 'Gelombang dan jalur',
+        icon: IconPoint,
         href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Download Kartu Pelajar',
-                icon: IconPhotoDown,
-                href: '/dashboard/admin-sekolah/generate-student-card',
-            },
-            {
-                id: uniqueId(),
-                title: 'Pengaturan Jam',
-                icon: IconClock,
-                href: '/dashboard/admin-sekolah/pengaturan-jam',
-            },
-            {
-                id: uniqueId(),
-                title: 'Status Kehadiran',
-                icon: IconMapPin,
-                href: '/dashboard/admin-sekolah/status-kehadiran',
-            },
+          { id: uniqueId(), title: 'Periode', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-period' },
+          { id: uniqueId(), title: 'Gelombang', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-gelombang' },
+          { id: uniqueId(), title: 'Jalur', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-jalur' },
+          { id: uniqueId(), title: 'Jalur per gelombang', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-jalur-gelombang' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
-        title: 'Manajemen Perizinan',
-        icon: IconLicense,
+        title: 'Tahapan dan petugas',
+        icon: IconPoint,
         href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Pegawai',
-                icon: IconUsers,
-                href: '/dashboard/admin-sekolah/perizinan-pegawai',
-            },
-            {
-                id: uniqueId(),
-                title: 'Murid',
-                icon: IconUsers,
-                href: '/dashboard/admin-sekolah/perizinan-siswa',
-            },
+          { id: uniqueId(), title: 'Tahapan', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-tahapan' },
+          { id: uniqueId(), title: 'Jadwal tahapan', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-jadwal-tahapan' },
+          { id: uniqueId(), title: 'Petugas', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-panitia' },
+          { id: uniqueId(), title: 'Komponen tes', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-test-component' },
+          { id: uniqueId(), title: 'Persyaratan tes', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-persyaratan-tes' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
-        title: 'Manajemen Pegawai',
-        icon: IconBriefcase,
+        title: 'Pendaftar',
+        icon: IconPoint,
         href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Data Guru',
-                icon: IconDatabase,
-                href: '/dashboard/admin-sekolah/pegawai/guru',
-            },
-            {
-                id: uniqueId(),
-                title: 'Data Staff',
-                icon: IconDatabase,
-                href: '/dashboard/admin-sekolah/pegawai/staf',
-            },
-            {
-                id: uniqueId(),
-                title: 'Pegawai Nonaktif',
-                icon: IconUserOff,
-                href: '/dashboard/admin-sekolah/pegawai/nonaktif',
-            },
-            {
-                id: uniqueId(),
-                title: 'Perlu Pengganti',
-                icon: IconUserOff,
-                href: '/dashboard/admin-sekolah/pegawai/perlu-pengganti',
-            },
-            {
-                id: uniqueId(),
-                title: 'Kategori Pegawai',
-                icon: IconCategory,
-                href: '/dashboard/admin-sekolah/kategori-pegawai',
-            },
+          { id: uniqueId(), title: 'Data pendaftar', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-pendaftar' },
+          { id: uniqueId(), title: 'Verifikasi berkas', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-berkas' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
-        title: 'Manajemen Prestasi',
-        icon: IconTrophy,
+        title: 'Pelaksanaan tes',
+        icon: IconPoint,
         href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Prestasi Institusi',
-                icon: IconBuilding,
-                href: '/dashboard/admin-sekolah/prestasi-institusi',
-            },
-            {
-                id: uniqueId(),
-                title: 'Prestasi Murid',
-                icon: IconUsersGroup,
-                href: '/dashboard/admin-sekolah/prestasi-siswa',
-            },
+          { id: uniqueId(), title: 'Sesi dan jadwal', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-sesi-jadwal' },
+          { id: uniqueId(), title: 'Ruang', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-room' },
+          { id: uniqueId(), title: 'Penempatan ruang', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-sesi-room' },
+          { id: uniqueId(), title: 'Pengawas', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-proctors' },
+          { id: uniqueId(), title: 'Penempatan peserta', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-peserta-tes' },
         ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Ekskul',
-        icon: IconBriefcase,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Daftar Ekstrakurikuler',
-                icon: IconActivity,
-                href: '/dashboard/admin-sekolah/ekskul',
-            },
-            {
-                id: uniqueId(),
-                title: 'Anggota Ekstrakurikuler',
-                icon: IconUsersGroup,
-                href: '/dashboard/admin-sekolah/anggota-ekskul',
-            },
-            {
-                id: uniqueId(),
-                title: 'Rekap Ekskul',
-                icon: IconFileDownload,
-                href: '/dashboard/admin-sekolah/ekskul/rekap',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Kelas',
-        icon: IconBuilding,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Daftar Kelas',
-                icon: IconBuildingArch,
-                href: '/dashboard/admin-sekolah/kelas',
-            },
-            {
-                id: uniqueId(),
-                title: 'Wali Kelas',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/wali-kelas',
-            },
-            {
-                id: uniqueId(),
-                title: 'Tingkat Kelas',
-                icon: IconChartBar,
-                href: '/dashboard/admin-sekolah/tingkat',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Jurusan',
-        icon: IconBuilding,
-        href: '',
-        requiredFitur: 'jurusan_kompetensi',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Jurusan dan Kepala Jurusan',
-                icon: IconBuildingArch,
-                href: '/dashboard/admin-sekolah/jurusan',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Mapel',
-        icon: IconBook2,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Data Mata Pelajaran',
-                icon: IconBooks,
-                href: '/dashboard/admin-sekolah/mata-pelajaran',
-            },
-            {
-                id: uniqueId(),
-                title: 'Guru Mata Pelajaran',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/guru-mapel',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Jadwal',
-        icon: IconFiles,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Jadwal Mata Pelajaran',
-                icon: IconCalendar,
-                href: '/dashboard/admin-sekolah/jadwal-mapel',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jadwal Ekstrakurikuler',
-                icon: IconCalendar,
-                href: '/dashboard/admin-sekolah/jadwal-ekskul',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jadwal Kelas',
-                icon: IconCalendarEvent,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jadwal Ujian',
-                icon: IconCalendarEvent,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Pengaturan',
-                icon: IconSettings,
-                href: '',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Hari',
-                        icon: IconCalendarEvent,
-                        href: '/dashboard/admin-sekolah/hari',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Waktu',
-                        icon: IconClock,
-                        href: '/dashboard/admin-sekolah/waktu',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Kategori Waktu',
-                        icon: IconCategory2,
-                        href: '/dashboard/admin-sekolah/kategori-waktu',
-                    },
-                ],
-            },
-        ],
-        
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Notifikasi',
-        icon: IconBell,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Notifikasi WhatsApp',
-                icon: IconBrandWhatsapp,
-                href: '',
-                fiturWhatsapp: true,
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Login WhatsApp',
-                        icon: IconKey,
-                        href: '/dashboard/admin-sekolah/whatsapp',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Template Pesan',
-                        icon: IconTemplate,
-                        href: '/dashboard/admin-sekolah/wa-template',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Kategori Template',
-                        icon: IconCategory,
-                        href: '/dashboard/admin-sekolah/kategori-template',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Broadcast Manual',
-                        icon: IconBroadcast,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Broadcast Terjadwal',
-                        icon: IconClock2,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Riwayat Pesan',
-                        icon: IconClipboardText,
-                        href: '#',
-                    },
-                ],
-            },
-            {
-                id: uniqueId(),
-                title: 'Notifikasi Aplikasi',
-                icon: IconPhone,
-                href: '',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Template Notifikasi',
-                        icon: IconTemplate,
-                        href: '/dashboard/admin-sekolah/notifikasi-template',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Target Penerima',
-                        icon: IconUser,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'User Preferensi',
-                        icon: IconCategory2,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Broadcast Manual',
-                        icon: IconCalendarEvent,
-                        href: '/#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Broadcast Terjadwal',
-                        icon: IconClock,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Log Pengiriman',
-                        icon: IconCategory2,
-                        href: '#',
-                    },
-                ],
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Kartu',
-        icon: IconCreditCard,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Aktivasi Kartu',
-                icon: IconPoint,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Blokir Kartu',
-                icon: IconPoint,
-                href: '#',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Keuangan',
-        icon: IconCoin,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Keuangan',
-                icon: IconCoin,
-                href: '#',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Tagihan SPP',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Tagihan Non-SPP',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Kategori Biaya',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Riwayat Pembayaran',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Bukti Pembyaran',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                ],
-            },
-            {
-                id: uniqueId(),
-                title: 'Dompet Digital',
-                icon: IconWallet,
-                href: '#',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Saldo Murid',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Top-Up Saldo',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Limit Harian',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Transaksi Belanja',
-                        icon: IconPoint,
-                        href: '#',
-                    },
-                ],
-            },
-            {
-                id: uniqueId(),
-                title: 'Kantin Cashless',
-                icon: IconToolsKitchen2,
-                href: '#',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Unit Kantin',
-                        icon: IconPoint,
-                        href: '/dashboard/admin-sekolah/kantin',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Dompet & Reset PIN',
-                        icon: IconPoint,
-                        href: '/dashboard/admin-sekolah/kantin/dompet',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Transaksi Kantin',
-                        icon: IconPoint,
-                        href: '/dashboard/admin-sekolah/kantin/transaksi',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Pencairan & Rekon',
-                        icon: IconPoint,
-                        href: '/dashboard/admin-sekolah/kantin/pencairan',
-                    },
-                ],
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Manajemen Pengguna',
-        icon: IconUsers,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Administrator',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/user-admin',
-            },
-            {
-                id: uniqueId(),
-                title: 'Guru',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/user-guru',
-            },
-            {
-                id: uniqueId(),
-                title: 'Staf',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/user-staf',
-            },
-            {
-                id: uniqueId(),
-                title: 'Murid',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/user-siswa',
-            },
-            {
-                id: uniqueId(),
-                title: 'Wali Murid',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/user-wali-siswa',
-            },
-            {
-                id: uniqueId(),
-                title: 'Penugasan Persona',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/persona-penugasan',
-            },
-            {
-                id: uniqueId(),
-                title: 'Admin Kantin',
-                icon: IconUser,
-                href: '/dashboard/admin-sekolah/admin-kantin',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Download',
-        icon: IconDownload,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Data Murid',
-                icon: IconFileDownload,
-                href: '/dashboard/admin-sekolah/download/data-siswa-kelas',
-            },
-            {
-                id: uniqueId(),
-                title: 'Data Wali Murid',
-                icon: IconFileDownload,
-                href: '/dashboard/admin-sekolah/download/data-wali-siswa',
-            },
-            {
-                id: uniqueId(),
-                title: 'Rekapitulasi Absensi',
-                icon: IconFileDownload,
-                href: '#',
-                children: [
-                    {
-                        id: uniqueId(),
-                        title: 'Rekap Absensi Harian',
-                        icon: IconFileDownload,
-                        href: '/dashboard/admin-sekolah/rekap-absensi',
-                    },
-                    {
-                        id: uniqueId(),
-                        title: 'Rekap Absensi Ekskul',
-                        icon: IconFileDownload,
-                        href: '#',
-                    },
-                ],
-            },
-            
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Periode Akademik',
-        icon: IconCalendarClock,
-        href: '',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Tahun Ajaran',
-                icon: IconCategory2,
-                href: '/dashboard/admin-sekolah/tahun-ajaran',
-            },
-            {
-                id: uniqueId(),
-                title: 'Semester Ajaran',
-                icon: IconCategory2,
-                href: '/dashboard/admin-sekolah/semester-ajaran',
-            },
-        ],
-    },
-
-    {
-        navlabel: true,
-        subheader: 'Penerimaan Murid Baru',
-    },
-    {
-        id: uniqueId(),
-        title: 'Overview',
-        icon: IconClipboardText,
-        href: '/dashboard/admin-sekolah/ppdb-overview',
-    },
-    {
-        id: uniqueId(),
-        title: 'Perencanaan',
-        icon: IconFiles,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Periode',
-                icon: IconPhotoDown,
-                href: '/dashboard/admin-sekolah/ppdb-period',
-            },
-            {
-                id: uniqueId(),
-                title: 'Gelombang',
-                icon: IconClock,
-                href: '/dashboard/admin-sekolah/ppdb-gelombang',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jalur Pendaftaran',
-                icon: IconPhotoDown,
-                href: '/dashboard/admin-sekolah/ppdb-jalur',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jalur Per Gelombang',
-                icon: IconPhotoDown,
-                href: '/dashboard/admin-sekolah/ppdb-jalur-gelombang',
-            },
-            {
-                id: uniqueId(),
-                title: 'Tahapan',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-tahapan',
-            },
-            {
-                id: uniqueId(),
-                title: 'Jadwal Tahapan',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-jadwal-tahapan',
-            },
-                        {
-                id: uniqueId(),
-                title: 'Petugas',
-                icon: IconPhotoDown,
-                href: '/dashboard/admin-sekolah/ppdb-panitia',
-            },
-                        {
-                id: uniqueId(),
-                title: 'Komponen Tes',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-test-component',
-            },
-            {
-                id: uniqueId(),
-                title: 'Persyaratan Tes',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-persyaratan-tes',
-            }, 
-        ],
-    },
-     {
-        id: uniqueId(),
-        title: 'Pendaftaran',
-        icon: IconFiles,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Data Pendaftar',
-                icon: IconUsers,
-                href: '/dashboard/admin-sekolah/ppdb-pendaftar',
-            },
-            
-            {
-                id: uniqueId(),
-                title: 'Verifikasi Berkas',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-berkas',
-            },
-        ],
-    },
-    {
-        id: uniqueId(),
-        title: 'Pelaksanaan Tes',
-        icon: IconFiles,
-        href: '#',
-        children: [
-            {
-                id: uniqueId(),
-                title: 'Sesi dan Jadwal Tes',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-sesi-jadwal',
-            }, 
-            {
-                id: uniqueId(),
-                title: 'Ruang',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-room',
-            },
-            {
-                id: uniqueId(),
-                title: 'Penempatan Ruang',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-sesi-room',
-            },  
-            {
-                id: uniqueId(),
-                title: 'Penugasan Pengawas',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-proctors',
-            }, 
-            {
-                id: uniqueId(),
-                title: 'Penempatan Peserta',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-peserta-tes',
-            }, 
-        ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
         title: 'Penilaian',
-        icon: IconFiles,
-        href: '#',
+        icon: IconPoint,
+        href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Monitoring Penilaian',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-nilai',
-            }, 
-
-            {
-                id: uniqueId(),
-                title: 'Input Nilai',
-                icon: IconFiles,
-                href: '/dashboard/admin-sekolah/ppdb-input-nilai',
-            }, 
-                        {
-                id: uniqueId(),
-                title: 'Rekap Nilai',
-                icon: IconFiles,
-                href: '#',
-            }, 
+          { id: uniqueId(), title: 'Monitoring', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-nilai' },
+          { id: uniqueId(), title: 'Input nilai', icon: IconPoint, href: '/dashboard/admin-sekolah/ppdb-input-nilai' },
+          { id: uniqueId(), title: 'Rekap nilai', icon: IconPoint, href: '#' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
         title: 'Seleksi',
-        icon: IconFiles,
-        href: '#',
+        icon: IconPoint,
+        href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Ranking dan Simulasi',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Keputusan Seleksi',
-                icon: IconFiles,
-                href: '#',
-            },
+          { id: uniqueId(), title: 'Ranking dan simulasi', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Keputusan seleksi', icon: IconPoint, href: '#' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
         title: 'Publikasi',
-        icon: IconFiles,
-        href: '#',
+        icon: IconPoint,
+        href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Publish Hasil Seleksi',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Pengumuman Tahapan',
-                icon: IconFiles,
-                href: '#',
-            },
+          { id: uniqueId(), title: 'Publish hasil seleksi', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Pengumuman tahapan', icon: IconPoint, href: '#' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
-        title: 'Aktivasi dan Kelas',
-        icon: IconFiles,
-        href: '#',
+        title: 'Aktivasi dan kelas',
+        icon: IconPoint,
+        href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Aktivasi Murid',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Penempatan Kelas',
-                icon: IconFiles,
-                href: '#',
-            },
+          { id: uniqueId(), title: 'Aktivasi murid', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Penempatan kelas', icon: IconPoint, href: '#' },
         ],
-    },
-    {
+      },
+      {
         id: uniqueId(),
-        title: 'Laporan dan Audit',
-        icon: IconFiles,
-        href: '#',
+        title: 'Laporan dan audit',
+        icon: IconPoint,
+        href: '',
         children: [
-            {
-                id: uniqueId(),
-                title: 'Rekap Pendaftar',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Rekap Hasil Seleksi',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Rekap Daftar Ulang',
-                icon: IconFiles,
-                href: '#',
-            },
-            {
-                id: uniqueId(),
-                title: 'Rekap Pembayaran',
-                icon: IconFiles,
-                href: '#',
-            },  
-            {
-                id: uniqueId(),
-                title: 'Audit Log',
-                icon: IconFiles,
-                href: '#',
-            },
+          { id: uniqueId(), title: 'Rekap pendaftar', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Rekap hasil seleksi', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Rekap daftar ulang', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Rekap pembayaran', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Audit log', icon: IconPoint, href: '#' },
         ],
-    },
-    
-  ];
-  
-  export default MenuitemsAdminSekolah;
-  
+      },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Laporan',
+    icon: IconFileDownload,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Rekap absensi harian', icon: IconPoint, href: '/dashboard/admin-sekolah/rekap-absensi' },
+      { id: uniqueId(), title: 'Unduh data murid', icon: IconPoint, href: '/dashboard/admin-sekolah/download/data-siswa-kelas' },
+      { id: uniqueId(), title: 'Unduh data wali', icon: IconPoint, href: '/dashboard/admin-sekolah/download/data-wali-siswa' },
+      { id: uniqueId(), title: 'Rekap absensi ekskul', icon: IconPoint, href: '#' },
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Pengaturan',
+    icon: IconSettings,
+    href: '',
+    children: [
+      { id: uniqueId(), title: 'Identitas sekolah', icon: IconPoint, href: '/dashboard/admin-sekolah/identitas-sekolah' },
+      {
+        id: uniqueId(),
+        title: 'Jam dan kehadiran',
+        icon: IconPoint,
+        href: '',
+        children: [
+          { id: uniqueId(), title: 'Jam sekolah', icon: IconPoint, href: '/dashboard/admin-sekolah/pengaturan-jam' },
+          { id: uniqueId(), title: 'Hari', icon: IconPoint, href: '/dashboard/admin-sekolah/hari' },
+          { id: uniqueId(), title: 'Waktu', icon: IconPoint, href: '/dashboard/admin-sekolah/waktu' },
+          { id: uniqueId(), title: 'Kategori waktu', icon: IconPoint, href: '/dashboard/admin-sekolah/kategori-waktu' },
+          { id: uniqueId(), title: 'Status kehadiran', icon: IconPoint, href: '/dashboard/admin-sekolah/status-kehadiran' },
+          { id: uniqueId(), title: 'Presensi pegawai', icon: IconPoint, href: '/dashboard/admin-sekolah/presensi-pegawai' },
+        ],
+      },
+      {
+        id: uniqueId(),
+        title: 'Akun dan akses',
+        icon: IconPoint,
+        href: '',
+        children: [
+          { id: uniqueId(), title: 'Administrator', icon: IconPoint, href: '/dashboard/admin-sekolah/user-admin' },
+          { id: uniqueId(), title: 'Guru', icon: IconPoint, href: '/dashboard/admin-sekolah/user-guru' },
+          { id: uniqueId(), title: 'Staf', icon: IconPoint, href: '/dashboard/admin-sekolah/user-staf' },
+          { id: uniqueId(), title: 'Murid', icon: IconPoint, href: '/dashboard/admin-sekolah/user-siswa' },
+          { id: uniqueId(), title: 'Wali murid', icon: IconPoint, href: '/dashboard/admin-sekolah/user-wali-siswa' },
+          { id: uniqueId(), title: 'Admin kantin', icon: IconPoint, href: '/dashboard/admin-sekolah/admin-kantin' },
+          { id: uniqueId(), title: 'Penugasan persona', icon: IconPoint, href: '/dashboard/admin-sekolah/persona-penugasan' },
+        ],
+      },
+      {
+        id: uniqueId(),
+        title: 'Notifikasi',
+        icon: IconPoint,
+        href: '',
+        children: [
+          { id: uniqueId(), title: 'Koneksi WhatsApp', icon: IconPoint, href: '/dashboard/admin-sekolah/whatsapp' },
+          { id: uniqueId(), title: 'Template WhatsApp', icon: IconPoint, href: '/dashboard/admin-sekolah/wa-template' },
+          { id: uniqueId(), title: 'Kategori template', icon: IconPoint, href: '/dashboard/admin-sekolah/kategori-template' },
+          { id: uniqueId(), title: 'Template aplikasi', icon: IconPoint, href: '/dashboard/admin-sekolah/notifikasi-template' },
+          { id: uniqueId(), title: 'Broadcast manual WhatsApp', icon: IconPoint, href: '#', fiturWhatsapp: true },
+          { id: uniqueId(), title: 'Broadcast terjadwal WhatsApp', icon: IconPoint, href: '#', fiturWhatsapp: true },
+          { id: uniqueId(), title: 'Riwayat pesan', icon: IconPoint, href: '#', fiturWhatsapp: true },
+          { id: uniqueId(), title: 'Target penerima', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'User preferensi', icon: IconPoint, href: '#' },
+          { id: uniqueId(), title: 'Log pengiriman', icon: IconPoint, href: '#' },
+        ],
+      },
+    ],
+  },
+];
+
+export default MenuitemsAdminSekolah;

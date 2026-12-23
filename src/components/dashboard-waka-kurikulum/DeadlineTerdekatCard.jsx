@@ -24,7 +24,7 @@ const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bi
       onPanah={bisaAtur ? onAtur : undefined}
     >
       {isLoading ? (
-        <Skeleton variant="rounded" height={220} sx={{ borderRadius: '20px' }} />
+        <Skeleton variant="rounded" height={220} sx={{ borderRadius: '12px' }} />
       ) : !deadline ? (
         <KeadaanKosong icon={IconCalendarOff} title="Tidak ada tenggat mendatang">
           Atur tenggat per jenis agar unggahan guru terkunci otomatis setelah batas waktu.
@@ -39,13 +39,14 @@ const DeadlineTerdekatCard = ({ deadline, perJenis = [], isLoading, timezone, bi
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label={`${pct}% dokumen ${deadline.jenis?.label} sudah diunggah`}
-                sx={(theme) => ({
+                sx={{
                   height: 48,
                   p: '4px',
                   borderRadius: '999px',
-                  bgcolor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.08)' : '#fff',
-                  boxShadow: 'inset 0 1px 3px rgba(40,50,110,0.06)',
-                })}
+                  bgcolor: 'action.hover',
+                  border: '1px solid',
+                  borderColor: 'divider',
+                }}
               >
                 <Box
                   sx={(theme) => ({

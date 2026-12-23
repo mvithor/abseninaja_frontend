@@ -20,6 +20,7 @@ const STATUS = [
 ];
 
 // Rentang tanggal tetap kecil dan selebar 160 supaya muat di dalam menu pintasan.
+// Batas atas memakai hari sekolah lewat maxDate, bukan batas bawaan yang mengikuti jam peramban.
 const sxTanggal = { textField: { size: 'small', sx: { width: 160 } } };
 
 const PINTASAN = [
@@ -47,6 +48,7 @@ const SaringJurnal = ({
   labelRentang,
   dariTanggal,
   sampaiTanggal,
+  batasHariIni,
   onPintasan,
   onRentang,
   jenisLayanan,
@@ -208,7 +210,7 @@ const SaringJurnal = ({
             label="Dari"
             value={dariTanggal}
             onChange={(d) => onRentang('dari', d)}
-            disableFuture
+            maxDate={batasHariIni}
             fullWidth={false}
             slotProps={sxTanggal}
           />
@@ -216,7 +218,7 @@ const SaringJurnal = ({
             label="Sampai"
             value={sampaiTanggal}
             onChange={(d) => onRentang('sampai', d)}
-            disableFuture
+            maxDate={batasHariIni}
             fullWidth={false}
             slotProps={sxTanggal}
           />
@@ -237,6 +239,7 @@ SaringJurnal.propTypes = {
   labelRentang: PropTypes.string,
   dariTanggal: PropTypes.instanceOf(Date),
   sampaiTanggal: PropTypes.instanceOf(Date),
+  batasHariIni: PropTypes.instanceOf(Date),
   onPintasan: PropTypes.func.isRequired,
   onRentang: PropTypes.func.isRequired,
   jenisLayanan: PropTypes.string,

@@ -23,7 +23,8 @@ export const urlValidasi = (guruId, dokumenId, semesterId) =>
 
 /** Panggil langsung dari handler klik agar tidak diblokir pemblokir pop-up. */
 export const bukaTabValidasi = (guruId, dokumenId, semesterId) => {
-  window.open(urlValidasi(guruId, dokumenId, semesterId), '_blank');
+  // Rute seasal, tetapi tab baru tetap tidak diberi pegangan ke tab asal; kabar hasilnya lewat BroadcastChannel.
+  window.open(urlValidasi(guruId, dokumenId, semesterId), '_blank', 'noopener,noreferrer');
 };
 
 export const kabarkanValidasiSelesai = (pesan) => {

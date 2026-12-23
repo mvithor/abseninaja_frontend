@@ -12,47 +12,10 @@ import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base =
-    dateVal && dateVal.isValid()
-      ? dateVal
-      : timeVal && timeVal.isValid()
-        ? timeVal
-        : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
@@ -263,7 +226,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={openTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(openDate || val, val);
+                const iso = mergeTimeToIso(openDate, val);
                 emitChange("open_at", iso);
               }}
               slotProps={{
@@ -315,7 +278,7 @@ const TambahPpdbPeriodForm = ({ setSuccess, setError }) => {
               timeSteps={{ minutes: 5 }}
               value={closeTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(closeDate || val, val);
+                const iso = mergeTimeToIso(closeDate, val);
                 emitChange("close_at", iso);
               }}
               slotProps={{

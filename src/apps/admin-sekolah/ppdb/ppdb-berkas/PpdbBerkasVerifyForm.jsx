@@ -29,18 +29,7 @@ import {
   IconCircleCheck,
   IconAlertTriangle,
 } from "@tabler/icons-react";
-
-const formatDateTime = (val) => {
-  if (!val) return "-";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return "-";
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mi = String(d.getMinutes()).padStart(2, "0");
-  return `${dd}-${mm}-${yyyy} ${hh}:${mi}`;
-};
+import { formatAngkaPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const chipStatusApp = (status) => {
   const s = String(status || "").toUpperCase();
@@ -139,11 +128,12 @@ const DocCard = ({
   onChange,
   onOpenFile,
 }) => {
+  const { zona } = useWaktuPpdb();
   const reviewChip = chipReview(review);
 
   const uploadedAt = file?.uploaded_at || file?.created_at || null;
   const reviewer = review?.reviewed_by?.name ? `${review.reviewed_by.name}` : "-";
-  const reviewedAt = review?.reviewed_at ? formatDateTime(review.reviewed_at) : "-";
+  const reviewedAt = review?.reviewed_at ? formatAngkaPpdb(review.reviewed_at, zona) : "-";
 
   const hasFile = Boolean(file?.id);
 
@@ -170,7 +160,7 @@ const DocCard = ({
           <Typography variant="body2" sx={{ mt: 0.6, color: "text.secondary" }}>
             {hasFile ? (
               <>
-                Uploaded: <b>{formatDateTime(uploadedAt)}</b>
+                Uploaded: <b>{formatAngkaPpdb(uploadedAt, zona)}</b>
               </>
             ) : (
               <Typography component="span" sx={{ color: "error.main", fontWeight: 900 }}>

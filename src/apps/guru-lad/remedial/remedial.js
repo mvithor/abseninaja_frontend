@@ -66,12 +66,6 @@ export function periksaTanggal(teks) {
   return { tanggal: t };
 }
 
-/** Tanggal hari ini menurut jam perangkat guru, YYYY-MM-DD. */
-export function tanggalLokal(d = new Date()) {
-  const dua = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${dua(d.getMonth() + 1)}-${dua(d.getDate())}`;
-}
-
 /** Id TP dari nomor LM dan nomor TP (keduanya urutan mulai dari 1), atau null. */
 export function cariTpId(lm, lmNo, tpNo) {
   const m = Array.isArray(lm) ? lm.find((x) => x.urutan === lmNo) : undefined;

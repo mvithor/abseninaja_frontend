@@ -95,10 +95,10 @@ const DompetSiswaPage = () => {
       segarkanCacheDompet();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      setSuccess(res?.msg || 'Top-up saldo murid berhasil dicatat.');
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo siswa.')),
+    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.')),
   });
 
   const pinMutation = useMutation({
@@ -107,10 +107,10 @@ const DompetSiswaPage = () => {
       segarkanCacheDompet();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || 'PIN dompet siswa berhasil disimpan.');
+      setSuccess(res?.msg || 'PIN dompet murid berhasil disimpan.');
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal menyimpan PIN dompet siswa.')),
+    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal menyimpan PIN dompet murid.')),
   });
 
   const limitMutation = useMutation({
@@ -135,8 +135,8 @@ const DompetSiswaPage = () => {
   };
 
   return (
-    <PageContainer title="Dompet Siswa & Top-Up" description="Kelola saldo, top-up loket, PIN, dan limit harian siswa">
-      <ParentCard title="Dompet Siswa & Top-Up Loket">
+    <PageContainer title="Dompet Murid & Top-Up" description="Kelola saldo, top-up loket, PIN, dan limit harian murid">
+      <ParentCard title="Dompet Murid & Top-Up Loket">
         <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
@@ -159,7 +159,7 @@ const DompetSiswaPage = () => {
             sx={{ minWidth: 160 }}
           >
             <MenuItem value="">Semua Status</MenuItem>
-            <MenuItem value="aktif">Siswa Aktif</MenuItem>
+            <MenuItem value="aktif">Murid Aktif</MenuItem>
             <MenuItem value="nonaktif">Nonaktif</MenuItem>
             <MenuItem value="lulus">Lulus</MenuItem>
           </CustomSelect>
@@ -177,7 +177,7 @@ const DompetSiswaPage = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Siswa
+                      Murid
                     </Typography>
                   </TableCell>
                   <TableCell>
@@ -218,14 +218,14 @@ const DompetSiswaPage = () => {
                   <TableRow>
                     <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
                       <Typography color="error">
-                        {pesanGalatKantin(siswaQuery.error, 'Gagal memuat daftar siswa.')}
+                        {pesanGalatKantin(siswaQuery.error, 'Gagal memuat daftar murid.')}
                       </Typography>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="text.secondary">Siswa tidak ditemukan.</Typography>
+                      <Typography color="text.secondary">Murid tidak ditemukan.</Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -311,7 +311,7 @@ const DompetSiswaPage = () => {
                     count={total}
                     rowsPerPage={rowsPerPage}
                     page={page}
-                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' }, native: true }}
+                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' } }}
                     onPageChange={(_, newPage) => setPage(newPage)}
                     onRowsPerPageChange={(e) => {
                       setRowsPerPage(parseInt(e.target.value, 10));

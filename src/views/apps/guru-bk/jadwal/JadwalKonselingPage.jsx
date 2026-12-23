@@ -21,6 +21,7 @@ import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDia
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { formatTanggalPanjang, hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
+import { parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import { FONT_ISI, FONT_JUDUL, JARAK, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
 import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
@@ -44,7 +45,8 @@ const JadwalKonselingPage = () => {
   const hariIni = hariIniDi(timezone);
   const sekarangMenit = keMenit(jamSekolah(timezone));
   const [searchParams, setSearchParams] = useSearchParams();
-  const [tanggal, setTanggal] = useState(() => new Date());
+  // Kalender dibuka di hari ini menurut zona sekolah, bukan jam peramban.
+  const [tanggal, setTanggal] = useState(() => parseTanggalYMD(hariIni));
   const [tampilan, setTampilan] = useState("minggu");
   const [lingkup, setLingkup] = useState(LINGKUP.SAYA);
   const [statusAktif, setStatusAktif] = useState("");

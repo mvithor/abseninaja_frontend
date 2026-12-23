@@ -34,6 +34,7 @@ import {
   IconBan,
 } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const PARTICIPANT_STATUS_LABEL = {
   ASSIGNED: 'Assigned',
@@ -84,13 +85,6 @@ const getQrChipProps = (p) => {
   if (!assigned) return { label: '-', color: 'default', variant: 'outlined' };
   if (active) return { label: 'QR Active', color: 'success', variant: 'outlined' };
   return { label: 'QR Revoked', color: 'error', variant: 'outlined' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const getRoomLabel = (sr) => {
@@ -336,6 +330,7 @@ const RowWithMenu = ({
   canRegenerateQr,
   onAction
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
 

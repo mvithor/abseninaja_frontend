@@ -65,6 +65,7 @@ const JurnalHarianPage = () => {
   const dari = searchParams.get("dari") || geserTanggal(hariIni, -29);
   const sampai = searchParams.get("sampai") || hariIni;
   // Referensi Date stabil antar render selama tanggalnya sama (MUI membandingkan prop value dengan ===).
+  const batasHariIni = useMemo(() => parseTanggalYMD(hariIni), [hariIni]);
   const dariTanggal = useMemo(() => parseTanggalYMD(dari), [dari]);
   const sampaiTanggal = useMemo(() => parseTanggalYMD(sampai), [sampai]);
   const lingkup = searchParams.get("lingkup") || LINGKUP.SAYA;
@@ -268,6 +269,7 @@ const JurnalHarianPage = () => {
           labelRentang={labelRentang(dari, sampai)}
           dariTanggal={dariTanggal}
           sampaiTanggal={sampaiTanggal}
+          batasHariIni={batasHariIni}
           onPintasan={(hari) => setParam({ dari: geserTanggal(hariIni, -hari), sampai: hariIni })}
           onRentang={setRentang}
           jenisLayanan={jenisLayanan}

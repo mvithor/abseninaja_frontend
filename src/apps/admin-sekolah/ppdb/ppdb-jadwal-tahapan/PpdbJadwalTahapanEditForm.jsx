@@ -8,7 +8,6 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
-import dayjs from "dayjs";
 
 import {
   IconBox,
@@ -20,6 +19,7 @@ import {
   IconNotes,
   IconSwitch,
 } from "@tabler/icons-react";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const TypographyNote = ({ text }) => {
   if (!text) return null;
@@ -43,44 +43,6 @@ const TypographyNote = ({ text }) => {
   );
 };
 
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base =
-    dateVal && dateVal.isValid()
-      ? dateVal
-      : timeVal && timeVal.isValid()
-        ? timeVal
-        : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
-
 const AttachAndSanitizeNumber = (val) => {
   return String(val ?? "").replace(/[^\d]/g, "");
 };
@@ -93,6 +55,7 @@ const PpdbJadwalTahapanEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   // ===================== Dropdown Options =====================
   const { data: periodOptions = [], isLoading: isPeriodLoading } = useQuery({
     queryKey: ["ppdbPeriodOptions"],
@@ -433,7 +396,7 @@ const PpdbJadwalTahapanEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
               slotProps={{
@@ -489,7 +452,7 @@ const PpdbJadwalTahapanEditForm = ({
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
               slotProps={{

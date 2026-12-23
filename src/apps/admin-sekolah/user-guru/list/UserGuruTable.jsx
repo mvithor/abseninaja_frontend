@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconBell } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconBell, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const UserGuruTable = ({
@@ -27,6 +27,7 @@ const UserGuruTable = ({
   handleEdit,
   handleDelete,
   handleOpenPrefs,
+  handleAturSandi,
   isLoading,
   isError,
   errorMessage
@@ -131,9 +132,20 @@ const UserGuruTable = ({
                         <Tooltip title="Edit" placement="bottom">
                           <IconButton
                             disabled={!userId}
-                            onClick={() => handleEdit(userId)}
+                            aria-label={`Edit ${user?.name || 'guru'}`}
+                            onClick={() => handleEdit({ userId, name: user?.name, email: user?.email })}
                           >
                             <IconEdit width={18} />
+                          </IconButton>
+                        </Tooltip>
+
+                        <Tooltip title="Atur ulang sandi" placement="bottom">
+                          <IconButton
+                            disabled={!userId}
+                            aria-label={`Atur ulang sandi ${user?.name || 'guru'}`}
+                            onClick={() => handleAturSandi({ userId, name: user?.name, email: user?.email })}
+                          >
+                            <IconKey width={18} />
                           </IconButton>
                         </Tooltip>
 
@@ -182,6 +194,7 @@ UserGuruTable.propTypes = {
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   handleOpenPrefs: PropTypes.func,
+  handleAturSandi: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

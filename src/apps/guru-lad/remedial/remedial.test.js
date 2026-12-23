@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   kunciRemedial, kelompokkanRemedial, remedialTerbaru, mencapaiKktp, catatanBatas, periksaSkor, periksaTanggal,
-  tanggalLokal, cariTpId, tpUntukRemedial, barisRemedial, namaTpLengkap,
+  cariTpId, tpUntukRemedial, barisRemedial, namaTpLengkap,
 } from './remedial.js';
 
 const LM = [
@@ -75,11 +75,6 @@ test('periksaTanggal: kalender nyata saja; 30 Februari dan format lain ditolak, 
   assert.equal(periksaTanggal('01/10/2026').galat, 'Tanggal wajib diisi');
   assert.equal(periksaTanggal('').galat, 'Tanggal wajib diisi');
   assert.equal(periksaTanggal(undefined).galat, 'Tanggal wajib diisi');
-});
-
-test('tanggalLokal: memakai tanggal lokal perangkat dengan nol di depan', () => {
-  assert.equal(tanggalLokal(new Date(2026, 0, 5)), '2026-01-05');
-  assert.equal(tanggalLokal(new Date(2026, 11, 31)), '2026-12-31');
 });
 
 test('cariTpId: dari nomor LM dan nomor TP; tidak ada menjadi null', () => {

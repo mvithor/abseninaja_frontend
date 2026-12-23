@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   Box,
   Typography,
@@ -9,7 +9,7 @@ import {
   IconButton,
   CircularProgress,
 } from '@mui/material';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
@@ -21,14 +21,24 @@ import { Visibility, VisibilityOff, MailOutline, LockOutlined } from '@mui/icons
 import { setUser, clearUser } from 'src/store/apps/user/userSlice';
 import { sesiDariResponsLogin } from 'src/apps/auth/sesiLogin';
 import { siapkanSesiPemantauan } from 'src/components/wali-mobile/apiMobile';
+import { potretSesiMobile } from 'src/components/wali-mobile/sesiMobile';
+import { ambilDeviceId } from 'src/utils/deviceId';
 import { PESAN_LOGIN, pesanDariGalatLogin, pesanTanpaPortal, tiketGantiSandiDariGalat } from './pesanLogin';
 import { PESAN_SANDI } from 'src/apps/auth/sandi';
 import { penyimpanKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { identitasSesi } from 'src/utils/penjagaSesi';
+import { bolehKosongkanSesiBerakhir, hapusPenandaSesiBerakhir } from 'src/utils/penandaSesiBerakhir';
 
 // Hanya dibutuhkan pada login pertama guru mandiri, jadi tidak ikut bundel halaman login.
 const FormGantiSandiAwal = lazy(() => import('src/apps/auth/FormGantiSandiAwal'));
-import DummyAkunHint from 'src/mocks/dummy/DummyAkunHint';
-import { ambilDeviceId } from 'src/utils/deviceId';
+// Petunjuk akun dummy: hanya dev, dimuat lewat import() dinamis di dalam cabang DEV. `import.meta.env.DEV` false saat build,
+// jadi modul dummy dan daftar akun beserta kata sandinya tidak ikut bundel produksi (penjaga: bundelPublik.test.js).
+// Petunjuk bersifat opsional: bila impor gagal (modul diganti saat HMR atau permintaan modul gagal), petunjuk dilewati dan
+// form login tetap tampil, tidak sampai ke ErrorBoundary akar.
+const TanpaPetunjuk = () => null;
+const DummyAkunHint = import.meta.env.DEV
+  ? lazy(() => import('src/mocks/dummy/DummyAkunHint').catch(() => ({ default: TanpaPetunjuk })))
+  : null;
 
 const AuthLogin = ({ title, subtitle, subtext }) => {
   const [email, setEmail] = useState('');
@@ -39,6 +49,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [lupaSandi, setLupaSandi] = useState(false);
   // Tiket sekali pakai dari server saat sandi awal wajib diganti. Sengaja state lokal: tidak masuk Redux persist atau URL.
   const [tiketGanti, setTiketGanti] = useState(null);
   const navigate = useNavigate();
@@ -47,6 +58,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
   const queryClient = useQueryClient();
 
   // Sisa sesi di memori (cache kueri dan mutasi, kunci hasil belum pasti beserta nama di dalamnya) ikut dikosongkan.
+  const user = useSelector((state) => state.user);
+  const identitasSekarangRef = useRef(null);
+  identitasSekarangRef.current = identitasSesi(user);
   const kosongkanSesi = useCallback(() => {
     queryClient.clear();
     penyimpanKunciHasilTidakPasti.bersihkan();
@@ -57,7 +71,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
     const searchParams = new URLSearchParams(location.search);
     if (searchParams.get('expired')) {
       setError(PESAN_LOGIN.SESI_BERAKHIR);
-      kosongkanSesi();
+      // Hanya sesi yang dikeluarkan paksa yang dikosongkan; sesi baru milik tab lain yang direhidrasi sesudah muat ulang tidak.
+      if (bolehKosongkanSesiBerakhir(identitasSekarangRef.current)) kosongkanSesi();
+      hapusPenandaSesiBerakhir();
       const timer = setTimeout(() => navigate('/login'), 5000);
       return () => clearTimeout(timer);
     }
@@ -77,6 +93,7 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
     }
 
     setIsSubmitting(true);
+    const potret = potretSesiMobile();
     try {
       const response = await axiosInstance.post('/api/v1/login', {
         email: email.trim(),
@@ -95,8 +112,9 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       queryClient.clear();
       penyimpanKunciHasilTidakPasti.bersihkan();
       dispatch(setUser(sesi));
-      // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1).
-      await siapkanSesiPemantauan(role, { email, password });
+      // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1). Berjalan di latar:
+      // API mobile yang lambat atau menolak tidak menahan form, dan keadaannya tampil di portal wali.
+      void siapkanSesiPemantauan(role, { email, password }, { potret });
 
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);
@@ -151,13 +169,15 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
 
       {(error || success) && <Alerts error={error} success={success} />}
 
-      {import.meta.env.DEV && (
-        <DummyAkunHint
-          onPilih={(akun) => {
-            setEmail(akun.email);
-            setPassword(akun.password);
-          }}
-        />
+      {import.meta.env.DEV && DummyAkunHint && (
+        <Suspense fallback={null}>
+          <DummyAkunHint
+            onPilih={(akun) => {
+              setEmail(akun.email);
+              setPassword(akun.password);
+            }}
+          />
+        </Suspense>
       )}
 
       <Box component="form" onSubmit={handleLogin} noValidate>
@@ -217,12 +237,23 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
           }}
         />
 
-        <FormGroup sx={{ my: 1 }}>
-          <FormControlLabel
-            control={<CustomCheckbox defaultChecked />}
-            label="Ingat perangkat ini"
-          />
-        </FormGroup>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 1 }}>
+          <FormGroup sx={{ my: 1 }}>
+            <FormControlLabel
+              control={<CustomCheckbox defaultChecked />}
+              label="Ingat perangkat ini"
+            />
+          </FormGroup>
+          {/* Hanya petunjuk: sandi diatur ulang oleh admin, tanpa form dan tanpa panggilan API. */}
+          <Button type="button" variant="text" size="small" aria-expanded={lupaSandi} onClick={() => setLupaSandi((v) => !v)}>
+            Lupa sandi?
+          </Button>
+        </Box>
+        {lupaSandi && (
+          <Typography role="status" variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
+            Hubungi admin sekolah untuk mengatur ulang sandi
+          </Typography>
+        )}
 
         <Button
           type="submit"

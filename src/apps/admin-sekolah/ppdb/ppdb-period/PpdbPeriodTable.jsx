@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const upper = (v) => String(v || '').trim().toUpperCase();
 
@@ -28,13 +29,6 @@ const getStatusChipProps = (status) => {
   if (s === 'CLOSED') return { label: 'CLOSED', color: 'warning' };
   if (s === 'ARCHIVED') return { label: 'ARCHIVED', color: 'secondary' };
   return { label: s || '-', color: 'default' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const canEditPeriod = (status) => {
@@ -76,6 +70,7 @@ const PpdbPeriodTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (

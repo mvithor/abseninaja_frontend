@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   QUERY_KEY_WHATSAPP_STATUS,
-  bacaBarisSesiWhatsapp,
   bolehUlangKueriStatusSaatPasang,
   bolehUlangKueriStatusWhatsapp,
   buatOpsiKueriStatusWhatsapp,
@@ -24,30 +23,18 @@ test('galat jaringan atau CORS (tanpa response) menghasilkan keadaan galat tanpa
   assert.equal(hasil.sesiTerhubung, null);
 });
 
-test('baris Sesi WhatsApp disembunyikan untuk galat jaringan, galat server, dan nonaktif', () => {
-  assert.equal(bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ isError: true, error: galatJaringan })), null);
-  assert.equal(bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ isError: true, error: { response: { status: 500 } } })), null);
-  assert.equal(bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ isError: true, error: galatNonaktif })), null);
-  assert.equal(bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ data: { aktif: false, data: [] } })), null);
+test('galat jaringan, galat server, dan nonaktif tidak pernah mengklaim sesi terhubung', () => {
+  for (const masukan of [
+    { isError: true, error: galatJaringan }, { isError: true, error: { response: { status: 500 } } },
+    { isError: true, error: galatNonaktif }, { data: { aktif: false, data: [] } },
+  ]) assert.notEqual(evaluasiStatusWhatsapp(masukan).sesiTerhubung, true);
 });
 
-test('kontrol positif: baris Sesi WhatsApp tetap tampil untuk aktif, terhubung, dan memuat', () => {
-  assert.deepEqual(
-    bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ data: { data: [{ status: 'connected' }] } })),
-    { label: 'Aktif', terhubung: true },
-  );
-  assert.deepEqual(
-    bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ data: { data: [] } })),
-    { label: 'Tidak aktif', terhubung: false },
-  );
-  assert.deepEqual(
-    bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ data: { data: [{ status: 'disconnected' }] } })),
-    { label: 'Tidak aktif', terhubung: false },
-  );
-  assert.deepEqual(
-    bacaBarisSesiWhatsapp(evaluasiStatusWhatsapp({ isPending: true })),
-    { label: 'Belum diketahui', terhubung: false },
-  );
+test('kontrol positif: terhubung, tidak terhubung, dan memuat dibedakan', () => {
+  assert.equal(evaluasiStatusWhatsapp({ data: { data: [{ status: 'connected' }] } }).sesiTerhubung, true);
+  assert.equal(evaluasiStatusWhatsapp({ data: { data: [] } }).sesiTerhubung, false);
+  assert.equal(evaluasiStatusWhatsapp({ data: { data: [{ status: 'disconnected' }] } }).sesiTerhubung, false);
+  assert.equal(evaluasiStatusWhatsapp({ isPending: true }).sesiTerhubung, null);
 });
 
 test('aturan ulang kueri: galat jaringan, nonaktif, dan 4xx tidak diulang; galat server diulang sekali', () => {
@@ -80,17 +67,9 @@ test('sambungan hook: satu kunci dan satu staleTime dipakai bersama, aturan ulan
   assert.deepEqual([...QUERY_KEY_WHATSAPP_STATUS], ['waSessionStatus']);
   // Tidak ada komponen yang membuat kueri status WhatsApp sendiri dengan kunci lain.
   for (const rel of [
-    '../../../components/dashboards-admin-sekolah/StatistikSekolah.jsx',
-    '../../../components/dashboards-admin-sekolah/DashboardHeader.jsx',
+    '../../../layouts/admin-sekolah/useMenuAdmin.js',
     '../../../layouts/full/vertical/sidebar/SidebarItems.jsx',
   ]) {
     assert.doesNotMatch(baca(rel), /wa\/session/, rel);
   }
-});
-
-test('sambungan StatistikSekolah: baris dijaga bacaBarisSesiWhatsapp, bukan fiturNonaktif', () => {
-  const kartu = baca('../../../components/dashboards-admin-sekolah/StatistikSekolah.jsx');
-  assert.match(kartu, /bacaBarisSesiWhatsapp\(\{ fiturStatus, sesiTerhubung \}\)/);
-  assert.match(kartu, /\{barisSesiWa && \(/);
-  assert.doesNotMatch(kartu, /fiturNonaktif/);
 });

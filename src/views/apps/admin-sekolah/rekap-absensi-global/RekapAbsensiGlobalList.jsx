@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -15,13 +15,14 @@ import {
   Paper,
   Typography,
   DialogTitle,
+  Alert,
 } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import { DataGrid } from '@mui/x-data-grid'; 
 import Grid from "@mui/material/Grid";
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
+import { muatPustakaPdf, galatMuatPdf, galatBuatPdf } from 'src/utils/pustakaPdf';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -32,15 +33,18 @@ import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel
 import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalTable';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { LOCALE_TEKS_DATAGRID } from './localeTeksDataGrid';
+import { opsiRekapKelas } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { sekarangSekolah, tanggalSekolah } from 'src/utils/waktuSekolah';
 
-// Fungsi untuk mendapatkan tanggal awal dan akhir bulan ini
-const getStartOfMonth = () => {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1); 
+// Fungsi untuk mendapatkan tanggal awal dan akhir bulan berjalan di sekolah
+const awalBulan = (zona) => {
+  const now = tanggalSekolah(zona);
+  return new Date(now.getFullYear(), now.getMonth(), 1);
 };
 
-const getEndOfMonth = () => {
-  const now = new Date();
+const akhirBulan = (zona) => {
+  const now = tanggalSekolah(zona);
   return new Date(now.getFullYear(), now.getMonth() + 1, 0);
 };
 
@@ -53,6 +57,9 @@ const statusColor = (v) => {
 };
 
 const RekapAbsensiList = () => {
+  const zona = useSchoolTimezone();
+  const getStartOfMonth = () => awalBulan(zona);
+  const getEndOfMonth = () => akhirBulan(zona);
   const [modalOpen, setModalOpen] = useState(false);
   const user = useSelector((state) => state.user); 
   const [modalType, setModalType] = useState('');
@@ -67,27 +74,26 @@ const RekapAbsensiList = () => {
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState('');
   const [downloadFormat, setDownloadFormat] = useState('pdf');
+  // Pustaka PDF dimuat saat tombol ditekan (bukan di entri aplikasi); tombol dinonaktifkan selama memuat.
+  const [isMemuatPdf, setIsMemuatPdf] = useState(false);
+  // Galat ekspor ditampilkan sebagai alert DI DALAM dialog (halaman di belakang dialog aria-hidden): { tahap, pesan, tawarkanMuatUlang }.
+  const [galatEkspor, setGalatEkspor] = useState(null);
+  // Ekspor PDF yang sedang berjalan: { dibatalkan }. Dibatalkan saat dialog ditutup atau halaman dilepas; hasil yang terlambat dibuang.
+  const eksporAktif = useRef(null);
+
+  const batalkanEkspor = () => {
+    if (eksporAktif.current) eksporAktif.current.dibatalkan = true;
+    eksporAktif.current = null;
+    setIsMemuatPdf(false);
+    setGalatEkspor(null);
+  };
+
+  useEffect(() => () => {
+    if (eksporAktif.current) eksporAktif.current.dibatalkan = true;
+  }, []);
 
   // Fetch data kelas
-  const { data: kelasRekap = [], isLoading, isError } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/wali-kelas/by-kelas');
-      const sortedData = response.data.data.sort((a, b) => {
-        const extractLevel = (kelas) => {
-          if (kelas.startsWith("VII")) return 7;
-          if (kelas.startsWith("VIII")) return 8;
-          if (kelas.startsWith("IX")) return 9;
-          return 99;
-        };
-        const levelA = extractLevel(a.nama_kelas);
-        const levelB = extractLevel(b.nama_kelas);
-        if (levelA !== levelB) return levelA - levelB;
-        return a.nama_kelas.localeCompare(b.nama_kelas);
-      });
-      return sortedData;
-    },
-  });
+  const { data: kelasRekap = [], isLoading, isError } = useQuery(opsiRekapKelas(axiosInstance));
 
   // Fetch laporan saat modal dibuka
   const fetchLaporan = async (kelasId, startDate, endDate) => {
@@ -163,12 +169,12 @@ const RekapAbsensiList = () => {
   // Unduh laporan
   const handleDownload = () => {
     if (siswaData.length === 0) {
-      setError('Tidak ada data untuk diunduh');
-      setTimeout(() => setError(''), 3000);
+      setGalatEkspor({ tahap: 'data', pesan: 'Tidak ada data untuk diunduh', tawarkanMuatUlang: false });
       return;
     }
+    setGalatEkspor(null);
     if (downloadFormat === 'csv') downloadCSV();
-    else if (downloadFormat === 'pdf') downloadPDF();
+    else if (downloadFormat === 'pdf') unduhPDF();
     else if (downloadFormat === 'print') printReport();
   };
 
@@ -177,7 +183,7 @@ const RekapAbsensiList = () => {
   // CSV
   const downloadCSV = () => {
     const fileName = `Laporan_Absensi_${formatDate(startDate)}_sampai_${formatDate(endDate)}.csv`;
-    const header = `No, Nama Siswa, Total Hadir, Total Terlambat, Total Sakit, Total Izin, Total Tanpa Keterangan\n`;
+    const header = `No, Nama Murid, Total Hadir, Total Terlambat, Total Sakit, Total Izin, Total Tanpa Keterangan\n`;
     const rows = siswaData.map((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
@@ -196,18 +202,48 @@ const RekapAbsensiList = () => {
     document.body.removeChild(link);
   };
 
-  // PDF
-  const downloadPDF = () => {
-    if (siswaData.length === 0) {
-      setError("Tidak ada data untuk diunduh");
-      setTimeout(() => setError(""), 3000);
-      return;
+  // PDF: pustaka dimuat sesuai permintaan. Data dan sesi dipotret saat klik; bila dialog ditutup, halaman dilepas, atau sesi
+  // berganti selama impor berjalan, hasilnya dibuang diam-diam dan doc.save tidak dipanggil.
+  const unduhPDF = async () => {
+    if (eksporAktif.current) return;
+    const masihSahSesi = rekamSesi();
+    const ekspor = { dibatalkan: false };
+    eksporAktif.current = ekspor;
+    const berlaku = () => !ekspor.dibatalkan && masihSahSesi();
+    const potret = { siswaData, namaSekolah, startDate, endDate, adminName: user?.name };
+    setGalatEkspor(null);
+    setIsMemuatPdf(true);
+    try {
+      let pustaka;
+      try {
+        pustaka = await muatPustakaPdf();
+      } catch (err) {
+        if (berlaku()) {
+          console.error(err);
+          setGalatEkspor(galatMuatPdf(err));
+        }
+        return;
+      }
+      if (!berlaku()) return;
+      try {
+        downloadPDF(pustaka.jsPDF, pustaka.autoTable, potret, berlaku);
+      } catch (err) {
+        console.error(err);
+        if (berlaku()) setGalatEkspor(galatBuatPdf());
+      }
+    } finally {
+      if (!ekspor.dibatalkan && eksporAktif.current === ekspor) {
+        eksporAktif.current = null;
+        setIsMemuatPdf(false);
+      }
     }
+  };
 
+  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, startDate, endDate, adminName: namaAdmin }, berlaku) => {
     const doc = new jsPDF();
-    const adminName = user?.name || "Admin Tidak Diketahui";
+    const adminName = namaAdmin || "Admin Tidak Diketahui";
     const tanggalRekap = `${format(startDate, "dd MMMM yyyy")} - ${format(endDate, "dd MMMM yyyy")}`;
-    const currentDate = format(new Date(), "dd MMMM yyyy HH:mm");
+    const currentDate = format(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
 
     doc.setFontSize(16);
     doc.text("Laporan Absensi", 105, 15, { align: "center" });
@@ -217,7 +253,7 @@ const RekapAbsensiList = () => {
     doc.text(`Admin: ${adminName}`, 15, 32);
     doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39);
 
-    const tableColumn = ["No", "Nama Siswa", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
+    const tableColumn = ["No", "Nama Murid", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
     const tableRows = siswaData.map((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
@@ -259,6 +295,7 @@ const RekapAbsensiList = () => {
 
     addFooter(doc);
     const fileName = `Laporan_Absensi_${tanggalRekap.replace(/\s/g, "_")}.pdf`;
+    if (!berlaku()) return;
     doc.save(fileName);
   };
 
@@ -268,7 +305,7 @@ const RekapAbsensiList = () => {
     printWindow.document.write('<html><head><title>Laporan Absensi</title></head><body>');
     printWindow.document.write('<h2>Laporan Absensi</h2>');
     printWindow.document.write('<table border="1" cellspacing="0" cellpadding="5">');
-    printWindow.document.write('<tr><th>No</th><th>Nama Siswa</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
+    printWindow.document.write('<tr><th>No</th><th>Nama Murid</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
 
     siswaData.forEach((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
@@ -294,6 +331,7 @@ const RekapAbsensiList = () => {
 
   // Tutup modal
   const handleCloseModal = () => {
+    batalkanEkspor();
     setModalOpen(false);
     setSiswaData([]);
     setTanggalArray([]);
@@ -302,6 +340,7 @@ const RekapAbsensiList = () => {
   };
   
   const closeModal = () => {
+    batalkanEkspor();
     setModalOpen(false);
     setSiswaData([]);
     setTanggalArray([]);
@@ -310,7 +349,7 @@ const RekapAbsensiList = () => {
   };
 
   return (
-    <PageContainer title="Rekap Absensi" description="Lihat data laporan dan absensi siswa berdasarkan kelas.">
+    <PageContainer title="Rekap Absensi" description="Lihat data laporan dan absensi murid berdasarkan kelas.">
       <ParentCard title="Rekap Absensi">
         <Alerts error={error} />
         <RekapAbsensiGlobalTable
@@ -357,11 +396,35 @@ const RekapAbsensiList = () => {
                   </CustomSelect>
                 </Grid>
                 <Grid size={{ xs: 12, sm: 2 , md: 2 }} mt={4} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                  <Button variant="contained" color="primary" onClick={handleDownload} fullWidth>
-                    Unduh Laporan
+                  <Button variant="contained" color="primary" onClick={handleDownload} disabled={isMemuatPdf} fullWidth>
+                    {isMemuatPdf ? 'Menyiapkan PDF...' : 'Unduh Laporan'}
                   </Button>
                 </Grid>
               </Grid>
+
+              {galatEkspor && (
+                <Alert
+                  severity="error"
+                  role="alert"
+                  sx={{ mb: 2 }}
+                  action={
+                    <Stack direction="row" spacing={1}>
+                      {galatEkspor.tahap !== 'data' && (
+                        <Button color="inherit" size="small" onClick={unduhPDF}>
+                          Coba lagi
+                        </Button>
+                      )}
+                      {galatEkspor.tawarkanMuatUlang && (
+                        <Button color="inherit" size="small" onClick={() => window.location.reload()}>
+                          Muat ulang halaman
+                        </Button>
+                      )}
+                    </Stack>
+                  }
+                >
+                  {galatEkspor.pesan}
+                </Alert>
+              )}
 
               {/* Tabel Laporan */}
               {isFetching ? (
@@ -373,7 +436,7 @@ const RekapAbsensiList = () => {
                       <TableHead>
                         <TableRow>
                           <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography></TableCell>
-                          <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Siswa</Typography></TableCell>
+                          <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama Murid</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Hadir</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Terlambat</Typography></TableCell>
                           <TableCell align='center'><Typography variant="h6" sx={{ fontSize: '1rem' }}>Total Sakit</Typography></TableCell>
@@ -463,11 +526,11 @@ const RekapAbsensiList = () => {
                     columns={[
                       {
                         field: 'nama_siswa',
-                        headerName: 'Nama Siswa',
+                        headerName: 'Nama Murid',
                         width: 200,
                         renderHeader: () => (
                           <Typography sx={{ fontWeight: 'bold', fontSize: '1rem', textAlign: 'left' }}>
-                            Nama Siswa
+                            Nama Murid
                           </Typography>
                         ),
                       },

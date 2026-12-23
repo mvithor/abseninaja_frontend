@@ -20,8 +20,8 @@ const { susunTema } = await import('../../../theme/susunTema.js');
 const akar = new URL('../../../', import.meta.url);
 const baca = (jalur) => readFileSync(new URL(jalur, akar), 'utf8');
 
-describe('src/index.jsx memasang penyedia lokalisasi global', () => {
-  const sumber = baca('index.jsx');
+describe('PenyediaPemilih (dipasang FullLayout) memasang lokalisasi Indonesia', () => {
+  const sumber = baca('components/forms/pemilih/PenyediaPemilih.jsx');
   const blok = sumber.slice(sumber.indexOf('<LocalizationProvider'), sumber.indexOf('</LocalizationProvider>'));
 
   it('adapter date-fns memakai adapterLocale Indonesia', () => {
@@ -32,7 +32,12 @@ describe('src/index.jsx memasang penyedia lokalisasi global', () => {
 
   it('localeText memakai teks Indonesia', () => {
     assert.match(blok, /localeText=\{LOCALE_TEKS_INDONESIA\}/);
-    assert.match(sumber, /from '\.\/components\/forms\/pemilih\/localeTeksIndonesia'/);
+    assert.match(sumber, /from '\.\/localeTeksIndonesia'/);
+  });
+
+  it('src/index.jsx tidak lagi memasang penyedia (halaman publik tidak memuat pemilih); FullLayout memasangnya', () => {
+    assert.doesNotMatch(baca('index.jsx'), /LocalizationProvider/);
+    assert.match(baca('layouts/full/FullLayout.jsx'), /<PenyediaPemilih>/);
   });
 });
 

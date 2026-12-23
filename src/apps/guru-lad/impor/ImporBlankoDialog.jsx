@@ -14,11 +14,13 @@ import {
   analisisGalatImporBlanko, butirBaru, isiDariLaporan, periksaPilihan, susunMeta,
   tahunAjaranSekarang, tandaPermintaan, validasiDaftarBlankoImpor,
 } from './impor';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { tanggalSekolah } from 'src/utils/waktuSekolah';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import { KONFIG_DAFTAR_UNGGAH, muatUlangDaftarLayar } from 'src/components/berkas/muatUlangDaftar';
 
-const BERSAMA_AWAL = () => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(), mapel: '' });
+const BERSAMA_AWAL = (zona) => ({ semester: '', tahun_ajaran: tahunAjaranSekarang(tanggalSekolah(zona)), mapel: '' });
 
 /**
  * Impor blanko nilai semester. Satu berkas Excel = satu kelas baru; berkas tidak pernah menimpa kelas yang ada.
@@ -29,8 +31,9 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   const queryClient = useQueryClient();
   const segarkanIzin = useSegarkanIzin();
   const layarKecil = useMediaQuery((tema) => tema.breakpoints.down('sm'));
+  const zona = useSchoolTimezone();
   const [butir, setButir] = useState([]);
-  const [bersama, setBersama] = useState(BERSAMA_AWAL);
+  const [bersama, setBersama] = useState(() => BERSAMA_AWAL(zona));
   const [laporan, setLaporan] = useState(null); // daftar laporan per berkas dari server
   const [dapatDisimpan, setDapatDisimpan] = useState(false);
   const [tandaPeriksa, setTandaPeriksa] = useState(null);
@@ -140,7 +143,7 @@ export default function ImporBlankoDialog({ buka, onTutup, onSukses }) {
   function kosongkan() {
     periksa.reset();
     simpan.reset();
-    setButir([]); setBersama(BERSAMA_AWAL()); setLaporan(null); setDapatDisimpan(false);
+    setButir([]); setBersama(BERSAMA_AWAL(zona)); setLaporan(null); setDapatDisimpan(false);
     setTandaPeriksa(null); setDitolak([]); setGalatUnggah(null); setStatusUnggah(null);
     setAksiTerakhir(null);
     setSudahPeriksaHasilTidakPasti(false);

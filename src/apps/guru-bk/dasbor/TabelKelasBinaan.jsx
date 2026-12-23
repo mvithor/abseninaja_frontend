@@ -45,7 +45,7 @@ const TabelKelasBinaan = ({ perKelas, isLoading, tampilkanBk, onPilihKelas }) =>
         <Skeleton variant="rounded" height={200} />
       ) : perKelas.length === 0 ? (
         <KeadaanKosongBk icon={IconSchool} judul="Belum ada kelas tanggung jawab">
-          Koordinator BK dapat menugaskan kelas kepada Anda di menu Tim BK.
+          Koordinator BK dapat menugaskan kelas lewat menu Tim BK.
         </KeadaanKosongBk>
       ) : (
         <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>

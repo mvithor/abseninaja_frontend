@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -21,6 +20,8 @@ import UserStafTable from "src/apps/admin-sekolah/user-staf/List/UserStafTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-staf/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
 import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchUserStaf = async () => {
@@ -34,13 +35,13 @@ const UserStafList = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [aksiAkun, setAksiAkun] = useState(null);
   const dialogHapus = useDialogHapus();
 
   // state drawer prefs
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: '' });
 
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: userStaf = [], isLoading, isError, error: queryError } = useQuery({
@@ -109,10 +110,12 @@ const UserStafList = () => {
 
   const handleChangePage = (event, newPage) => setPage(newPage);
 
-  const handleEdit = (userId) => {
-    // TODO: arahkan ke halaman edit staf kalau sudah ada
-    // navigate(`/admin-sekolah/users/${userId}/edit`);
-    navigate('#');
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userStaf');
   };
 
   const handleOpenConfirmDialog = (row) => {
@@ -165,6 +168,7 @@ const UserStafList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleDelete={handleOpenConfirmDialog}
           handleOpenPrefs={handleOpenPrefs}
           isLoading={isLoading}
@@ -183,6 +187,8 @@ const UserStafList = () => {
         onBatal={dialogHapus.tutup}
         onKonfirmasi={handleDelete}
       />
+
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
 
       <NotificationPrefsDrawer
         open={prefsOpen}

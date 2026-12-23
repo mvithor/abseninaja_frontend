@@ -1,0 +1,65 @@
+/* Disalin dari gaya rancangan kepala sekolah, dibatasi ke .kp. Warna lewat variabel (variabel.js). */
+.kp table.kh-tb{table-layout:fixed}
+.kp .kh-tb th:first-child,.kp .kh-tb td:first-child{width:22%}
+.kp .kh-tb td.nm{font-weight:600;color:var(--t9)}
+.kp .kh-tb th.on{color:var(--m700);background:var(--m50)}
+.kp .kh-tb td.on{background:var(--m50);color:var(--t9);font-weight:600}
+.kp .kh-tb td.pc,.kp .kh-tb th.pc{width:26%}
+.kp .kh-tb td.pc{white-space:nowrap}
+.kp .kh-tb .pb{display:inline-block;vertical-align:middle;width:70px;height:7px;margin-right:12px;border-radius:4px;background:var(--kb);overflow:hidden}
+.kp .kh-tb .pb i{display:block;height:100%;border-radius:4px;background:var(--m500)}
+.kp .kh-tb .pb i.w{background:var(--terlambat)}
+.kp .kh-tb .pb i.r{background:var(--alpa)}
+.kp .kh-tb td.pc b{font-weight:600;display:inline-block;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.kp .kh-tb td.pc b.w{color:var(--terlambat-t)}
+.kp .kh-tb td.pc b.r{color:var(--alpa-t)}
+.kp .kh-w{max-height:none;margin-top:4px}
+.kp .kh-ft{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
+/* Tinggi dan padding desktop; harus mendahului aturan ponsel di bawah. */
+.kp .kh-tb th{height:48px;padding:0 20px}
+.kp .kh-tb td{height:54px;padding:0 20px}
+@media (max-width:720px){
+  .kp .kh-tb th.sc:not(.on),.kp .kh-tb td.sc:not(.on){display:none}
+  .kp .kh-tb th:first-child,.kp .kh-tb td:first-child{width:34%}
+  .kp .kh-tb td.pc,.kp .kh-tb th.pc{width:auto}
+  .kp .kh-tb .pb{width:40px;margin-right:6px}
+  .kp .kh-tb th,.kp .kh-tb td{padding:0 6px}
+}
+.kp .kh-sp{display:block}
+.kp .kh-ti{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:40px;height:40px;border-radius:12px}
+.kp .kh-sp button{font-family:inherit;text-align:left;cursor:pointer;color:var(--t9)}
+.kp .kh-sp button:focus-visible{outline:2px solid var(--m500);outline-offset:2px}
+.kp .kh-sp .tx small{display:block;font:600 12px/1.3 'Open Sans',sans-serif;color:var(--t5)}
+.kp .kh-sp.va{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px}
+.kp .kh-hero{display:flex;align-items:center;gap:18px;padding:18px 22px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.kp .kh-hero .tx{min-width:0}
+.kp .kh-hero b{display:block;font:600 34px/1.1 'Poppins',sans-serif;font-variant-numeric:tabular-nums;margin:6px 0 4px}
+.kp .kh-hero b em{font:500 14px/1 'Open Sans',sans-serif;font-style:normal;color:var(--t5)}
+.kp .kh-hero .tx>span{font-size:15px;color:var(--t5)}
+.kp .kh-hero[aria-selected=true]{background:var(--m50);border-color:var(--m400)}
+.kp .kh-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kp .kh-sp.va .kh-it{display:flex;align-items:center;gap:14px;padding:12px 18px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.kp .kh-it .tx b{display:block;font:600 22px/1.15 'Poppins',sans-serif;font-variant-numeric:tabular-nums;margin-top:4px}
+.kp .kh-it .tx b em{margin-left:8px;font:500 12px/1 'Open Sans',sans-serif;font-style:normal;color:var(--t5)}
+.kp .kh-sp.va .kh-it:hover,.kp .kh-sp.va .kh-hero:hover{background:var(--m50)}
+.kp .kh-sp.va .kh-it[aria-selected=true],.kp .kh-sp.va .kh-hero[aria-selected=true]{background:var(--m50);border-color:var(--m400)}
+@media (max-width:1100px){
+  .kp .kh-sp.va{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .kp .kh-side{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kp .kh-hero{padding:14px}
+  .kp .kh-hero b{font-size:28px}
+}
+.kp .kh-hero[aria-pressed=true],.kp .kh-it[aria-pressed=true]{background:var(--m50);border-color:var(--m400)}
+.kp .kh-sp.va .kh-it[aria-pressed=true],.kp .kh-sp.va .kh-hero[aria-pressed=true]{background:var(--m50);border-color:var(--m400)}
+.kp .kh-ft{margin-top:12px;padding:0 8px}
+.kp .kh-hero[data-kgt],.kp .kh-it[data-kgt]{cursor:pointer}
+.kp .kh-ti.mini{width:28px;height:28px;border-radius:8px}
+
+/* Tabel Kehadiran per kelas: semua sel rata tengah seperti rancangan. */
+.kp .kh-tb th,.kp .kh-tb td,.kp .kh-tb th:first-child,.kp .kh-tb td:first-child{text-align:center}
+/* Panah dan tanggal dalam satu kotak berbingkai (komponen NavigasiTanggal yang sama). */
+.kp .kh-kotak{display:inline-flex;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);overflow:hidden;gap:0}
+.kp .kh-kotak .MuiButtonBase-root{border:0;border-radius:0;background:none;box-shadow:none}
+.kp .kh-sp.va .kh-hero.on{background:var(--m50);border-color:var(--m400)}

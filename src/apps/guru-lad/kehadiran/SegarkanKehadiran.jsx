@@ -5,9 +5,11 @@ import {
 } from '@mui/material';
 import { IconRefresh } from '@tabler/icons-react';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { jamDiZona } from '../../presensi-pegawai/aturanPresensi';
 
-/** Jam menurut zona sekolah, diambil dari teks ISO server: "08.05". */
-const jamSekolah = (iso) => String(iso).slice(11, 16).replace(':', '.');
+/** Jam menurut zona sekolah dari waktu server: "08.05". */
+const jamSekolah = (iso, zona) => jamDiZona(iso, zona)?.replace(':', '.') ?? '';
 
 /**
  * Penyegaran kehadiran pada tab Kehadiran kelas dari Abseninaja (28.12.8). Terpasang berarti tab terbuka: memanggil saat
@@ -15,6 +17,7 @@ const jamSekolah = (iso) => String(iso).slice(11, 16).replace(':', '.');
  * sedang ditunggu. `penyegar` dari `usePenyegarKehadiran` menahan panggilan ganda.
  */
 export default function SegarkanKehadiran({ penyegar }) {
+  const zona = useSchoolTimezone();
   const {
     memuat, catatan, disegarkanPada, henti,
   } = useSyncExternalStore(penyegar.langgan, penyegar.keadaan);
@@ -39,7 +42,7 @@ export default function SegarkanKehadiran({ penyegar }) {
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: '8px 16px' }}>
         {disegarkanPada && (
           <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
-            {`Kehadiran diperbarui dari Abseninaja pukul ${jamSekolah(disegarkanPada)}.`}
+            {`Kehadiran diperbarui dari Abseninaja pukul ${jamSekolah(disegarkanPada, zona)}.`}
           </Typography>
         )}
         {!henti && (

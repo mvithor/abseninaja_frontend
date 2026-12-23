@@ -103,18 +103,6 @@ export function buatOpsiKueriStatusWhatsapp({ queryFn, galatTersimpan, enabled =
   };
 }
 
-/**
- * Baris "Sesi WhatsApp" pada statistik sekolah. `null` berarti baris disembunyikan: layanan nonaktif, atau
- * status tidak dapat diketahui karena galat (jaringan, CORS, atau galat server). Selama memuat, label bawaan
- * tetap "Belum diketahui".
- */
-export function bacaBarisSesiWhatsapp({ fiturStatus, sesiTerhubung = null } = {}) {
-  if (fiturStatus === 'nonaktif' || fiturStatus === 'galat') return null;
-  if (sesiTerhubung === true) return { label: 'Aktif', terhubung: true };
-  if (sesiTerhubung === false) return { label: 'Tidak aktif', terhubung: false };
-  return { label: 'Belum diketahui', terhubung: false };
-}
-
 /** Membaca pesan galat aksi WhatsApp (`msg` -> `message` -> `pesanBawaan`). */
 export function bacaPesanGalatWhatsapp(galat, pesanBawaan = 'Terjadi kesalahan pada layanan WhatsApp.') {
   const data = adalahObjekBiasa(galat?.response?.data) ? galat.response.data : null;

@@ -1,8 +1,10 @@
 // Unduhan PDF dan Word perangkat ajar pada Arsip guru (28.11): jalur dengan versi eksplisit, nama berkas, galat,
-// klik ganda, dan jawaban terlambat. Kontrak ini tanpa 429 dan tanpa jeda.
+// klik ganda, dan jawaban terlambat. Rute perangkat tanpa pembatas laju di server, jadi tanpa jeda. Dijalankan pada halaman
+// Arsip utuh (hook sungguhan); pesan galat tampil sebagai catatan di atas daftar.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
+import { teksPohon } from '../../../utils/ujiKomponen.js';
 import { galatHttp, pasangDokumenTiruan, pdf, tertunda, tunggu } from './ujiArsip.js';
 import {
   daftar, DOK_KKTP, DOK_MODUL, muatPerangkat, pasangPerangkat, TA_LALU, URL_DAFTAR,
@@ -18,6 +20,13 @@ beforeEach(() => {
 
 const dengan = (jawabUnduh, opsi) => (url, cfg, ke) => (url === URL_DAFTAR ? { data: daftar(opsi) } : jawabUnduh(url, cfg, ke));
 const blobJson = (status, badan, headers) => galatHttp(status, new Blob([JSON.stringify(badan)]), headers);
+// Urutan tombol mengikuti halaman (Genap di atas), jadi tombol dicari lewat jenis dan formatnya.
+const tombol = (h, jenis, format) => h.tombolUnduh()
+  .find((b) => b.props['data-unduh'] === format && b.props['aria-label'].includes(` ${jenis} `));
+const sedangMengunduh = (b) => b.props['aria-label'].startsWith('Mengunduh ');
+const pesan = (h) => h.catatanGalat().map((c) => teksPohon(c.props.children[1]));
+const gantiTahun = (h) => h.tahun().onPilih(TA_LALU);
+
 const word = (disposition) => ({
   data: new Blob(['PK'], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
   headers: disposition ? { 'content-disposition': disposition } : {},
@@ -28,7 +37,7 @@ describe('tombol unduh', () => {
     const h = pasangPerangkat(m, dengan(() => pdf('attachment; filename="v2-kktp-server.pdf"')));
     await tunggu();
 
-    h.tombolUnduh()[0].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
     await tunggu();
 
     assert.equal(h.permintaan[1].url, `/api/v1/guru/perangkat-ajar/arsip/${DOK_KKTP}/pdf?versi=2`);
@@ -42,7 +51,7 @@ describe('tombol unduh', () => {
     const h = pasangPerangkat(m, dengan(() => word()));
     await tunggu();
 
-    h.tombolUnduh()[4].props.onClick();
+    tombol(h, 'Modul ajar', 'word').props.onClick();
     await tunggu();
 
     assert.equal(h.permintaan[1].url, `/api/v1/guru/perangkat-ajar/arsip/${DOK_MODUL}/word?versi=3`);
@@ -52,7 +61,7 @@ describe('tombol unduh', () => {
   it('Content-Disposition yang ekstensinya tidak sesuai format jatuh ke nama cadangan', async () => {
     const h = pasangPerangkat(m, dengan(() => word('attachment; filename="v2-kktp.exe"')));
     await tunggu();
-    h.tombolUnduh()[1].props.onClick();
+    tombol(h, 'KKTP', 'word').props.onClick();
     await tunggu();
     assert.deepEqual(terunduh, ['v2-kktp-akidah-vii.docx']);
   });
@@ -62,23 +71,23 @@ describe('tombol unduh', () => {
     const h = pasangPerangkat(m, dengan(() => jawaban.janji));
     await tunggu();
 
-    h.tombolUnduh()[0].props.onClick();
-    h.tombolUnduh()[0].props.onClick();
-    h.tombolUnduh()[1].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
+    tombol(h, 'KKTP', 'word').props.onClick();
     await tunggu();
     assert.equal(h.permintaan.length, 2);
 
-    const [sedang, lain] = h.tombolUnduh();
-    assert.equal(sedang.props.children, 'Mengunduh PDF');
+    const sedang = tombol(h, 'KKTP', 'pdf');
+    assert.ok(sedangMengunduh(sedang));
     assert.equal(sedang.props.disabled, false, 'tombol yang berjalan tetap terfokus');
     assert.equal(sedang.props['aria-disabled'], true);
-    assert.equal(lain.props.disabled, true);
+    assert.equal(tombol(h, 'KKTP', 'word').props.disabled, true);
 
     jawaban.selesai(pdf());
     await tunggu();
     assert.equal(terunduh.length, 1);
-    assert.ok(h.tombolUnduh().every((b) => b.props.disabled === false));
-    h.tombolUnduh()[1].props.onClick();
+    assert.ok(h.tombolUnduh().every((x) => x.props.disabled === false));
+    tombol(h, 'KKTP', 'word').props.onClick();
     await tunggu();
     assert.equal(h.permintaan.length, 3, 'sesudah selesai boleh mengunduh lagi');
   });
@@ -94,23 +103,21 @@ describe('galat unduhan', () => {
   ];
 
   for (const [nama, galat, pola] of kasus) {
-    it(`${nama}: pesan menetap di kartu dokumennya, tanpa jeda, tombol aktif lagi`, async () => {
+    it(`${nama}: pesan menetap di atas daftar, tanpa jeda, tombol aktif lagi`, async () => {
       const h = pasangPerangkat(m, dengan(() => galat));
       await tunggu();
-      h.tombolUnduh()[0].props.onClick();
+      tombol(h, 'KKTP', 'pdf').props.onClick();
       await tunggu();
 
-      const [alert] = h.semua('AlertOtomatis');
-      assert.equal(alert.props.durasi, 0);
-      assert.equal(alert.props.severity, 'error');
-      assert.match(alert.props.children, /^PDF KKTP Akidah Akhlak kelas VII A semester Ganjil 2026\/2027: /);
-      assert.match(alert.props.children, pola);
-      assert.doesNotMatch(alert.props.children, /\bAnda\b/);
+      const [teks] = pesan(h);
+      assert.match(teks, /^PDF KKTP Akidah Akhlak kelas VII A semester Ganjil 2026\/2027: /);
+      assert.match(teks, pola);
+      assert.doesNotMatch(teks, /\bAnda\b/);
       assert.ok(h.tombolUnduh().every((b) => b.props.disabled === false));
       assert.equal(terunduh.length, 0);
 
-      h.tombolUnduh()[0].props.onClick();
-      assert.deepEqual(h.semua('AlertOtomatis'), [], 'pesan hilang saat unduhan berikutnya dimulai');
+      tombol(h, 'KKTP', 'pdf').props.onClick();
+      assert.deepEqual(pesan(h), [], 'pesan hilang saat unduhan berikutnya dimulai');
       await tunggu();
       assert.equal(h.permintaan.length, 3, 'tidak ada jeda');
     });
@@ -121,7 +128,7 @@ describe('galat unduhan', () => {
     queryClient.setQueryData(['konteks', 'u-1'], { persona: [] });
     const h = pasangPerangkat(m, dengan(() => blobJson(403, { msg: 'Akses ditolak' })), { queryClient });
     await tunggu();
-    h.tombolUnduh()[0].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
     await tunggu();
     assert.equal(queryClient.getQueryState(['konteks', 'u-1']).isInvalidated, true);
   });
@@ -130,7 +137,7 @@ describe('galat unduhan', () => {
 describe('jawaban terlambat', () => {
   const peristiwa = {
     'pindah halaman': (h) => h.bongkar(),
-    'ganti tahun': (h) => h.pilihanTahun().props.onChange({ target: { value: TA_LALU } }),
+    'ganti tahun': gantiTahun,
     'ganti akun': () => m.sesi.penyimpanKunciHasilTidakPasti.bersihkan(),
   };
 
@@ -138,7 +145,7 @@ describe('jawaban terlambat', () => {
     const jawaban = tertunda();
     const h = pasangPerangkat(m, dengan(() => jawaban.janji));
     await tunggu();
-    h.tombolUnduh()[0].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
     await tunggu();
     return { h, jawaban, cfg: h.permintaan[1].cfg };
   }
@@ -157,7 +164,7 @@ describe('jawaban terlambat', () => {
       picu(h);
       jawaban.gagal(blobJson(404, { msg: 'x', kode: 'TIDAK_DITEMUKAN' }));
       await tunggu();
-      assert.deepEqual(h.semua('AlertOtomatis'), []);
+      assert.deepEqual(pesan(h), []);
     });
   }
 
@@ -172,8 +179,8 @@ describe('jawaban terlambat', () => {
 
   it('ganti tahun membebaskan tombol seketika', async () => {
     const { h } = await mulaiUnduh();
-    peristiwa['ganti tahun'](h);
-    h.teks();
+    gantiTahun(h);
+    h.pohon();
     await tunggu();
     assert.ok(h.tombolUnduh().every((b) => b.props.disabled === false));
   });
@@ -186,21 +193,20 @@ describe('jawaban terlambat', () => {
       return t.janji;
     }));
     await tunggu();
-    h.tombolUnduh()[0].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
     await tunggu();
-    peristiwa['ganti tahun'](h);
-    h.teks();
+    gantiTahun(h);
+    h.pohon();
     await tunggu();
-    h.tombolUnduh()[0].props.onClick();
+    tombol(h, 'KKTP', 'pdf').props.onClick();
     await tunggu();
     assert.equal(jawaban.length, 2);
 
     jawaban[0].selesai(pdf());
     await tunggu();
-    const [sedang, ...lain] = h.tombolUnduh();
-    assert.equal(sedang.props.children, 'Mengunduh PDF');
-    assert.ok(lain.every((b) => b.props.disabled === true));
-    lain[0].props.onClick();
+    assert.ok(sedangMengunduh(tombol(h, 'KKTP', 'pdf')));
+    assert.equal(tombol(h, 'KKTP', 'word').props.disabled, true);
+    tombol(h, 'KKTP', 'word').props.onClick();
     await tunggu();
     assert.equal(jawaban.length, 2, 'unduhan baru masih memegang kunci');
 
@@ -221,11 +227,11 @@ describe('ganti akun selagi unduhan berjalan', () => {
   const unduhan = (h) => h.permintaan.filter((p) => p.url !== URL_DAFTAR);
   const cara = {
     'sesi masuk baru': () => m.sesi.penyimpanKunciHasilTidakPasti.bersihkan(),
-    'userId lain': (h) => { h.gantiAkun('u-2'); h.teks(); },
+    'userId lain': (h) => { h.gantiAkun('u-2'); h.pohon(); },
     'sesi masuk baru dan userId lain': (h) => {
       h.gantiAkun('u-2');
       m.sesi.penyimpanKunciHasilTidakPasti.bersihkan();
-      h.teks();
+      h.pohon();
     },
   };
 
@@ -235,7 +241,7 @@ describe('ganti akun selagi unduhan berjalan', () => {
       const baru = tertunda();
       const h = pasangPerangkat(m, dengan((url) => (url.includes(DOK_KKTP) ? lama.janji : baru.janji)));
       await tunggu();
-      h.tombolUnduh()[0].props.onClick();
+      tombol(h, 'KKTP', 'pdf').props.onClick();
       await tunggu();
       const cfgLama = unduhan(h)[0].cfg;
       assert.equal(cfgLama.signal.aborted, false);
@@ -243,12 +249,12 @@ describe('ganti akun selagi unduhan berjalan', () => {
       gantiAkun(h);
       assert.equal(cfgLama.signal.aborted, true, 'permintaan akun lama dibatalkan');
       await tunggu();
-      const tombol = h.tombolUnduh();
-      assert.equal(tombol.length, 5);
-      assert.ok(tombol.every((b) => b.props.disabled === false && b.props.children.startsWith('Unduh')));
+      const semua = h.tombolUnduh();
+      assert.equal(semua.length, 5);
+      assert.ok(semua.every((b) => b.props.disabled === false && !sedangMengunduh(b)));
 
-      h.tombolUnduh()[3].props.onClick();
-      h.tombolUnduh()[3].props.onClick();
+      tombol(h, 'Modul ajar', 'pdf').props.onClick();
+      tombol(h, 'Modul ajar', 'pdf').props.onClick();
       await tunggu();
       assert.equal(unduhan(h).length, 2, 'klik akun baru mengirim tepat satu permintaan');
       assert.equal(unduhan(h)[1].url, `/api/v1/guru/perangkat-ajar/arsip/${DOK_MODUL}/pdf?versi=3`);
@@ -258,10 +264,11 @@ describe('ganti akun selagi unduhan berjalan', () => {
       lama.selesai(pdf());
       await tunggu();
       assert.deepEqual(terunduh, []);
-      const sesudah = h.tombolUnduh();
-      assert.equal(sesudah[3].props.children, 'Mengunduh PDF');
-      assert.ok(sesudah.filter((_b, i) => i !== 3).every((b) => b.props.disabled === true));
-      sesudah[0].props.onClick();
+      assert.ok(sedangMengunduh(tombol(h, 'Modul ajar', 'pdf')));
+      const lain = h.tombolUnduh().filter((b) => !sedangMengunduh(b));
+      assert.equal(lain.length, 4);
+      assert.ok(lain.every((b) => b.props.disabled === true));
+      lain[0].props.onClick();
       await tunggu();
       assert.equal(unduhan(h).length, 2);
 

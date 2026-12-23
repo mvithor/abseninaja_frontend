@@ -1,0 +1,71 @@
+// Blok 7 (hal 10): delapan kelas dengan murid tidak hadir terbanyak.
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Button, Typography } from '@mui/material';
+import { IconArrowRight, IconLayoutGrid } from '@tabler/icons-react';
+import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
+import { KELAS_DI_KARTU, delapanTeratas } from '../sumber/peta.js';
+import { kueriPeta, useHariSekolah } from '../kueri.js';
+import Kartu, { IsiKueri } from '../umum/Kartu.jsx';
+import Kosong from '../umum/Kosong.jsx';
+import useKeadaan from '../useKeadaan.js';
+import { AKSI_KARTU } from '../umum/layar.js';
+import PetaPanas, { LegendaPeta } from './PetaPanas.jsx';
+import DialogSemuaKelas from './DialogSemuaKelas.jsx';
+
+const TANPA_KELAS = (
+  <Kosong ikon={IconLayoutGrid} judul="Belum ada kelas" keterangan="Kelas dengan murid tidak hadir terbanyak akan muncul di sini." ringkas />
+);
+const TANPA_ABSENSI = (
+  <Kosong ikon={IconLayoutGrid} judul="Belum ada data kehadiran" keterangan="Kelas dengan murid tidak hadir terbanyak muncul setelah absensi pertama." ringkas />
+);
+
+const KelasPerluDicek = () => {
+  const hariIni = useHariSekolah();
+  const kueri = useQuery(kueriPeta(hariIni));
+  const [semua, setSemua] = useState(false);
+  const hariSama = !kueri.data?.tanggal || kueri.data.tanggal === hariIni;
+  const keadaan = useKeadaan();
+  const blokKosong = ({ hari, kelas }) => {
+    if (kelas.length === 0) return TANPA_KELAS;
+    return hari.length === 0 || keadaan.baru || keadaan.awal ? TANPA_ABSENSI : null;
+  };
+  const terisi = hariSama && Array.isArray(kueri.data?.kelas);
+  const adaKelas = Boolean(terisi && !blokKosong(kueri.data));
+  // Di blok kosong tidak ada tombol: tidak ada daftar kelas yang bisa dibuka.
+  const tanpaAksi = (terisi && !adaKelas) || (keadaan.baru && adalahTanpaSemesterAktif(kueri.error));
+
+  return (
+    <Kartu
+      judul="Kelas yang perlu dicek"
+      idJudul="judul-peta"
+      kecil
+      aksi={tanpaAksi ? null : (
+        <Button variant="text" size="small" sx={AKSI_KARTU} aria-haspopup="dialog" disabled={!adaKelas} endIcon={<IconArrowRight size={16} />} onClick={() => setSemua(true)}>
+          Semua kelas
+        </Button>
+      )}
+    >
+      <IsiKueri kueri={kueri} tinggi={300} hariIni={hariIni} tanpaSemester={keadaan.baru ? TANPA_KELAS : undefined}>
+        {({ hari, kelas }) => {
+          const kosong = blokKosong({ hari, kelas });
+          if (kosong) return kosong;
+          const teratas = delapanTeratas(kelas);
+          return (
+            <>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                {kelas.length > KELAS_DI_KARTU ? `${teratas.length} dari ${kelas.length} kelas` : `${kelas.length} kelas`}
+                {` dengan murid tidak hadir terbanyak dalam ${hari.length} hari. Angka: murid tidak hadir.`}
+              </Typography>
+              <PetaPanas hari={hari} kelas={teratas} hariIni={hariIni} judul="Murid tidak hadir per kelas per hari" />
+              <LegendaPeta />
+              {semua && <DialogSemuaKelas hari={hari} kelas={kelas} hariIni={hariIni} onTutup={() => setSemua(false)} />}
+            </>
+          );
+        }}
+      </IsiKueri>
+    </Kartu>
+  );
+};
+
+export default KelasPerluDicek;

@@ -157,6 +157,9 @@ export const tautkanJurnalKePengaduan = (pengaduanId, jurnalId, akun) => {
   return true;
 };
 
+const LIMIT_BAWAAN_DAFTAR = 50;
+const LIMIT_MAKS_DAFTAR = 1000;
+
 // ─── Handler ─────────────────────────────────────────────────────────────────
 
 export const handlerPengaduanBk = [
@@ -180,7 +183,12 @@ export const handlerPengaduanBk = [
     rows = [...rows].sort((a, b) => bobot(a) - bobot(b) || b.dibuat_pada.localeCompare(a.dibuat_pada));
 
     const total = rows.length;
-    const limit = Number(params.limit) || total || 1;
+    // Meniru server: tanpa limit = 50 baris; limit harus angka 1..1000 (string kosong atau di luar rentang = 400).
+    const limitMentah = params.limit;
+    const limit = limitMentah === undefined || limitMentah === null ? LIMIT_BAWAAN_DAFTAR : Number(limitMentah);
+    if (limitMentah === '' || !Number.isInteger(limit) || limit < 1 || limit > LIMIT_MAKS_DAFTAR) {
+      return gagal(400, 'Parameter limit tidak valid');
+    }
     const page = Number(params.page) || 1;
     return ok({
       data: rows.slice((page - 1) * limit, page * limit).map(bentukRingkas),

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { pesanGalat } from 'src/apps/admin-sekolah/persona-penugasan/penugasan';
 import { KUNCI, KUNCI_TERDAMPAK, urlPegawai } from './api';
+import { muatUlangDasborGuru } from '../admin-sekolah/kunciAngkaDasbor.js';
 import { pesanHasilNonaktif } from './status';
 
 /**
@@ -33,6 +34,7 @@ export default function useNonaktifkanPegawai({ onHasil }) {
     onSuccess: (respons) => {
       setGalat('');
       KUNCI_TERDAMPAK.forEach((kunci) => queryClient.invalidateQueries({ queryKey: [kunci] }));
+      muatUlangDasborGuru(queryClient);
       setTarget(null);
       onHasil(pesanHasilNonaktif(respons));
     },

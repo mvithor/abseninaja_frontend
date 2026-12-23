@@ -21,11 +21,14 @@ import {
 } from 'src/components/jurnal-bk/jurnalConfig';
 import { formatTanggalYMD, parseTanggalYMD } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { PESAN_TANGGAL_TIDAK_SAH, periksaTanggalJurnal, tanggalAwalJurnal } from './tanggalJurnal';
 
 const MIN_JUDUL = 5;
 
-const dariEntri = (entri, siswaAwal, awal = {}) => ({
-  tanggal: entri ? parseTanggalYMD(entri.tanggal) : new Date(),
+// `hariIniYMD`: hari ini di zona sekolah. Catatan baru dimulai dari hari sekolah, bukan jam peramban; tanggal eksplisit
+// dari sumber lain (`awal.tanggal`, mis. jadwal konseling) menimpanya.
+const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
+  tanggal: tanggalAwalJurnal(entri, hariIniYMD),
   jam_mulai: entri?.jam_mulai || '',
   jam_selesai: entri?.jam_selesai || '',
   siswa: entri?.siswa || siswaAwal || [],
@@ -46,11 +49,12 @@ const dariEntri = (entri, siswaAwal, awal = {}) => ({
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
 const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitting }) => {
-  const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal));
+  // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
+  const zonaSekolah = useSchoolTimezone();
+  const hariIniYMD = hariIniDi(zonaSekolah);
+  const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
-  // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
-  const hariIniYMD = hariIniDi(useSchoolTimezone());
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
   const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
@@ -75,13 +79,26 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
       setError('Lengkapi isian yang ditandai merah.');
       return;
     }
+    // Validasi ulang terhadap hari sekolah SAAT KIRIM (formulir dapat terbuka melewati tengah malam atau memuat tanggal awal
+    // dari sumber lain), bukan hasil render lama.
+    const { ymd: tanggalYMD, galat: galatTanggal } = periksaTanggalJurnal(form.tanggal, hariIniDi(zonaSekolah));
+    if (galatTanggal) {
+      setError(galatTanggal);
+      return;
+    }
+    // Tanggal tindak lanjut (opsional) dibentuk sekali dan dipakai apa adanya; yang diisi tetapi tidak sah ditolak.
+    const tanggalTl = butuhTindakLanjut && form.tanggal_tl ? formatTanggalYMD(form.tanggal_tl) : null;
+    if (butuhTindakLanjut && form.tanggal_tl && tanggalTl === null) {
+      setError(PESAN_TANGGAL_TIDAK_SAH);
+      return;
+    }
     if (form.jam_selesai && form.jam_selesai <= form.jam_mulai) {
       setError('Jam selesai harus setelah jam mulai.');
       return;
     }
     setError('');
     onSubmit({
-      tanggal: formatTanggalYMD(form.tanggal),
+      tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
       jam_selesai: form.jam_selesai || null,
       siswa_ids: form.siswa.map((s) => s.id),
@@ -92,7 +109,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
       tindakan: form.tindakan.trim() || null,
       hasil: form.hasil.trim() || null,
       status: form.status,
-      tindak_lanjut: butuhTindakLanjut ? { rencana: form.rencana.trim() || null, tanggal: formatTanggalYMD(form.tanggal_tl) } : null,
+      tindak_lanjut: butuhTindakLanjut ? { rencana: form.rencana.trim() || null, tanggal: tanggalTl } : null,
       rahasia: form.rahasia,
     });
   };
@@ -127,11 +144,11 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
         </Grid>
 
         <Grid size={{ xs: 12 }}>
-          <CustomFormLabel sx={{ mt: 1.85 }}>Siswa</CustomFormLabel>
+          <CustomFormLabel sx={{ mt: 1.85 }}>Murid</CustomFormLabel>
           <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
           {form.siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
             <Typography variant="caption" color="text.primary">
-              Lebih dari satu siswa: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
+              Lebih dari satu murid: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
             </Typography>
           )}
         </Grid>

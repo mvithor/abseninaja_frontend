@@ -39,6 +39,8 @@ before(async () => {
     keluar: 'src/hooks/useLogout.js',
     http: 'src/utils/axiosInstance.js',
     masuk: 'src/views/authentication/authForms/AuthLogin.jsx',
+    penanda: 'src/utils/penandaSesiBerakhir.js',
+    penjaga: 'src/utils/penjagaSesi.js',
   }, {
     tiruan: {
       '(^|/)store/Store$': `
@@ -153,9 +155,63 @@ describe('pasangPembersihCacheSesi', () => {
     lepas();
   });
 
+  it('saatBerakhir dipanggil sekali per sesi yang berakhir atau berganti, tidak untuk pembaruan biasa', () => {
+    let jumlah = 0;
+    dispatch(m.aksi.setUser(A));
+    const lepas = m.cache.pasangPembersihCacheSesi({ store: m.toko.store, queryClient, saatBerakhir: () => { jumlah += 1; } });
+    dispatch(m.aksi.setDaftarPersona([]));
+    dispatch(m.aksi.setUser({ ...A, accessToken: jwt({ userId: 1, exp: 4102444801 }) }));
+    assert.equal(jumlah, 0);
+    dispatch(m.aksi.setUser(B));
+    assert.equal(jumlah, 1);
+    dispatch(m.aksi.clearUser());
+    assert.equal(jumlah, 2);
+    lepas();
+  });
+
+  it('sesi berakhir membuang sisa penyimpanan fitur dummy (pembekalan-pkl-plan-v1) dan membiarkan kunci lain', () => {
+    const isi = new Map([['pembekalan-pkl-plan-v1', '{"rencana":"nama murid"}'], ['kunci-lain', '1']]);
+    const asli = globalThis.localStorage;
+    globalThis.localStorage = { clear: () => {}, removeItem: (k) => { isi.delete(k); }, getItem: (k) => isi.get(k) ?? null };
+    try {
+      dispatch(m.aksi.setUser(A));
+      const lepas = pasang();
+      dispatch(m.aksi.setDaftarPersona([]));
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), true, 'pembaruan biasa tidak menghapusnya');
+      dispatch(m.aksi.clearUser());
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), false);
+      assert.equal(isi.get('kunci-lain'), '1');
+      lepas();
+      // Akun berganti tanpa keluar lebih dulu juga menghapusnya.
+      isi.set('pembekalan-pkl-plan-v1', 'sisa');
+      dispatch(m.aksi.setUser(A));
+      const lepas2 = pasang();
+      dispatch(m.aksi.setUser(B));
+      assert.equal(isi.has('pembekalan-pkl-plan-v1'), false);
+      lepas2();
+    } finally {
+      globalThis.localStorage = asli;
+    }
+  });
+
+  it('penyimpanan yang melempar atau tidak ada tidak menggagalkan pembersihan sesi', async () => {
+    const asli = globalThis.localStorage;
+    globalThis.localStorage = { clear: () => {}, removeItem: () => { throw new Error('diblokir'); } };
+    try {
+      dispatch(m.aksi.setUser(A));
+      const lepas = pasang();
+      const terkirim = await isiCache();
+      dispatch(m.aksi.clearUser());
+      await cacheKosong(terkirim);
+      lepas();
+    } finally {
+      globalThis.localStorage = asli;
+    }
+  });
+
   it('aplikasi memasangnya pada store dan klien kueri yang dipakai', () => {
     const sumber = readFileSync(new URL('../index.jsx', import.meta.url), 'utf8');
-    assert.match(sumber, /^pasangPembersihCacheSesi\(\{ store, queryClient \}\);$/m);
+    assert.match(sumber, /^pasangPembersihCacheSesi\(\{ store, queryClient, saatBerakhir: akhiriSesiDashboardKepala \}\);$/m);
   });
 });
 
@@ -194,6 +250,88 @@ describe('AuthLogin mengosongkan cache bersama sesi', () => {
     jawab = async () => ({ data: { accessToken: jwt({ userId: 9, role: 'peran-asing', exp: 4102444800 }) } });
     await kirimLogin();
     await cacheKosong(terkirim);
+  });
+});
+
+describe('?expired dan kepemilikan sesi', () => {
+  const pasangPenanda = () => {
+    const isi = new Map();
+    const asli = globalThis.sessionStorage;
+    globalThis.sessionStorage = {
+      clear: () => isi.clear(), getItem: (k) => isi.get(k) ?? null, setItem: (k, v) => { isi.set(k, v); }, removeItem: (k) => { isi.delete(k); },
+    };
+    return { isi, pulihkan: () => { globalThis.sessionStorage = asli; } };
+  };
+  const bukaExpired = (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    globalThis.__uji.location = { pathname: '/login', search: '?expired=true' };
+    renderDangkal(m.masuk.default, {});
+    t.mock.timers.reset();
+  };
+
+  it('penanda untuk sesi lain: sesi baru yang direhidrasi sesudah muat ulang (login tab lain) tidak dikosongkan', async (t) => {
+    const p = pasangPenanda();
+    try {
+      // Sesi A dikeluarkan paksa (401); sesudah muat ulang, penyimpanan memuat sesi B yang baru masuk di tab lain.
+      m.penanda.catatSesiBerakhir(m.penjaga.identitasSesi(A));
+      dispatch(m.aksi.setUser(B));
+      const terkirim = await isiCache();
+      bukaExpired(t);
+      assert.equal(sesi().accessToken, B.accessToken, 'sesi B tetap');
+      assert.equal(queryClient.getQueryCache().getAll().length, 1, 'cache sesi B tidak dibuang');
+      assert.equal(p.isi.size, 0, 'penanda dihapus sesudah dipakai');
+      assert.deepEqual(terkirim, []);
+    } finally {
+      p.pulihkan();
+    }
+  });
+
+  it('penanda untuk sesi yang sama: sesi yang dikeluarkan paksa dikosongkan seperti semula', async (t) => {
+    const p = pasangPenanda();
+    try {
+      dispatch(m.aksi.setUser(A));
+      m.penanda.catatSesiBerakhir(m.penjaga.identitasSesi(sesi()));
+      const terkirim = await isiCache();
+      bukaExpired(t);
+      assert.equal(sesi().accessToken, null);
+      await cacheKosong(terkirim);
+    } finally {
+      p.pulihkan();
+    }
+  });
+
+  it('bolehKosongkanSesiBerakhir: tanpa penanda atau tanpa sesi selalu boleh; sesi lain tidak; sidik tidak memuat token', () => {
+    const p = pasangPenanda();
+    try {
+      const { penanda, penjaga } = m;
+      const idA = penjaga.identitasSesi(A);
+      const idB = penjaga.identitasSesi(B);
+      assert.equal(penanda.bolehKosongkanSesiBerakhir(idA), true);
+      penanda.catatSesiBerakhir(idA);
+      assert.equal(penanda.bolehKosongkanSesiBerakhir(null), true);
+      assert.equal(penanda.bolehKosongkanSesiBerakhir(idA), true);
+      assert.equal(penanda.bolehKosongkanSesiBerakhir(idB), false);
+      assert.doesNotMatch([...p.isi.values()].join(''), new RegExp(A.accessToken.slice(2, 12)));
+      penanda.hapusPenandaSesiBerakhir();
+      assert.equal(penanda.bolehKosongkanSesiBerakhir(idB), true);
+    } finally {
+      p.pulihkan();
+    }
+  });
+
+  it('forceLogout memeriksa kepemilikan SEBELUM clearUser dan tidak ke ?expired bila kunci sesi milik sesi lain', () => {
+    const sumber = readFileSync(new URL('./axiosInstance.js', import.meta.url), 'utf8');
+    const awal = sumber.indexOf('const forceLogout');
+    const blok = sumber.slice(awal, sumber.indexOf('const getAccessToken'));
+    assert.ok(blok.indexOf('bolehMenghapus') < blok.indexOf('store.dispatch(clearUser())'));
+    assert.match(blok, /catatSesiBerakhir\(identitasSesi\(store\.getState\(\)\.user\)\)/);
+    assert.match(blok, /if \(!milikTab\) \{\s*window\.location\.reload\(\);\s*return;\s*\}[\s\S]*\/login\?expired=true/);
+  });
+
+  it('useLogout tidak menghapus seluruh localStorage tanpa memeriksa kepemilikan', () => {
+    const sumber = readFileSync(new URL('../hooks/useLogout.js', import.meta.url), 'utf8');
+    assert.match(sumber, /bersihkanPenyimpananBilaMilik\(penyimpananSinkron, kepemilikanSesi\)/);
+    assert.doesNotMatch(sumber, /localStorage\.clear\(\)/);
   });
 });
 

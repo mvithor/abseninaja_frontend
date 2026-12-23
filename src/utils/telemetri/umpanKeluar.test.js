@@ -1020,13 +1020,20 @@ describe('header jejak dan pengaturan SDK (tracing, replay, profiling mati)', ()
       .filter((d) => d.isFile() && /\.(?:[cm]?js|jsx|ts|tsx)$/.test(d.name) && !/\.test\.(?:[cm]?js|jsx|ts|tsx)$/.test(d.name))
       .map((d) => `${d.parentPath}/${d.name}`);
     const pemakai = berkas.filter((b) => /@sentry\//.test(readFileSync(b, 'utf8')));
-    assert.deepEqual(pemakai.map((b) => b.split('/src/').pop()), ['utils/telemetri/klienSentry.js']);
-    const sumber = readFileSync(`${akar}utils/telemetri/klienSentry.js`, 'utf8').replace(/\/\/.*$/gm, '');
-    for (const terlarang of ['replayIntegration', 'feedbackIntegration', 'browserTracingIntegration', 'browserProfilingIntegration',
-      'makeOfflineTransport', 'captureFeedback', 'breadcrumbsIntegration', 'globalHandlersIntegration', 'httpContextIntegration',
+    assert.deepEqual(
+      pemakai.map((b) => b.split('/src/').pop()).sort(),
+      ['utils/telemetri/klienSentry.js', 'utils/telemetri/pelacakan.js'],
+    );
+    const baca = (nama) => readFileSync(`${akar}utils/telemetri/${nama}`, 'utf8').replace(/\/\/.*$/gm, '');
+    const dilarang = ['replayIntegration', 'feedbackIntegration', 'browserProfilingIntegration', 'makeOfflineTransport',
+      'captureFeedback', 'breadcrumbsIntegration', 'globalHandlersIntegration', 'httpContextIntegration',
       'linkedErrorsIntegration', 'functionToStringIntegration', 'getTraceData', 'continueTrace', 'startSpan', 'sendEnvelope', 'withScope',
-      'setUser', 'setContext', 'setTag', 'setExtra', 'tracesSampleRate', 'replaysSessionSampleRate', 'profilesSampleRate']) {
-      assert.ok(!sumber.includes(terlarang), `klienSentry.js menyebut ${terlarang}`);
+      'setUser', 'setContext', 'setTag', 'setExtra', 'replaysSessionSampleRate', 'profilesSampleRate'];
+    // Modul utama tidak mengimpor pelacakan: tanpa itu integrasinya terbawa ke bundel walau lajunya 0.
+    const larangan = { 'klienSentry.js': [...dilarang, 'browserTracingIntegration', './pelacakan'], 'pelacakan.js': dilarang };
+    for (const [nama, daftar] of Object.entries(larangan)) {
+      const sumber = baca(nama);
+      for (const terlarang of daftar) assert.ok(!sumber.includes(terlarang), `${nama} menyebut ${terlarang}`);
     }
   });
 });

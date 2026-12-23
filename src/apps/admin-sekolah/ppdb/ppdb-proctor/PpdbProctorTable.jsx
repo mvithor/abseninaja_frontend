@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const getRoleChipProps = (role) => {
   const r = String(role || '').toUpperCase();
@@ -44,14 +45,7 @@ const getModeChipProps = (mode) => {
   return { label: m || '-', color: 'default' };
 };
 
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
-const formatDateTimeRange = (start, end) => {
+const formatDateTimeRange = (formatDateTime, start, end) => {
   const s = formatDateTime(start);
   const e = formatDateTime(end);
   if (s === '-' && e === '-') return '-';
@@ -73,6 +67,7 @@ const PpdbProctorTable = ({
   isError,
   errorMessage,
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -204,7 +199,7 @@ const PpdbProctorTable = ({
                     </TableCell>
 
                     <TableCell>
-                      <Typography sx={{ fontSize: '1rem' }}>{formatDateTimeRange(startAt, endAt)}</Typography>
+                      <Typography sx={{ fontSize: '1rem' }}>{formatDateTimeRange(formatDateTime, startAt, endAt)}</Typography>
                     </TableCell>
 
                     <TableCell align="center">

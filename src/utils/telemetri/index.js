@@ -1,4 +1,5 @@
 // Titik pakai aplikasi. Hanya berkas ini yang membaca `import.meta.env` dan objek peramban.
+/* global __SENTRY_TRACING__ */
 
 import { jwtDecode } from 'jwt-decode';
 import { matchRoutes } from 'react-router-dom';
@@ -11,6 +12,8 @@ export const telemetri = buatTelemetri({
   konfigurasi: bacaKonfigurasi(import.meta.env),
   // Ditetapkan `vite.config.js` saat build: tanpa DSN yang sah, potongan SDK tidak dibuat sama sekali.
   muatKlien: import.meta.env.VITE_SENTRY_NYALA ? () => import('./klienSentry.js') : null,
+  // `false` saat build bila laju pelacakan 0: potongan pelacakan tidak dibuat.
+  muatPelacakan: typeof __SENTRY_TRACING__ !== 'undefined' && __SENTRY_TRACING__ ? () => import('./pelacakan.js') : null,
   peramban: { alamat: () => window.location.pathname, daring: () => navigator.onLine },
 });
 

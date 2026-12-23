@@ -14,6 +14,7 @@ before(async () => {
       'perangkat-ajar/usePerangkatSaya$': 'export const usePerangkatSaya = () => globalThis.__uji.perangkat;',
       'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
       'UnggahPerangkatAjarDialog$': 'export default function UnggahPerangkatAjarDialog() { return null; }',
+      'usePresensiDasbor$': 'export default function usePresensiDasbor() { return globalThis.__uji.presensi; }',
       'utils/axiosInstance$': 'export default {};',
     },
   });
@@ -26,6 +27,8 @@ const jalankan = ({ semesterId = 's1', galat = null, galatSemester: gs = null, m
   globalThis.__uji = {
     queryClient: new QueryClient(),
     state: { user: { name: 'Guru' } },
+    useQuery: () => ({ isPending: false, isError: false, data: [], refetch: () => {} }),
+    presensi: { fiturMati: false, hariIni: {}, riwayat: {}, data: {}, zona: 'Asia/Jakarta' },
     semester: { options: semesterId ? [{ id: semesterId, is_aktif: true }] : [], semesterId, isLoading: false, isError: Boolean(gs), error: gs, refetch: muatUlangSemester },
     perangkat: { penugasanList: [], lampiranWord: null, isLoading: false, isError: Boolean(galat), error: galat, refetch: () => {} },
   };
@@ -36,39 +39,42 @@ const jalankan = ({ semesterId = 's1', galat = null, galatSemester: gs = null, m
 const cari = (pohon, nama) => cariSemua(pohon, (_el, n) => n === nama);
 
 describe('dasbor guru sekolah tanpa semester aktif', () => {
-  it('400 berkode: keadaan kosong guru, tanpa Alert galat', () => {
+  const kosong = (pohon) => cari(pohon, 'Kosong');
+  const galatKartu = (pohon) => cari(pohon, 'GalatKp');
+
+  it('400 berkode: keadaan kosong, tanpa kartu galat', () => {
     const pohon = jalankan({ galat: galatSemester });
-    const kosong = cari(pohon, 'SemesterKosong');
-    assert.equal(kosong.length, 1);
-    assert.equal(kosong[0].props.peran, 'guru');
-    assert.equal(cari(pohon, 'Alert').filter((el) => el.props.severity === 'error').length, 0);
+    assert.equal(kosong(pohon).length, 1);
+    assert.equal(kosong(pohon)[0].props.judul, 'Belum ada semester aktif');
+    assert.equal(galatKartu(pohon).length, 0);
   });
 
-  it('daftar semester kosong (200): keadaan kosong guru', () => {
-    assert.equal(cari(jalankan({ semesterId: null }), 'SemesterKosong').length, 1);
+  it('daftar semester kosong (200): keadaan kosong', () => {
+    const pohon = jalankan({ semesterId: null });
+    assert.equal(kosong(pohon)[0].props.judul, 'Belum ada semester aktif');
   });
 
-  it('galat lain tetap Alert galat dengan tombol coba lagi', () => {
+  it('galat lain tetap kartu galat dengan tombol coba lagi', () => {
     const pohon = jalankan({ galat: galat500 });
-    assert.equal(cari(pohon, 'SemesterKosong').length, 0);
-    assert.equal(cari(pohon, 'Alert').filter((el) => el.props.severity === 'error').length, 1);
+    assert.equal(kosong(pohon).length, 0);
+    assert.equal(galatKartu(pohon).length, 1);
+    assert.equal(typeof galatKartu(pohon)[0].props.onUlang, 'function');
   });
 
-  it('galat 500 atau jaringan pada daftar semester: Alert galat dengan muat ulang, bukan keadaan kosong', () => {
+  it('galat 500 atau jaringan pada daftar semester: kartu galat dengan muat ulang, bukan keadaan kosong', () => {
     for (const gs of [galat500, new Error('Network Error')]) {
       let dipanggil = 0;
       const pohon = jalankan({ semesterId: null, galatSemester: gs, muatUlangSemester: () => { dipanggil += 1; } });
-      assert.equal(cari(pohon, 'SemesterKosong').length, 0);
-      const alert = cari(pohon, 'Alert').filter((el) => el.props.severity === 'error');
-      assert.equal(alert.length, 1);
-      alert[0].props.action.props.onClick();
+      assert.equal(kosong(pohon).length, 0);
+      assert.equal(galatKartu(pohon).length, 1);
+      galatKartu(pohon)[0].props.onUlang();
       assert.equal(dipanggil, 1);
     }
   });
 
-  it('400 berkode pada daftar semester: keadaan kosong guru', () => {
+  it('400 berkode pada daftar semester: keadaan kosong', () => {
     const pohon = jalankan({ semesterId: null, galatSemester: galatSemester });
-    assert.equal(cari(pohon, 'SemesterKosong').length, 1);
-    assert.equal(cari(pohon, 'Alert').filter((el) => el.props.severity === 'error').length, 0);
+    assert.equal(kosong(pohon).length, 1);
+    assert.equal(galatKartu(pohon).length, 0);
   });
 });

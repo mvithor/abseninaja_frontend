@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import WaliKelasEditForm from "src/apps/admin-sekolah/wali-kelas/Edit/WaliKelasEditForm";
+import { usangkanOpsiRekap } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchWaliKelasById = async (id) => {
     try {
@@ -53,6 +54,7 @@ const WaliKelasEdit = () => {
         onSuccess: (response) => {
             setSuccess(response.data.msg);
             queryClient.invalidateQueries({ queryKey: ['waliKelas'] });
+            usangkanOpsiRekap(queryClient);
             setTimeout(() => {
                 navigate('/dashboard/admin-sekolah/wali-kelas');
             }, 3000);
