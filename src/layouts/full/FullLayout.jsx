@@ -15,8 +15,7 @@ import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
 import KerangkaPresensi from 'src/layouts/guru-sekolah/KerangkaPresensi';
-import { pakaiKerangkaAdmin, pakaiKerangkaGuru, pakaiKerangkaKepsek, pakaiKerangkaPresensi } from 'src/theme/admin/rute';
-import { berkerangkaGuru, canAccessPortal, hanyaPortalPresensi } from 'src/portals/registry';
+import pilihKerangka from './pilihKerangka';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -49,12 +48,7 @@ const FullLayout = () => {
   // state lokal tidak tampil selama GET baru berjalan.
   const generasiSesi = useGenerasiSesi();
   const { pathname } = useLocation();
-  const peran = useSelector((state) => state.user?.role);
-  const bolehKepsek = useSelector((state) => canAccessPortal(state.user, 'kepala-sekolah'));
-  // Portal guru sekolah atau portal yang hanya berisi Arsip.
-  const bolehGuru = useSelector((state) => berkerangkaGuru(state.user));
-  // Akun yang hanya mengisi presensi pegawai: tampilan kerangka yang sama dengan menunya sendiri, di portalnya saja.
-  const hanyaPresensi = useSelector((state) => hanyaPortalPresensi(state.user));
+  const kerangka = useSelector((state) => pilihKerangka(pathname, state.user));
 
   // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
   const halaman = (
@@ -65,12 +59,11 @@ const FullLayout = () => {
     </PenyediaPemilih>
   );
 
-  // Admin sekolah, kepala sekolah, guru, dan akun khusus presensi, masing-masing di portalnya sendiri, memakai kerangka baru;
-  // peran dan rute lain lewat jalur di bawah.
-  if (pakaiKerangkaAdmin(pathname, peran)) return <KerangkaAdmin halaman={halaman} />;
-  if (pakaiKerangkaKepsek(pathname, bolehKepsek)) return <KerangkaKepsek halaman={halaman} />;
-  if (pakaiKerangkaGuru(pathname, bolehGuru)) return <KerangkaGuru halaman={halaman} />;
-  if (pakaiKerangkaPresensi(pathname, hanyaPresensi)) return <KerangkaPresensi halaman={halaman} />;
+  // Kerangka baru menurut alamat dan akun (pilihKerangka); peran dan rute lain lewat jalur di bawah.
+  if (kerangka === 'admin') return <KerangkaAdmin halaman={halaman} />;
+  if (kerangka === 'kepsek') return <KerangkaKepsek halaman={halaman} />;
+  if (kerangka === 'guru') return <KerangkaGuru halaman={halaman} />;
+  if (kerangka === 'presensi') return <KerangkaPresensi halaman={halaman} />;
 
   return (
     <MainWrapper

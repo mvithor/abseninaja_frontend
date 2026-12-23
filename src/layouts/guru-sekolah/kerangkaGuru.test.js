@@ -34,8 +34,8 @@ describe('penentuan kerangka', () => {
       assert.equal(pakaiKerangkaGuru(jalur, true), true, jalur);
       assert.equal(pakaiKerangkaGuru(jalur, false), false, jalur);
       assert.equal(pakaiKerangkaAdmin(jalur, 'pegawai'), false, jalur);
-      // Akun berportal kepala sekolah mendahulukan kerangkanya di rute LAD.
-      assert.equal(pakaiKerangkaKepsek(jalur, true), jalur.startsWith(LAD), jalur);
+      // Akun berportal kepala sekolah mendahulukan kerangkanya di rute LAD saja; Presensi dan Unduh tetap kerangka guru.
+      assert.equal(pakaiKerangkaKepsek(jalur, true, true), jalur.startsWith(LAD), jalur);
     }
     for (const jalur of [
       `${GURU}-lain`, '/dashboard/guru-bk', '/dashboard/waka-kurikulum', '/dashboard/kepala-sekolah', '/dashboard/admin-sekolah',

@@ -76,7 +76,8 @@ describe('pemanggil otomatis di tata letak', () => {
       for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(portal, new RegExp(`\\b${hook}:`), `${berkas} ${hook}`);
     }
     const tata = tanpaKomentar(baca('src/layouts/full/FullLayout.jsx'));
-    assert.match(tata, /if \(pakaiKerangkaAdmin\(pathname, peran\)\) return <KerangkaAdmin /);
+    assert.match(tata, /if \(kerangka === 'admin'\) return <KerangkaAdmin /);
+    assert.match(tanpaKomentar(baca('src/layouts/full/pilihKerangka.js')), /if \(pakaiKerangkaAdmin\(jalur, user\?\.role\)\) return 'admin';/);
     assert.equal(tata.match(/<KerangkaAdmin\b/g).length, 1);
     assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'pegawai'), false);
     assert.equal(pakaiKerangkaAdmin('/dashboard/admin-sekolah', 'admin sekolah'), true);

@@ -43,22 +43,30 @@ export const pakaiKerangkaAdmin = (jalur, peran) => {
 
 export const pakaiIsiDesain = (jalur) => RUTE_ISI_DESAIN.includes(rapikanJalur(jalur));
 
+/** Halaman Presensi (dua alamat) dan Unduh milik Presensi Pegawai; isinya berdesain baru di semua kerangka baru. */
+export const AKAR_PRESENSI_PEGAWAI = '/dashboard/presensi-pegawai';
+export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;
+const RUTE_HALAMAN_PRESENSI = Object.freeze([AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, RUTE_UNDUH_PRESENSI]);
+const halamanPresensi = (jalur) => RUTE_HALAMAN_PRESENSI.includes(rapikanJalur(jalur));
+
 /** Portal kepala sekolah memakai kerangka yang sama dengan admin sekolah. */
 export const AKAR_KEPSEK = '/dashboard/kepala-sekolah';
 export const RUTE_SESI_KEPSEK = `${AKAR_KEPSEK}/sesi`;
 /**
  * `bolehKepsek`: akun ini punya portal kepala sekolah (registri portal, sama dengan penjaga rutenya). Menu kepala sekolah
  * memuat Analitik Pembelajaran, jadi kerangkanya juga berlaku di akar LAD, mendahului kerangka guru bila merangkap.
+ * Di halaman Presensi dan Unduh sebaliknya: `bolehGuru` (akun berkerangka guru) tetap di kerangka guru.
  */
-export const pakaiKerangkaKepsek = (jalur, bolehKepsek) => {
+export const pakaiKerangkaKepsek = (jalur, bolehKepsek, bolehGuru) => {
   if (!bolehKepsek) return false;
   const rapi = rapikanJalur(jalur);
-  return diBawah(rapi, AKAR_KEPSEK) || diBawah(rapi, AKAR_GURU_LAD);
+  if (diBawah(rapi, AKAR_KEPSEK) || diBawah(rapi, AKAR_GURU_LAD)) return true;
+  return !bolehGuru && halamanPresensi(rapi);
 };
-/** Halaman kepala sekolah yang ISINYA berdesain baru: semua halaman menunya, tanpa rute bersarang. */
+/** Halaman berkerangka kepala sekolah yang ISINYA berdesain baru: semua halaman menunya (tanpa rute bersarang) dan presensi. */
 export const pakaiIsiDesainKepsek = (jalur) => {
   const rapi = rapikanJalur(jalur);
-  if (rapi === AKAR_KEPSEK) return true;
+  if (rapi === AKAR_KEPSEK || halamanPresensi(rapi)) return true;
   const sisa = rapi.startsWith(`${AKAR_KEPSEK}/`) ? rapi.slice(AKAR_KEPSEK.length + 1) : '';
   return sisa !== '' && !sisa.includes('/');
 };
@@ -70,10 +78,8 @@ export const pakaiIsiDesainKepsek = (jalur) => {
 export const AKAR_GURU = '/dashboard/guru-sekolah';
 export const AKAR_GURU_ARSIP = '/dashboard/guru-arsip';
 export const AKAR_GURU_LAD = '/dashboard/guru-lad';
-export const AKAR_PRESENSI_PEGAWAI = '/dashboard/presensi-pegawai';
 export const RUTE_RIWAYAT_JURNAL = `${AKAR_GURU}/riwayat-jurnal`;
 export const RUTE_PIKET = `${AKAR_GURU}/piket`;
-export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;
 const AKAR_PORTAL_GURU = Object.freeze([AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI]);
 /** `bolehGuru`: akun ini punya portal guru sekolah atau Arsip (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
@@ -105,8 +111,7 @@ export const pakaiIsiDesainGuru = (jalur) => {
 export const pakaiKerangkaPresensi = (jalur, hanyaPresensi) => (
   Boolean(hanyaPresensi) && diBawah(rapikanJalur(jalur), AKAR_PRESENSI_PEGAWAI)
 );
-const RUTE_ISI_DESAIN_PRESENSI = Object.freeze([AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, RUTE_UNDUH_PRESENSI]);
-export const pakaiIsiDesainPresensi = (jalur) => RUTE_ISI_DESAIN_PRESENSI.includes(rapikanJalur(jalur));
+export const pakaiIsiDesainPresensi = halamanPresensi;
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit
