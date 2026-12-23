@@ -7,7 +7,7 @@ import {
 } from '@tabler/icons-react';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { BAGIAN, BAGIAN_KODE, bagianBerikutnya, ringkasBagian } from 'src/components/wali-data/waliConfig';
-import { formatWaktu, jawabanBagian, LABEL_STATUS, statusTampil } from './dataAnak';
+import { formatTanggalSimpan, formatWaktu, jawabanBagian, LABEL_STATUS, statusTampil } from './dataAnak';
 
 const TagStatus = ({ keadaan }) => (
   <span className={`tg${keadaan === 'ok' ? ' hadir' : keadaan === 'usang' ? ' telat' : ''}`}>
@@ -53,6 +53,8 @@ const RingkasanAnak = ({ anak, data, draf = {}, onBuka }) => {
             const isi = data.data[kode];
             const keadaan = statusTampil(data.status, data.data, kode);
             const buka = terbuka === kode;
+            // `versi` = waktu bagian ini terakhir disimpan; server lama tidak mengirimnya.
+            const disimpan = keadaan === 'ok' ? formatTanggalSimpan(data.versi?.[kode], zona) : null;
             return (
               <li key={kode} className={`dax${buka ? ' buka' : ''}`}>
                 <button type="button" className="dax-h" aria-expanded={buka} aria-controls={buka ? `dax-${kode}` : undefined} onClick={() => setDipilih(buka ? null : kode)}>
@@ -79,6 +81,7 @@ const RingkasanAnak = ({ anak, data, draf = {}, onBuka }) => {
                     )}
                     <div className="dax-f">
                       {keadaan === 'usang' && <span className="dax-t">Belum lengkap</span>}
+                      {disimpan && <span className="dax-t">{`Disimpan ${disimpan}`}</span>}
                       <button type="button" className={`dabt ${keadaan === 'ok' ? 'lunak' : 'utama'}`} onClick={() => onBuka(kode)}>
                         {keadaan === 'ok' && <IconPencil size={16} aria-hidden="true" />}
                         {keadaan === 'ok' ? 'Ubah jawaban' : keadaan === 'usang' ? 'Lengkapi' : 'Isi sekarang'}
@@ -121,6 +124,7 @@ RingkasanAnak.propTypes = {
     bagian_lengkap: PropTypes.number,
     total_bagian: PropTypes.number,
     diperbarui_pada: PropTypes.string,
+    versi: PropTypes.object,
     ekskul: PropTypes.shape({ daftar: PropTypes.array }),
   }).isRequired,
   draf: PropTypes.object,

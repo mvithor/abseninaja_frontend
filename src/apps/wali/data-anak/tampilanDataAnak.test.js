@@ -63,6 +63,20 @@ describe('ringkasan satu anak', () => {
     assert.deepEqual(h.dibuka, ['ekonomi']);
   });
 
+  it('bagian lengkap menyebut tanggal simpannya sendiri menurut zona sekolah; tanpa versi tidak disebut', () => {
+    const data = dataAnak({ ekonomi: 'lengkap', kesehatan: 'lengkap' }, { ekonomi: EKONOMI });
+    // 17.30 UTC = 18 Des di zona sekolah bawaan (WIB).
+    data.versi = { ekonomi: '2026-12-17T17:30:00.123456Z', geografis: null, kesehatan: null, kendaraan: null };
+    const h = buka(data);
+    h.kepala()[0].props.onClick();
+    assert.match(h.teks(), /Disimpan 18 Des 2026/);
+    h.kepala()[2].props.onClick();
+    assert.doesNotMatch(h.teks(), /Disimpan/);
+    const lama = buka(dataAnak({ ekonomi: 'lengkap' }, { ekonomi: EKONOMI }));
+    lama.kepala()[0].props.onClick();
+    assert.doesNotMatch(lama.teks(), /Disimpan/);
+  });
+
   it('tombol utama menuju bagian berikutnya; teksnya mengikuti kemajuan', () => {
     const baru = buka(dataAnak({}));
     baru.tombol('Mulai mengisi').onClick();

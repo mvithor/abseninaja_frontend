@@ -60,8 +60,13 @@ export const jawabanBagian = (kode, v) => {
   }));
 };
 
-/** Waktu menurut zona sekolah, mis. "13 Nov 2026, 11.12"; null bila tidak ada. */
-export const formatWaktu = (iso, timeZone) => {
+const formatZona = (iso, opsi) => {
   const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(d) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('id-ID', opsi).format(d) : null;
 };
+
+/** Waktu menurut zona sekolah, mis. "13 Nov 2026, 11.12"; null bila tidak ada. */
+export const formatWaktu = (iso, timeZone) => formatZona(iso, { dateStyle: 'medium', timeStyle: 'short', timeZone });
+
+/** Tanggal saja menurut zona sekolah, mis. "13 Nov 2026"; null bila tidak ada. */
+export const formatTanggalSimpan = (iso, timeZone) => formatZona(iso, { dateStyle: 'medium', timeZone });
