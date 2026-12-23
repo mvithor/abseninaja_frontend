@@ -41,6 +41,8 @@ export const PanelRentang = ({ draf, setDraf, hariIni, pintasan, onPintasan, onB
           flexDirection: 'column',
           gap: '4px',
           p: '16px 12px',
+          // CSS global membulatkan setiap Box; tanpa ini garis pemisahnya melengkung.
+          borderRadius: '0px',
           borderRight: `1px solid ${t.garis}`,
           [PONSEL_BK]: { flexDirection: 'row', flexWrap: 'wrap', gap: '8px', p: '16px 16px 0', borderRight: 0 },
         }}
@@ -215,6 +217,7 @@ const PemilihRentangBk = ({ dari = null, sampai = null, hariIni, pintasan, onPil
               borderRadius: `${RADIUS}px`,
               bgcolor: t.kertas,
               backgroundImage: 'none',
+              fontFamily: FONT_ISI,
               boxShadow: BAYANGAN_MENU,
               [PONSEL_BK]: { width: 'calc(100% - 28px)', maxWidth: 420 },
             },
