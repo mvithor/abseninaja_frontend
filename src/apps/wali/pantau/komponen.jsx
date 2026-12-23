@@ -31,7 +31,7 @@ export const KartuWali = ({ judul, subjudul, aksi, children, sx, component = 'se
     ]}
   >
     {(judul || aksi) && (
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', mb: { xs: '16px', sm: '20px' } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px', mb: { xs: '16px', sm: '20px' }, '&:last-child': { mb: 0 } }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {judul && (
             <Typography component="h2" sx={{ fontFamily: HURUF_JUDUL, fontWeight: 600, fontSize: { xs: 16, sm: 18 }, lineHeight: 1.4 }}>
