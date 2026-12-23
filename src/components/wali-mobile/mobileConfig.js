@@ -73,7 +73,9 @@ export const PESAN_KEADAAN = {
 };
 
 /** "Semester ganjil 2026/2027"; sebagian jawaban tidak membawa tahun ajaran. Spasi bila semesternya tidak ada. */
-export const labelSemester = (s) => (s?.semester ? ['Semester', s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
+// Profil perizinan mengirim angka Romawi, endpoint lain mengirim kata.
+const SEMESTER_ROMAWI = { I: 'ganjil', II: 'genap' };
+export const labelSemester = (s) => (s?.semester ? ['Semester', SEMESTER_ROMAWI[s.semester] || s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
 
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────
 

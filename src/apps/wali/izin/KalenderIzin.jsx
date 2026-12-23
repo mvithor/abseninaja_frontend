@@ -1,7 +1,7 @@
 // Kalender satu bulan dan keterangan warnanya. Sabtu dan hari libur tidak dinonaktifkan: tidak ada data kalender
 // sekolah, hanya Minggu yang diredupkan.
 import PropTypes from 'prop-types';
-import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconClock, IconFileText, IconMedicalCross, IconX } from '@tabler/icons-react';
+import { IconAlertTriangle, IconChevronLeft, IconChevronRight, IconClock, IconFileText, IconMedicalCross, IconX } from '@tabler/icons-react';
 import { namaBulan, selBulan, tanggalPanjang } from './dataKalender';
 
 const HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -10,7 +10,7 @@ const JENIS = [
   ['sakit', IconMedicalCross, 'Sakit'],
   ['tunggu', IconClock, 'Menunggu'],
   ['tolak', IconX, 'Ditolak'],
-  ['tk', IconAlertCircle, 'Tanpa keterangan'],
+  ['tk', IconAlertTriangle, 'Tanpa keterangan'],
 ];
 const IKON = Object.fromEntries(JENIS.map(([kode, ikon]) => [kode, ikon]));
 

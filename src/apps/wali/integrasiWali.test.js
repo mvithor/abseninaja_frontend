@@ -1,6 +1,7 @@
 // Sambungan antarhalaman portal orang tua: tema kerangka, status kehadiran, tautan antarhalaman, dan menu samping.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 
 let m;
@@ -44,5 +45,31 @@ describe('status Hadir', () => {
     ['Hadir', 'Masuk'].forEach((s) => assert.deepEqual(warnaNada(nadaKehadiran(s)), warnaNada('hadir'), s));
     assert.deepEqual(warnaNada(nadaBadge('HADIR')), warnaNada('hadir'));
     assert.notDeepEqual(warnaNada(nadaKehadiran('Hadir')), warnaNada(nadaKehadiran('Sakit')));
+  });
+});
+
+describe('keseragaman antar halaman', () => {
+  const baca = (berkas) => readFileSync(new URL(berkas, import.meta.url), 'utf8');
+
+  it('jarak antar blok Izin dan Isi Data sama dengan rancangan', () => {
+    for (const [berkas, pilih] of [['./izin/izin.css', '.iz.hal'], ['./data-anak/da.css', '.da']]) {
+      const css = baca(berkas);
+      const aturan = css.split('\n').filter((b) => b.startsWith(`${pilih}{`));
+      assert.match(aturan[0], /gap:32px/, berkas);
+      assert.match(aturan[1] || '', /gap:24px/, berkas);
+    }
+  });
+
+  it('nama kelas di catatan Tugas tidak dipaksa satu baris sendiri', () => {
+    const css = baca('./tugas/tugas.css');
+    assert.doesNotMatch(css, /\.note b\{display:block/);
+    assert.match(css, /\.note \.tx>b\{display:block\}/);
+  });
+
+  it('semester berangka Romawi ditulis seperti halaman lain', async () => {
+    const { labelSemester } = await import('../../components/wali-mobile/mobileConfig.js');
+    assert.equal(labelSemester({ semester: 'I', tahun_ajaran: '2026/2027' }), 'Semester ganjil 2026/2027');
+    assert.equal(labelSemester({ semester: 'II' }), 'Semester genap');
+    assert.equal(labelSemester({ semester: 'ganjil' }), 'Semester ganjil');
   });
 });

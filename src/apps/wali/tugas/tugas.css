@@ -11,7 +11,8 @@
 .bw.tgs-w .note{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px;border-radius:var(--r-btn);background:var(--m50)}
 .bw.tgs-w .note .ico{display:flex;color:var(--m500)}
 .bw.tgs-w .note .tx{flex:1 1 280px}
-.bw.tgs-w .note b{display:block;font-weight:600;color:var(--t9)}
+.bw.tgs-w .note b{font-weight:600;color:var(--t9)}
+.bw.tgs-w .note .tx>b{display:block}
 .bw.tgs-w .note span{color:var(--t7)}
 .bw.tgs-w .note.warn{background:var(--terlambat-l)}
 .bw.tgs-w .note.warn .ico{color:var(--terlambat-t)}

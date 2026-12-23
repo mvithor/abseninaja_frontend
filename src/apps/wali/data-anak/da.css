@@ -1,7 +1,7 @@
 /* Isi Data Anak. Disalin dari rancangan (ortu.html, bagian "Isi Data Anak"), dibatasi ke .da. Warna lewat variabel
    (desain/variabel.js). Judul halaman dan pemilih anak memakai komponen bersama portal wali. */
 @keyframes da-shm{to{background-position:-200% 0}}
-.da{display:flex;flex-direction:column;gap:20px;min-width:0;font:400 14px/1.65 'Open Sans',sans-serif}
+.da{display:flex;flex-direction:column;gap:32px;min-width:0;font:400 14px/1.65 'Open Sans',sans-serif}
 .da *{box-sizing:border-box}
 .da button,.da input,.da select,.da textarea{font-family:'Open Sans',sans-serif}
 .da button{cursor:pointer}
@@ -31,6 +31,7 @@
 .da .btn-t:hover{background:var(--kb)}
 
 .da .datop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px;border:1px solid var(--gr);border-radius:16px;background:var(--kp);color:var(--t9)}
+.da .datop{margin-bottom:20px}
 .da .datop-t{flex:1 1 240px;min-width:0}
 .da .datop h2{font:600 18px/1.55 'Poppins',sans-serif}
 .da .datop p{margin-top:2px;font-size:13px;line-height:1.75;color:var(--t5)}
@@ -165,6 +166,7 @@
 .da .daind{display:block}
 }
 @media (max-width:720px){
+.da{gap:24px}
 .da .kt{padding:22px 18px}
 .da .datop{padding:18px}
 .da .datop .btn-p{flex:1 1 100%}

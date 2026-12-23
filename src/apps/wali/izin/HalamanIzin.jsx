@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
 import { Skeleton, Snackbar, useMediaQuery } from '@mui/material';
-import { IconAlertCircle, IconClock, IconFileText, IconInfoCircle, IconMedicalCross, IconPlus } from '@tabler/icons-react';
+import { IconAlertCircle, IconAlertTriangle, IconClock, IconFileText, IconInfoCircle, IconMedicalCross, IconPlus } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
 import { bulanIni, labelSemester, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
@@ -320,7 +320,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
             )}
             {belum.length > 0 && (
               <div className="note" role="status">
-                <span className="ico" aria-hidden="true"><IconAlertCircle size={22} stroke={1.8} /></span>
+                <span className="ico" aria-hidden="true"><IconAlertTriangle size={22} stroke={1.8} /></span>
                 <div className="tx">
                   <b>{belum.length === 1 ? `${tanggalPanjang(belum[0])} belum ada keterangan` : `${belum.length} hari belum ada keterangan`}</b>
                   <span>{`${anak.nama} tercatat tidak masuk. Kirim izin atau sakit agar catatannya benar.`}</span>
