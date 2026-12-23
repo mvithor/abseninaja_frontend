@@ -7,10 +7,12 @@ import { Box, ButtonBase, Popover, useTheme } from '@mui/material';
 import { IconCheck, IconChevronDown, IconSearch } from '@tabler/icons-react';
 import { PONSEL } from './layar.js';
 import { huruf } from './rancangan.js';
-import { saringOpsi, sorotAwal } from './opsiCari.js';
+import { saringOpsi, sorotAwal, sorotAwalan } from './opsiCari.js';
 import { tetanggaFokus } from './fokus.js';
 
 const TINGGI_DAFTAR = 240;
+// Jeda antarhuruf yang masih dianggap satu ketikan; sama dengan `Select` MUI supaya semua daftar berperilaku sama.
+const JEDA_KETIK = 500;
 // Menu dengan subteks (mis. mapel di bawah nama guru) minimal selebar ini supaya nama tidak terlipat per huruf.
 const LEBAR_MENU_SUB = 280;
 
@@ -35,6 +37,8 @@ const Dropdown = ({
   const tombolRef = useRef(null);
   const daftarRef = useRef(null);
   const cariRef = useRef(null);
+  const ketikRef = useRef({ teks: '', waktu: 0 });
+  const spasiRef = useRef(false);
   const [posisi, setPosisi] = useState(null);
   const [kata, setKata] = useState('');
   const [aktif, setAktif] = useState(-1);
@@ -52,6 +56,7 @@ const Dropdown = ({
     const layar = globalThis.window?.innerHeight ?? 0;
     const keAtas = r.bottom + 6 + tinggi > layar - 12 && r.top - tinggi - 6 > 12;
     setKata('');
+    ketikRef.current = { teks: '', waktu: 0 };
     setPindah(false);
     setAktif(Math.max(0, opsi.filter((o) => o.jenis !== 'judul' && !o.nonaktif).findIndex((o) => o.dipilih)));
     const lebar = opsi.some((o) => o.sub) ? Math.min(Math.max(r.width, LEBAR_MENU_SUB), Math.max(r.width, layarLebar() - 16)) : r.width;
@@ -67,7 +72,25 @@ const Dropdown = ({
     setAktif(tujuan);
     daftarRef.current?.querySelector(`#${CSS.escape(idOpsi(bisa[tujuan]))}`)?.scrollIntoView({ block: 'nearest' });
   };
+  // Huruf memindahkan sorotan; Spasi memilih seperti Enter, kecuali di tengah ketikan ("Karyawan s").
+  const ketik = (huruf) => {
+    const { teks: lama, waktu } = ketikRef.current;
+    const lanjut = lama && Date.now() - waktu < JEDA_KETIK ? lama : '';
+    if (huruf === ' ' && !lanjut) {
+      if (sorot > -1) pilih(bisa[sorot]);
+      return;
+    }
+    ketikRef.current = { teks: lanjut + huruf, waktu: Date.now() };
+    const tujuan = sorotAwalan(bisa, sorot, lanjut + huruf);
+    if (tujuan > -1) geser(tujuan);
+  };
   const tombol = (e) => {
+    // Di kolom cari, huruf dan Spasi milik kolom itu; pintasan peramban (Ctrl, Cmd, Alt) tidak diambil.
+    if (!cari && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      ketik(e.key);
+      return;
+    }
     const aksi = {
       ArrowDown: () => geser(sorot + 1), ArrowUp: () => geser(sorot - 1), Home: () => geser(0), End: () => geser(bisa.length - 1),
       Enter: () => sorot > -1 && pilih(bisa[sorot]),
@@ -80,6 +103,7 @@ const Dropdown = ({
     }[e.key];
     if (!aksi) return;
     e.preventDefault();
+    ketikRef.current = { teks: '', waktu: 0 };
     aksi();
   };
   const aktifId = sorot > -1 ? idOpsi(bisa[sorot]) : undefined;
@@ -100,9 +124,16 @@ const Dropdown = ({
         autoFocus={fokusAwal}
         onClick={buka}
         onKeyDown={(e) => {
+          if (e.key === ' ') spasiRef.current = true;
           if (e.key !== 'ArrowDown' || posisi) return;
           e.preventDefault();
           buka();
+        }}
+        // Spasi yang memilih di daftar dilepas di atas pemicu; tanpa ini sebagian peramban menganggapnya klik dan membuka lagi.
+        onKeyUp={(e) => {
+          if (e.key !== ' ') return;
+          if (!spasiRef.current) e.preventDefault();
+          spasiRef.current = false;
         }}
         // `sxTombol`: ukuran pemicu mengikuti isian di halaman pemakai; panelnya tetap satu rupa.
         sx={[(t) => {
