@@ -93,6 +93,8 @@ const DaftarMurid = ({
   const t = useToken();
   const jumlahSaringan = [kelasId, kategori, tindakLanjut, adaRiwayat === false].filter(Boolean).length;
   const disaring = Boolean(jumlahSaringan || cari?.trim() || (isKoordinator && lingkup !== 'saya'));
+  // "Tampilkan semua murid" bukan penyempitan: tanpa saringan lain, daftar kosong berarti memang tidak ada murid.
+  const tanpaMurid = adaRiwayat === false && !(kelasId || kategori || tindakLanjut || cari?.trim() || (isKoordinator && lingkup !== 'saya'));
   const namaKelas = daftarKelas.find((k) => String(k.id) === kelasId)?.nama;
   const namaKategori = KATEGORI_MASALAH.find((k) => k.kode === kategori)?.label;
   const berhalaman = total > perHalaman || halaman > 1;
@@ -206,16 +208,16 @@ const DaftarMurid = ({
             </KeadaanKosongBk>
           </KartuKosong>
         ) : rows.length === 0 ? (
-          disaring ? (
-            <KartuKosong>
-              <KeadaanKosongBk icon={IconSearch} judul="Tidak ada murid yang cocok" aksiLabel="Atur ulang saringan" onAksi={onAturUlang}>
-                Coba kata kunci lain atau atur ulang saringan untuk melihat semua murid.
-              </KeadaanKosongBk>
-            </KartuKosong>
-          ) : adaRiwayat === false ? (
+          tanpaMurid ? (
             <KartuKosong>
               <KeadaanKosongBk icon={IconSearch} judul="Belum ada murid">
                 Belum ada murid di kelas tanggung jawab akun ini.
+              </KeadaanKosongBk>
+            </KartuKosong>
+          ) : disaring ? (
+            <KartuKosong>
+              <KeadaanKosongBk icon={IconSearch} judul="Tidak ada murid yang cocok" aksiLabel="Atur ulang saringan" onAksi={onAturUlang}>
+                Coba kata kunci lain atau atur ulang saringan untuk melihat semua murid.
               </KeadaanKosongBk>
             </KartuKosong>
           ) : (
