@@ -295,6 +295,20 @@ describe('Hapus catatan terikat pada sesi asal', () => {
     assert.equal(daftarDibuang(), false);
   });
 
+  it('selagi menghapus, dialog tidak bisa ditutup (Esc dan klik di luar)', () => {
+    let ditutup = 0;
+    const props = { entri: { id: ID_JURNAL }, onClose: () => { ditutup += 1; }, onSuccess() {}, onError() {} };
+    const layar = env.pasang(m.hapus.default, props);
+    const tutupDialog = (sedang) => {
+      globalThis.__uji.useMutation = () => ({ mutate() {}, isPending: sedang });
+      cariNama(layar.render(), 'Dialog').props.onClose?.({}, 'escapeKeyDown');
+    };
+    tutupDialog(true);
+    assert.equal(ditutup, 0);
+    tutupDialog(false);
+    assert.equal(ditutup, 1);
+  });
+
   it('sesi berganti sebelum dikirim: tanpa permintaan', async () => {
     const { efek, hapus } = buka();
     sebelumKirim = gantiSesi;
