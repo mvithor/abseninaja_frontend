@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
@@ -25,7 +26,18 @@ export const useDaftarAksesRahasia = () =>
 
 export const useAksesRahasiaMutations = ({ onSuccess, onError } = {}) => {
   const queryClient = useQueryClient();
+  // Satu kunci untuk ketiga aksi: kiriman kedua ditahan selagi yang pertama menunggu, sebelum tombol sempat nonaktif.
+  const sedangKirim = useRef(false);
+  const sekali = (mutasi) => ({
+    ...mutasi,
+    mutate: (isi) => {
+      if (sedangKirim.current) return;
+      sedangKirim.current = true;
+      mutasi.mutate(isi);
+    },
+  });
   const opsi = {
+    onSettled: () => { sedangKirim.current = false; },
     onSuccess: (res) => {
       invalidasiJurnal(queryClient);
       onSuccess?.(res?.msg);
@@ -54,5 +66,10 @@ export const useAksesRahasiaMutations = ({ onSuccess, onError } = {}) => {
     ...opsi,
   }));
 
-  return { minta, putuskan, cabut, isPending: minta.isPending || putuskan.isPending || cabut.isPending };
+  return {
+    minta: sekali(minta),
+    putuskan: sekali(putuskan),
+    cabut: sekali(cabut),
+    isPending: minta.isPending || putuskan.isPending || cabut.isPending,
+  };
 };

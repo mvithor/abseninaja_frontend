@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Box, Skeleton } from "@mui/material";
 import { IconAlertTriangle, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -129,6 +129,10 @@ export const IsiTimBk = () => {
   const { data } = tim;
   const kelas = referensi.data || [];
 
+  // Menahan kiriman kedua selama yang pertama masih menunggu; tombol nonaktif baru berlaku sesudah render.
+  const sedangUbahStatus = useRef(false);
+  const sedangPindah = useRef(false);
+
   const galat = (judul, err, bawaan) => toast({ judul, teks: pesanGalat(err, bawaan), jenis: "galat" });
   const segarkan = () => KUNCI_SEGAR.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
 
@@ -154,6 +158,7 @@ export const IsiTimBk = () => {
       if (isKonflik(err)) segarkan();
       galat("Status akun belum berubah", err, "Terjadi kesalahan saat mengubah status akun");
     },
+    onSettled: () => { sedangUbahStatus.current = false; },
   }));
 
   // Menetapkan, memindahkan, atau melepas (ke null) kelas: SATU permintaan bersyarat yang hanya menyentuh
@@ -177,8 +182,20 @@ export const IsiTimBk = () => {
         segarkan();
         galat("Kelas belum berubah", err, "Gagal memindahkan tanggung jawab kelas");
       },
+      onSettled: () => { sedangPindah.current = false; },
     }),
   );
+
+  const ubahStatus = (isi) => {
+    if (sedangUbahStatus.current) return;
+    sedangUbahStatus.current = true;
+    aktifMutation.mutate(isi);
+  };
+  const pindahKelas = (isi) => {
+    if (sedangPindah.current) return;
+    sedangPindah.current = true;
+    pindahMutation.mutate(isi);
+  };
 
   const semua = data?.list || [];
   const anggotaTampil = saringAnggota(semua, cari, status);
@@ -198,10 +215,10 @@ export const IsiTimBk = () => {
   const toggleAktif = (a) =>
     a.aktif
       ? setKonfirmasi(a)
-      : aktifMutation.mutate({ id: a.id, aktif: true, nama: namaPendek(a.pegawai?.nama) });
+      : ubahStatus({ id: a.id, aktif: true, nama: namaPendek(a.pegawai?.nama) });
   const ubahBk = (k, keId) => {
     if ((k.bk?.id || "") === keId) return;
-    pindahMutation.mutate({ kelasId: k.id, dariId: k.bk?.id || null, keId: keId || null });
+    pindahKelas({ kelasId: k.id, dariId: k.bk?.id || null, keId: keId || null });
   };
 
   const memuat = tim.isLoading || referensi.isLoading;
@@ -303,7 +320,7 @@ export const IsiTimBk = () => {
           anggota={semua}
           sibuk={pindahMutation.isPending}
           onClose={() => setTugaskan(null)}
-          onTugaskan={(keId) => pindahMutation.mutate({ kelasId: tugaskan.id, dariId: null, keId })}
+          onTugaskan={(keId) => pindahKelas({ kelasId: tugaskan.id, dariId: null, keId })}
         />
       )}
 
@@ -316,7 +333,7 @@ export const IsiTimBk = () => {
           sibuk={aktifMutation.isPending}
           onClose={() => setKonfirmasi(null)}
           onUtama={() =>
-            aktifMutation.mutate({ id: konfirmasi.id, aktif: false, nama: namaPendek(konfirmasi.pegawai?.nama) })
+            ubahStatus({ id: konfirmasi.id, aktif: false, nama: namaPendek(konfirmasi.pegawai?.nama) })
           }
         >
           <Box component="p" sx={{ m: 0, fontSize: 14, lineHeight: 1.75, opacity: 0.9 }}>

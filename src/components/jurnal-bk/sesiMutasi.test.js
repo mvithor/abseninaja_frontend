@@ -253,6 +253,25 @@ describe('Izin baca: keputusan terikat pada sesi asal', () => {
   const aksi = { minta: { id: ID_JURNAL, alasan: 'supervisi' }, putuskan: { id: ID_JURNAL, keputusan: 'disetujui' }, cabut: { id: ID_JURNAL } };
 
   for (const [nama, isi] of Object.entries(aksi)) {
+    it(`${nama}: dua panggilan dalam satu putaran hanya satu permintaan; sesudah selesai atau gagal boleh lagi`, async () => {
+      const { hasil } = pasang();
+      let gagal = true;
+      env.jawab = (url) => { if (gagal) throw galat(500); return sehat(url); };
+      const sekaliGus = async () => {
+        const { mutate } = hasil()[nama];
+        mutate(isi);
+        mutate(isi);
+        await selesai();
+      };
+      await sekaliGus();
+      assert.equal(permintaan.length, 1);
+      gagal = false;
+      await sekaliGus();
+      assert.equal(permintaan.length, 2);
+      await sekaliGus();
+      assert.equal(permintaan.length, 3);
+    });
+
     it(`${nama}: jawaban sesudah sesi berganti tidak menulis apa pun`, async () => {
       const { efek, hasil } = pasang();
       env.jawab = (url) => { gantiSesi(); return sehat(url); };
@@ -309,6 +328,30 @@ describe('Hapus catatan terikat pada sesi asal', () => {
     assert.equal(ditutup, 1);
   });
 
+  it('dua klik dalam satu putaran hanya satu DELETE; dialog yang tetap terpasang bisa menghapus catatan berikutnya', async () => {
+    const { efek } = buka();
+    let gagal = true;
+    env.jawab = (url) => { if (gagal) throw galat(500); return sehat(url); };
+    const dua = async () => {
+      const layar = env.pasang(m.hapus.default, { sebaris: true, entri: { id: ID_JURNAL }, onClose() {}, onSuccess: (p) => efek.push(p), onError: (p) => efek.push(p) });
+      mutasiNyata();
+      const { onClick } = cariSemua(layar.render(), (el) => el.props.variant === 'contained')[0].props;
+      onClick();
+      onClick();
+      await selesai();
+      return onClick;
+    };
+    const onClick = await dua();
+    assert.equal(permintaan.length, 1);
+    gagal = false;
+    onClick();
+    await selesai();
+    assert.equal(permintaan.length, 2);
+    onClick();
+    await selesai();
+    assert.equal(permintaan.length, 3);
+  });
+
   it('sesi berganti sebelum dikirim: tanpa permintaan', async () => {
     const { efek, hapus } = buka();
     sebelumKirim = gantiSesi;
@@ -357,6 +400,17 @@ describe('Tim BK: mutasi terikat pada sesi asal', () => {
     await selesai();
     assert.deepEqual(permintaan, []);
     assert.deepEqual(toast, []);
+  });
+
+  it('ubah status: dua panggilan dalam satu putaran hanya satu permintaan; sesudah selesai boleh lagi', async () => {
+    const { aktifkan } = bukaDaftar();
+    aktifkan();
+    aktifkan();
+    await selesai();
+    assert.equal(permintaan.length, 1);
+    aktifkan();
+    await selesai();
+    assert.equal(permintaan.length, 2);
   });
 
   const ANGGOTA = { id: 'bk-a', pegawai: { nama: 'Guru Satu' }, kelas: [{ id: 1, nama: 'K1' }] };
