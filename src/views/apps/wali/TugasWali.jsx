@@ -1,133 +1,229 @@
-import PropTypes from 'prop-types';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, ButtonBase, MenuItem, Pagination, TextField, Typography } from '@mui/material';
-import { IconChevronRight, IconClipboardCheck } from '@tabler/icons-react';
+import { Pagination } from '@mui/material';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { IconChevronDown, IconSearch } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { lavender } from 'src/components/glass/gayaDasbor';
-import { formatWaktu, STATUS_TUGAS, statusTugas } from 'src/components/wali-mobile/mobileConfig';
+import { jenisGalatMobile, PESAN_KEADAAN, pesanMobile } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
-import { useMapelTugas, useNamaAnak, useTugas } from 'src/components/wali-mobile/useMobileWali';
-import { ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, TabPil } from 'src/apps/wali/pantau/komponen';
+import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { adaPilihAnak, panggilanAnak } from 'src/apps/wali/dasbor/dataBeranda';
+import { useSekarang } from 'src/apps/wali/dasbor/useBeranda';
 import { URL_WALI } from 'src/apps/wali/navWali';
+import { KartuSesiPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
+import { BarisTugas, GalatTugas, Ikon, KosongTugas, RangkaTugas } from 'src/apps/wali/tugas/BagianTugas';
+import {
+  BATAS_DAFTAR, cariTugas, inisial, jumlahPerTab, KOSONG_TAB, perluDikumpulkan, TAB_TUGAS, urutTugas,
+} from 'src/apps/wali/tugas/dataTugas';
+import InfoTugas from 'src/apps/wali/tugas/InfoTugas';
+import PanelTugas from 'src/apps/wali/tugas/PanelTugas';
+import TabTugas from 'src/apps/wali/tugas/TabTugas';
+import { useDaftarDasar, useDaftarSaring, useMapelAnak } from 'src/apps/wali/tugas/useTugasWali';
+import 'src/apps/wali/dasbor/beranda.css';
+import 'src/apps/wali/tugas/tugas.css';
 
-const LIMIT = 10;
-const JARAK = { xs: 2, lg: 2.5 };
+// Sama dengan batas rancangan: di bawahnya panel samping tidak ada dan baris membuka halaman rincian.
+const SEMPIT = '(max-width:1100px)';
+const BELUM_ADA = Object.freeze({ isPending: true });
 
-export const KartuTugas = ({ t, onBuka, timeZone }) => {
-  const st = statusTugas(t.status_pengumpulan);
-  const nilai = t.pengumpulan?.score;
-  return (
-    <ButtonBase
-      onClick={onBuka}
-      sx={(theme) => ({
-        width: '100%',
-        justifyContent: 'flex-start',
-        textAlign: 'left',
-        gap: 1.5,
-        p: 1.75,
-        borderRadius: '12px',
-        bgcolor: 'background.paper',
-        border: '1px solid',
-        borderColor: 'divider',
-        '&:hover': { bgcolor: 'action.hover' },
-        '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.light}` },
-      })}
-    >
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontSize: 13, fontWeight: 700, color: 'primary.main' }}>{t.offering?.mata_pelajaran}</Typography>
-        <Typography sx={{ fontWeight: 700, fontSize: 16, lineHeight: 1.35, mt: 0.25 }}>{t.judul}</Typography>
-        <Typography sx={{ fontSize: 13.5, color: 'text.secondary', mt: 0.5 }}>
-          Tenggat {formatWaktu(t.due_at, timeZone)} · {t.submission_mode_label}
-        </Typography>
-        <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', mt: 1 }}>
-          <ChipStatus nada={st.nada}>{t.status_pengumpulan_label || st.label}</ChipStatus>
-          {nilai != null && <ChipStatus nada={nilai >= (t.kkm ?? 0) ? 'sukses' : 'galat'}>Nilai {nilai}</ChipStatus>}
-          {t.is_overdue && t.allow_late && t.status_pengumpulan === 'BELUM_KUMPUL' && <ChipStatus nada="peringatan">Masih bisa dikumpulkan terlambat</ChipStatus>}
-        </Box>
-      </Box>
-      <IconChevronRight size={20} aria-hidden />
-    </ButtonBase>
-  );
+/** Keterangan di bawah nama anak pada pemilih. */
+const ketAnak = (q) => {
+  if (!q?.data) {
+    if (!q?.isError) return 'Memuat';
+    return jenisGalatMobile(q.error) === 'tanpa-kelas' ? 'Belum ada kelas' : 'Belum bisa dimuat';
+  }
+  const daftar = q.data.data || [];
+  const n = perluDikumpulkan(daftar);
+  const lebih = (q.data.meta?.total ?? 0) > daftar.length;
+  return n || lebih ? `${n}${lebih ? '+' : ''} perlu dikumpulkan` : 'Semua terkumpul';
 };
-KartuTugas.propTypes = { t: PropTypes.object.isRequired, onBuka: PropTypes.func, timeZone: PropTypes.string };
 
 const TugasWali = () => {
   const navigate = useNavigate();
   const { status: sesi, pesan, timeZone } = useSesiMobile();
   const [sp, setSp] = useSearchParams();
-  const status = sp.get('status') || '';
+  const sempit = useMediaQuery(SEMPIT, { noSsr: true });
+  const sekarang = useSekarang();
+  const status = TAB_TUGAS.some((t) => t.kode === sp.get('status')) ? sp.get('status') : '';
   const mapel = sp.get('mapel') || '';
-  const page = Number(sp.get('page')) || 1;
-  const ubah = (kunci, nilai) =>
-    setSp((prev) => {
-      const n = new URLSearchParams(prev);
-      if (nilai) n.set(kunci, nilai);
-      else n.delete(kunci);
-      if (kunci !== 'page') n.delete('page');
-      return n;
-    });
+  const cari = sp.get('q') || '';
+  const page = Math.max(1, Number(sp.get('page')) || 1);
 
-  const qMapel = useMapelTugas();
-  const qAnak = useNamaAnak();
-  const q = useTugas({ status, mapel, page, limit: LIMIT });
-  const total = q.data?.meta?.total || 0;
-  const jumlahHalaman = Math.max(1, Math.ceil(total / LIMIT));
-  const jumlahAnak = qAnak.data?.data?.length || 1;
-  const kelas = q.data?.data?.[0]?.offering?.kelas;
+  const nama = useNamaAnakBeranda();
+  const mentah = nama.data?.data || [];
+  const panggil = panggilanAnak(mentah.map((a) => a.nama_siswa));
+  const anak = mentah.map((a, i) => ({ id: a.siswa_id, nama: a.nama_siswa, panggil: panggil[i], zona: a.timezone_sekolah }));
+  // Tanpa penanda server, `siswa_id` diabaikan: tidak ada pemilih, dan server yang menentukan anaknya.
+  const fitur = adaPilihAnak(nama.data);
+  const dipilih = (fitur && anak.find((a) => a.id === sp.get('anak'))) || anak[0];
+  const siswaId = dipilih?.id ?? '';
+  const zona = dipilih?.zona || timeZone;
+  const tanpaAnak = Boolean(nama.data) && !anak.length;
+  const siap = !nama.isPending && !tanpaAnak;
+  const sebutan = dipilih && (fitur || anak.length === 1) ? dipilih.panggil : 'anak';
+
+  const dasar = useDaftarDasar({ ids: fitur ? anak.map((a) => a.id) : [siswaId], fitur, siap });
+  const qMapel = useMapelAnak({ siswaId, fitur, siap });
+  const denganMapel = useDaftarSaring({ siswaId, fitur, mapel, status: '', page: 1, aktif: siap && Boolean(mapel) });
+  const acuan = (mapel ? denganMapel : dasar[siswaId]) || BELUM_ADA;
+  const semua = acuan.data?.data;
+  // Lebih dari satu halaman server: saringan status dan halaman kembali diminta ke server, dan jumlah per tab tidak diketahui.
+  const terpotong = Boolean(semua) && (acuan.data.meta?.total ?? 0) > semua.length;
+  const dariServer = terpotong && Boolean(status || page > 1);
+  const saring = useDaftarSaring({ siswaId, fitur, mapel, status, page, aktif: siap && dariServer });
+  const tampil = dariServer ? saring : acuan;
+
+  const dicari = cariTugas(tampil.data?.data || [], cari);
+  const baris = urutTugas(!terpotong && status ? dicari.filter((t) => t.status_pengumpulan === status) : dicari);
+  const terpilih = baris.find((t) => t.id === sp.get('pilih')) || baris[0];
+  const jumlahHalaman = terpotong ? Math.ceil((tampil.data?.meta?.total ?? 0) / BATAS_DAFTAR) : 1;
+  const kelas = semua?.[0]?.offering?.kelas;
+
+  const ubah = (isi, replace = false) => setSp((prev) => {
+    const n = new URLSearchParams(prev);
+    Object.entries(isi).forEach(([kunci, nilai]) => (nilai ? n.set(kunci, nilai) : n.delete(kunci)));
+    return n;
+  }, { replace });
+  const saringUlang = (isi, replace) => ubah({ ...isi, page: '', pilih: '' }, replace);
+  // Pilihan lain milik anak sebelumnya (mata pelajaran, pencarian, tugas terpilih) tidak ikut terbawa.
+  const pilihAnak = (id) => setSp({ anak: id }, { replace: true });
+  const bukaPenuh = (id) => navigate(`${URL_WALI}/tugas/${id}${fitur ? `?anak=${siswaId}` : ''}`, { state: { dariDaftar: true } });
+  const bukaBaris = (id) => (sempit ? bukaPenuh(id) : ubah({ pilih: id }, true));
+  const hapusSaringan = () => saringUlang({ q: '', mapel: '' });
+
+  const kosong = () => {
+    if (!mapel && semua && !semua.length) {
+      return <KosongTugas ikon="tugas" judul={`Belum ada tugas untuk ${sebutan}`} teks="Tugas dari guru muncul di sini setelah guru memberikannya." />;
+    }
+    if (cari || mapel || !KOSONG_TAB[status]) {
+      return (
+        <KosongTugas
+          ikon="cari"
+          judul="Tidak ada tugas yang cocok"
+          teks="Coba kata kunci lain atau pilih semua mata pelajaran."
+          aksi={<button type="button" className="btn" onClick={hapusSaringan}>Hapus penyaring</button>}
+        />
+      );
+    }
+    const [ikon, judul, teks] = KOSONG_TAB[status];
+    return <KosongTugas ikon={ikon} judul={judul} teks={teks} />;
+  };
+
+  const galatDaftar = (q) => {
+    const jenis = jenisGalatMobile(q.error);
+    if (jenis === 'tanpa-sesi') return <KartuSesiPantau sesi="kosong" />;
+    if (jenis === 'tanpa-kelas') {
+      return (
+        <section className="kt">
+          <KosongTugas ikon="tugas" judul={`${sebutan === 'anak' ? 'Anak' : sebutan} belum dimasukkan ke kelas`} teks="Tugas muncul setelah sekolah menetapkan kelasnya. Biasanya diatur admin sekolah di awal semester." />
+        </section>
+      );
+    }
+    if (PESAN_KEADAAN[jenis]) return <section className="kt"><KosongTugas ikon="tugas" judul={PESAN_KEADAAN[jenis]} /></section>;
+    return <GalatTugas judul="Tugas belum bisa dimuat" pesan={pesanMobile(q.error, 'Data gagal dimuat.')} onUlang={() => q.refetch()} />;
+  };
+
+  const bilah = () => {
+    if (!anak.length) return null;
+    if (anak.length === 1) {
+      return (
+        <div className="kidone">
+          <span className="avt" aria-hidden="true">{inisial(dipilih.nama)}</span>
+          <div><b>{dipilih.nama}</b>{kelas && <small>{kelas}</small>}</div>
+        </div>
+      );
+    }
+    if (fitur) {
+      return <PilihAnak daftar={anak.map((a) => ({ id: a.id, nama: a.nama, sub: ketAnak(dasar[a.id]) }))} terpilih={siswaId} onPilih={pilihAnak} />;
+    }
+    return kelas ? (
+      <div className="note" role="status">
+        <span className="tx"><span>Daftar tugas ini untuk anak di kelas <b>{kelas}</b>. Tugas anak lain belum dapat ditampilkan di halaman ini.</span></span>
+      </div>
+    ) : null;
+  };
+
+  const isi = () => {
+    if (tanpaAnak) return <section className="kt"><KosongTugas ikon="tugas" judul={PESAN_KEADAAN['tanpa-anak']} /></section>;
+    if (!semua) return acuan.isError ? galatDaftar(acuan) : <RangkaTugas />;
+    return (
+      <>
+        {!terpotong && !mapel && semua.length > 0 && perluDikumpulkan(semua) === 0 && (
+          <div className="note" role="status">
+            <span className="ico" aria-hidden="true"><Ikon nama="centang" ukuran={22} /></span>
+            <div className="tx"><b>Tidak ada tugas yang tertunda</b><span>Semua tugas yang diberikan guru sudah dikumpulkan anak.</span></div>
+          </div>
+        )}
+        <div className="tkctl">
+          <TabTugas nilai={status} hitung={terpotong ? null : jumlahPerTab(cariTugas(semua, cari))} total={acuan.data.meta?.total} onUbah={(v) => saringUlang({ status: v })} />
+          <div className="tkq">
+            <div className="sr">
+              <IconSearch size={18} stroke={1.8} aria-hidden="true" />
+              <input className="inp" type="search" placeholder="Cari judul tugas" aria-label="Cari judul tugas" autoComplete="off" value={cari} onChange={(e) => saringUlang({ q: e.target.value }, true)} />
+            </div>
+            <div className="sl">
+              <select className="inp" aria-label="Mata pelajaran" value={mapel} onChange={(e) => saringUlang({ mapel: e.target.value })}>
+                <option value="">Semua mata pelajaran</option>
+                {(qMapel.data?.data || []).map((m) => <option key={m.id} value={m.id}>{m.nama_mapel}</option>)}
+              </select>
+              <IconChevronDown size={16} stroke={1.8} aria-hidden="true" />
+            </div>
+            {(cari || mapel) && <button type="button" className="btn-t" onClick={hapusSaringan}>Hapus penyaring</button>}
+          </div>
+        </div>
+        {!tampil.data && (tampil.isError ? galatDaftar(tampil) : <RangkaTugas />)}
+        {tampil.data && !baris.length && <section className="kt">{kosong()}</section>}
+        {tampil.data && baris.length > 0 && (
+          <div className="tkm">
+            <section className={`kt tkls has-inf${tampil.isPlaceholderData ? ' segar' : ''}`} aria-label="Daftar tugas">
+              <div className="kt-h">
+                <div>
+                  <h2>{`${terpotong && !cari ? tampil.data.meta?.total : baris.length} tugas`}</h2>
+                  <div className="ket">
+                    {sempit ? 'Ketuk tugas untuk melihat rincian' : 'Pilih tugas untuk melihat rincian di samping'}
+                    {terpotong && cari ? '. Pencarian hanya mencakup tugas di halaman ini' : ''}
+                  </div>
+                </div>
+              </div>
+              <InfoTugas jenis="daftar" waktu={tampil.dataUpdatedAt} zona={zona} />
+              <ul className="tkl">
+                {baris.map((t) => (
+                  <BarisTugas key={t.id} t={t} sekarang={sekarang} zona={zona} terpilih={t.id === terpilih.id} onPilih={bukaBaris} />
+                ))}
+              </ul>
+              {jumlahHalaman > 1 && (
+                <div className="hlm">
+                  <Pagination count={jumlahHalaman} page={page} onChange={(_, p) => ubah({ page: p > 1 ? String(p) : '', pilih: '' })} shape="rounded" />
+                </div>
+              )}
+            </section>
+            {!sempit && (
+              <PanelTugas key={`${siswaId}-${terpilih.id}`} t={terpilih} siswaId={fitur ? siswaId : ''} sekarang={sekarang} zona={zona} onPenuh={bukaPenuh} />
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <PageContainer title="Tugas · Orang Tua / Wali" description="Tugas anak dari guru">
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK, maxWidth: { lg: 920 }, mx: { lg: 'auto' }, width: '100%' }}>
-        <JudulHalaman judul="Tugas" sub="Tugas dari guru beserta status pengumpulan dan nilainya. Anak mengumpulkan tugas lewat akun murid." />
+      <div className="bw hal tgs-w" style={VARIABEL}>
+        <div className="kepala">
+          <div>
+            <h1 className="ju">Tugas</h1>
+            <div className="sub"><span>Tugas dari guru beserta status pengumpulan dan nilainya. Anak mengumpulkan tugas lewat akun murid.</span></div>
+          </div>
+        </div>
         {sesi !== 'aktif' ? (
           <KartuSesiPantau sesi={sesi} pesan={pesan} />
         ) : (
           <>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
-              <TabPil label="Saring status" nilai={status} onUbah={(v) => ubah('status', v)} opsi={[{ nilai: '', label: 'Semua' }, ...STATUS_TUGAS.map((s) => ({ nilai: s.kode, label: s.label }))]} />
-              <TextField
-                select
-                size="small"
-                label="Mata pelajaran"
-                value={mapel}
-                onChange={(e) => ubah('mapel', e.target.value)}
-                SelectProps={{ displayEmpty: true }}
-                InputLabelProps={{ shrink: true }}
-                sx={{ minWidth: 220, flex: { xs: 1, sm: '0 0 auto' }, '& .MuiOutlinedInput-root': { borderRadius: '999px', bgcolor: 'background.paper', minHeight: 46 } }}
-              >
-                <MenuItem value="">Semua mata pelajaran</MenuItem>
-                {(qMapel.data?.data || []).map((m) => (
-                  <MenuItem key={m.id} value={m.id}>
-                    {m.nama_mapel}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Box>
-            {jumlahAnak > 1 && kelas && (
-              <Alert severity="info" variant="outlined" sx={{ borderRadius: '16px', bgcolor: 'background.paper' }}>
-                Daftar tugas ini untuk anak di kelas <b>{kelas}</b>. Tugas anak lain belum dapat ditampilkan di halaman ini.
-              </Alert>
-            )}
-            <KartuWali tunda={60}>
-              <KeadaanPantau query={q} kosong={(d) => !d?.data?.length} pesanKosong={status || mapel ? 'Tidak ada tugas yang cocok dengan saringan.' : 'Belum ada tugas pada semester ini.'} ikonKosong={IconClipboardCheck} tinggi={360}>
-                {(d) => (
-                  <Box sx={{ display: 'grid', gap: 1.25, opacity: q.isPlaceholderData ? 0.6 : 1 }}>
-                    <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{total} tugas</Typography>
-                    {d.data.map((t) => (
-                      <KartuTugas key={t.id} t={t} timeZone={timeZone} onBuka={() => navigate(`${URL_WALI}/tugas/${t.id}`)} />
-                    ))}
-                    {jumlahHalaman > 1 && (
-                      <Box sx={(theme) => ({ display: 'flex', justifyContent: 'center', pt: 1, '& .Mui-selected': { bgcolor: `${lavender(theme.palette.mode, true)} !important` } })}>
-                        <Pagination count={jumlahHalaman} page={page} onChange={(_, p) => ubah('page', p > 1 ? String(p) : '')} shape="rounded" size="large" />
-                      </Box>
-                    )}
-                  </Box>
-                )}
-              </KeadaanPantau>
-            </KartuWali>
+            {bilah()}
+            {isi()}
           </>
         )}
-      </Box>
+      </div>
     </PageContainer>
   );
 };
