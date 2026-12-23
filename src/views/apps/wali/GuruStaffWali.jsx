@@ -25,7 +25,6 @@ const bingkaiKosong = (theme) => {
 const GuruStaffWali = () => {
   const { status, pesan } = useSesiMobile();
   const [sp, setSp] = useSearchParams();
-  const [dipilih, setDipilih] = useState(null);
   const [cari, setCari] = useState('');
   const [buka, setBuka] = useState(null);
 
@@ -33,7 +32,19 @@ const GuruStaffWali = () => {
   const qStatus = useStatusBeranda();
   const qJadwal = useJadwalBeranda();
   const daftarAnak = susunAnak(qAnak.data, qStatus.data);
-  const anak = daftarAnak.find((a) => a.id === dipilih) || daftarAnak[0] || null;
+  // Anak terpilih di `?anak=`, sama dengan halaman wali lain; bawaan anak pertama.
+  const anak = daftarAnak.find((a) => a.id === sp.get('anak')) || daftarAnak[0] || null;
+  const pilihAnak = (id) => {
+    setBuka(null);
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev);
+        n.set('anak', id);
+        return n;
+      },
+      { replace: true },
+    );
+  };
   // Server lama mengabaikan `siswa_id`; tanpa penanda fitur, direktori sekolah bawaan yang dipakai.
   const bisaPilih = adaPilihAnak(qAnak.data);
   const siswaId = bisaPilih ? anak?.id ?? null : null;
@@ -73,7 +84,7 @@ const GuruStaffWali = () => {
         ) : (
           <>
             {daftarAnak.length > 1 && (
-              <PilihAnak daftar={daftarAnak.map((a) => ({ id: a.id, nama: a.nama, sub: a.kelas }))} terpilih={anak.id} onPilih={(id) => { setDipilih(id); setBuka(null); }} />
+              <PilihAnak daftar={daftarAnak.map((a) => ({ id: a.id, nama: a.nama, sub: a.kelas }))} terpilih={anak.id} onPilih={pilihAnak} />
             )}
             {daftarAnak.length === 1 && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

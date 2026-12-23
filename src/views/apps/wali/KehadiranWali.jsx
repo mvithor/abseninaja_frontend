@@ -2,7 +2,7 @@
 // pelajaran.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { IconCalendar, IconCalendarOff, IconInfoCircle, IconPlus } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
 import { bulanIni, formatTanggal, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
@@ -153,6 +153,9 @@ Halaman.propTypes = { timeZone: PropTypes.string };
 
 const KehadiranWali = () => {
   const { status, pesan, timeZone } = useSesiMobile();
+  // Anak yang sedang dilihat ikut ke formulir izin.
+  const [sp] = useSearchParams();
+  const dipilih = sp.get('anak');
   return (
     <PageContainer title="Kehadiran · Orang Tua / Wali" description="Rekap dan riwayat kehadiran anak">
       <div className="bw hal" style={VARIABEL}>
@@ -162,7 +165,7 @@ const KehadiranWali = () => {
             <div className="sub">Rekap semester dan riwayat kehadiran harian anak</div>
           </div>
           <div className="acts">
-            <Link className="btn pri" to={`${URL_WALI}/izin/ajukan`}>
+            <Link className="btn pri" to={`${URL_WALI}/izin/ajukan${dipilih ? `?anak=${encodeURIComponent(dipilih)}` : ''}`}>
               <IconPlus size={18} stroke={1.8} aria-hidden="true" />
               Ajukan izin
             </Link>

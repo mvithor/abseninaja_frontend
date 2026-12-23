@@ -122,7 +122,7 @@ const KartuAnak = ({ anak, satu = false, pelajaran, memuatJadwal = false, galatJ
           )}
           {nilai && <span className="chip"><IconChartBar size={14} stroke={1.8} aria-hidden="true" />{nilai}</span>}
         </div>
-        <Link className="lnk" to={`${URL_WALI}/jadwal`}>
+        <Link className="lnk" to={`${URL_WALI}/jadwal?anak=${encodeURIComponent(anak.id)}`}>
           Jadwal lengkap<IconArrowRight size={16} stroke={1.8} aria-hidden="true" />
         </Link>
       </div>

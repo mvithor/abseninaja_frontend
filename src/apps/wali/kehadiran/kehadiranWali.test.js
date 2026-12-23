@@ -178,6 +178,14 @@ describe('halaman kehadiran', () => {
     });
   });
 
+  it('"Ajukan izin" di kepala halaman membawa anak yang sedang dilihat', () => {
+    siapkan(isiCache());
+    const tombol = () => cariSemua(renderDangkal(m.halaman.default).render(), (el) => el.props.className === 'btn pri')[0].props.to;
+    assert.equal(tombol(), '/dashboard/wali/izin/ajukan?anak=s');
+    globalThis.__uji.searchParams = [new URLSearchParams(), () => {}];
+    assert.equal(tombol(), '/dashboard/wali/izin/ajukan');
+  });
+
   it('menampilkan rekap anak terpilih tanpa menghitung Terlambat dua kali', () => {
     siapkan(isiCache());
     const teks = teksHalaman();

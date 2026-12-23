@@ -76,15 +76,24 @@ const namaAnak = (fitur) => ({
 });
 
 describe('halaman Guru & Staf', () => {
+  // Alamat tiruan yang menyimpan perubahan, seperti peramban.
+  const pakaiAlamat = (awal = '') => {
+    const atur = (next) => {
+      const lama = globalThis.__uji.searchParams[0];
+      globalThis.__uji.searchParams = [new URLSearchParams(typeof next === 'function' ? next(lama) : next), atur];
+    };
+    globalThis.__uji.searchParams = [new URLSearchParams(awal), atur];
+  };
+
   beforeEach(() => {
     Object.assign(globalThis.__uji, {
       diminta: [],
-      searchParams: [new URLSearchParams(), () => {}],
       anak: jadi(namaAnak(['wali-pilih-anak-v1'])),
       status: jadi({ anak: [{ siswa_id: 's1', kelas: 'X A' }, { siswa_id: 's2', kelas: 'X B' }] }),
       jadwal: jadi({ anak: [] }),
       direktori: { ...jadi({ guru, 'wali-kelas': waliKelas, staff, struktural }), sesi: 'aktif', refetch: () => {} },
     });
+    pakaiAlamat();
   });
 
   const satu = (pohon, nama) => cariSemua(pohon, (_, n) => n === nama);
@@ -110,6 +119,18 @@ describe('halaman Guru & Staf', () => {
     satu(r.render(), 'PilihAnak')[0].props.onPilih('s2');
     satu(isi(r.render()), 'KartuOrang')[0].props.onBuka('p3');
     assert.equal(satu(r.render(), 'DialogGuru')[0].props.urlJadwal, '/dashboard/wali/jadwal?anak=s2');
+  });
+
+  it('anak dibaca dari ?anak= seperti halaman lain, dan memilih anak menulisnya ke alamat', () => {
+    pakaiAlamat('anak=s2&tab=guru');
+    const r = renderDangkal(m.halaman.default);
+    const pilihAnak = satu(r.render(), 'PilihAnak')[0].props;
+    assert.equal(pilihAnak.terpilih, 's2');
+    assert.deepEqual(globalThis.__uji.diminta.at(-1), { siswaId: 's2', sekolahId: 8, aktif: true });
+    pilihAnak.onPilih('s1');
+    assert.equal(String(globalThis.__uji.searchParams[0]), 'anak=s1&tab=guru');
+    pakaiAlamat('anak=bukan-anak-saya');
+    assert.equal(satu(renderDangkal(m.halaman.default).render(), 'PilihAnak')[0].props.terpilih, 's1');
   });
 
   it('server tanpa fitur pilih anak: siswa_id tidak dikirim', () => {

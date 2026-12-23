@@ -352,6 +352,13 @@ describe('keadaan antara di beranda', () => {
     assert.match(teks, /Ini pelajaran terakhir hari ini\./);
   });
 
+  it('"Jadwal lengkap" di kartu anak membuka jadwal anak itu', () => {
+    siapkan({});
+    const pohon = renderDangkal(m.kartuAnak.default, { anak: { id: 's2', nama: 'Raka', panggil: 'Raka' } }).render();
+    const tautan = cariSemua(pohon, (el) => el.props.className === 'lnk');
+    assert.equal(tautan[0].props.to, '/dashboard/wali/jadwal?anak=s2');
+  });
+
   it('izin dan data anak yang masih diambil berbunyi "Memuat", bukan "Belum bisa dihitung"', () => {
     const cache = isiCache();
     delete cache['wali-mobile/beranda/izin'];
