@@ -43,85 +43,91 @@ export const LinimasaPrestasi = ({ daftar = [] }) => (
 );
 LinimasaPrestasi.propTypes = { daftar: PropTypes.array };
 
-/**
- * Rincian satu ekskul. `ikut` hanya diisi bila anak terpilih mengikutinya; daftar anggota server hanya ada untuk ekskul
- * yang sudah disetujui.
- */
-const RincianEkskul = ({ e, ikut, onTutup }) => (
-  <DialogWali
-    buka
-    onTutup={onTutup}
-    kelas={`prdg ekdg tn-${nadaEkskul(e.id)}`}
-    kepala={(id) => (
-      <div className="tkv-h ekdh">
-        <SeniEkskul logo={e.logo_url} />
-        <div className="tx">
-          <h2 id={id}>{e.nama_ekskul}</h2>
-          <p><span>{teksHari(e.jadwal)}</span></p>
+/** Server baru hanya mengirim jumlahnya (`jumlah_anggota`); server lama mengirim daftar seluruh anggota. */
+const anggotaEkskul = (ikut) => {
+  const teman = typeof ikut?.jumlah === 'number' ? [] : ikut?.anggota || [];
+  return { teman, banyak: ikut?.jumlah ?? teman.length };
+};
+
+/** Rincian satu ekskul. `ikut` hanya diisi bila anak terpilih mengikutinya. */
+const RincianEkskul = ({ e, ikut, onTutup }) => {
+  const { teman, banyak } = anggotaEkskul(ikut);
+  return (
+    <DialogWali
+      buka
+      onTutup={onTutup}
+      kelas={`prdg ekdg tn-${nadaEkskul(e.id)}`}
+      kepala={(id) => (
+        <div className="tkv-h ekdh">
+          <SeniEkskul logo={e.logo_url} />
+          <div className="tx">
+            <h2 id={id}>{e.nama_ekskul}</h2>
+            <p><span>{teksHari(e.jadwal)}</span></p>
+          </div>
+          <button type="button" className="ib" aria-label="Tutup" onClick={onTutup}>
+            <IconX size={20} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" className="ib" aria-label="Tutup" onClick={onTutup}>
-          <IconX size={20} aria-hidden="true" />
-        </button>
-      </div>
-    )}
-    kaki={<button type="button" className="btn-t" onClick={onTutup}>Tutup</button>}
-  >
-    {ikut && (
-      <div className="prang">
-        <AvatarInisial nama={ikut.nama} />
-        <span>
-          <b>{ikut.nama}</b>
-          <small>{ikut.disetujui ? 'Terdaftar di ekskul ini' : 'Menunggu verifikasi sekolah'}</small>
-        </span>
-      </div>
-    )}
-    {e.deskripsi && <p className="prdesk">{e.deskripsi}</p>}
-    <h3 className="prsub">Jadwal latihan</h3>
-    {e.jadwal?.length ? (
-      <ul className="ekjm">
-        {barisJadwal(e.jadwal).map((j) => (
-          <li key={`${j.hari}-${j.jam}`}>
-            <b>{j.hari}</b>
-            <span>{j.jam}</span>
-          </li>
-        ))}
-      </ul>
-    ) : (
-      <p className="ekpr-k">Jadwal belum diatur.</p>
-    )}
-    {(e.pembina?.length > 0 || ikut?.anggota?.length > 0) && (
-      <dl className="prdl">
-        {e.pembina?.length > 0 && (
-          <div>
-            <dt>Pembina</dt>
-            <dd>{e.pembina.join(', ')}</dd>
-          </div>
-        )}
-        {ikut?.anggota?.length > 0 && (
-          <div>
-            <dt>Anggota</dt>
-            <dd>{ikut.anggota.length} murid</dd>
-          </div>
-        )}
-      </dl>
-    )}
-    {ikut?.anggota?.length > 0 && (
-      <>
-        <h3 className="prsub">Teman satu ekskul</h3>
-        <ul className="prlain">
-          {ikut.anggota.slice(0, MAKS_TEMAN).map((m) => (
-            <li key={m.id}>
-              <AvatarInisial nama={m.nama} />
-              <span>{m.nama}</span>
+      )}
+      kaki={<button type="button" className="btn-t" onClick={onTutup}>Tutup</button>}
+    >
+      {ikut && (
+        <div className="prang">
+          <AvatarInisial nama={ikut.nama} />
+          <span>
+            <b>{ikut.nama}</b>
+            <small>{ikut.disetujui ? 'Terdaftar di ekskul ini' : 'Menunggu verifikasi sekolah'}</small>
+          </span>
+        </div>
+      )}
+      {e.deskripsi && <p className="prdesk">{e.deskripsi}</p>}
+      <h3 className="prsub">Jadwal latihan</h3>
+      {e.jadwal?.length ? (
+        <ul className="ekjm">
+          {barisJadwal(e.jadwal).map((j) => (
+            <li key={`${j.hari}-${j.jam}`}>
+              <b>{j.hari}</b>
+              <span>{j.jam}</span>
             </li>
           ))}
-          {ikut.anggota.length > MAKS_TEMAN && <li className="lagi">dan {ikut.anggota.length - MAKS_TEMAN} lainnya</li>}
         </ul>
-      </>
-    )}
-    {e.prestasi && <LinimasaPrestasi daftar={e.prestasi} />}
-  </DialogWali>
-);
+      ) : (
+        <p className="ekpr-k">Jadwal belum diatur.</p>
+      )}
+      {(e.pembina?.length > 0 || banyak > 0) && (
+        <dl className="prdl">
+          {e.pembina?.length > 0 && (
+            <div>
+              <dt>Pembina</dt>
+              <dd>{e.pembina.join(', ')}</dd>
+            </div>
+          )}
+          {banyak > 0 && (
+            <div>
+              <dt>Anggota</dt>
+              <dd>{banyak} murid</dd>
+            </div>
+          )}
+        </dl>
+      )}
+      {teman.length > 0 && (
+        <>
+          <h3 className="prsub">Teman satu ekskul</h3>
+          <ul className="prlain">
+            {teman.slice(0, MAKS_TEMAN).map((m) => (
+              <li key={m.id}>
+                <AvatarInisial nama={m.nama} />
+                <span>{m.nama}</span>
+              </li>
+            ))}
+            {teman.length > MAKS_TEMAN && <li className="lagi">dan {teman.length - MAKS_TEMAN} lainnya</li>}
+          </ul>
+        </>
+      )}
+      {e.prestasi && <LinimasaPrestasi daftar={e.prestasi} />}
+    </DialogWali>
+  );
+};
 RincianEkskul.propTypes = { e: PropTypes.object.isRequired, ikut: PropTypes.object, onTutup: PropTypes.func.isRequired };
 
 export default RincianEkskul;

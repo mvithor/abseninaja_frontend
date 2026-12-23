@@ -52,6 +52,7 @@ before(async () => {
       'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif' });",
       'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
       'wali-mobile/useMobileWali$': `
+        export const useNamaAnakBeranda = () => ({ data: { data: [] } });
         export const useEkskulAnak = () => globalThis.__uji.anak;
         export const useKatalogEkskul = () => globalThis.__uji.katalog;`,
     },
@@ -104,5 +105,12 @@ describe('EkskulWali', () => {
     assert.doesNotMatch(teksPohon(linimasa), /JUARA_1|KABUPATEN/);
     assert.doesNotMatch(teksPohon(dialog), /Teman satu ekskul/);
     assert.match(teksPohon(gambar({ nama: 'Raka', disetujui: true, anggota: [{ id: 'm', nama: 'Bima' }] }).dialog), /Teman satu ekskul.*Bima/);
+  });
+
+  it('rincian: server yang mengirim jumlah anggota tidak menulis anak sendiri sebagai teman', () => {
+    const ikut = { nama: 'Raka', disetujui: true, anggota: [{ id: 'r', nama: 'Raka' }], jumlah: 12 };
+    const teks = teksPohon(renderDangkal(m.rincian.default, { e: PRAMUKA, ikut, onTutup: () => {} }).render());
+    assert.match(teks, /Anggota12 murid/);
+    assert.doesNotMatch(teks, /Teman satu ekskul/);
   });
 });

@@ -10,7 +10,7 @@ before(async () => {
   }, {
     tiruan: {
       'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif' }); export const potretSesiMobile = () => null;",
-      'wali-mobile/useMobileWali$': ['useEkskulAnak', 'useKatalogEkskul']
+      'wali-mobile/useMobileWali$': ['useNamaAnakBeranda', 'useEkskulAnak', 'useKatalogEkskul']
         .map((n) => `export const ${n} = () => globalThis.__data;`).join('\n'),
     },
   });

@@ -3,12 +3,13 @@ import PropTypes from 'prop-types';
 import { useSearchParams } from 'react-router-dom';
 import { IconSearch, IconUsersGroup } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
-import { hariIni, labelSemester } from 'src/components/wali-mobile/mobileConfig';
+import { hariIni, labelSemester, PESAN_KEADAAN } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useEkskulAnak, useKatalogEkskul } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
-import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong, PilihAnak } from 'src/apps/wali/pantau/komponen';
+import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong } from 'src/apps/wali/pantau/komponen';
+import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
+import useAnakPilihan from 'src/apps/wali/pantau/useAnakPilihan';
 import RincianEkskul from 'src/apps/wali/ekskul/RincianEkskul';
 import SaringHari from 'src/apps/wali/ekskul/SaringHari';
 import { KartuDiikuti, KartuJelajah } from 'src/apps/wali/ekskul/SampulEkskul';
@@ -85,32 +86,32 @@ Jelajah.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object
 
 const EkskulWali = () => {
   const { status, pesan, timeZone } = useSesiMobile();
-  const [sp, setSp] = useSearchParams();
-  const q = useEkskulAnak();
-  const qKatalog = useKatalogEkskul();
+  const [sp] = useSearchParams();
+  const { pilihan, pilih, fitur, anak: dipilih, tanpaAnak, param } = useAnakPilihan();
+  // Dengan server yang bisa memilih anak, keduanya hanya berisi anak terpilih dan katalog sekolahnya.
+  const q = useEkskulAnak(param);
+  const qKatalog = useKatalogEkskul(param);
   const [terbuka, setTerbuka] = useState(null);
   const daftar = q.data?.anak || [];
-  const anak = daftar.find((a) => a.siswa.id === sp.get('anak')) || daftar[0] || null;
+  const anak = (!fitur && daftar.find((a) => a.siswa.id === sp.get('anak'))) || daftar[0] || null;
   const katalog = qKatalog.data?.daftar_ekskul || [];
-  const lain = bedaSekolah(anak, daftar);
+  // Hanya server lama: semester dan katalognya milik sekolah anak pertama.
+  const lain = !fitur && bedaSekolah(anak, daftar);
+  const zona = (fitur && dipilih?.zona) || timeZone;
   const ikut = lain ? null : gabung(anak, katalog);
   const semester = labelSemester(qKatalog.data?.semester).trim();
 
-  const pilih = (id) => {
+  const gantiAnak = (id) => {
     setTerbuka(null);
-    setSp(
-      (prev) => {
-        const n = new URLSearchParams(prev);
-        n.set('anak', id);
-        return n;
-      },
-      { replace: true },
-    );
+    pilih(id);
   };
+  const bilahLama = daftar.map((a) => ({
+    id: a.siswa.id, nama: a.siswa.nama, sub: bedaSekolah(a, daftar) ? a.siswa.sekolah : `${a.terdaftar ? 1 : 0} ekskul`,
+  }));
 
   // Status anak hanya ditempelkan pada ekskul yang memang diikutinya.
   const ikutTerbuka =
-    terbuka && ikut && terbuka.id === ikut.id ? { nama: anak.siswa.nama, disetujui: anak.is_approved, anggota: anak.anggota } : undefined;
+    terbuka && ikut && terbuka.id === ikut.id ? { nama: anak.siswa.nama, disetujui: anak.is_approved, anggota: anak.anggota, jumlah: anak.jumlah_anggota } : undefined;
 
   return (
     <PageContainer title="Ekskul · Orang Tua / Wali" description="Ekstrakurikuler anak">
@@ -121,58 +122,49 @@ const EkskulWali = () => {
         />
         {status !== 'aktif' ? (
           <KartuSesiPantau sesi={status} pesan={pesan} />
+        ) : tanpaAnak ? (
+          <KartuWali><Kosong ikon={IconUsersGroup}>{PESAN_KEADAAN['tanpa-anak']}</Kosong></KartuWali>
         ) : (
-          <KeadaanPantau query={q} kosong={(d) => !d?.anak?.length} pesanKosong="Belum ada anak yang terhubung." bingkai tinggi={300}>
-            {() => (
-              <>
-                {daftar.length > 1 ? (
-                  <PilihAnak
-                    daftar={daftar.map((a) => ({ id: a.siswa.id, nama: a.siswa.nama, sub: bedaSekolah(a, daftar) ? a.siswa.sekolah : `${a.terdaftar ? 1 : 0} ekskul` }))}
-                    terpilih={anak.siswa.id}
-                    onPilih={pilih}
-                  />
-                ) : (
-                  <div className="kidone">
-                    <span className="avt" aria-hidden="true">{inisial(anak.siswa.nama)}</span>
-                    <span>
-                      <b>{anak.siswa.nama}</b>
-                      <small>{anak.siswa.kelas}</small>
-                    </span>
-                  </div>
-                )}
-                {lain ? (
-                  <KartuWali>
-                    <Kosong ikon={IconUsersGroup} judul={`Ekskul ${namaDepan(anak.siswa.nama)} belum bisa ditampilkan`}>
-                      Halaman ini baru bisa menampilkan ekskul dari satu sekolah. Untuk sementara, tanyakan ke {anak.siswa.sekolah}.
-                    </Kosong>
-                  </KartuWali>
-                ) : (
-                  <>
-                    <section aria-labelledby="h-ekm">
-                      <h2 className="ekjd" id="h-ekm">Diikuti {namaDepan(anak.siswa.nama)}</h2>
-                      {ikut ? (
-                        <div className="ekbigs">
-                          <KartuDiikuti ekskul={ikut} disetujui={anak.status === 'disetujui'} jadwal={ikut.jadwal} pembina={ikut.pembina} hari={hariIni(timeZone)} onBuka={() => setTerbuka(ikut)} />
-                        </div>
-                      ) : (
-                        <KartuWali>
-                          <Kosong ikon={IconUsersGroup} judul={`${namaDepan(anak.siswa.nama)} belum ikut ekskul semester ini`}>
-                            Lihat pilihan ekskul di sekolah. Pendaftaran dilakukan lewat sekolah.
-                          </Kosong>
-                        </KartuWali>
-                      )}
-                    </section>
-                    <section aria-labelledby="h-eks">
-                      <h2 className="ekjd" id="h-eks">Jelajahi ekskul sekolah</h2>
-                      <KeadaanPantau query={qKatalog} kosong={(d) => !d?.daftar_ekskul?.length} pesanKosong="Sekolah belum memiliki ekskul." ikonKosong={IconUsersGroup} tinggi={300} bingkai>
-                        {() => <Jelajah key={anak.siswa.id} daftar={katalog} anak={anak} ikut={ikut} onBuka={setTerbuka} />}
-                      </KeadaanPantau>
-                    </section>
-                  </>
-                )}
-              </>
-            )}
-          </KeadaanPantau>
+          <>
+            {fitur && <BilahPilihAnak daftar={pilihan} terpilih={param.siswaId} onPilih={gantiAnak} kelas={anak?.siswa.kelas} />}
+            <KeadaanPantau query={q} kosong={(d) => !d?.anak?.length} pesanKosong="Belum ada anak yang terhubung." bingkai tinggi={300}>
+              {() => (
+                <>
+                  {!fitur && <BilahPilihAnak daftar={bilahLama} terpilih={anak.siswa.id} onPilih={gantiAnak} kelas={anak.siswa.kelas} />}
+                  {lain ? (
+                    <KartuWali>
+                      <Kosong ikon={IconUsersGroup} judul={`Ekskul ${namaDepan(anak.siswa.nama)} belum bisa ditampilkan`}>
+                        Halaman ini baru bisa menampilkan ekskul dari satu sekolah. Untuk sementara, tanyakan ke {anak.siswa.sekolah}.
+                      </Kosong>
+                    </KartuWali>
+                  ) : (
+                    <>
+                      <section aria-labelledby="h-ekm">
+                        <h2 className="ekjd" id="h-ekm">Diikuti {namaDepan(anak.siswa.nama)}</h2>
+                        {ikut ? (
+                          <div className="ekbigs">
+                            <KartuDiikuti ekskul={ikut} disetujui={anak.status === 'disetujui'} jadwal={ikut.jadwal} pembina={ikut.pembina} hari={hariIni(zona)} onBuka={() => setTerbuka(ikut)} />
+                          </div>
+                        ) : (
+                          <KartuWali>
+                            <Kosong ikon={IconUsersGroup} judul={`${namaDepan(anak.siswa.nama)} belum ikut ekskul semester ini`}>
+                              Lihat pilihan ekskul di sekolah. Pendaftaran dilakukan lewat sekolah.
+                            </Kosong>
+                          </KartuWali>
+                        )}
+                      </section>
+                      <section aria-labelledby="h-eks">
+                        <h2 className="ekjd" id="h-eks">Jelajahi ekskul sekolah</h2>
+                        <KeadaanPantau query={qKatalog} kosong={(d) => !d?.daftar_ekskul?.length} pesanKosong="Sekolah belum memiliki ekskul." ikonKosong={IconUsersGroup} tinggi={300} bingkai>
+                          {() => <Jelajah key={anak.siswa.id} daftar={katalog} anak={anak} ikut={ikut} onBuka={setTerbuka} />}
+                        </KeadaanPantau>
+                      </section>
+                    </>
+                  )}
+                </>
+              )}
+            </KeadaanPantau>
+          </>
         )}
       </div>
       {terbuka && <RincianEkskul e={terbuka} ikut={ikutTerbuka} onTutup={() => setTerbuka(null)} />}

@@ -97,9 +97,9 @@ export const IsiRincian = ({ p, daftarAnak = [], onSertifikat }) => {
 };
 IsiRincian.propTypes = { p: PropTypes.object.isRequired, daftarAnak: PropTypes.array, onSertifikat: PropTypes.func.isRequired };
 
-/** Dialog rincian: satu permintaan `GET /prestasi-anak/:id` saat dibuka. */
-export const DialogRincian = ({ awal, daftarAnak, onTutup, onSertifikat }) => {
-  const q = usePrestasiDetail(awal.id);
+/** Dialog rincian: satu permintaan `GET /prestasi-anak/:id` saat dibuka, untuk anak yang sedang dipilih. */
+export const DialogRincian = ({ awal, anak, daftarAnak, onTutup, onSertifikat }) => {
+  const q = usePrestasiDetail(awal.id, anak);
   const p = q.data?.data || awal;
   return (
     <DialogWali
@@ -117,7 +117,7 @@ export const DialogRincian = ({ awal, daftarAnak, onTutup, onSertifikat }) => {
     </DialogWali>
   );
 };
-DialogRincian.propTypes = { awal: PropTypes.object.isRequired, daftarAnak: PropTypes.array, onTutup: PropTypes.func.isRequired, onSertifikat: PropTypes.func.isRequired };
+DialogRincian.propTypes = { awal: PropTypes.object.isRequired, anak: PropTypes.object, daftarAnak: PropTypes.array, onTutup: PropTypes.func.isRequired, onSertifikat: PropTypes.func.isRequired };
 
 /** Pratinjau sertifikat: gambar ditampilkan; berkas lain dibuka di tab baru. */
 export const DialogSertifikat = ({ p, onTutup, onKembali }) => {

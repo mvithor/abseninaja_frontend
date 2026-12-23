@@ -10,8 +10,8 @@ import { anakTerlibat, label } from './dataPrestasi';
 export const MAKS_REKAP = 50;
 
 /** Rekap semester berjalan untuk dicetak atau disimpan sebagai PDF. Satu permintaan saat dibuka. */
-const DialogRekap = ({ daftarAnak = [], onTutup }) => {
-  const q = usePrestasi({ jenis: 'SEMUA', page: 1, q: '', limit: MAKS_REKAP });
+const DialogRekap = ({ anak, daftarAnak = [], onTutup }) => {
+  const q = usePrestasi({ jenis: 'SEMUA', page: 1, q: '', limit: MAKS_REKAP }, anak);
   const total = q.data?.meta?.total ?? 0;
   const banyakAnak = daftarAnak.length > 1;
   return (
@@ -70,6 +70,6 @@ const DialogRekap = ({ daftarAnak = [], onTutup }) => {
   );
 };
 
-DialogRekap.propTypes = { daftarAnak: PropTypes.array, onTutup: PropTypes.func.isRequired };
+DialogRekap.propTypes = { anak: PropTypes.object, daftarAnak: PropTypes.array, onTutup: PropTypes.func.isRequired };
 
 export default DialogRekap;

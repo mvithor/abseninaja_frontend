@@ -1,0 +1,3 @@
+.bw .kidone{display:flex;align-items:center;gap:12px;min-width:0}
+.bw .kidone b{display:block;font:600 15px/1.4 'Poppins',sans-serif;overflow-wrap:anywhere}
+.bw .kidone small{display:block;color:var(--t5);font-size:14px}

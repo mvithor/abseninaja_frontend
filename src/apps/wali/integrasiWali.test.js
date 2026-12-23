@@ -84,8 +84,8 @@ describe('keseragaman antar halaman', () => {
     assert.match(baca('./kehadiran/BilahAnak.jsx'), /nama: a\.nama, label: a\.panggil/);
   });
 
-  it('identitas anak tunggal memakai avatar yang sama di Izin dan Ekskul', () => {
-    for (const berkas of ['./izin/HalamanIzin.jsx', '../../views/apps/wali/EkskulWali.jsx']) {
+  it('identitas anak tunggal memakai avatar yang sama di Izin, Nilai, Ekskul, dan Prestasi', () => {
+    for (const berkas of ['./izin/HalamanIzin.jsx', './pantau/BilahPilihAnak.jsx']) {
       assert.match(baca(berkas), /<span className="avt" aria-hidden="true">\{inisial\(/, berkas);
     }
   });

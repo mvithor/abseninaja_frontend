@@ -47,7 +47,7 @@ before(async () => {
       'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
       'wali-mobile/useMobileWali$': `
         export const useOpsiNilai = () => globalThis.__uji.opsi;
-        export const useNamaAnak = () => globalThis.__uji.anak;
+        export const useNamaAnakBeranda = () => globalThis.__uji.anak;
         export const useNilai = (p) => { globalThis.__uji.param = p; return globalThis.__uji.nilai; };`,
       'dasbor/Info$': 'export default function Info() { return null; }',
     },
