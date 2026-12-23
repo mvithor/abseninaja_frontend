@@ -1,181 +1,190 @@
+// Kehadiran orang tua, mengikuti rancangan: rekap dan perlu perhatian, kalender, rincian hari, dan ringkasan per mata
+// pelajaran.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Typography } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconCalendarOff } from '@tabler/icons-react';
+import { Link } from 'react-router-dom';
+import { IconCalendar, IconCalendarOff, IconInfoCircle, IconPlus } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import {
-  bulanIni, formatJam, formatTanggal, labelSemester, nadaKehadiran, rapikanStatus, STATUS_KEHADIRAN,
-} from 'src/components/wali-mobile/mobileConfig';
+import { bulanIni, formatTanggal, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
-import { useHistoryMapel, useRekapKehadiran, useRiwayatKehadiran } from 'src/components/wali-mobile/useMobileWali';
-import { CatatanAnakPertama, ChipStatus, JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, KotakAngka, PilihAnak, TabPil } from 'src/apps/wali/pantau/komponen';
-import NavigasiBulan from 'src/apps/wali/pantau/NavigasiBulan';
-import useAnakPantau from 'src/apps/wali/pantau/useAnakPantau';
+import {
+  useJadwalBeranda, useNamaAnakBeranda, useRekapKehadiran, useRiwayatKehadiran, useStatusBeranda,
+} from 'src/components/wali-mobile/useMobileWali';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
+import { URL_WALI } from 'src/apps/wali/navWali';
+import { KartuSesiPantau, KeadaanPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
+import { bulanDari, daftarAnak, isoDari, NAMA_STATUS, perhatian, petaRiwayat, teksSemester, urutanBulan } from 'src/apps/wali/kehadiran/dataKehadiran';
+import { useAnakPilihan, useHistoryAnak } from 'src/apps/wali/kehadiran/usePerAnak';
+import { KartuPerhatian, KartuRekap } from 'src/apps/wali/kehadiran/Ringkasan';
+import { KartuKalender } from 'src/apps/wali/kehadiran/Kalender';
+import KartuRincian from 'src/apps/wali/kehadiran/RincianHari';
+import KartuMapel from 'src/apps/wali/kehadiran/KartuMapel';
+import 'src/apps/wali/dasbor/beranda.css';
+import 'src/apps/wali/kehadiran/kehadiran.css';
 
-const JARAK = { xs: 2, lg: 2.5 };
+const TANPA_ANAK = 'Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.';
 
-const Rekap = ({ siswaId }) => {
-  const q = useRekapKehadiran(siswaId);
+/** Data milik anak lain (jawaban lama yang masih ditahan) diperlakukan sebagai belum termuat. */
+const milik = (q, anakId) => (q.data && q.data.siswa?.id !== anakId ? { ...q, data: undefined, isPending: true, isError: false } : q);
+
+const tglPendek = (iso) => formatTanggal(iso, { hari: true });
+
+/** Baris di atas isi: pemilih anak (atau identitas anak tunggal) dan semester yang direkap. */
+const BilahAnak = ({ daftar, anak, pilih, semester }) => {
+  const mulai = isoDari(semester?.tanggal_mulai);
+  const selesai = isoDari(semester?.tanggal_selesai);
+  const judulSemester = teksSemester(semester);
   return (
-    <KartuWali judul="Rekap semester ini" subjudul={labelSemester(q.data?.semester)} tunda={60}>
-      <KeadaanPantau query={q} tinggi={220}>
-        {(d) => {
-          const angka = d.data || {};
-          const total = Object.values(angka).reduce((a, b) => a + (Number(b) || 0), 0);
-          const masuk = (angka.Hadir || 0) + (angka.Terlambat || 0);
-          const pct = total ? Math.round((masuk / total) * 100) : 0;
-          return (
-            <>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mb: 1.5 }}>
-                <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1, letterSpacing: '-0.02em' }}>{pct}%</Typography>
-                <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>kehadiran dari {total} hari sekolah</Typography>
-              </Box>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-                {STATUS_KEHADIRAN.map((s) => (
-                  <KotakAngka key={s.kode} label={s.kode} nilai={angka[s.kode] ?? 0} nada={s.nada} />
-                ))}
-              </Box>
-            </>
-          );
-        }}
-      </KeadaanPantau>
-    </KartuWali>
+    <div className="kbar">
+      <div>
+        {daftar.length > 1 ? (
+          <PilihAnak daftar={daftar.map((a) => ({ id: a.id, nama: a.panggil, sub: a.kelas }))} terpilih={anak.id} onPilih={pilih} />
+        ) : (
+          <div className="kidone">
+            <span className="avt" aria-hidden="true">{inisial(anak.nama)}</span>
+            <span>
+              <b>{anak.nama}</b>
+              {anak.kelas && <small>{anak.kelas}</small>}
+            </span>
+          </div>
+        )}
+      </div>
+      {judulSemester && (
+        <div className="sem">
+          <IconCalendar size={18} stroke={1.8} aria-hidden="true" />
+          <span>{judulSemester}</span>
+          {mulai && selesai && <small>{`${formatTanggal(mulai)} sampai ${formatTanggal(selesai)}`}</small>}
+        </div>
+      )}
+    </div>
   );
 };
-Rekap.propTypes = { siswaId: PropTypes.string };
+BilahAnak.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object.isRequired, pilih: PropTypes.func.isRequired, semester: PropTypes.object };
 
-const BarisHari = ({ tanggal, status, keterangan }) => (
-  <Box component="li" sx={(theme) => ({ display: 'flex', alignItems: 'center', gap: 1.5, py: 1.25, borderBottom: '1px solid', borderColor: theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(110,122,170,0.12)', '&:last-of-type': { borderBottom: 0 } })}>
-    <Box sx={{ flex: 1, minWidth: 0 }}>
-      <Typography sx={{ fontWeight: 600, fontSize: 15 }}>{formatTanggal(tanggal, { hari: true })}</Typography>
-      {keterangan && <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{keterangan}</Typography>}
-    </Box>
-    <ChipStatus nada={nadaKehadiran(status)}>{status}</ChipStatus>
-  </Box>
-);
-BarisHari.propTypes = { tanggal: PropTypes.string, status: PropTypes.string, keterangan: PropTypes.node };
+/** Isi halaman untuk satu anak; dipasang dengan `key` id anak agar tanggal dan bulan pilihan tidak terbawa. */
+const IsiAnak = ({ daftar, anak, pilih, hariIni, kini }) => {
+  const rekap = milik(useRekapKehadiran(anak.id), anak.id);
+  // Tanpa bulan: server mengirim seluruh semester, jadi ganti bulan tidak meminta ulang.
+  const riwayat = milik(useRiwayatKehadiran(anak.id, {}), anak.id);
+  const jadwal = useJadwalBeranda();
+  const [pilihan, setPilihan] = useState({ tanggal: hariIni, bulan: kini });
+  const { tanggal, bulan } = pilihan;
 
-// `keterangan` = jam masuk untuk Terlambat, catatan untuk Izin/Sakit (PRD §7.3).
-const ketHarian = (r) => (r.status === 'Terlambat' && r.keterangan ? `Masuk pukul ${formatJam(r.keterangan)}` : r.keterangan);
+  const semester = rekap.data?.semester ?? riwayat.data?.semester;
+  const peta = petaRiwayat(riwayat.data?.data);
+  // Status hari ini lebih baru daripada riwayat semester, dan memuat jam pulang.
+  if (anak.kode && anak.tanggal === hariIni) {
+    const lama = peta.get(hariIni);
+    peta.set(hariIni, { jam: anak.masuk, catatan: null, ...lama, kode: anak.kode, label: (anak.kode === 'lain' && anak.status) || NAMA_STATUS[anak.kode] });
+  }
+  const awal = isoDari(semester?.tanggal_mulai) || [...peta.keys()].sort()[0] || `${hariIni.slice(0, 8)}01`;
 
-const RiwayatHarian = ({ siswaId, bulan }) => {
-  const q = useRiwayatKehadiran(siswaId, bulan);
+  const bulanRincian = bulanDari(tanggal);
+  const historyHari = useHistoryAnak(anak.id, bulanRincian);
+  const historyBulan = useHistoryAnak(anak.id, bulan);
+
+  const pilihTanggal = (iso) => setPilihan({ tanggal: iso, bulan: bulanDari(iso) });
+  const pilihBulan = (baru) => setPilihan((p) => ({ ...p, bulan: baru }));
+
+  const belumMasuk = anak.kode === 'tk' && anak.tanggal === hariIni;
+  const tanpaKelas = anak.tanpaKelas && riwayat.data && !riwayat.data.data?.length;
+  const butir = perhatian(new Map([...peta].filter(([iso]) => iso >= awal)), tglPendek, hariIni);
+
   return (
-    <KeadaanPantau query={q} kosong={(d) => !d?.data?.length} pesanKosong="Belum ada catatan kehadiran pada bulan ini." ikonKosong={IconCalendarOff} tinggi={300}>
-      {(d) => (
-        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, opacity: q.isPlaceholderData ? 0.6 : 1, transition: 'opacity .2s' }}>
-          {d.data.map((r) => (
-            <BarisHari key={r.tanggal} tanggal={r.tanggal} status={r.status} keterangan={ketHarian(r)} />
-          ))}
-        </Box>
+    <>
+      <BilahAnak daftar={daftar} anak={anak} pilih={pilih} semester={semester} />
+      {tanpaKelas ? (
+        <section className="kt">
+          <div className="kosong">
+            <span className="ki"><IconInfoCircle size={22} stroke={1.8} aria-hidden="true" /></span>
+            <b>{`${anak.panggil} belum dimasukkan ke kelas`}</b>
+            <span>Kehadiran tampil setelah sekolah memasukkan data kelas.</span>
+          </div>
+        </section>
+      ) : (
+        <>
+          {belumMasuk && (
+            <div className="warn">
+              <span className="ico" aria-hidden="true"><IconCalendarOff size={24} stroke={1.8} /></span>
+              <div className="tx">
+                <b>{`${anak.panggil} belum masuk hari ini`}</b>
+                <span>Belum ada keterangan untuk hari ini.</span>
+              </div>
+              <Link className="btn" to={`${URL_WALI}/izin/ajukan`}>Beri keterangan</Link>
+            </div>
+          )}
+          <div className="khg">
+            <div className="khl">
+              <KartuRekap query={rekap} />
+              <KartuPerhatian butir={butir} panggil={anak.panggil} onLihat={pilihTanggal} />
+            </div>
+            <div className="khl">
+              <KartuKalender
+                query={riwayat}
+                bulan={bulan}
+                peta={peta}
+                hariIni={hariIni}
+                pilih={tanggal}
+                awal={urutanBulan(bulanDari(awal)) > urutanBulan(kini) ? kini : bulanDari(awal)}
+                onBulan={pilihBulan}
+                onPilih={pilihTanggal}
+              />
+              <KartuRincian
+                anak={anak}
+                pilih={tanggal}
+                hariIni={hariIni}
+                awal={awal}
+                catatan={peta.get(tanggal) || null}
+                history={historyHari}
+                jadwal={jadwal}
+                onPilih={pilihTanggal}
+              />
+            </div>
+          </div>
+          <KartuMapel query={historyBulan} bulan={bulan} anak={anak} />
+        </>
       )}
+    </>
+  );
+};
+IsiAnak.propTypes = {
+  daftar: PropTypes.array.isRequired, anak: PropTypes.object.isRequired, pilih: PropTypes.func.isRequired,
+  hariIni: PropTypes.string.isRequired, kini: PropTypes.object.isRequired,
+};
+
+const Halaman = ({ timeZone }) => {
+  const qAnak = useNamaAnakBeranda();
+  const qStatus = useStatusBeranda();
+  const daftar = daftarAnak(qAnak.data, qStatus.data);
+  const { anak, pilih } = useAnakPilihan(daftar);
+  return (
+    <KeadaanPantau query={qAnak} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
+      {() => <IsiAnak key={anak.id} daftar={daftar} anak={anak} pilih={pilih} hariIni={tanggalHariIni(timeZone)} kini={bulanIni(timeZone)} />}
     </KeadaanPantau>
   );
 };
-RiwayatHarian.propTypes = { siswaId: PropTypes.string, bulan: PropTypes.object };
-
-const RiwayatMapel = ({ bulan, jumlahAnak }) => {
-  const q = useHistoryMapel(bulan);
-  return (
-    <KeadaanPantau query={q} tinggi={300}>
-      {(d) => (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2, opacity: q.isPlaceholderData ? 0.6 : 1 }}>
-          <CatatanAnakPertama nama={d.siswa?.nama} jumlahAnak={jumlahAnak} />
-          <Box>
-            <Typography component="h3" sx={{ fontWeight: 700, fontSize: 15.5, mb: 1 }}>Tidak masuk sekolah</Typography>
-            {d.global?.length ? (
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {d.global.map((g) => (
-                  <Box key={g.id} sx={{ display: 'flex', alignItems: 'center', gap: 1, pl: 1.5, pr: 0.75, py: 0.5, borderRadius: '999px', bgcolor: 'action.hover' }}>
-                    <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{formatTanggal(g.tanggal)}</Typography>
-                    <ChipStatus nada={nadaKehadiran(g.keterangan)}>{rapikanStatus(g.keterangan)}</ChipStatus>
-                  </Box>
-                ))}
-              </Box>
-            ) : (
-              <Typography sx={{ fontSize: 14.5, color: 'text.secondary' }}>Tidak ada sakit, izin, atau tanpa keterangan pada bulan ini.</Typography>
-            )}
-          </Box>
-          <Box>
-            <Typography component="h3" sx={{ fontWeight: 700, fontSize: 15.5, mb: 1 }}>Kehadiran per mata pelajaran</Typography>
-            {d.mapel?.length ? (
-              <Box sx={{ display: 'grid', gap: 1.5 }}>
-                {d.mapel.map((h) => (
-                  <Box key={h.tanggal} sx={{ p: 1.5, borderRadius: '12px', bgcolor: 'action.hover' }}>
-                    <Typography sx={{ fontWeight: 700, fontSize: 14, color: 'text.secondary', mb: 0.75 }}>{formatTanggal(h.tanggal, { hari: true })}</Typography>
-                    <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.75 }}>
-                      {h.items.map((it) => (
-                        <Box component="li" key={it.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography noWrap sx={{ fontSize: 14.5, fontWeight: 600 }}>{it.mapel}</Typography>
-                            {it.catatan && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{it.catatan}</Typography>}
-                          </Box>
-                          <ChipStatus nada={nadaKehadiran(it.status)}>{it.status}</ChipStatus>
-                        </Box>
-                      ))}
-                    </Box>
-                  </Box>
-                ))}
-              </Box>
-            ) : (
-              <Typography sx={{ fontSize: 14.5, color: 'text.secondary' }}>Belum ada absensi mata pelajaran pada bulan ini.</Typography>
-            )}
-          </Box>
-        </Box>
-      )}
-    </KeadaanPantau>
-  );
-};
-RiwayatMapel.propTypes = { bulan: PropTypes.object, jumlahAnak: PropTypes.number };
+Halaman.propTypes = { timeZone: PropTypes.string };
 
 const KehadiranWali = () => {
   const { status, pesan, timeZone } = useSesiMobile();
-  const { q: qAnak, daftar, anak, pilih } = useAnakPantau();
-  const kini = bulanIni(timeZone);
-  const [bulan, setBulan] = useState(kini);
-  const [tab, setTab] = useState('harian');
-
   return (
     <PageContainer title="Kehadiran · Orang Tua / Wali" description="Rekap dan riwayat kehadiran anak">
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: JARAK }}>
-        <JudulHalaman judul="Kehadiran" sub="Rekap semester dan riwayat kehadiran harian anak." />
-        {status !== 'aktif' ? (
-          <KartuSesiPantau sesi={status} pesan={pesan} />
-        ) : (
-          <KeadaanPantau query={qAnak} kosong={(d) => !d?.data?.length} pesanKosong="Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.">
-            {() => (
-              <>
-                {daftar.length > 1 && <PilihAnak daftar={daftar} terpilih={anak?.id} onPilih={pilih} />}
-                <Grid container spacing={JARAK}>
-                  <Grid size={{ xs: 12, lg: 4 }}>
-                    <Box sx={{ position: { lg: 'sticky' }, top: { lg: 96 } }}>
-                      <Rekap siswaId={anak?.id} />
-                    </Box>
-                  </Grid>
-                  <Grid size={{ xs: 12, lg: 8 }}>
-                    <KartuWali tunda={120}>
-                      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, mb: 2 }}>
-                        <TabPil
-                          label="Jenis riwayat"
-                          nilai={tab}
-                          onUbah={setTab}
-                          opsi={[
-                            { nilai: 'harian', label: 'Harian' },
-                            { nilai: 'mapel', label: 'Per mata pelajaran' },
-                          ]}
-                        />
-                        <NavigasiBulan nilai={bulan} onUbah={setBulan} maks={kini} />
-                      </Box>
-                      {tab === 'harian' ? <RiwayatHarian siswaId={anak?.id} bulan={bulan} /> : <RiwayatMapel bulan={bulan} jumlahAnak={daftar.length} />}
-                    </KartuWali>
-                  </Grid>
-                </Grid>
-              </>
-            )}
-          </KeadaanPantau>
-        )}
-      </Box>
+      <div className="bw hal" style={VARIABEL}>
+        <div className="kepala">
+          <div>
+            <h1 className="ju">Kehadiran</h1>
+            <div className="sub">Rekap semester dan riwayat kehadiran harian anak</div>
+          </div>
+          <div className="acts">
+            <Link className="btn pri" to={`${URL_WALI}/izin/ajukan`}>
+              <IconPlus size={18} stroke={1.8} aria-hidden="true" />
+              Ajukan izin
+            </Link>
+          </div>
+        </div>
+        {status !== 'aktif' ? <KartuSesiPantau sesi={status} pesan={pesan} /> : <Halaman timeZone={timeZone} />}
+      </div>
     </PageContainer>
   );
 };
