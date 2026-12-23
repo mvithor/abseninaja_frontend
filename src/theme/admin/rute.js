@@ -116,7 +116,7 @@ export const pakaiIsiDesainPresensi = halamanPresensi;
 
 /**
  * Portal Waka Kurikulum berkerangka desain baru di akarnya sendiri. `bolehWaka`: akun ini punya portal Waka (registri
- * portal, sama dengan penjaga rutenya).
+ * portal, sama dengan penjaga rutenya). Halaman Presensi untuk akun Waka diatur pilihKerangka.
  */
 export const AKAR_WAKA = '/dashboard/waka-kurikulum';
 export const pakaiKerangkaWaka = (jalur, bolehWaka) => Boolean(bolehWaka) && diBawah(rapikanJalur(jalur), AKAR_WAKA);
@@ -133,7 +133,7 @@ export const pakaiIsiDesainWaka = (jalur) => {
 
 /**
  * Portal Guru BK memakai kerangka yang sama, hanya di portalnya sendiri. `bolehBk`: akun ini punya portal Guru BK (registri
- * portal, sama dengan penjaga rutenya).
+ * portal, sama dengan penjaga rutenya). Halaman Presensi untuk akun BK diatur pilihKerangka.
  */
 export const AKAR_BK = '/dashboard/guru-bk';
 export const pakaiKerangkaBk = (jalur, bolehBk) => Boolean(bolehBk) && diBawah(rapikanJalur(jalur), AKAR_BK);

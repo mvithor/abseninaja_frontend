@@ -13,6 +13,7 @@ import { getUserPortals } from 'src/portals/registry';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import { hanyaBerhalaman } from 'src/apps/kepala-sekolah/menuKepsek';
+import { ikonPresensi } from '../guru-sekolah/menuGuru.js';
 import { susunMenuKerangkaWaka } from './menuWakaRancangan.js';
 
 const WAKA = 'waka-kurikulum';
@@ -33,5 +34,5 @@ export default function useMenuWaka() {
     bolehLad: boleh && aktif, adaPortalLad: portal.some((p) => p.key === 'guru-lad'),
   });
 
-  return [...susunMenuKerangkaWaka(susun(WAKA)), ...hanyaBerhalaman(denganLad)];
+  return [...susunMenuKerangkaWaka(susun(WAKA)), ...ikonPresensi(hanyaBerhalaman(denganLad))];
 }

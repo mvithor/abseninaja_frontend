@@ -22,6 +22,11 @@ const IKON = Object.freeze({
   [RUTE_UNDUH_PRESENSI]: IkonUnduh,
 });
 
+/** Ikon rancangan untuk butir Presensi dan Unduh saja, dipakai menu BK dan Waka; butir lain apa adanya. */
+export const ikonPresensi = (menu) => menu.map((item) => (
+  item.href === AKAR_PRESENSI_PEGAWAI || item.href === RUTE_UNDUH_PRESENSI ? { ...item, icon: IKON[item.href] } : item
+));
+
 const dalamKelompok = (menu) => {
   const kelompok = [];
   menu.forEach((item) => {

@@ -1,7 +1,7 @@
 // Pengaturan KerangkaAdmin untuk portal Guru BK. Sumber data admin tidak boleh dipanggil dari portal ini. Nilainya tetap,
 // karena hook di dalamnya dipanggil langsung.
 import { PERSONA, hasPersona } from '../../portals/registry.js';
-import { AKAR_BK, pakaiIsiDesainBk } from '../../theme/admin/rute.js';
+import { AKAR_BK, pakaiIsiDesainBk, pakaiIsiDesainPresensi } from '../../theme/admin/rute.js';
 import { MEDIA } from '../../theme/admin/token.js';
 import BilahAtasBk from './BilahAtasBk.jsx';
 import LogoBk from './LogoBk.jsx';
@@ -41,4 +41,9 @@ export const PORTAL_KERANGKA_BK = Object.freeze({
   Bilah: BilahAtasBk,
   // Rancangan BK tidak memuat jejak halaman di atas judul.
   tanpaJejak: true,
+});
+
+/** Presensi dan Unduh di kerangka BK: menu, bilah, dan pencarian tetap; latar, jarak, dan tema isinya sama dengan di kerangka guru. */
+export const PORTAL_BK_PRESENSI = Object.freeze({
+  ...PORTAL_KERANGKA_BK, isiDesain: pakaiIsiDesainPresensi, jarakDesain: undefined,
 });

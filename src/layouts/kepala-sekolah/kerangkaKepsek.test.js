@@ -93,6 +93,7 @@ describe('penentuan kerangka', () => {
           'KerangkaPresensi$': kosong('KerangkaPresensi'),
           'KerangkaWaka$': kosong('KerangkaWaka'),
           'KerangkaBk$': kosong('KerangkaBk'),
+          'KerangkaPegawai$': kosong('KerangkaPegawai'),
         },
       });
       FullLayout = mod.tata.default;
@@ -130,7 +131,8 @@ describe('penentuan kerangka', () => {
 
     const terpasang = (user, jalur) => {
       const hasil = pohon(user, jalur);
-      return ['KerangkaAdmin', 'KerangkaKepsek', 'KerangkaGuru', 'KerangkaPresensi', 'KerangkaBk', 'SidebarLama'].filter((n) => cariNama(hasil, n));
+      return ['KerangkaAdmin', 'KerangkaKepsek', 'KerangkaGuru', 'KerangkaPresensi', 'KerangkaBk', 'KerangkaWaka', 'KerangkaPegawai', 'SidebarLama']
+        .filter((n) => cariNama(hasil, n));
     };
 
     it('kepala sekolah bukan guru di Presensi dan Unduh memakai KerangkaKepsek, juga bila merangkap Waka, BK, atau kepala jurusan', () => {
@@ -148,9 +150,9 @@ describe('penentuan kerangka', () => {
         [['guru_mapel', 'presensi_pegawai'], 'KerangkaGuru'],
         [['guru_arsip', 'presensi_pegawai'], 'KerangkaGuru'],
         [['presensi_pegawai'], 'KerangkaPresensi'],
-        [['guru_bk', 'presensi_pegawai'], 'SidebarLama'],
-        [['waka_kurikulum', 'presensi_pegawai'], 'SidebarLama'],
-        [['kepala_jurusan', 'presensi_pegawai'], 'SidebarLama'],
+        [['guru_bk', 'presensi_pegawai'], 'KerangkaBk'],
+        [['waka_kurikulum', 'presensi_pegawai'], 'KerangkaWaka'],
+        [['kepala_jurusan', 'presensi_pegawai'], 'KerangkaPegawai'],
       ];
       for (const [kode, diharap] of kasus) {
         for (const jalur of HALAMAN_PRESENSI) assert.deepEqual(terpasang(akun(kode), jalur), [diharap], `${kode} ${jalur}`);

@@ -15,7 +15,6 @@ import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
-import WadahPresensi from "src/views/apps/presensi-pegawai/WadahPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 import { ruteLayarWaka } from "./ruteLayarWaka";
 
@@ -947,9 +946,9 @@ const Router = [
                                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
                                 children: [
                                     // Satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja), di semua kerangka.
-                                    { path: '', element: <WadahPresensi><PresensiGuru /></WadahPresensi> },
-                                    { path: 'riwayat', element: <WadahPresensi><PresensiGuru /></WadahPresensi> },
-                                    { path: 'unduh', element: <WadahPresensi><UnduhPresensi /></WadahPresensi> },
+                                    { path: '', element: <PresensiGuru /> },
+                                    { path: 'riwayat', element: <PresensiGuru /> },
+                                    { path: 'unduh', element: <UnduhPresensi /> },
                                 ],
                             },
                         ],
