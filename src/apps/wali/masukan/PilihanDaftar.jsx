@@ -15,6 +15,7 @@ const PilihanDaftar = ({ id, label, opsi, nilai, onChange, galat }) => {
       onPilih={onChange}
       galat={Boolean(galat)}
       sxTombol={UKURAN_ISIAN}
+      abaikanPilihUlang
     />
   );
 };

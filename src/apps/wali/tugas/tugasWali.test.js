@@ -4,7 +4,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cariSemua, muatModulUji, namaElemen, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, namaElemen, pilihButirDropdown, renderDangkal } from '../../../utils/ujiKomponen.js';
 import { rasioKontras } from '../../../theme/kontras.js';
 import { MEREK } from '../../../theme/admin/token.js';
 
@@ -252,6 +252,14 @@ describe('daftar tugas: tab, saringan, dan pilihan', () => {
     assert.equal(elemen(p, 'PanelTugas').length, 0);
     elemen(p, 'BarisTugas')[0].props.onPilih('r-0');
     assert.deepEqual(c.pindah, [['/dashboard/wali/tugas/r-0?anak=r', { state: { dariDaftar: true } }]]);
+  });
+});
+
+describe('daftar tugas: saringan mata pelajaran', () => {
+  it('memilih lagi mata pelajaran yang terpasang tidak mengatur ulang halaman dan tugas terpilih', () => {
+    const catatan = siapkan(DUA, { cari: 'anak=r&page=2&pilih=r-1' });
+    pilihButirDropdown(elemen(halaman(), 'Dropdown')[0]);
+    assert.deepEqual(catatan.alamat, []);
   });
 });
 

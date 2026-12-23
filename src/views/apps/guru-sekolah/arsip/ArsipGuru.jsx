@@ -265,7 +265,7 @@ const ArsipGuru = () => {
           {opsiTahun.length > 0 && (
             <div className="kx-acts">
               <div className="gp-dd">
-                <Dropdown id="ga-y" label="Tahun ajaran" teks={teksTahun} opsi={opsiTahun} onPilih={pilihTahun} />
+                <Dropdown id="ga-y" label="Tahun ajaran" teks={teksTahun} opsi={opsiTahun} onPilih={pilihTahun} abaikanPilihUlang />
               </div>
             </div>
           )}

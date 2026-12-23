@@ -1,7 +1,7 @@
 // Profil orang tua: apa yang dikirim saat menyimpan, penyalinan ke anak lain, dan tampilan wali bukan utama.
 import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, pilihButirDropdown, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 let m;
 before(async () => {
@@ -107,6 +107,23 @@ describe('FormDiri', () => {
     await f.simpan();
     assert.deepEqual(globalThis.__uji.kirim, []);
     assert.deepEqual(f.hasil, []);
+  });
+
+  it('memilih lagi pekerjaan "Lainnya" yang terpasang tidak menghapus teks bebas dari server', async () => {
+    const f = buka({ akun: { ...akun, pekerjaan: 'Pengrajin alat musik' } });
+    const bebas = () => cariSemua(f.r.render(), (el) => el.props?.['aria-label'] === 'Pekerjaan lainnya')[0];
+    const pilihan = (id) => {
+      const el = cariSemua(f.r.render(), (_el, n) => n === 'Pilihan').find((e) => e.props.id === id);
+      return cariSemua(renderDangkal(el.type, el.props).render(), (_e, n) => n === 'Dropdown')[0];
+    };
+    pilihButirDropdown(pilihan('pf-pekerjaan'));
+    assert.equal(bebas().props.value, 'Pengrajin alat musik');
+    pilihButirDropdown(pilihan('pf-hubungan'));
+    await f.simpan();
+    assert.deepEqual(globalThis.__uji.kirim, []);
+    pilihButirDropdown(pilihan('pf-pekerjaan'), 'Petani');
+    await f.simpan();
+    assert.deepEqual(globalThis.__uji.kirim.at(-1), { ke: 's2', isi: { pekerjaan: 'Petani' } });
   });
 
   it('isian yang dikosongkan sendiri tidak disalin ke anak lain', async () => {

@@ -27,6 +27,7 @@ const Pilihan = ({ id, label, value, opsi, onChange, fokusAwal }) => (
     onPilih={(nilai) => onChange({ target: { value: nilai } })}
     fokusAwal={fokusAwal}
     sxTombol={UKURAN_ISIAN}
+    abaikanPilihUlang
   />
 );
 Pilihan.propTypes = {

@@ -254,6 +254,14 @@ export function renderDangkal(komponen, props = {}) {
   return { render, bongkar };
 }
 
+/** Membuka `Dropdown` nyata dari elemennya lalu mengklik satu butir; tanpa `nilai` berarti butir yang sedang terpasang. */
+export function pilihButirDropdown(elemen, nilai) {
+  const d = renderDangkal(elemen.type, elemen.props);
+  cariSemua(d.render(), (el) => el.props.role === 'combobox' && el.props.onClick)[0].props.onClick();
+  cariSemua(d.render(), (el) => el.props.role === 'option'
+    && (nilai === undefined ? el.props['aria-selected'] : el.props.id.endsWith(`-o-${nilai}`)))[0].props.onClick();
+}
+
 const adalahElemen = (nilai) => Boolean(nilai) && typeof nilai === 'object' && Boolean(nilai.$$typeof);
 
 export function namaElemen(elemen) {

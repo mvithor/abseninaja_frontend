@@ -161,6 +161,7 @@ export const MuridPerluPerhatianPage = () => {
     {
       nilai: 'khusus',
       teks: periode === 'khusus' && rentang ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : 'Rentang khusus...',
+      bisaDiulang: true,
     },
   ].map((o) => ({ ...o, dipilih: o.nilai === periode }));
 
@@ -231,7 +232,7 @@ export const MuridPerluPerhatianPage = () => {
             <div className="kx-sub"><span>{BANTU_PRIVASI}</span></div>
           </div>
           <div className="kx-acts">
-            <div className="ph-per"><Dropdown id="ph-periode" label="Periode" teks={opsiPeriode.find((o) => o.dipilih).teks} opsi={opsiPeriode} onPilih={pilihPeriode} /></div>
+            <div className="ph-per"><Dropdown id="ph-periode" label="Periode" teks={opsiPeriode.find((o) => o.dipilih).teks} opsi={opsiPeriode} onPilih={pilihPeriode} abaikanPilihUlang /></div>
           </div>
         </div>
 

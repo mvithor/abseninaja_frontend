@@ -1,6 +1,8 @@
 // Dropdown kustom rancangan (makeDD): tombol, menu selebar tombol, cari opsional, judul kelompok, centang.
 // `opsi`: { nilai, teks, kecil? (di kanan), sub? (di bawah nama), q? (teks cari), dipilih, nonaktif?, jenis? } dengan jenis 'opsi' (bawaan), 'grup' (judul kelompok yang
 // bisa dipilih), atau 'judul' (judul kelompok saja). `tetapTerbuka(nilai)`: pilihan ganda tidak menutup menu.
+// `abaikanPilihUlang`: seperti `select`, memilih lagi butir yang terpasang hanya menutup menu; pakai bila `onPilih`
+// mengosongkan atau mengatur ulang sesuatu. Butir `bisaDiulang` (pembuka dialog) tetap memanggil `onPilih`.
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Popover, useTheme } from '@mui/material';
@@ -31,7 +33,7 @@ const layarLebar = () => globalThis.window?.innerWidth ?? 1024;
 
 const Dropdown = ({
   id, label, teks, opsi, onPilih, tetapTerbuka, cari = false, teksCari = 'Cari', ganda = false, galat = false, keteranganId,
-  nonaktif = false, fokusAwal = false, sxTombol,
+  nonaktif = false, fokusAwal = false, sxTombol, abaikanPilihUlang = false,
 }) => {
   const theme = useTheme();
   const tombolRef = useRef(null);
@@ -63,7 +65,7 @@ const Dropdown = ({
     setPosisi({ left: Math.max(8, Math.min(r.left, layarLebar() - lebar - 8)), top: keAtas ? r.top - 6 : r.bottom + 6, lebar, keAtas });
   };
   const pilih = (o) => {
-    onPilih(o.nilai);
+    if (!(abaikanPilihUlang && o.dipilih && !o.bisaDiulang)) onPilih(o.nilai);
     if (!tetapTerbuka?.(o.nilai)) tutup();
   };
   const geser = (i) => {
@@ -299,6 +301,7 @@ Dropdown.propTypes = {
     dipilih: PropTypes.bool,
     nonaktif: PropTypes.bool,
     luas: PropTypes.bool,
+    bisaDiulang: PropTypes.bool,
     jenis: PropTypes.oneOf(['opsi', 'grup', 'judul']),
   })).isRequired,
   onPilih: PropTypes.func.isRequired,
@@ -311,6 +314,7 @@ Dropdown.propTypes = {
   nonaktif: PropTypes.bool,
   fokusAwal: PropTypes.bool,
   sxTombol: PropTypes.oneOfType([PropTypes.object, PropTypes.func]),
+  abaikanPilihUlang: PropTypes.bool,
 };
 
 export default Dropdown;

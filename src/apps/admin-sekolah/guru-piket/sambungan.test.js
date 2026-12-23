@@ -448,6 +448,14 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     assert.equal(ke('post', PENGGANTIAN).length, 0);
   });
 
+  it('tunjuk: memilih lagi guru yang sama tidak menghapus jam yang sudah dicentang', async () => {
+    await pasang(m.HalamanPenggantian);
+    await isiTunjuk();
+    await pilih('piket-guru-asal', 7);
+    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
+    assert.equal(props(kotak('07:40 - 08:20'))['data-checked'], 'true');
+  });
+
   it('tunjuk: centang dilepas lalu dicentang lagi tidak menghidupkan pilihan lama', async () => {
     await pasang(m.HalamanPenggantian);
     await tunjukLengkap();

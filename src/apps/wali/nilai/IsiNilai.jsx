@@ -32,6 +32,7 @@ export const PilihanRancangan = ({ label, nilai, onUbah, opsi }) => {
         teks={opsi.find((o) => o.nilai === nilai)?.label ?? label}
         opsi={opsi.map((o) => ({ nilai: o.nilai, teks: o.label, dipilih: o.nilai === nilai }))}
         onPilih={onUbah}
+        abaikanPilihUlang
       />
     </div>
   );

@@ -178,6 +178,7 @@ const TugasWali = () => {
                 teks={daftarMapel.find((o) => o.nilai === mapel)?.teks ?? 'Semua mata pelajaran'}
                 opsi={daftarMapel.map((o) => ({ ...o, dipilih: o.nilai === mapel }))}
                 onPilih={(v) => saringUlang({ mapel: v })}
+                abaikanPilihUlang
               />
             </div>
             {(cari || mapel) && <button type="button" className="btn-t" onClick={hapusSaringan}>Hapus penyaring</button>}

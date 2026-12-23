@@ -155,6 +155,7 @@ const TabKepatuhan = ({ userId, hariIni, jabatanKecil }) => {
               { nilai: 'lain', teks: 'Tanggal lain...', dipilih: false },
             ]}
             onPilih={(v) => { if (v === 'lain') { setLain(true); return; } setDraf(v); setTanggal(v); }}
+            abaikanPilihUlang
           />
           </div>
         )}
