@@ -28,8 +28,10 @@ const KategoriWaktuTable = ({
     handleDelete,
     isLoading,
     isError,
-    errorMessage
+    errorMessage,
+    bacaSaja = false,
 }) => {
+    const jumlahKolom = bacaSaja ? 2 : 3;
     return (
         <Paper variant='outlined'>
             <TableContainer>
@@ -42,15 +44,17 @@ const KategoriWaktuTable = ({
                             <TableCell align="center">
                                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kategori Waktu</Typography>
                             </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-                            </TableCell>
+                            {!bacaSaja && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                                </TableCell>
+                            )}
                         </TableRow>
                     </TableHead>
                     <TableBody>
                     {isLoading ? (
                     <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -65,7 +69,7 @@ const KategoriWaktuTable = ({
                     </TableRow>
                     ) : isError ? (
                     <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -82,7 +86,7 @@ const KategoriWaktuTable = ({
                     </TableRow>
                     ) : kategoriWaktu.length === 0 ? (
                     <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                             display: 'flex',
@@ -111,20 +115,22 @@ const KategoriWaktuTable = ({
                         <TableCell align="center">
                             <Typography sx={{ fontSize: '1rem' }}>{item.nama_kategori}</Typography>
                         </TableCell>
-                        <TableCell align="center">
-                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                            <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(item.id)}>
-                                <IconEdit width={18} />
-                                </IconButton>
-                            </Tooltip>
-                            <Tooltip title="Hapus" placement="bottom">
-                                <IconButton onClick={() => handleDelete(item.id)}>
-                                <IconTrash width={18} />
-                                </IconButton>
-                            </Tooltip>
-                            </Box>
-                        </TableCell>
+                        {!bacaSaja && (
+                            <TableCell align="center">
+                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                                <Tooltip title="Edit" placement="bottom">
+                                    <IconButton onClick={() => handleEdit(item.id)}>
+                                    <IconEdit width={18} />
+                                    </IconButton>
+                                </Tooltip>
+                                <Tooltip title="Hapus" placement="bottom">
+                                    <IconButton onClick={() => handleDelete(item.id)}>
+                                    <IconTrash width={18} />
+                                    </IconButton>
+                                </Tooltip>
+                                </Box>
+                            </TableCell>
+                        )}
                         </TableRow>
                     ))
                     )}
@@ -133,7 +139,7 @@ const KategoriWaktuTable = ({
                     <TableRow>
                     <TablePagination
                         rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                        colSpan={3}
+                        colSpan={jumlahKolom}
                         count={kategoriWaktu.length}
                         rowsPerPage={rowsPerPage}
                         page={page}
@@ -160,6 +166,7 @@ KategoriWaktuTable.propTypes = {
     isLoading: PropTypes.bool.isRequired,
     isError: PropTypes.bool.isRequired,
     errorMessage: PropTypes.string,
+    bacaSaja: PropTypes.bool,
 };
 
 export default KategoriWaktuTable;

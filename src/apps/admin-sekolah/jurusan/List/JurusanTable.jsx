@@ -31,7 +31,9 @@ const JurusanTable = ({
   isLoading,
   isError,
   errorMessage,
+  bacaSaja = false,
 }) => {
+  const jumlahKolom = bacaSaja ? 5 : 6;
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -55,16 +57,18 @@ const JurusanTable = ({
               <TableCell align="center">
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kepala Jurusan</Typography>
               </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-              </TableCell>
+              {!bacaSaja && (
+                <TableCell align="center">
+                  <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                </TableCell>
+              )}
             </TableRow>
           </TableHead>
 
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
                     <CircularProgress />
                   </Box>
@@ -72,7 +76,7 @@ const JurusanTable = ({
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
                     <Typography color="error" variant="h6">
                       {errorMessage}
@@ -82,7 +86,7 @@ const JurusanTable = ({
               </TableRow>
             ) : (jurusanList?.length || 0) === 0 ? (
               <TableRow>
-                <TableCell colSpan={6}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '100px', textAlign: 'center' }}>
                     <Typography variant="h6">
                       Belum ada jurusan
@@ -129,20 +133,22 @@ const JurusanTable = ({
                     )}
                   </TableCell>
 
-                  <TableCell>
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                      <Tooltip title="Edit Jurusan" placement="bottom">
-                        <IconButton onClick={() => handleEdit(row.id)}>
-                          <IconEdit width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Kelola Kepala Jurusan" placement="bottom">
-                        <IconButton onClick={() => handleKelolaKajur(row.id)}>
-                          <IconUserPlus width={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
+                  {!bacaSaja && (
+                    <TableCell>
+                      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                        <Tooltip title="Edit Jurusan" placement="bottom">
+                          <IconButton onClick={() => handleEdit(row.id)}>
+                            <IconEdit width={18} />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Kelola Kepala Jurusan" placement="bottom">
+                          <IconButton onClick={() => handleKelolaKajur(row.id)}>
+                            <IconUserPlus width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}
@@ -152,7 +158,7 @@ const JurusanTable = ({
             <TableRow>
               <TablePagination
                 rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
-                colSpan={6}
+                colSpan={jumlahKolom}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
                 page={page}
@@ -180,6 +186,7 @@ JurusanTable.propTypes = {
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
+  bacaSaja: PropTypes.bool,
 };
 
 export default JurusanTable;

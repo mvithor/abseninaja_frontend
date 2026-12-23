@@ -148,15 +148,18 @@ const HariList = () => {
                     onChange={handleSearchChange}
                     placeholder="Cari Hari"
                 />
-                <AddButton
-                    icon={<IconPlus size={20} color="white" />} 
-                    onClick={handleAdd}
-                    >
-                    Tambah Hari
-                </AddButton>
+                {layar.boleh('tambah') && (
+                    <AddButton
+                        icon={<IconPlus size={20} color="white" />} 
+                        onClick={handleAdd}
+                        >
+                        Tambah Hari
+                    </AddButton>
+                )}
                 <FilterButton/>
                 </Box>
                 <HariTable
+                    bacaSaja={layar.bacaSaja}
                     hari={pola}
                     page={page}
                     rowsPerPage={rowsPerPage}
@@ -174,7 +177,7 @@ const HariList = () => {
                             <Box>
                                 <Typography id="judul-data-lama" variant="h5" component="h2">Data lama</Typography>
                                 <Typography variant="body2" color="text.secondary">
-                                    Baris bertanggal khusus, masih dibaca sistem. Rapikan lewat Agenda Akademik.
+                                    Baris bertanggal khusus, masih dibaca sistem.{!layar.bacaSaja && ' Rapikan lewat Agenda Akademik.'}
                                 </Typography>
                             </Box>
                             {layar.ada('agenda-akademik') && (
@@ -182,6 +185,7 @@ const HariList = () => {
                             )}
                         </Box>
                         <HariTable
+                            bacaSaja={layar.bacaSaja}
                             denganTanggal
                             hari={lama}
                             page={halamanLama}

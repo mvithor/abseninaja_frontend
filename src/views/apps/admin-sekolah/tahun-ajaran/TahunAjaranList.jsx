@@ -11,6 +11,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import TahunAjaranTable from "src/apps/admin-sekolah/tahun-ajaran/List/TahunAjaranTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchTahun = async () => {
     try {
@@ -29,6 +30,7 @@ const TahunAjaranList = () => {
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
     const navigate = useNavigate();
+    const layar = useLayar('tahun-ajaran');
 
     const { data: tahun = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['tahun'],
@@ -79,15 +81,18 @@ const TahunAjaranList = () => {
                     onChange={handleSearchChange}
                     placeholder="Cari Tahun Ajaran"
                 />
-                <AddButton
-                    icon={<IconPlus size={20} color="white" />} 
-                    onClick={handleAdd}
-                    >
-                    Tambah Tahun
-                </AddButton>
+                {layar.boleh('tambah') && (
+                    <AddButton
+                        icon={<IconPlus size={20} color="white" />} 
+                        onClick={handleAdd}
+                        >
+                        Tambah Tahun
+                    </AddButton>
+                )}
                 <FilterButton/>
                 </Box>
                 <TahunAjaranTable
+                    bacaSaja={layar.bacaSaja}
                     tahun={filteredTahun}
                     page={page}
                     rowsPerPage={rowsPerPage}

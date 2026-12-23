@@ -29,7 +29,12 @@ const PerizinanPegawaiTable = ({
   isLoading,
   isError,
   errorMessage,
+  bacaSaja = false,
+  tanpaAlasan = false,
+  tanpaLampiran = false,
+  tanpaCatatan = false,
 }) => {
+  const jumlahKolom = 13 - [tanpaAlasan, tanpaLampiran, tanpaCatatan, bacaSaja].filter(Boolean).length;
   return (
     <Paper variant='outlined'>
       <TableContainer>
@@ -54,33 +59,41 @@ const PerizinanPegawaiTable = ({
               <TableCell align='center'>
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Tanggal Izin</Typography>
               </TableCell>
-              <TableCell align='center'>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Keterangan</Typography>
-              </TableCell>
+              {!tanpaAlasan && (
+                <TableCell align='center'>
+                  <Typography variant="h6" sx={{ fontSize: '1rem' }}>Keterangan</Typography>
+                </TableCell>
+              )}
               <TableCell align='center'>
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Diajukan</Typography>
               </TableCell>
-              <TableCell align='center'>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Lampiran</Typography>
-              </TableCell>
+              {!tanpaLampiran && (
+                <TableCell align='center'>
+                  <Typography variant="h6" sx={{ fontSize: '1rem' }}>Lampiran</Typography>
+                </TableCell>
+              )}
               <TableCell align='center'>
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Status</Typography>
               </TableCell>
-              <TableCell align='center'>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Catatan Admin</Typography>
-              </TableCell>
+              {!tanpaCatatan && (
+                <TableCell align='center'>
+                  <Typography variant="h6" sx={{ fontSize: '1rem' }}>Catatan Admin</Typography>
+                </TableCell>
+              )}
               <TableCell align='center'>
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Disetujui Oleh</Typography>
               </TableCell>
-              <TableCell align='center'>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-              </TableCell>
+              {!bacaSaja && (
+                <TableCell align='center'>
+                  <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                </TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={13}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
                     <CircularProgress />
                   </Box>
@@ -88,7 +101,7 @@ const PerizinanPegawaiTable = ({
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={13}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
                     <Typography color="error" variant="h6">
                       {errorMessage}
@@ -98,7 +111,7 @@ const PerizinanPegawaiTable = ({
               </TableRow>
             ) : perizinan.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={13}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -155,11 +168,13 @@ const PerizinanPegawaiTable = ({
                     </Typography>
                   </TableCell>
 
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>
-                      {perizinanPegawai.alasan || '-'}
-                    </Typography>
-                  </TableCell>
+                  {!tanpaAlasan && (
+                    <TableCell align="center">
+                      <Typography sx={{ fontSize: '1rem' }}>
+                        {perizinanPegawai.alasan || '-'}
+                      </Typography>
+                    </TableCell>
+                  )}
 
                   <TableCell align="center">
                     <Typography sx={{ fontSize: '1rem' }}>
@@ -168,14 +183,16 @@ const PerizinanPegawaiTable = ({
                   </TableCell>
 
                   {/* ==== Lampiran (tombol berkas; tanpa thumbnail otomatis untuk berkas privat) ==== */}
-                  <TableCell align="center">
-                    <TombolBerkas
-                      berkas={perizinanPegawai.berkas}
-                      urlLama={perizinanPegawai.lampiran}
-                      judulDialog="Lampiran Perizinan Pegawai"
-                      teksKosong={<Typography sx={{ fontSize: '1rem' }}>-</Typography>}
-                    />
-                  </TableCell>
+                  {!tanpaLampiran && (
+                    <TableCell align="center">
+                      <TombolBerkas
+                        berkas={perizinanPegawai.berkas}
+                        urlLama={perizinanPegawai.lampiran}
+                        judulDialog="Lampiran Perizinan Pegawai"
+                        teksKosong={<Typography sx={{ fontSize: '1rem' }}>-</Typography>}
+                      />
+                    </TableCell>
+                  )}
 
                   <TableCell align="center">
                     <Typography sx={{ fontSize: '1rem' }}>
@@ -183,11 +200,13 @@ const PerizinanPegawaiTable = ({
                     </Typography>
                   </TableCell>
 
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>
-                      {perizinanPegawai.catatan_admin || '-'}
-                    </Typography>
-                  </TableCell>
+                  {!tanpaCatatan && (
+                    <TableCell align="center">
+                      <Typography sx={{ fontSize: '1rem' }}>
+                        {perizinanPegawai.catatan_admin || '-'}
+                      </Typography>
+                    </TableCell>
+                  )}
 
                   <TableCell align="center">
                     <Typography sx={{ fontSize: '1rem' }}>
@@ -195,15 +214,17 @@ const PerizinanPegawaiTable = ({
                     </Typography>
                   </TableCell>
 
-                  <TableCell>
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                      <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(perizinanPegawai.id)}>
-                          <IconEdit width={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
+                  {!bacaSaja && (
+                    <TableCell>
+                      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                        <Tooltip title="Edit" placement="bottom">
+                          <IconButton onClick={() => handleEdit(perizinanPegawai.id)}>
+                            <IconEdit width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      </Box>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}
@@ -213,7 +234,7 @@ const PerizinanPegawaiTable = ({
             <TableRow>
               <TablePagination
                 rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                colSpan={13}
+                colSpan={jumlahKolom}
                 count={perizinan.length}
                 rowsPerPage={rowsPerPage}
                 page={page}
@@ -239,6 +260,10 @@ PerizinanPegawaiTable.propTypes = {
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
+  bacaSaja: PropTypes.bool,
+  tanpaAlasan: PropTypes.bool,
+  tanpaLampiran: PropTypes.bool,
+  tanpaCatatan: PropTypes.bool,
 };
 
 export default PerizinanPegawaiTable;

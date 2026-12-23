@@ -457,6 +457,7 @@ const ArsipPerangkatAjarList = Loadable(lazy(() => import('../views/apps/waka-ku
 
 // Layar Admin Sekolah yang juga dibuka lewat portal Waka
 const PortalWaka = Loadable(lazy(() => import('../apps/waka-kurikulum/akses/PortalWaka')));
+const WakaSesiMengajar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/sesi/SesiMengajarPage')));
 
 // Authentication
 const Login = Loadable(lazy(() => import('../views/authentication/auth/Login')));
@@ -1001,7 +1002,7 @@ const Router = [
                                 { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
                                 { path: 'guru-pengganti', element: <GuruPenggantiPage/> },
                                 // Baca saja
-                                { path: 'sesi', element: <AdminSekolahSesi /> },
+                                { path: 'sesi', element: <WakaSesiMengajar /> },
                                 { path: 'kelas', element: <KelasList/> },
                                 { path: 'tingkat', element: <TingkatList/> },
                                 { path: 'wali-kelas', element: <WaliKelasList/> },
@@ -1010,8 +1011,6 @@ const Router = [
                                 { path: 'tahun-ajaran', element: <TahunAjaranList/> },
                                 { path: 'semester-ajaran', element: <SemesterAjaranList/> },
                                 { path: 'perizinan-pegawai', element: <PerizinanPegawaiList/> },
-                                // Halaman ubah izin menjadi halaman rincian bagi Waka (tanpa keputusan).
-                                { path: 'perizinan-pegawai/edit/:id', element: <PerizinanPegawaiEdit/> },
                             ]),
                             ...ruteLayarWaka([{
                                 path: 'jurusan',

@@ -28,8 +28,10 @@ const TingkatTable = ({
     handleDelete,
     isLoading,
     isError,
-    errorMessage
+    errorMessage,
+  bacaSaja = false,
 }) => {
+  const jumlahKolom = bacaSaja ? 2 : 3;
 
     return (
         <Paper variant='outlined'>
@@ -43,15 +45,17 @@ const TingkatTable = ({
                             <TableCell align='center'>
                                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Tingkat Kelas</Typography>
                             </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-                            </TableCell>
+                            {!bacaSaja && (
+                                <TableCell align="center">
+                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                                </TableCell>
+                            )}
                         </TableRow>
                     </TableHead>
                     <TableBody>
                     {isLoading ? (
                         <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                             <Box 
                             sx={{
                                 display: 'flex',
@@ -66,7 +70,7 @@ const TingkatTable = ({
                         </TableRow>
                     ) : isError ? (
                         <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                             <Box
                             sx={{
                                 display: 'flex',
@@ -83,7 +87,7 @@ const TingkatTable = ({
                         </TableRow>
                     ) : tingkat.length === 0 ? (  
                         <TableRow>
-                        <TableCell colSpan={3}>
+                        <TableCell colSpan={jumlahKolom}>
                         <Box
                             sx={{
                                 display: 'flex',
@@ -112,20 +116,22 @@ const TingkatTable = ({
                             <TableCell align='center'>
                             <Typography sx={{ fontSize: '1rem' }}>{tingkatKelas.nama_tingkat}</Typography>
                             </TableCell>
-                            <TableCell>
-                            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                                <Tooltip title="Edit" placement="bottom">
-                                <IconButton onClick={() => handleEdit(tingkatKelas.id)}>
-                                    <IconEdit width={18} />
-                                </IconButton>
-                                </Tooltip>
-                                <Tooltip title="Hapus" placement="bottom">
-                                <IconButton onClick={() => handleDelete(tingkatKelas.id)}>
-                                    <IconTrash width={18} />
-                                </IconButton>
-                                </Tooltip>
-                            </Box>
-                            </TableCell>
+                            {!bacaSaja && (
+                                <TableCell>
+                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                                    <Tooltip title="Edit" placement="bottom">
+                                    <IconButton onClick={() => handleEdit(tingkatKelas.id)}>
+                                        <IconEdit width={18} />
+                                    </IconButton>
+                                    </Tooltip>
+                                    <Tooltip title="Hapus" placement="bottom">
+                                    <IconButton onClick={() => handleDelete(tingkatKelas.id)}>
+                                        <IconTrash width={18} />
+                                    </IconButton>
+                                    </Tooltip>
+                                </Box>
+                                </TableCell>
+                            )}
                         </TableRow>
                         ))
                     )}
@@ -134,7 +140,7 @@ const TingkatTable = ({
                         <TableRow>
                         <TablePagination
                             rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                            colSpan={3}
+                            colSpan={jumlahKolom}
                             count={tingkat.length}
                             rowsPerPage={rowsPerPage}
                             page={page}
@@ -160,7 +166,8 @@ TingkatTable.propTypes = {
     handleDelete: PropTypes.func.isRequired,
     isLoading: PropTypes.bool.isRequired, 
     isError: PropTypes.bool.isRequired, 
-    errorMessage: PropTypes.string 
+    errorMessage: PropTypes.string,
+  bacaSaja: PropTypes.bool,
 };
 
 export default TingkatTable;

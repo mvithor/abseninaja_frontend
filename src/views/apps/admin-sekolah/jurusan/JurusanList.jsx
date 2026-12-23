@@ -10,6 +10,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import JurusanTable from "src/apps/admin-sekolah/jurusan/List/JurusanTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchJurusanList = async () => {
   const res = await axiosInstance.get("/api/v1/admin-sekolah/jurusan");
@@ -22,6 +23,7 @@ const JurusanList = () => {
   const [search, setSearch] = useState("");
 
   const navigate = useNavigate();
+  const layar = useLayar('jurusan');
 
   const { data: jurusanList = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ["jurusan-list"],
@@ -76,12 +78,15 @@ const JurusanList = () => {
             onChange={handleSearchChange}
             placeholder="Cari Nama Jurusan"
           />
-          <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-            Tambah Jurusan
-          </AddButton>
+          {layar.boleh('tambah') && (
+            <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
+              Tambah Jurusan
+            </AddButton>
+          )}
         </Box>
 
         <JurusanTable
+          bacaSaja={layar.bacaSaja}
           jurusanList={pagedList}
           page={page}
           rowsPerPage={rowsPerPage}

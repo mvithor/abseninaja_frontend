@@ -34,6 +34,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import { ambilTingkat, usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchTingkat = async () => {
     try {
@@ -58,6 +59,7 @@ const TingkatList = () => {
   const kunciHapusRef = useRef(false);
   const pewaktuSuksesRef = useRef(null);
   const navigate = useNavigate();
+  const layar = useLayar('tingkat');
 
   useEffect(() => () => clearTimeout(pewaktuSuksesRef.current), []);
 
@@ -217,16 +219,19 @@ const TingkatList = () => {
                     onChange={handleSearchChange}
                     placeholder="Cari Tingkat Kelas"
                 />
-                <AddButton
-                  icon={<IconPlus size={20} color="white" />} 
-                  onClick={handleAdd}
-                  >
-                  Tambah Tingkat
-                </AddButton>
+                {layar.boleh('tambah') && (
+                  <AddButton
+                    icon={<IconPlus size={20} color="white" />} 
+                    onClick={handleAdd}
+                    >
+                    Tambah Tingkat
+                  </AddButton>
+                )}
                 <FilterButton/>
                 
             </Box>
             <TingkatTable
+                bacaSaja={layar.bacaSaja}
                 tingkat={filteredTingkat}
                 page={page}
                 rowsPerPage={rowsPerPage}

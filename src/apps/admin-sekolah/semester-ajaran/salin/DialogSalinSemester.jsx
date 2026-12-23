@@ -86,8 +86,9 @@ Angka.propTypes = {
 /**
  * Dialog "Salin dari semester lain" untuk satu semester tujuan (target) yang tidak terkunci.
  * Pasang dengan `key={target.id}` supaya keadaan dimulai ulang tiap dibuka.
+ * `hanyaPratinjau` (portal Waka): hanya GET pratinjau; tanpa tombol Salin dan tanpa persetujuan lintas tahun.
  */
-export default function DialogSalinSemester({ target, daftarSemester, onTutup }) {
+export default function DialogSalinSemester({ target, daftarSemester, onTutup, hanyaPratinjau = false }) {
   const theme = useTheme();
   const layarKecil = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
@@ -115,6 +116,8 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
   });
   const { pratinjau } = sp;
   const lintasTahun = perluKonfirmasiLintas(sumber, pratinjau);
+  // persetujuan lintas tahun hanya syarat menyalin, bukan syarat melihat pratinjau
+  const perluPersetujuan = lintasTahun && !hanyaPratinjau;
   const pilihan = pratinjau ? pilihanEfektif(state.pilihan, pratinjau) : null;
   const kirim = siapkanKirimSalin({ state, pratinjau, siap: sp.siap, lintasTahun });
   const galatAtas = galatDiAtasDialog(state, sp);
@@ -201,7 +204,7 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
       aria-labelledby={idJudul}
     >
       <DialogTitle id={idJudul} sx={{ fontWeight: 600 }}>
-        Salin dari semester lain
+        {hanyaPratinjau ? 'Pratinjau salin semester' : 'Salin dari semester lain'}
         <Typography variant="body2" color="text.secondary">
           Tujuan: {judulTarget}
         </Typography>
@@ -235,6 +238,7 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
               dispatch({ type: 'PILIH_SUMBER', sumberId: id });
             }}
             onSetujuLintas={(nilai) => dispatch({ type: 'SETUJU_LINTAS', nilai })}
+            hanyaPratinjau={hanyaPratinjau}
           />
         )}
 
@@ -251,6 +255,7 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
             onSetujuLintas={(nilai) => dispatch({ type: 'SETUJU_LINTAS', nilai })}
             onUbah={ubahPilihan}
             onCobaLagi={() => kueri.refetch()}
+            hanyaPratinjau={hanyaPratinjau}
           />
         )}
 
@@ -271,8 +276,8 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
             <Button variant="outlined" color="secondary" onClick={tutup}>Batal</Button>
             <Button
               variant="contained"
-              disabled={!bolehLanjutKePratinjau(state, lintasTahun)}
-              onClick={() => dispatch({ type: 'KE_PRATINJAU', lintasTahun })}
+              disabled={!bolehLanjutKePratinjau(state, perluPersetujuan)}
+              onClick={() => dispatch({ type: 'KE_PRATINJAU', lintasTahun: perluPersetujuan })}
             >
               Lihat Pratinjau
             </Button>
@@ -291,14 +296,18 @@ export default function DialogSalinSemester({ target, daftarSemester, onTutup })
             >
               Kembali
             </Button>
-            <Button
-              variant="contained"
-              onClick={handleSalin}
-              disabled={menyalin || kirim.masalah !== null}
-              startIcon={menyalin ? <CircularProgress size={16} color="inherit" /> : undefined}
-            >
-              {menyalin ? 'Menyalin...' : 'Salin'}
-            </Button>
+            {hanyaPratinjau ? (
+              <Button variant="contained" onClick={tutup}>Tutup</Button>
+            ) : (
+              <Button
+                variant="contained"
+                onClick={handleSalin}
+                disabled={menyalin || kirim.masalah !== null}
+                startIcon={menyalin ? <CircularProgress size={16} color="inherit" /> : undefined}
+              >
+                {menyalin ? 'Menyalin...' : 'Salin'}
+              </Button>
+            )}
           </>
         )}
         {berjalanLain && (
@@ -339,17 +348,20 @@ DialogSalinSemester.propTypes = {
   }).isRequired,
   daftarSemester: PropTypes.array.isRequired,
   onTutup: PropTypes.func.isRequired,
+  hanyaPratinjau: PropTypes.bool,
 };
 
-function LangkahSumber({ opsiSumber, sumberId, lintasTahun, konfirmasiLintas, onPilih, onSetujuLintas }) {
+function LangkahSumber({ opsiSumber, sumberId, lintasTahun, konfirmasiLintas, onPilih, onSetujuLintas, hanyaPratinjau }) {
   if (opsiSumber.length === 0) {
     return <Alert severity="info">Belum ada semester lain di sekolah ini untuk dijadikan sumber.</Alert>;
   }
   return (
     <Box>
       <Typography variant="body2" sx={{ mb: 1 }}>
-        Langkah 1 dari 3: pilih semester sumber. Mata pelajaran, guru pengampu, dan jadwalnya disalin ke semester tujuan.
-        Data yang sudah ada di semester tujuan tidak diubah atau dihapus.
+        {hanyaPratinjau
+          ? 'Pilih semester sumber untuk melihat perkiraan salinan ke semester tujuan. Penyalinan dilakukan oleh admin sekolah.'
+          : 'Langkah 1 dari 3: pilih semester sumber. Mata pelajaran, guru pengampu, dan jadwalnya disalin ke semester tujuan. '
+            + 'Data yang sudah ada di semester tujuan tidak diubah atau dihapus.'}
       </Typography>
       <CustomFormLabel htmlFor="salin-sumber" sx={{ mt: 1 }}>Semester sumber</CustomFormLabel>
       <CustomSelect
@@ -372,7 +384,7 @@ function LangkahSumber({ opsiSumber, sumberId, lintasTahun, konfirmasiLintas, on
         ))}
       </CustomSelect>
       {lintasTahun && (
-        <KotakLintasTahun konfirmasiLintas={konfirmasiLintas} onSetujuLintas={onSetujuLintas} />
+        <KotakLintasTahun konfirmasiLintas={konfirmasiLintas} onSetujuLintas={onSetujuLintas} hanyaPratinjau={hanyaPratinjau} />
       )}
     </Box>
   );
@@ -385,9 +397,10 @@ LangkahSumber.propTypes = {
   konfirmasiLintas: PropTypes.bool.isRequired,
   onPilih: PropTypes.func.isRequired,
   onSetujuLintas: PropTypes.func.isRequired,
+  hanyaPratinjau: PropTypes.bool,
 };
 
-function KotakLintasTahun({ konfirmasiLintas, onSetujuLintas, terkunci = false }) {
+function KotakLintasTahun({ konfirmasiLintas, onSetujuLintas, terkunci = false, hanyaPratinjau = false }) {
   return (
     <Alert severity="warning" sx={{ mt: 2 }}>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>Lintas tahun ajaran</Typography>
@@ -395,17 +408,19 @@ function KotakLintasTahun({ konfirmasiLintas, onSetujuLintas, terkunci = false }
         Semester sumber berada di tahun ajaran lain. Kelas dipilih menurut murid yang sudah ditempatkan di tahun ajaran
         tujuan, jadi pastikan kenaikan kelas dan penempatan murid sudah selesai.
       </Typography>
-      <FormControlLabel
-        sx={{ mt: 1 }}
-        control={(
-          <Checkbox
-            checked={konfirmasiLintas}
-            disabled={terkunci}
-            onChange={(e) => onSetujuLintas(e.target.checked)}
-          />
-        )}
-        label={TEKS_KONFIRMASI_LINTAS}
-      />
+      {!hanyaPratinjau && (
+        <FormControlLabel
+          sx={{ mt: 1 }}
+          control={(
+            <Checkbox
+              checked={konfirmasiLintas}
+              disabled={terkunci}
+              onChange={(e) => onSetujuLintas(e.target.checked)}
+            />
+          )}
+          label={TEKS_KONFIRMASI_LINTAS}
+        />
+      )}
     </Alert>
   );
 }
@@ -414,11 +429,12 @@ KotakLintasTahun.propTypes = {
   konfirmasiLintas: PropTypes.bool.isRequired,
   onSetujuLintas: PropTypes.func.isRequired,
   terkunci: PropTypes.bool,
+  hanyaPratinjau: PropTypes.bool,
 };
 
 function LangkahPratinjau({
   sumberLabel, pratinjau, pilihan, memuat, galat, terkunci, lintasTahun, konfirmasiLintas,
-  onSetujuLintas, onUbah, onCobaLagi,
+  onSetujuLintas, onUbah, onCobaLagi, hanyaPratinjau,
 }) {
   const ringkas = useMemo(() => (pratinjau ? ringkasPratinjau(pratinjau, pilihan) : null), [pratinjau, pilihan]);
   const ditolak = useMemo(() => (pratinjau ? ditolakPratinjau(pratinjau, pilihan) : null), [pratinjau, pilihan]);
@@ -449,10 +465,19 @@ function LangkahPratinjau({
   return (
     <Box>
       <Typography variant="body2" sx={{ mb: 1 }}>
-        Langkah 2 dari 3: periksa pratinjau dari <b>{sumberLabel}</b>, pilih kelas, lalu tekan Salin.
+        {hanyaPratinjau ? (
+          <>Pratinjau dari <b>{sumberLabel}</b>. Pilihan di bawah hanya mengubah angka perkiraan; penyalinan dilakukan oleh admin sekolah.</>
+        ) : (
+          <>Langkah 2 dari 3: periksa pratinjau dari <b>{sumberLabel}</b>, pilih kelas, lalu tekan Salin.</>
+        )}
       </Typography>
       {lintasTahun && (
-        <KotakLintasTahun konfirmasiLintas={konfirmasiLintas} onSetujuLintas={onSetujuLintas} terkunci={terkunci} />
+        <KotakLintasTahun
+          konfirmasiLintas={konfirmasiLintas}
+          onSetujuLintas={onSetujuLintas}
+          terkunci={terkunci}
+          hanyaPratinjau={hanyaPratinjau}
+        />
       )}
 
       <Paper variant="outlined" sx={{ p: 2, mt: 2 }}>
@@ -562,6 +587,7 @@ LangkahPratinjau.propTypes = {
   onSetujuLintas: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
   onCobaLagi: PropTypes.func.isRequired,
+  hanyaPratinjau: PropTypes.bool,
 };
 
 function KartuKelas({ kelas, ringkas, dipilih, kosongDipilih, terkunci, onPilihKelas, onPilihKosong }) {

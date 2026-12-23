@@ -30,8 +30,10 @@ const KelasTable = ({
     handleLulus,
     isLoading,
     isError,
-    errorMessage
+    errorMessage,
+  bacaSaja = false,
 }) => {
+  const jumlahKolom = bacaSaja ? 3 : 4;
   return (
     <Paper variant="outlined">
       <TableContainer>
@@ -45,17 +47,19 @@ const KelasTable = ({
                 <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kelas</Typography>
               </TableCell>
               <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Jumlah Siswa</Typography>
+                <Typography variant="h6" sx={{ fontSize: '1rem' }}>{bacaSaja ? 'Jumlah Murid' : 'Jumlah Siswa'}</Typography>
               </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-              </TableCell>
+              {!bacaSaja && (
+                  <TableCell align="center">
+                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
+                  </TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={4}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -70,7 +74,7 @@ const KelasTable = ({
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={4}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -87,7 +91,7 @@ const KelasTable = ({
               </TableRow>
             ) : kelas.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={4}>
+                <TableCell colSpan={jumlahKolom}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -119,39 +123,41 @@ const KelasTable = ({
                   <TableCell align="center">
                     <Typography sx={{ fontSize: '1rem' }}>{item.jumlah_siswa}</Typography>
                   </TableCell>
-                  <TableCell align="center">
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                      <Tooltip title="Detail" placement="bottom">
-                        <IconButton onClick={() => handleDetail(item.id)}>
-                          <IconEye width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(item.id)}>
-                          <IconEdit width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip
-                        title={item.jumlah_siswa === 0 ? 'Kelas sudah pernah diluluskan' : 'Tandai Lulus'}
-                        placement="bottom"
-                      >
-                        <span>
-                          <IconButton
-                            onClick={() => handleLulus(item.id, item.nama_kelas)}
-                            disabled={item.jumlah_siswa === 0}
-                            sx={{ color: item.jumlah_siswa === 0 ? 'text.disabled' : 'warning.main' }}
+                  {!bacaSaja && (
+                      <TableCell align="center">
+                        <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                          <Tooltip title="Detail" placement="bottom">
+                            <IconButton onClick={() => handleDetail(item.id)}>
+                              <IconEye width={18} />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Edit" placement="bottom">
+                            <IconButton onClick={() => handleEdit(item.id)}>
+                              <IconEdit width={18} />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip
+                            title={item.jumlah_siswa === 0 ? 'Kelas sudah pernah diluluskan' : 'Tandai Lulus'}
+                            placement="bottom"
                           >
-                            <IconCertificate width={18} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(item.id)}>
-                          <IconTrash width={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
+                            <span>
+                              <IconButton
+                                onClick={() => handleLulus(item.id, item.nama_kelas)}
+                                disabled={item.jumlah_siswa === 0}
+                                sx={{ color: item.jumlah_siswa === 0 ? 'text.disabled' : 'warning.main' }}
+                              >
+                                <IconCertificate width={18} />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                          <Tooltip title="Hapus" placement="bottom">
+                            <IconButton onClick={() => handleDelete(item.id)}>
+                              <IconTrash width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        </Box>
+                      </TableCell>
+                  )}
                 </TableRow>
               ))
             )}
@@ -160,7 +166,7 @@ const KelasTable = ({
             <TableRow>
               <TablePagination
                 rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                colSpan={4}
+                colSpan={jumlahKolom}
                 count={kelas.length}
                 rowsPerPage={rowsPerPage}
                 page={page}
@@ -189,6 +195,7 @@ KelasTable.propTypes = {
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
+  bacaSaja: PropTypes.bool,
 };
 
 export default KelasTable;

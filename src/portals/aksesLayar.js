@@ -44,6 +44,8 @@ export const AKSES_WAKA = Object.freeze({
  */
 export const LAYAR_WAKA_SIAP = Object.freeze([
   'jadwal-mapel', 'guru-mapel', 'mata-pelajaran', 'waktu', 'agenda-akademik', 'guru-piket', 'guru-pengganti',
+  'sesi', 'kelas', 'tingkat', 'jurusan', 'wali-kelas', 'hari', 'kategori-waktu', 'tahun-ajaran', 'semester-ajaran',
+  'perizinan-pegawai',
 ]);
 
 const dasarPortal = (portal) => {

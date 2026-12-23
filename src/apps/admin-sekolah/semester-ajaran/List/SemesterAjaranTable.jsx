@@ -16,7 +16,7 @@ import {
   CircularProgress,
   Chip
 } from '@mui/material';
-import { IconCopy, IconEdit } from '@tabler/icons-react';
+import { IconCopy, IconEdit, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { periodeBaris, statusBarisSemester } from './barisSemester';
 import { bolehSalinKe } from '../salin/salinSemester';
@@ -35,7 +35,11 @@ const SemesterAjaranTable = ({
   isLoading,
   isError,
   errorMessage,
+  hanyaPratinjau = false,
 }) => {
+  // Hanya pratinjau (portal Waka): tanpa tombol ubah dan "Isi tanggal"; `handleEdit` tidak diberikan.
+  const namaSalin = hanyaPratinjau ? 'Pratinjau salin dari semester lain' : 'Salin dari semester lain';
+  const IkonSalin = hanyaPratinjau ? IconEye : IconCopy;
 
   return (
     <Paper variant='outlined'>
@@ -142,7 +146,7 @@ const SemesterAjaranTable = ({
                 const status = statusBarisSemester(item);
                 const periode = periodeBaris(item);
                 const bolehSalin = adaSemesterLain && bolehSalinKe(item);
-                let petunjukSalin = 'Salin dari semester lain';
+                let petunjukSalin = namaSalin;
                 if (!adaSemesterLain) petunjukSalin = 'Belum ada semester lain untuk disalin';
                 else if (!bolehSalin) petunjukSalin = 'Semester atau tahun ajarannya terkunci';
 
@@ -170,7 +174,7 @@ const SemesterAjaranTable = ({
                       <Typography sx={{ fontSize: '1rem' }}>
                         {periode.teks}
                       </Typography>
-                      {periode.perluDiisi && (
+                      {periode.perluDiisi && handleEdit && (
                         <Tooltip title="Semester aktif belum bertanggal; rekap mengikuti tanggal ini" placement="bottom">
                           <Chip
                             label="Isi tanggal"
@@ -218,19 +222,21 @@ const SemesterAjaranTable = ({
                           height: '100%',
                         }}
                       >
-                        <Tooltip title="Edit" placement="bottom">
-                          <IconButton onClick={() => handleEdit(item.id)}>
-                            <IconEdit width={18} />
-                          </IconButton>
-                        </Tooltip>
+                        {handleEdit && (
+                          <Tooltip title="Edit" placement="bottom">
+                            <IconButton onClick={() => handleEdit(item.id)}>
+                              <IconEdit width={18} />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                         <Tooltip title={petunjukSalin} placement="bottom">
                           <span>
                             <IconButton
-                              aria-label="Salin dari semester lain"
+                              aria-label={namaSalin}
                               disabled={!bolehSalin}
                               onClick={() => handleSalin(item.id)}
                             >
-                              <IconCopy width={18} />
+                              <IkonSalin width={18} />
                             </IconButton>
                           </span>
                         </Tooltip>
@@ -268,12 +274,13 @@ SemesterAjaranTable.propTypes = {
   rowsPerPage: PropTypes.number.isRequired,
   handleChangePage: PropTypes.func.isRequired,
   handleChangeRowsPerPage: PropTypes.func.isRequired,
-  handleEdit: PropTypes.func.isRequired,
+  handleEdit: PropTypes.func,
   handleSalin: PropTypes.func.isRequired,
   adaSemesterLain: PropTypes.bool,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
+  hanyaPratinjau: PropTypes.bool,
 };
 
 export default SemesterAjaranTable;

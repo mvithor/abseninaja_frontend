@@ -20,7 +20,7 @@ export const ID_JUDUL = 'sesi-rincian-judul';
 export const ID_KETERANGAN = 'sesi-rincian-keterangan';
 
 const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = null, onTutup }) => {
-  const { hanyaBaca = false, useRincian = useRincianSesi } = usePortalSesi();
+  const { hanyaBaca = false, bolehIngatkan = !hanyaBaca, useRincian = useRincianSesi } = usePortalSesi();
   const kueri = useRincian(sesiId, tanggal);
   const zonaAkun = useSchoolTimezone();
   const sekarang = useSekarang();
@@ -30,7 +30,7 @@ const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = nu
   const sesi = galat?.buang ? null : rincian ?? sesiAwal;
   const meta = kueri.data?.meta ?? metaDaftar;
   const zona = meta?.zona ?? zonaAkun;
-  const petunjuk = sesi && !hanyaBaca ? petunjukKaki(sesi, zona, sekarang.getTime()) : '';
+  const petunjuk = sesi && bolehIngatkan ? petunjukKaki(sesi, zona, sekarang.getTime()) : '';
   const ulang = { galat, sibuk: kueri.isFetching, onUlang: () => kueri.refetch() };
 
   return (
@@ -89,7 +89,7 @@ const LembarRincian = ({ sesiId, tanggal, sesiAwal = null, meta: metaDaftar = nu
             {petunjuk}
           </Box>
         )}
-        {sesi && !hanyaBaca && <TombolIngatkan sesi={tanpaDataPribadi(sesi)} meta={meta ?? undefined} besar />}
+        {sesi && bolehIngatkan && <TombolIngatkan sesi={tanpaDataPribadi(sesi)} meta={meta ?? undefined} besar />}
         <ButtonBase
           onClick={onTutup}
           sx={(t) => ({

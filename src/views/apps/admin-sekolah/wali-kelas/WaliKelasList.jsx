@@ -20,6 +20,7 @@ import WaliKelasTable from "src/apps/admin-sekolah/wali-kelas/List/WaliKelasTabl
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { usangkanOpsiRekap } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchWaliKelas = async () => {
     try {
@@ -43,6 +44,7 @@ const WaliKelasList = () => {
     const [deleteWaliKelas, setDeleteWaliKelas] = useState(null);
     const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
     const navigate = useNavigate();
+    const layar = useLayar('wali-kelas');
     const queryClient = useQueryClient();
 
     const { data: wali = [], isLoading, isError, error: queryError } = useQuery({
@@ -144,15 +146,19 @@ const WaliKelasList = () => {
                     onChange={handleSearchChange}
                     placeholder="Cari wali kelas"
                 />
-                 <AddButton
-                    icon={<IconPlus size={20} color="white" />} 
-                    onClick={handleAdd}
-                    >
-                    Tambah Wali
-                </AddButton>
+                 {layar.boleh('tambah') && (
+                     <AddButton
+                        icon={<IconPlus size={20} color="white" />} 
+                        onClick={handleAdd}
+                        >
+                        Tambah Wali
+                    </AddButton>
+                 )}
                 <FilterButton/>
                 </Box>
                 <WaliKelasTable
+                    bacaSaja={layar.bacaSaja}
+                    tanpaKontak={layar.disembunyikan('nomor-telepon')}
                     waliKelas={filteredWaliKelas}
                     page={page}
                     rowsPerPage={rowsPerPage}
