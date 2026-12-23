@@ -43,7 +43,7 @@ const labelAdmin = () => 'Admin Sekolah';
 
 const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal = {} }) => {
   const {
-    akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu, jalurMenu,
+    akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu, jalurMenu, Logo,
   } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
@@ -61,8 +61,8 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal
     if (desktop && customizer.isMobileSidebar) dispatch(toggleMobileSidebar());
   }, [desktop, customizer.isMobileSidebar, dispatch]);
 
-  // Menu ciut hanya menampilkan huruf "a" dari logo yang sama (19 dari 181 satuan lebarnya).
-  const logo = (
+  // Menu ciut hanya menampilkan huruf "a" dari logo yang sama (19 dari 181 satuan lebarnya). Portal boleh memberi logonya sendiri.
+  const logo = Logo ? <Logo ciut={ciut} /> : (
     <img
       src={logoTerang}
       alt="abseninaja"

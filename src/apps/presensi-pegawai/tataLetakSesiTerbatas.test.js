@@ -35,6 +35,9 @@ describe('pemanggil otomatis di tata letak', () => {
     'src/layouts/admin-sekolah/useMenuAdmin.js': 'hanya kerangka admin sekolah',
     'src/layouts/admin-sekolah/useSumberPencarian.js': 'hanya kerangka admin sekolah',
     'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
+    // Dua berkas kerangka BK: hanya di portal BK, dan mati untuk sesi SAJA lewat useKonteksKerangkaBk (diperiksa di bawah).
+    'src/layouts/guru-bk/useHitunganBk.js': 'hanya kerangka BK',
+    'src/layouts/guru-bk/useSumberPencarianBk.js': 'hanya kerangka BK',
   };
 
   it('daftar pemanggil di src/layouts dan src/hooks sama dengan yang sudah ditinjau', () => {
@@ -58,19 +61,26 @@ describe('pemanggil otomatis di tata letak', () => {
     for (const nama of ['useHitunganIzin', 'useMenuAdmin', 'useSumberPencarian', 'SidebarAdmin', 'BilahAtasAdmin', 'PencarianAdmin']) {
       const daftar = pengimpor(nama);
       assert.ok(daftar.length > 0, `${nama}: kontrol positif`);
-      for (const p of daftar) assert.ok(p.startsWith('src/layouts/admin-sekolah/'), `${nama} diimpor ${p}`);
+      // Bilah BK memakai kolom cari yang sama dengan sumber data BK (useSumber di portalnya, diperiksa di bawah).
+      const luar = daftar.filter((p) => !(nama === 'PencarianAdmin' && p === 'src/layouts/guru-bk/BilahAtasBk.jsx'));
+      for (const p of luar) assert.ok(p.startsWith('src/layouts/admin-sekolah/'), `${nama} diimpor ${p}`);
     }
     // Kepala sekolah memakai kerangka yang sama lewat satu pembungkus, dan setiap sumber data adminnya diganti.
     assert.deepEqual(pengimpor('KerangkaAdmin'), [
-      'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx', 'src/layouts/guru-sekolah/KerangkaPresensi.jsx',
-      'src/layouts/kepala-sekolah/KerangkaKepsek.jsx', 'src/layouts/wali/LayoutWali.jsx',
+      'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-bk/KerangkaBk.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx',
+      'src/layouts/guru-sekolah/KerangkaPresensi.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
+      'src/layouts/wali/LayoutWali.jsx',
     ]);
+    const konteksBk = tanpaKomentar(baca('src/layouts/guru-bk/useKonteksKerangkaBk.js'));
+    assert.match(konteksBk, /!sesiPresensiSaja\(token\)/);
+    assert.match(konteksBk, /useKonteksBk\(\{ aktif: boleh \}\)/);
     // Orang tua: di balik penjaga peran 'wali siswa', dengan menu, lencana, dan bilah atas sendiri (tanpa pencarian admin).
     const tataWali = tanpaKomentar(baca('src/layouts/wali/LayoutWali.jsx'));
     for (const kunci of ['useMenu', 'useHitungan', 'Bilah']) assert.match(tataWali, new RegExp(`\\b${kunci}:`), `LayoutWali ${kunci}`);
     assert.match(tanpaKomentar(baca('src/routes/Router.jsx')), /allowedRoles=\{\['wali siswa'\]\} requirePortal="wali" \/>,\s*children: \[\s*\{\s*element: <LayoutWali \/>/);
     for (const berkas of [
       'src/layouts/kepala-sekolah/portalKepsek.js', 'src/layouts/guru-sekolah/portalGuru.js', 'src/layouts/guru-sekolah/portalPresensi.js',
+      'src/layouts/guru-bk/portalKerangkaBk.js',
     ]) {
       const portal = tanpaKomentar(baca(berkas));
       for (const hook of ['useMenu', 'useHitungan', 'useSumber']) assert.match(portal, new RegExp(`\\b${hook}:`), `${berkas} ${hook}`);

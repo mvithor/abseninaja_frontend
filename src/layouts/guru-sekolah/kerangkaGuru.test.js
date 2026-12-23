@@ -77,6 +77,7 @@ describe('penentuan kerangka', () => {
           'KerangkaAdmin$': kosong('KerangkaAdmin'),
           'KerangkaKepsek$': kosong('KerangkaKepsek'),
           'KerangkaGuru$': kosong('KerangkaGuru'),
+          'KerangkaBk$': kosong('KerangkaBk'),
         },
       });
       FullLayout = mod.tata.default;
@@ -105,7 +106,7 @@ describe('penentuan kerangka', () => {
         [akun(['waka_kurikulum']), GURU, 'SidebarLama'],
         [akun(['guru_bk', 'presensi_pegawai']), PRESENSI, 'SidebarLama'],
         [akun(['guru_lad']), LAD, 'SidebarLama'],
-        [akun(['guru_bk']), '/dashboard/guru-bk', 'SidebarLama'],
+        [akun(['guru_bk']), '/dashboard/guru-bk', 'KerangkaBk'],
         [akun(['guru_mapel']), '/akun/ganti-password', 'SidebarLama'],
         [akun(['guru_mapel']), '/dashboard/waka-kurikulum', 'SidebarLama'],
         [akun(['guru_mapel', 'kepala_sekolah']), '/dashboard/kepala-sekolah', 'KerangkaKepsek'],

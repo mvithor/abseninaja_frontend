@@ -35,6 +35,7 @@ import {
   dataSegar,
   tanpaIsiRahasia,
 } from "src/components/jurnal-bk/aksesBk";
+import { catatMuridDilihat, lupakanMurid } from "src/apps/guru-bk/muridTerakhir";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import {
   FONT_ISI,
@@ -204,6 +205,15 @@ const HalamanMurid = () => {
   const penanganan = riwayat?.penanganan || [];
   // Murid dibawa ke layar jurnal dan jadwal lewat state router, bukan lewat URL.
   const murid = data || riwayat?.siswa;
+
+  // "Murid terakhir dilihat" di pencarian: hanya sesudah server menjawab, hanya di memori, dan dibuang saat ditolak.
+  const namaDilihat = murid?.nama;
+  const kelasIdDilihat = murid?.kelas?.id;
+  const kelasNamaDilihat = murid?.kelas?.nama;
+  useEffect(() => {
+    if (ditolak) lupakanMurid(safeId);
+    else catatMuridDilihat({ id: safeId, nama: namaDilihat, kelas: { id: kelasIdDilihat, nama: kelasNamaDilihat } });
+  }, [ditolak, safeId, namaDilihat, kelasIdDilihat, kelasNamaDilihat]);
   const bukaDenganMurid = (jalur) => {
     if (!murid) return;
     navigate(jalur, { state: { muridTerpilih: { id: safeId, nama: murid.nama, kelas: murid.kelas } } });
