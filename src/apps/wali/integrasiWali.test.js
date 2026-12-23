@@ -84,6 +84,12 @@ describe('keseragaman antar halaman', () => {
     assert.match(baca('./kehadiran/BilahAnak.jsx'), /nama: a\.nama, label: a\.panggil/);
   });
 
+  it('tanggal notifikasi tidak diawali titik pemisah saat turun baris di ponsel', () => {
+    const sumber = baca('../../views/apps/wali/NotifikasiWali.jsx');
+    assert.doesNotMatch(sumber, />· \{formatWaktu/);
+    assert.match(sumber, /'&::before': \{ content: \{ xs: 'none', sm: '"· "' \} \}/);
+  });
+
   it('identitas anak tunggal memakai satu komponen di semua halaman, dengan gayanya sendiri', () => {
     assert.match(baca('./pantau/AnakTunggal.jsx'), /<span className="avt" aria-hidden="true">\{inisial\(/);
     assert.match(baca('./pantau/AnakTunggal.jsx'), /import '\.\/bilahPilihAnak\.css';/);

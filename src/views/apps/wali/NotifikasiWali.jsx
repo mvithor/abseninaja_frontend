@@ -53,7 +53,8 @@ const ItemNotif = ({ n, timeZone, onBaca }) => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.75, flexWrap: 'wrap' }}>
             <ChipStatus nada={n.type === 'TASK' ? 'primer' : 'info'}>{n.label || (n.type === 'TASK' ? 'Tugas' : 'Informasi')}</ChipStatus>
             {n.siswa_name && <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>{n.siswa_name}</Typography>}
-            <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>· {formatWaktu(n.created_at, timeZone)}</Typography>
+            {/* Di ponsel tanggal sering turun ke baris sendiri: titik pemisahnya hanya dipasang di layar lebih lebar. */}
+            <Typography sx={{ fontSize: 12.5, color: 'text.secondary', '&::before': { content: { xs: 'none', sm: '"· "' } } }}>{formatWaktu(n.created_at, timeZone)}</Typography>
           </Box>
         </Box>
       </ButtonBase>
