@@ -84,13 +84,10 @@ const StrukTransaksiDialog = ({
 
             <Paper variant="outlined" sx={{ p: 2 }}>
               {transaksi.siswa && (
-                <>
-                  <BarisInfo
-                    label="Siswa"
-                    nilai={`${transaksi.siswa.nama || '-'}${transaksi.siswa.nis ? ` (NIS ${transaksi.siswa.nis})` : ''}`}
-                  />
-                  {transaksi.siswa.kode_qr && <BarisInfo label="Kode QR" nilai={transaksi.siswa.kode_qr} />}
-                </>
+                <BarisInfo
+                  label="Siswa"
+                  nilai={`${transaksi.siswa.nama || '-'}${transaksi.siswa.nis ? ` (NIS ${transaksi.siswa.nis})` : ''}`}
+                />
               )}
               {transaksi.kantin?.nama_kantin && (
                 <BarisInfo label="Unit Kantin" nilai={transaksi.kantin.nama_kantin} />

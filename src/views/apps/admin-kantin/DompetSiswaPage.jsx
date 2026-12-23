@@ -44,7 +44,7 @@ import {
 } from 'src/apps/admin-kantin/dompet/DompetAksiDialogs';
 import { KUNCI_KANTIN, formatRupiah, metaStatusDompet, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
 
-const KOLOM = 7;
+const KOLOM = 6;
 
 const DompetSiswaPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -146,7 +146,7 @@ const DompetSiswaPage = () => {
               setSearchQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Cari nama, NIS, atau kode QR..."
+            placeholder="Cari nama atau NIS..."
           />
           <CustomSelect
             size="small"
@@ -161,7 +161,8 @@ const DompetSiswaPage = () => {
             <MenuItem value="">Semua Status</MenuItem>
             <MenuItem value="aktif">Murid Aktif</MenuItem>
             <MenuItem value="nonaktif">Nonaktif</MenuItem>
-            <MenuItem value="lulus">Lulus</MenuItem>
+            <MenuItem value="mutasi_keluar">Mutasi Keluar</MenuItem>
+            <MenuItem value="alumni">Alumni</MenuItem>
           </CustomSelect>
         </Box>
 
@@ -178,11 +179,6 @@ const DompetSiswaPage = () => {
                   <TableCell>
                     <Typography variant="h6" sx={{ fontSize: '1rem' }}>
                       Murid
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Kode QR
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
@@ -244,7 +240,6 @@ const DompetSiswaPage = () => {
                             NIS: {siswa.nis || '-'} {siswa.kelas ? `· ${siswa.kelas}` : ''}
                           </Typography>
                         </TableCell>
-                        <TableCell>{siswa.kode_qr || '-'}</TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" fontWeight={700}>
                             {formatRupiah(siswa.dompet?.saldo ?? 0)}
