@@ -57,6 +57,39 @@ export const posisiSesi = (jamMulai, jamSelesai) => {
   };
 };
 
+/**
+ * Lajur untuk sesi satu hari yang kotaknya bertumpang tindih: tiap sesi menempati lajur pertama yang
+ * sudah kosong, dan semua sesi dalam satu rangkaian tumpang tindih berbagi jumlah lajur yang sama.
+ * @returns {Map<any, { lajur: number, jumlahLajur: number }>} menurut id sesi
+ */
+export const lajurSesi = (daftar) => {
+  const SELISIH = 0.01; // galat pembulatan: sesi yang berurutan tepat tidak dihitung bertumpang tindih
+  const kotak = daftar
+    .map((j) => ({ id: j.id, ...posisiSesi(j.jam_mulai, j.jam_selesai) }))
+    .filter((k) => k.atas !== undefined)
+    .sort((a, b) => a.atas - b.atas || b.tinggi - a.tinggi);
+  const hasil = new Map();
+  let rangkaian = [];
+  let akhirLajur = [];
+  let akhirRangkaian = 0;
+  const tutup = () => {
+    rangkaian.forEach(([id, lajur]) => hasil.set(id, { lajur, jumlahLajur: akhirLajur.length }));
+    rangkaian = [];
+    akhirLajur = [];
+    akhirRangkaian = 0;
+  };
+  kotak.forEach((k) => {
+    if (k.atas >= akhirRangkaian - SELISIH) tutup();
+    let lajur = akhirLajur.findIndex((akhir) => akhir <= k.atas + SELISIH);
+    if (lajur < 0) lajur = akhirLajur.length;
+    akhirLajur[lajur] = k.atas + k.tinggi;
+    akhirRangkaian = Math.max(akhirRangkaian, k.atas + k.tinggi);
+    rangkaian.push([k.id, lajur]);
+  });
+  tutup();
+  return hasil;
+};
+
 /** Daftar tanggal yang ditampilkan untuk satu tampilan kalender. */
 export const hariTampilan = (tanggal, tampilan) => {
   if (tampilan === 'hari') return [new Date(tanggal)];

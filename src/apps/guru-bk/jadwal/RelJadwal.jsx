@@ -3,6 +3,7 @@ import { Box, ButtonBase } from '@mui/material';
 import { IconCircleCheck, IconClock } from '@tabler/icons-react';
 import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, useToken } from '../tampilan/tokenBk';
 import { TandaStatus } from './KalenderBk';
+import { RangkaBaris, TombolKecil } from '../tampilan/potonganBk';
 import { keMenit, sudahLewat } from './kalenderBkUtil';
 
 const KartuRel = ({ judul, lencana, keterangan, children }) => {
@@ -46,12 +47,35 @@ const RelJadwal = ({
   onTidakHadir,
   onPilihSesi,
   sedangKirim,
+  memuat,
+  galat,
+  onMuatUlang,
 }) => {
   const t = useToken();
   const lewat = agendaHariIni.filter((j) => sudahLewat(j, hariIni, sekarangMenit));
   const berikutnya = agendaHariIni
     .filter((j) => j.status?.kode === 'terjadwal' && (keMenit(j.jam_mulai) ?? 0) > (sekarangMenit ?? 0))
     .sort((a, b) => String(a.jam_mulai).localeCompare(String(b.jam_mulai)))[0];
+
+  // Agenda yang belum atau gagal dimuat tidak boleh terbaca sebagai "0 sesi".
+  if (memuat || galat) {
+    return (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <KartuRel judul="Hari ini">
+          {galat ? (
+            <Box role="alert" sx={{ pb: '12px', fontSize: 14, lineHeight: 1.65, color: t.t7 }}>
+              <Box sx={{ mb: '10px' }}>Agenda hari ini gagal dimuat.</Box>
+              <TombolKecil onClick={onMuatUlang}>Coba lagi</TombolKecil>
+            </Box>
+          ) : (
+            <Box sx={{ py: '8px' }}>
+              <RangkaBaris jumlah={2} />
+            </Box>
+          )}
+        </KartuRel>
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -177,6 +201,9 @@ RelJadwal.propTypes = {
   onTidakHadir: PropTypes.func.isRequired,
   onPilihSesi: PropTypes.func.isRequired,
   sedangKirim: PropTypes.bool,
+  memuat: PropTypes.bool,
+  galat: PropTypes.bool,
+  onMuatUlang: PropTypes.func,
 };
 
 export default RelJadwal;
