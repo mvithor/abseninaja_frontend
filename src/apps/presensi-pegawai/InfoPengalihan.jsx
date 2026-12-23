@@ -5,7 +5,7 @@ import { INFO_SANDI_PRESENSI_SAJA, PENJELASAN_SANDI_PRESENSI_SAJA } from './gerb
 
 /**
  * Penjelasan di tujuan pengalihan: dibaca sekali dari state rute (`info`), lalu state dibuang dari riwayat agar muat ulang
- * tidak menampilkannya lagi. Dipasang di Hari Ini, tujuan pengalihan /akun/ganti-password untuk sesi presensi terbatas.
+ * tidak menampilkannya lagi. Dipasang di halaman Presensi, tujuan pengalihan /akun/ganti-password untuk sesi presensi terbatas.
  */
 export default function InfoPengalihan() {
   const lokasi = useLocation();

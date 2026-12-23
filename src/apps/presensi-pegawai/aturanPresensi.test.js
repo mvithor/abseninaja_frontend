@@ -6,7 +6,7 @@ import {
   BATAS_AKURASI_BURUK_M, HARI_RIWAYAT_MAKS, JEDA_BAWAAN_DETIK, adalahBadanBerlokasi, aturanMasuk, aturanPulang, badanMasuk, barisTampilan, catatanMasuk, catatanPulang,
   daftarKategori, daftarTanda, jamDiZona, jamRencana, jamSekarangDiZona, jedaDariRetryAfter, kendaliHariIni, labelLokasi,
   labelStatus, labelTanda, nilaiRingkasan, offsetMenit, rentangBawaanRiwayat, saringRekap, tanggalDiZona,
-  tanggalPendek, teksTerlambat, validasiAlasan, validasiKoreksi, validasiRentang, waktuKeIso, warnaStatus,
+  tanggalPendek, teksTerlambat, validasiAlasan, validasiKoreksi, validasiRentang, waktuKeIso,
 } from './aturanPresensi.js';
 
 const WIB = 'Asia/Jakarta';
@@ -68,8 +68,6 @@ describe('label baku', () => {
     assert.equal(labelTanda('PERANGKAT_BARU'), 'Perangkat baru');
     assert.equal(labelTanda('DI_LUAR_JAM'), 'Di luar jam');
     assert.equal(labelTanda(''), null);
-    assert.deepEqual(['HADIR', 'TERLAMBAT', 'IZIN', 'SAKIT', 'BELUM_PRESENSI', 'LIBUR', 'ASING'].map(warnaStatus),
-      ['success', 'warning', 'info', 'info', 'grey', 'grey', 'grey']);
   });
 });
 

@@ -127,31 +127,7 @@ export const labelStatusBaris = (baris) => (
 );
 
 /**
- * Kunci palet tema untuk chip status (latar tipis, tepi warna utama, teks gelap). Hanya token tema yang sudah ada;
- * tidak ada warna baru. Belum presensi dan libur memakai abu-abu tema.
- */
-const WARNA_STATUS = Object.freeze({
-  HADIR: 'success',
-  TERLAMBAT: 'warning',
-  IZIN: 'info',
-  SAKIT: 'info',
-  BELUM_PRESENSI: 'grey',
-  LIBUR: 'grey',
-});
-export const warnaStatus = (status) => WARNA_STATUS[status] ?? 'grey';
-
-/**
- * Token palet tema untuk tepi, latar, dan teks chip status. Tepi kuning memakai `warning.garis` (amber utama hanya
- * 1,85:1 di atas putih); abu-abu memakai `grey.400` dan `grey.100`.
- */
-export function tokenChipStatus(status) {
-  const warna = warnaStatus(status);
-  if (warna === 'grey') return { tepi: 'grey.400', latar: 'grey.100', teks: 'text.primary' };
-  return { tepi: warna === 'warning' ? 'warning.garis' : `${warna}.main`, latar: `${warna}.light`, teks: 'text.primary' };
-}
-
-/**
- * Kendali layar "Presensi Hari Ini" menurut `keadaan` dan `status` dari GET /hari-ini. `tombol` bernilai 'MASUK',
+ * Kendali presensi hari ini menurut `keadaan` dan `status` dari GET /hari-ini. `tombol` bernilai 'MASUK',
  * 'PULANG', atau null. Keadaan yang tidak dikenal tidak membuka tombol apa pun.
  */
 export function kendaliHariIni(data) {

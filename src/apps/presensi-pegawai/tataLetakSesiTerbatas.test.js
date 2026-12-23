@@ -115,7 +115,7 @@ describe('pemanggil otomatis di tata letak', () => {
 
   it('rute portal presensi tidak memuat panggilan di luar /presensi-pegawai pada layar pegawai', () => {
     for (const rel of [
-      'src/views/apps/presensi-pegawai/PresensiHariIni.jsx', 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
+      'src/views/apps/presensi-pegawai/WadahPresensi.jsx',
       'src/views/apps/presensi-pegawai/PresensiGuru.jsx', 'src/views/apps/presensi-pegawai/UnduhPresensi.jsx',
     ]) {
       const sumber = tanpaKomentar(baca(rel));

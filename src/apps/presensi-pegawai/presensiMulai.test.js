@@ -119,7 +119,6 @@ before(async () => {
     {
       kepala: 'src/views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx',
       dialog: 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai.jsx',
-      riwayat: 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
       perhatian: 'src/apps/kepala-sekolah/pegawai/PerluPerhatianPegawai.jsx',
       kartuRiwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
       kartuDasbor: 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
@@ -222,24 +221,26 @@ describe('riwayat', () => {
     assert.doesNotMatch(layarDialog({ daftar: [baris('2026-12-01', 'HADIR')] }), /baru dicatat/);
   });
 
-  const layarSendiri = (data, bulan) => {
-    const s = pasang(m.riwayat.default, { data });
-    cariNama(s.pohon(), 'PemilihBulan').props.onUbah(bulan);
-    const pohon = s.pohon();
+  const kalenderSendiri = (data, bulan) => {
+    const s = pasang(m.kartuRiwayat.IsiRiwayat, {}, {
+      bulan, daftar: data.daftar, presensiMulai: data.presensi_mulai, hariIni: '2026-12-18', zona: 'Asia/Jakarta', dipilih: null,
+      onPilih: () => {}, jabatan: 'kepala sekolah',
+    });
+    const teks = teksPohon(s.pohon());
     s.layar.bongkar();
-    return pohon;
+    return teks;
   };
 
   it('riwayat sendiri: kosong menjelaskan alasannya; server lama tidak berubah', () => {
-    assert.ok(teksPohon(layarSendiri({ daftar: [], presensi_mulai: null }, '2026-11')).includes(BELUM_ADA));
-    assert.ok(teksPohon(layarSendiri({ daftar: [], presensi_mulai: '2026-12-10' }, '2026-11')).includes(MULAI));
-    assert.match(teksPohon(layarSendiri({ daftar: [] }, '2026-11')), /Belum ada catatan presensi pada bulan ini\./);
+    assert.ok(kalenderSendiri({ daftar: [], presensi_mulai: null }, '2026-11').includes(BELUM_ADA));
+    assert.ok(kalenderSendiri({ daftar: [], presensi_mulai: '2026-12-10' }, '2026-11').includes(MULAI));
+    assert.match(kalenderSendiri({ daftar: [] }, '2026-11'), /Belum ada catatan presensi pada bulan ini\./);
   });
 
-  it('riwayat sendiri: bulan awal memberi keterangan di kepala layar', () => {
-    const catatan = (data) => cariSemua(layarSendiri(data, '2026-12'), (el, n) => n === 'CatatanPemantauan' && el.props.teks === MULAI);
-    assert.equal(catatan({ daftar: [baris('2026-12-10', 'HADIR')], presensi_mulai: '2026-12-10' }).length, 1);
-    assert.equal(catatan({ daftar: [baris('2026-12-10', 'HADIR')] }).length, 0);
+  it('riwayat sendiri: bulan awal memberi keterangan sekali', () => {
+    const kali = (data) => kalenderSendiri(data, '2026-12').split(MULAI).length - 1;
+    assert.equal(kali({ daftar: [baris('2026-12-10', 'HADIR')], presensi_mulai: '2026-12-10' }), 1);
+    assert.equal(kali({ daftar: [baris('2026-12-10', 'HADIR')] }), 0);
   });
 });
 

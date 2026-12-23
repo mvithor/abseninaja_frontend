@@ -73,6 +73,7 @@ export const AKAR_GURU_LAD = '/dashboard/guru-lad';
 export const AKAR_PRESENSI_PEGAWAI = '/dashboard/presensi-pegawai';
 export const RUTE_RIWAYAT_JURNAL = `${AKAR_GURU}/riwayat-jurnal`;
 export const RUTE_PIKET = `${AKAR_GURU}/piket`;
+export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;
 const AKAR_PORTAL_GURU = Object.freeze([AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI]);
 /** `bolehGuru`: akun ini punya portal guru sekolah atau Arsip (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
@@ -81,12 +82,12 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
   return AKAR_PORTAL_GURU.some((akar) => diBawah(rapi, akar));
 };
 /**
- * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, Laporan Kalender, Notifikasi,
- * Piket, dan Pengumuman (daftar serta rincian). Halaman lain berisi lama.
+ * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, Unduh presensi, Laporan Kalender,
+ * Notifikasi, Piket, dan Pengumuman (daftar serta rincian). Halaman lain berisi lama.
  */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, `${AKAR_GURU}/pengumuman`, AKAR_GURU_ARSIP,
-  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, `${AKAR_GURU}/laporan-kalender`,
+  AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, RUTE_UNDUH_PRESENSI, `${AKAR_GURU}/laporan-kalender`,
   `${AKAR_GURU}/notifikasi`, `${AKAR_GURU_ARSIP}/notifikasi`, `${AKAR_GURU}/isi-absensi`, RUTE_RIWAYAT_JURNAL, RUTE_PIKET,
 ]);
 /** Rincian pengumuman guru: satu ruas id di bawah daftar, tanpa rute lebih dalam. */
@@ -101,7 +102,6 @@ export const pakaiIsiDesainGuru = (jalur) => {
  * Akun yang hanya punya Presensi Pegawai memakai tampilan kerangka guru, tetapi hanya di akar portalnya. `hanyaPresensi` dari registri
  * portal (`hanyaPortalPresensi`), sama dengan syarat halaman dan menunya.
  */
-export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;
 export const pakaiKerangkaPresensi = (jalur, hanyaPresensi) => (
   Boolean(hanyaPresensi) && diBawah(rapikanJalur(jalur), AKAR_PRESENSI_PEGAWAI)
 );

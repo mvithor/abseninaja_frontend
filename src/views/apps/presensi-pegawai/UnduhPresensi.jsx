@@ -1,4 +1,4 @@
-// Halaman "Unduh" akun yang hanya mengisi presensi: catatan presensi sendiri satu bulan sebagai PDF atau CSV, dibuat di
+// Halaman "Unduh" presensi pegawai: catatan presensi sendiri satu bulan sebagai PDF atau CSV, dibuat di
 // peramban. Satu GET riwayat per bulan (kunci cache sama dengan halaman Presensi); menekan tombol tidak meminta apa pun.
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';

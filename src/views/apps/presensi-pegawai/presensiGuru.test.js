@@ -1,4 +1,4 @@
-// Sambungan halaman Presensi guru: pemilih halaman per akun, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
+// Sambungan halaman Presensi pegawai: wadah per kerangka, jumlah permintaan, pemilih bulan dan tanggal, tombol menurut
 // keadaan server, dan presensi yang tidak pernah terkirim dua kali.
 import { after, before, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ before(async () => {
   m = await muatModulUji(
     {
       halaman: 'src/views/apps/presensi-pegawai/PresensiGuru.jsx',
-      pilih: 'src/views/apps/presensi-pegawai/PilihPresensi.jsx',
+      wadah: 'src/views/apps/presensi-pegawai/WadahPresensi.jsx',
       hari: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       riwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
       galat: 'src/apps/guru-sekolah/presensi/GalatPresensi.jsx',
@@ -24,6 +24,7 @@ before(async () => {
         };`,
         'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
         'hooks/useLogout$': 'export default () => () => {};',
+        '^react-helmet$': 'export function Helmet() { return null; }',
       },
     },
   );
@@ -68,17 +69,30 @@ const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {}, galatPo
   return { layar, permintaan, kueri, pohon: () => layar.render() };
 };
 
-describe('pemilih halaman presensi', () => {
+describe('wadah halaman presensi', () => {
   const akun = (...kode) => ({ role: 'pegawai', daftarPersona: kode.map((k) => ({ kode: k })) });
-  it('halaman baru untuk akun berkerangka guru dan akun khusus presensi; peran lain memakai layar lama', () => {
-    for (const [kode, harap] of [
-      [['guru_mapel', 'presensi_pegawai'], 'baru'], [['guru_arsip', 'presensi_pegawai'], 'baru'],
-      [['presensi_pegawai'], 'baru'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
-      [['kepala_sekolah', 'presensi_pegawai'], 'lama'],
+  const bungkus = (kode) => {
+    const s = pasang(m.wadah.default, { props: { children: 'isi' }, pengguna: akun(...kode) });
+    const hasil = s.pohon();
+    s.layar.bongkar();
+    return hasil;
+  };
+
+  it('kerangka guru dan akun khusus presensi: isi apa adanya', () => {
+    for (const kode of [['guru_mapel', 'presensi_pegawai'], ['guru_arsip', 'presensi_pegawai'], ['presensi_pegawai'], ['guru_bk', 'guru_mapel', 'presensi_pegawai']]) {
+      assert.equal(bungkus(kode), 'isi', kode.join());
+    }
+  });
+
+  it('kerangka lama: isi sama, huruf desain ikut dimuat; tema terang tanpa latar tambahan', () => {
+    for (const kode of [
+      ['guru_bk', 'presensi_pegawai'], ['waka_kurikulum', 'presensi_pegawai'], ['kepala_sekolah', 'presensi_pegawai'],
+      ['kepala_jurusan', 'presensi_pegawai'], ['guru_lad', 'presensi_pegawai'],
     ]) {
-      const s = pasang(m.pilih.default, { props: { guru: 'baru', lain: 'lama' }, pengguna: akun(...kode) });
-      assert.equal(s.pohon(), harap, kode.join());
-      s.layar.bongkar();
+      const pohon = bungkus(kode);
+      assert.match(teksPohon(pohon), /isi/, kode.join());
+      assert.equal(pohon.props.sx, undefined, kode.join());
+      assert.ok(cariSemua(pohon, (el) => el.type === 'link' && el.props.rel === 'stylesheet').length === 1, kode.join());
     }
   });
 });

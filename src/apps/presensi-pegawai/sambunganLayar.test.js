@@ -10,8 +10,9 @@ let m;
 before(async () => {
   m = await muatModulUji(
     {
-      hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
-      riwayat: 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
+      presensi: 'src/views/apps/presensi-pegawai/PresensiGuru.jsx',
+      kait: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
+      kartu: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       kepala: 'src/views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx',
       admin: 'src/views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai.jsx',
       koreksi: 'src/apps/presensi-pegawai/kepala/DialogKoreksi.jsx',
@@ -19,7 +20,6 @@ before(async () => {
       riwayatDialog: 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai.jsx',
       panel: 'src/apps/presensi-pegawai/PanelKeadaan.jsx',
       cache: 'src/utils/cacheSesi.js',
-      daftarRiwayat: 'src/apps/presensi-pegawai/DaftarRiwayat.jsx',
     },
     {
       tiruan: {
@@ -75,25 +75,28 @@ function pasang(komponen, {
   return { layar, permintaan, kueriDipanggil, mutasiDibuat, mutasiKirim, qc, pohon: () => layar.render() };
 }
 
-const tombolUtama = (pohon) => cariSemua(pohon, (el, n) => n === 'Button' && el.props.fullWidth && el.props.size === 'large')[0];
+/** Kartu "Presensi hari ini" halaman Presensi dengan hook aslinya (bacaan, pengiriman, jeda). */
+const HariIni = () => m.kartu.default({ presensi: m.kait.default('Asia/Jakarta') });
+const tombolUtama = (pohon) => cariSemua(pohon, (el) => el.type === 'button')[0];
+const tagKartu = (pohon) => cariNama(pohon, 'TagStatus').props.tag.teks;
 const adalahDisabled = (el) => Boolean(el.props.disabled);
 const tunggu = (ms = 5) => new Promise((r) => { setTimeout(r, ms); });
 
-describe('Presensi Hari Ini', () => {
+describe('kartu Presensi hari ini', () => {
+  const data = (isi) => ({ kueri: { isPending: false, isError: false, data: isi } });
+  const post = (s) => s.permintaan.filter((p) => p.metode === 'post');
+
   it('tombol mengikuti keadaan: hanya BISA_MASUK dan SUDAH_MASUK yang punya tombol', () => {
-    const tanpaTombol = ['LIBUR', 'IZIN', 'SAKIT'];
-    for (const keadaan of tanpaTombol) {
-      const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni({ keadaan }) } });
+    for (const keadaan of ['LIBUR', 'IZIN', 'SAKIT']) {
+      const s = pasang(HariIni, data(hariIni({ keadaan })));
       assert.equal(tombolUtama(s.pohon()), undefined, keadaan);
       s.layar.bongkar();
     }
-    const masuk = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni() } });
-    assert.equal(teksPohon(tombolUtama(masuk.pohon())), 'Masuk');
+    const masuk = pasang(HariIni, data(hariIni()));
+    assert.equal(teksPohon(tombolUtama(masuk.pohon())), 'Presensi masuk');
     masuk.layar.bongkar();
-    const pulang = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data: hariIni({ keadaan: 'SUDAH_MASUK', status: 'IZIN', masuk_at: '2026-12-12T00:05:00Z' }) },
-    });
-    assert.equal(teksPohon(tombolUtama(pulang.pohon())), 'Pulang');
+    const pulang = pasang(HariIni, data(hariIni({ keadaan: 'SUDAH_MASUK', status: 'IZIN', masuk_at: '2026-12-12T00:05:00Z' })));
+    assert.equal(teksPohon(tombolUtama(pulang.pohon())), 'Presensi pulang');
     pulang.layar.bongkar();
   });
 
@@ -101,57 +104,33 @@ describe('Presensi Hari Ini', () => {
     const sudah = hariIni({
       keadaan: 'SUDAH_MASUK', status: 'TERLAMBAT', masuk_at: '2026-12-12T00:05:00Z', boleh_pulang: false, waktu_server: '2026-12-12T09:00:00+07:00',
     });
-    const kunci = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: sudah } });
+    const kunci = pasang(HariIni, data(sudah));
     const pohon = kunci.pohon();
-    assert.equal(teksPohon(tombolUtama(pohon)), 'Pulang');
+    assert.equal(teksPohon(tombolUtama(pohon)), 'Presensi pulang');
     assert.equal(adalahDisabled(tombolUtama(pohon)), true);
-    assert.match(teksPohon(pohon), /Presensi pulang dibuka pukul 15:00\./);
-    assert.equal(cariNama(pohon, 'ChipStatusPresensi').props.status, 'TERLAMBAT');
+    assert.match(teksPohon(pohon), /Presensi pulang dibuka pukul 15\.00\./);
+    assert.equal(tagKartu(pohon), 'Terlambat');
     kunci.layar.bongkar();
-    const selesai = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni({ keadaan: 'SELESAI', status: 'HADIR' }) } });
+    const selesai = pasang(HariIni, data(hariIni({ keadaan: 'SELESAI', status: 'HADIR' })));
     assert.equal(teksPohon(tombolUtama(selesai.pohon())), 'Selesai');
     assert.equal(adalahDisabled(tombolUtama(selesai.pohon())), true);
     selesai.layar.bongkar();
   });
 
-  it('Pulang yang sudah dibuka menyebut jam pulang; server baru tidak dikirimi ulang', async () => {
-    const data = hariIni({
-      keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-12T00:05:00Z', boleh_pulang: true, waktu_server: '2026-12-12T16:00:00+07:00',
-    });
-    const s = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data }, jawab: () => galatHttp(400, { kode: 'MASUKAN_TIDAK_SAH' }),
-    });
-    assert.match(teksPohon(s.pohon()), /Presensi pulang sudah dibuka sejak pukul 15:00\./);
-    await tombolUtama(s.pohon()).props.onClick();
-    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
-    s.layar.bongkar();
-  });
-
-  it('penolakan lokasi: msg server diikuti arahan, tanpa mengirim ulang', async () => {
-    const s = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data: hariIni() },
-      jawab: () => galatHttp(409, { msg: 'Lokasi wajib disertakan.', kode: 'LOKASI_WAJIB' }),
-    });
-    await tombolUtama(s.pohon()).props.onClick();
-    assert.match(teksPohon(s.pohon()), /Lokasi wajib disertakan\. Lokasi belum terbaca\./);
-    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
-    s.layar.bongkar();
-  });
-
-  it('satu panggilan baca dengan kunci memuat pengguna; tanpa polling', () => {
-    const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni() } });
+  it('dua bacaan berkunci memuat pengguna; tanpa polling', () => {
+    const s = pasang(HariIni, data(hariIni()));
     s.pohon();
-    assert.ok(s.kueriDipanggil.length >= 1);
-    for (const opsi of s.kueriDipanggil) {
-      assert.deepEqual(opsi.queryKey, ['presensi-pegawai', 7, 'hari-ini']);
-      assert.equal(Object.hasOwn(opsi, 'refetchInterval'), false);
-    }
+    assert.deepEqual(
+      [...new Set(s.kueriDipanggil.map((o) => JSON.stringify(o.queryKey)))],
+      ['["presensi-pegawai",7,"hari-ini"]', '["presensi-pegawai",7,"riwayat","2026-12"]'],
+    );
+    for (const opsi of s.kueriDipanggil) assert.equal(Object.hasOwn(opsi, 'refetchInterval'), false);
     s.layar.bongkar();
   });
 
   it('Masuk tanpa geolokasi mengirim badan kosong; klik ganda hanya satu permintaan; hasil dipasang dari jawaban', async () => {
-    const s = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data: hariIni() },
+    const s = pasang(HariIni, {
+      ...data(hariIni()),
       jawab: () => hariIni({ keadaan: 'SUDAH_MASUK', status: 'HADIR', masuk_at: '2026-12-12T00:05:00Z', hasil_lokasi: 'TIDAK_ADA' }),
     });
     const { onClick } = tombolUtama(s.pohon()).props;
@@ -159,29 +138,28 @@ describe('Presensi Hari Ini', () => {
     const b = onClick();
     await Promise.all([a, b]);
     await tunggu();
-    const kiriman = s.permintaan.filter((p) => p.metode === 'post');
-    assert.equal(kiriman.length, 1, 'kontrol: klik ganda tidak mengirim dua kali');
-    assert.equal(kiriman[0].url, '/api/v1/presensi-pegawai/masuk');
-    assert.deepEqual(kiriman[0].sisa[0], {});
+    assert.equal(post(s).length, 1, 'kontrol: klik ganda tidak mengirim dua kali');
+    assert.equal(post(s)[0].url, '/api/v1/presensi-pegawai/masuk');
+    assert.deepEqual(post(s)[0].sisa[0], {});
     assert.equal(s.qc.getQueryData(['presensi-pegawai', 7, 'hari-ini']).keadaan, 'SUDAH_MASUK');
     assert.equal(s.permintaan.filter((p) => p.metode === 'get').length, 0, 'tidak ada panggilan baca tambahan');
     const teks = teksPohon(s.pohon());
-    assert.match(teks, /Masuk tercatat pukul 07:05 WIB\./);
+    assert.match(teks, /Masuk tercatat pukul 07\.05 WIB\./);
     assert.match(teks, /lokasi tidak disertakan/);
     s.layar.bongkar();
   });
 
   it('klik ulang sesudah selesai dapat mengirim lagi (kontrol positif penjaga)', async () => {
-    const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni() } });
+    const s = pasang(HariIni, data(hariIni()));
     await tombolUtama(s.pohon()).props.onClick();
     await tombolUtama(s.pohon()).props.onClick();
-    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 2);
+    assert.equal(post(s).length, 2);
     s.layar.bongkar();
   });
 
   it('429: teks baku, tombol terkunci selama jeda Retry-After, tanpa memuat ulang', async () => {
-    const s = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data: hariIni() },
+    const s = pasang(HariIni, {
+      ...data(hariIni()),
       jawab: () => galatHttp(429, { msg: 'Terlalu banyak permintaan presensi.', kode: 'BATAS_LAJU_PRESENSI' }, { 'retry-after': '17' }),
     });
     await tombolUtama(s.pohon()).props.onClick();
@@ -189,19 +167,15 @@ describe('Presensi Hari Ini', () => {
     assert.match(teksPohon(pohon), /Terlalu sering, coba lagi sebentar/);
     const tombol = tombolUtama(pohon);
     assert.equal(adalahDisabled(tombol), true);
-    assert.equal(tombol.props['aria-disabled'], true);
     assert.match(teksPohon(tombol), /Coba lagi dalam 1[67] detik/);
     // klik saat terkunci tidak mengirim
     await tombol.props.onClick();
-    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
+    assert.equal(post(s).length, 1);
     s.layar.bongkar();
   });
 
   it('409 menampilkan msg server dan menandai keadaan hari ini usang untuk diambil ulang', async () => {
-    const s = pasang(m.hariIni.default, {
-      kueri: { isPending: false, isError: false, data: hariIni() },
-      jawab: () => galatHttp(409, { msg: 'Hari ini libur.', kode: 'LIBUR' }),
-    });
+    const s = pasang(HariIni, { ...data(hariIni()), jawab: () => galatHttp(409, { msg: 'Hari ini libur.', kode: 'LIBUR' }) });
     s.qc.setQueryData(['presensi-pegawai', 7, 'hari-ini'], hariIni());
     await tombolUtama(s.pohon()).props.onClick();
     assert.match(teksPohon(s.pohon()), /Hari ini libur\./);
@@ -209,35 +183,12 @@ describe('Presensi Hari Ini', () => {
     s.layar.bongkar();
   });
 
-  it('fitur mati: keadaan baku "Presensi belum diaktifkan di sekolah ini"', () => {
+  it('fitur mati: halaman menampilkan kartu galat fitur mati, tanpa riwayat', () => {
     const galat = Object.assign(new Error('x'), { pesanPengguna: 'Fitur presensi_pegawai tidak aktif untuk sekolah ini.', fiturMati: true });
-    const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: true, error: galat } });
-    const panel = cariNama(s.pohon(), 'PanelGalat');
-    assert.equal(panel.props.judulFiturMati, 'Presensi belum diaktifkan di sekolah ini');
-    assert.equal(panel.props.galat.fiturMati, true);
-    s.layar.bongkar();
-  });
-
-  it('teks baku pemantauan tampil dan tidak ada kata "Anda"', () => {
-    const s = pasang(m.hariIni.default, { kueri: { isPending: false, isError: false, data: hariIni() } });
+    const s = pasang(m.presensi.default, { kueri: { isPending: false, isError: true, error: galat } });
     const pohon = s.pohon();
-    assert.ok(cariNama(pohon, 'CatatanPemantauan'));
-    assert.doesNotMatch(teksPohon(pohon), /\banda\b/i);
-    s.layar.bongkar();
-  });
-});
-
-describe('Riwayat pegawai', () => {
-  it('satu kunci per bulan dan bulan bawaan menurut zona sekolah', () => {
-    const s = pasang(m.riwayat.default, { kueri: { isPending: false, isError: false, data: { zona: 'Asia/Jakarta', daftar: [] } } });
-    const pohon = s.pohon();
-    const kunci = s.kueriDipanggil.at(-1).queryKey;
-    assert.deepEqual(kunci.slice(0, 3), ['presensi-pegawai', 7, 'riwayat']);
-    assert.match(kunci[3], /^\d{4}-\d{2}$/);
-    cariNama(pohon, 'PemilihBulan').props.onUbah('2026-11');
-    s.pohon();
-    assert.deepEqual(s.kueriDipanggil.at(-1).queryKey, ['presensi-pegawai', 7, 'riwayat', '2026-11']);
-    assert.match(teksPohon(pohon), /Belum ada catatan presensi pada bulan ini\./);
+    assert.equal(cariNama(pohon, 'GalatPresensi').props.galat.fiturMati, true);
+    assert.equal(cariNama(pohon, 'KartuRiwayat'), null);
     s.layar.bongkar();
   });
 });
@@ -505,24 +456,8 @@ describe('DialogRiwayatPegawai', () => {
   });
 });
 
-describe('DaftarRiwayat', () => {
-  it('key baris = tanggal, tetap sama saat id berganti dari null ke UUID sesudah koreksi', () => {
-    const kunci = (daftar) => {
-      const s = pasang(m.daftarRiwayat.default, { props: { daftar, zona: 'Asia/Jakarta' } });
-      const hasil = cariSemua(s.pohon(), (el) => el.props.component === 'li').map((el) => el.key);
-      s.layar.bongkar();
-      return hasil;
-    };
-    const sebelum = kunci([{ id: null, tanggal: '2026-12-10', status: 'BELUM_PRESENSI' }, { id: 'a', tanggal: '2026-12-11', status: 'HADIR' }]);
-    const sesudah = kunci([{ id: 'baru', tanggal: '2026-12-10', status: 'HADIR' }, { id: 'a', tanggal: '2026-12-11', status: 'HADIR' }]);
-    assert.deepEqual(sebelum, ['2026-12-10', '2026-12-11']);
-    assert.deepEqual(sesudah, sebelum);
-  });
-});
-
 describe('sebutan jabatan kepala menurut bentuk pendidikan sekolah (SS-W)', () => {
   const TERISI = { isPending: false, isError: false, data: { tanggal: '2026-12-12', zona: 'Asia/Jakarta', ringkasan: { total: 0 }, daftar: [] } };
-  const BARIS_KOREKSI = [{ id: 'a', tanggal: '2026-12-11', status: 'HADIR', koreksi: { alasan: 'Lupa presensi' } }];
   const kasus = [['MTs', 'madrasah'], ['MI', 'madrasah'], ['MA', 'madrasah'], ['SMA', 'sekolah'], ['SD', 'sekolah'], [null, 'sekolah'], ['XYZ', 'sekolah']];
   const jabatan = (jenis) => (jenis === 'madrasah' ? 'kepala madrasah' : 'kepala sekolah');
 
@@ -545,21 +480,14 @@ describe('sebutan jabatan kepala menurut bentuk pendidikan sekolah (SS-W)', () =
     });
   });
 
-  it('daftar riwayat: penanda koreksi menyebut jabatan; tanpa alasan tetap "Dikoreksi"', () => {
-    const teks = (bentuk, tampilkanAlasanKoreksi) => {
-      const s = pasang(m.daftarRiwayat.default, {
-        props: { daftar: BARIS_KOREKSI, zona: 'Asia/Jakarta', tampilkanAlasanKoreksi }, pengguna: { bentukPendidikan: bentuk },
+  it('halaman Presensi: rincian koreksi memakai sebutan jabatan menurut bentuk', () => {
+    kasus.forEach(([bentuk, jenis]) => {
+      const s = pasang(m.presensi.default, {
+        kueri: { isPending: false, isError: false, data: hariIni() }, pengguna: { bentukPendidikan: bentuk },
       });
-      const hasil = teksPohon(s.pohon());
+      assert.equal(cariNama(s.pohon(), 'KartuRiwayat').props.jabatan, jabatan(jenis), String(bentuk));
       s.layar.bongkar();
-      return hasil;
-    };
-    assert.match(teks('MTs', true), /Dikoreksi oleh kepala madrasah/);
-    assert.match(teks('SMK', true), /Dikoreksi oleh kepala sekolah/);
-    assert.match(teks(undefined, true), /Dikoreksi oleh kepala sekolah/);
-    assert.doesNotMatch(teks('MTs', true), /kepala sekolah/);
-    assert.doesNotMatch(teks('MTs', false), /Dikoreksi oleh/);
-    assert.match(teks('MTs', false), /Dikoreksi/);
+    });
   });
 });
 
@@ -805,43 +733,6 @@ describe('DaftarJamKerja: hapus', () => {
     assert.match(teksPohon(pohon), /Layanan sementara tidak tersedia/);
     assert.equal(s.qc.getQueryState(['presensi-pengaturan', 7, 'jam-kerja']).isInvalidated, true);
     assert.equal(cariNama(pohon, 'DialogKonfirmasi').props.buka, false);
-    s.layar.bongkar();
-  });
-});
-
-describe('jam buka Masuk di Presensi Hari Ini', () => {
-  const TERKUNCI = { boleh_masuk: false, masuk_dibuka_pukul: '06:00', waktu_server: '2026-12-12T05:00:00+07:00' };
-  const kueri = (data) => ({ isPending: false, isError: false, data });
-
-  it('boleh_masuk false: tombol nonaktif dan jam buka tampil; tanpa bidang: aktif', () => {
-    const s = pasang(m.hariIni.default, { kueri: kueri(hariIni(TERKUNCI)) });
-    const pohon = s.pohon();
-    assert.equal(adalahDisabled(tombolUtama(pohon)), true);
-    assert.match(teksPohon(pohon), /Presensi masuk dibuka pukul 06\.00\./);
-    assert.doesNotMatch(teksPohon(pohon), /Tekan Masuk saat tiba/);
-    s.layar.bongkar();
-    for (const data of [hariIni({ ...TERKUNCI, boleh_masuk: true }), hariIni()]) {
-      const t = pasang(m.hariIni.default, { kueri: kueri(data) });
-      assert.equal(adalahDisabled(tombolUtama(t.pohon())), false);
-      assert.match(teksPohon(t.pohon()), /Tekan Masuk saat tiba di sekolah\./);
-      t.layar.bongkar();
-    }
-  });
-
-  it('409 BELUM_WAKTU_MASUK: pesan server, satu pemuatan ulang, tanpa kirim ulang', async () => {
-    const msg = 'Presensi masuk dibuka pukul 06.00.';
-    const s = pasang(m.hariIni.default, {
-      kueri: kueri(hariIni()),
-      jawab: () => galatHttp(409, { msg, kode: 'BELUM_WAKTU_MASUK', rincian: { masuk_dibuka_pukul: '06:00' } }),
-    });
-    let diambilUlang = 0;
-    const asli = s.qc.invalidateQueries.bind(s.qc);
-    s.qc.invalidateQueries = (...a) => { diambilUlang += 1; return asli(...a); };
-    await tombolUtama(s.pohon()).props.onClick();
-    await tunggu();
-    assert.match(teksPohon(s.pohon()), /Presensi masuk dibuka pukul 06\.00\./);
-    assert.equal(diambilUlang, 1);
-    assert.equal(s.permintaan.filter((p) => p.metode === 'post').length, 1);
     s.layar.bongkar();
   });
 });
