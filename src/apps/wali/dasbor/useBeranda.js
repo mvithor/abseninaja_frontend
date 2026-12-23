@@ -3,7 +3,7 @@
 // `ambil: false` (lencana menu) hanya membaca cache: tidak ada permintaan dari halaman lain.
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import axiosMobile from 'src/components/wali-mobile/apiMobile';
 import { jenisGalatMobile, MOBILE_API, TAJUK_PILIH_ANAK } from 'src/components/wali-mobile/mobileConfig';
@@ -15,30 +15,9 @@ import { ISI_DATA_ANAK_SIAP } from 'src/apps/wali/navWali';
 import {
   adaPilihAnak, agregatMemuat, bacaAgregat, BATAS_TUGAS, izinMenunggu, tugasDariDaftar,
 } from './dataBeranda';
+import { useAgregat } from './useAgregat';
 
 const KOSONG = Object.freeze([]);
-const SEGAR_AGREGAT = 5 * 60_000;
-
-/** Ringkasan gabungan server. 404 berarti server belum punya rutenya: disimpan sebagai null dan tidak dicoba lagi. */
-const useAgregat = (ambil) => {
-  const userId = useSelector((state) => state.user?.userId ?? null);
-  const wali = useSelector((state) => state.user?.role === ROLE_WALI);
-  const q = useQuery({
-    queryKey: ['wali-beranda', userId],
-    queryFn: async () => {
-      try {
-        return (await axiosInstance.get(`${WALI_API}/beranda`)).data ?? null;
-      } catch (err) {
-        if (err?.response?.status === 404) return null;
-        throw err;
-      }
-    },
-    enabled: wali && ambil,
-    staleTime: (kueri) => (kueri.state.data === null ? Infinity : SEGAR_AGREGAT),
-    retry: false,
-  });
-  return { q, menunggu: wali && ambil && q.isPending };
-};
 
 /** Isian data anak (/api/v1/wali). Hanya dipakai selama ISI_DATA_ANAK_SIAP. */
 export const useIsianBeranda = ({ ambil = true } = {}) => {

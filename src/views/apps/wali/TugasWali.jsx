@@ -10,10 +10,11 @@ import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { adaPilihAnak, panggilanAnak } from 'src/apps/wali/dasbor/dataBeranda';
 import { useSekarang } from 'src/apps/wali/dasbor/useBeranda';
 import { URL_WALI } from 'src/apps/wali/navWali';
+import AnakTunggal from 'src/apps/wali/pantau/AnakTunggal';
 import { KartuSesiPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
 import { BarisTugas, GalatTugas, Ikon, KosongTugas, RangkaTugas } from 'src/apps/wali/tugas/BagianTugas';
 import {
-  BATAS_DAFTAR, cariTugas, inisial, jumlahPerTab, KOSONG_TAB, perluDikumpulkan, TAB_TUGAS, urutTugas,
+  BATAS_DAFTAR, cariTugas, jumlahPerTab, KOSONG_TAB, perluDikumpulkan, TAB_TUGAS, urutTugas,
 } from 'src/apps/wali/tugas/dataTugas';
 import InfoTugas from 'src/apps/wali/tugas/InfoTugas';
 import PanelTugas from 'src/apps/wali/tugas/PanelTugas';
@@ -126,12 +127,7 @@ const TugasWali = () => {
   const bilah = () => {
     if (!anak.length) return null;
     if (anak.length === 1) {
-      return (
-        <div className="kidone">
-          <span className="avt" aria-hidden="true">{inisial(dipilih.nama)}</span>
-          <div><b>{dipilih.nama}</b>{kelas && <small>{kelas}</small>}</div>
-        </div>
-      );
+      return <AnakTunggal id={dipilih.id} nama={dipilih.nama} kelas={kelas} />;
     }
     if (fitur) {
       return <PilihAnak daftar={anak.map((a) => ({ id: a.id, nama: a.nama, sub: ketAnak(dasar[a.id]) }))} terpilih={siswaId} onPilih={pilihAnak} />;

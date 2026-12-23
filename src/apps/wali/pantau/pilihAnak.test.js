@@ -155,7 +155,7 @@ describe('anak terpilih', () => {
 
   it('satu anak ditulis sebagai nama dan kelas, dua anak sebagai pilihan', () => {
     const satu = renderDangkal(hal.bilah.default, { daftar: [{ id: 'a', nama: 'Raka' }], onPilih: () => {}, kelas: 'X TKJ 1' }).render();
-    assert.match(teksPohon(satu), /RakaX TKJ 1/);
+    assert.deepEqual(satu.props, { id: 'a', nama: 'Raka', kelas: 'X TKJ 1' });
     assert.equal(cariSemua(satu, (el, n) => n === 'PilihAnak').length, 0);
     const dua = renderDangkal(hal.bilah.default, { daftar: [{ id: 'a', nama: 'R' }, { id: 'b', nama: 'S' }], terpilih: 'b', onPilih: () => {} }).render();
     assert.equal(dua.props.terpilih, 'b');

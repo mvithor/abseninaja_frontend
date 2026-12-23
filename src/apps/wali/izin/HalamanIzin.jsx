@@ -17,7 +17,7 @@ import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, PilihAnak } fr
 import { bacaIzinLokal, hapusIzinLokal } from 'src/apps/wali/pantau/izinLokal';
 import useAnakPantau from 'src/apps/wali/pantau/useAnakPantau';
 import { URL_WALI } from 'src/apps/wali/navWali';
-import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
+import AnakTunggal from 'src/apps/wali/pantau/AnakTunggal';
 import { gabungIzin } from './dataIzin';
 import {
   belumBerketerangan, geserBulanIso, izinPadaTanggal, ringkasRekap, tanggalPanjang, tanggalSah, tanggalTanpaKeterangan,
@@ -284,15 +284,7 @@ const HalamanIzin = ({ mode = 'riwayat' }) => {
   const sub = [kelas, semester].filter(Boolean).join(' · ') || 'Ajukan izin atau sakit untuk anak, lalu pantau rekapnya.';
   const pemilih = daftarAnak.length > 1
     ? <PilihAnak daftar={daftarAnak.map((a) => ({ ...a, sub: rekapList.find((r) => r.id === a.id)?.kelas?.nama }))} terpilih={anak?.id} onPilih={gantiAnak} />
-    : anak && (
-      <div className="kidone">
-        <span className="avt" aria-hidden="true">{inisial(anak.nama)}</span>
-        <div>
-          <b>{anak.nama}</b>
-          {kelas && <small>{kelas}</small>}
-        </div>
-      </div>
-    );
+    : anak && <AnakTunggal id={anak.id} nama={anak.nama} kelas={kelas} />;
 
   const [judulDokumen, deskripsi] = JUDUL[mode];
   return (

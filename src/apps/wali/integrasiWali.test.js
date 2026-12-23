@@ -84,9 +84,12 @@ describe('keseragaman antar halaman', () => {
     assert.match(baca('./kehadiran/BilahAnak.jsx'), /nama: a\.nama, label: a\.panggil/);
   });
 
-  it('identitas anak tunggal memakai avatar yang sama di Izin, Nilai, Ekskul, dan Prestasi', () => {
-    for (const berkas of ['./izin/HalamanIzin.jsx', './pantau/BilahPilihAnak.jsx']) {
-      assert.match(baca(berkas), /<span className="avt" aria-hidden="true">\{inisial\(/, berkas);
+  it('identitas anak tunggal memakai satu komponen di semua halaman, dengan gayanya sendiri', () => {
+    assert.match(baca('./pantau/AnakTunggal.jsx'), /<span className="avt" aria-hidden="true">\{inisial\(/);
+    assert.match(baca('./pantau/AnakTunggal.jsx'), /import '\.\/bilahPilihAnak\.css';/);
+    for (const berkas of ['./pantau/BilahPilihAnak.jsx', './kehadiran/BilahAnak.jsx', './izin/HalamanIzin.jsx', '../../views/apps/wali/TugasWali.jsx']) {
+      assert.match(baca(berkas), /<AnakTunggal /, berkas);
+      assert.doesNotMatch(baca(berkas), /className="kidone"/, berkas);
     }
   });
 });
