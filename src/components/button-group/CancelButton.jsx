@@ -1,9 +1,10 @@
 import React from "react";
 import { Button } from "@mui/material";
 
-const CancelButton = ({ onClick }) => {
+const CancelButton = ({ onClick, disabled = false }) => {
     return (
         <Button
+            disabled={disabled}
             sx={{
                 backgroundColor: "transparent",
                 borderColor: "#D1D5DB",
