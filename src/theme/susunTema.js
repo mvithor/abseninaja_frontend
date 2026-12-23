@@ -8,7 +8,7 @@ import { DarkThemeColors } from './DarkThemeColors.jsx';
 import { LightThemeColors } from './LightThemeColors.jsx';
 import { baseDarkTheme, baselightTheme } from './DefaultColors.jsx';
 
-// Token design system "AbseninAja Guru BK" yang tidak punya tempat di palet MUI. Dibaca lewat `theme.custom`.
+// Token design system "Abseninaja Guru BK" yang tidak punya tempat di palet MUI. Dibaca lewat `theme.custom`.
 const TOKEN_KUSTOM = {
   dark: {
     inkMuted: '#8A97AD', // hanya ikon/penanda non-teks

@@ -1,4 +1,4 @@
-// Token design system "AbseninAja Guru BK" (`theme.custom` dan `palette.error.strong`). Keduanya hilang pada merge 44fe912
+// Token design system "Abseninaja Guru BK" (`theme.custom` dan `palette.error.strong`). Keduanya hilang pada merge 44fe912
 // sementara komponennya tetap membacanya, sehingga Dashboard Guru BK gagal tampil. Penjaganya tiga lapis: isi tema, pemindaian
 // pemakaian di `src`, dan render nyata komponen (React DOM dan MUI asli) dengan tema dari `susunTema`.
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';

@@ -6,7 +6,7 @@ const baca = (nama) => readFileSync(new URL(`./${nama}`, import.meta.url), 'utf8
 const daftarDasbor = readdirSync(new URL('./', import.meta.url)).filter((n) => /^[A-Z].*\.jsx$/.test(n));
 
 // Judul tab diatur PageContainer (react-helmet). Tanpa itu, judul tab tertinggal
-// dari halaman sebelumnya (mis. "Masuk | Absenin Aja") sesudah login.
+// dari halaman sebelumnya (mis. "Masuk | Abseninaja") sesudah login.
 describe('judul tab dasbor', () => {
   it('Admin Sekolah memakai PageContainer berjudul Dasbor Admin Sekolah', () => {
     const s = baca('AdminSekolah.jsx');
