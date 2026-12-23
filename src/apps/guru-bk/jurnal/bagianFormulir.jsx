@@ -56,7 +56,7 @@ export const Isian = ({ galat, children }) => {
 Isian.propTypes = { galat: PropTypes.string, children: PropTypes.node };
 
 /** Dropdown rancangan untuk isian formulir; `onChange` menerima bentuk peristiwa seperti isian lain. */
-export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChange }) => {
+export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChange, sxTombol }) => {
   const t = useToken();
   return (
     <Dropdown
@@ -66,7 +66,7 @@ export const Pilih = ({ name, label, value, kosong, opsi, galat = false, onChang
       galat={Boolean(galat)}
       opsi={opsi.map((o) => ({ nilai: o.kode, teks: o.label, dipilih: o.kode === value }))}
       onPilih={(nilai) => onChange({ target: { name, value: nilai } })}
-      sxTombol={{ minHeight: 44, ...(value ? null : { color: t.t5 }) }}
+      sxTombol={{ minHeight: 44, ...(value ? null : { color: t.t5 }), ...sxTombol }}
     />
   );
 };
@@ -79,6 +79,7 @@ Pilih.propTypes = {
   opsi: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, label: PropTypes.string })).isRequired,
   galat: PropTypes.bool,
   onChange: PropTypes.func.isRequired,
+  sxTombol: PropTypes.object,
 };
 
 /** Status sebagai tombol bersegmen (.jr-fst): radio asli, jadi bisa dipindah dengan tombol panah. */

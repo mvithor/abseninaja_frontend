@@ -10,7 +10,7 @@ import { useKunciBuka } from './useKunciBuka';
 
 // Pilih siswa binaan (multi). Pencarian ke server; anggota BK otomatis dibatasi ke kelasnya.
 // `daftarTerpisah`: murid terpilih ditampilkan pemanggil di luar isian, jadi tanpa chip dan petunjuk tetap tampil.
-const SiswaBinaanAutocomplete = ({ value, onChange, error, daftarTerpisah = false }) => {
+const SiswaBinaanAutocomplete = ({ value, onChange, error, daftarTerpisah = false, placeholder = 'Cari nama / NIS murid' }) => {
   const queryClient = useQueryClient();
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
@@ -79,7 +79,7 @@ const SiswaBinaanAutocomplete = ({ value, onChange, error, daftarTerpisah = fals
         <TextField
           {...params}
           error={error}
-          placeholder={value.length && !daftarTerpisah ? '' : 'Cari nama / NIS murid'}
+          placeholder={value.length && !daftarTerpisah ? '' : placeholder}
           inputProps={{ ...params.inputProps, 'aria-label': 'Murid' }}
         />
       )}
@@ -92,6 +92,7 @@ SiswaBinaanAutocomplete.propTypes = {
   onChange: PropTypes.func.isRequired,
   error: PropTypes.bool,
   daftarTerpisah: PropTypes.bool,
+  placeholder: PropTypes.string,
 };
 
 export default SiswaBinaanAutocomplete;

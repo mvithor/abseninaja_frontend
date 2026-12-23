@@ -34,6 +34,8 @@ const LAYAR = [
   'components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx',
   'views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail.jsx',
   'apps/guru-bk/jurnal/JurnalForm.jsx',
+  'apps/guru-bk/jurnal/bagianFormulirLaci.jsx',
+  'apps/guru-bk/pengaduan/Detail/CatatPenanganan.jsx',
   'layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx',
   'views/authentication/authForms/FormAktivasi.jsx',
 ];

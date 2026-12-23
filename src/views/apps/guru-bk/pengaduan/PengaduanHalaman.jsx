@@ -9,7 +9,7 @@ const PengaduanHalaman = () => {
   return (
     <HalamanBk judulPeramban="Pengaduan Anonim" keterangan="Pengaduan anonim murid">
       <PengaduanList terbuka={id} />
-      {id && <PengaduanDetail />}
+      {id && <PengaduanDetail key={id} />}
     </HalamanBk>
   );
 };

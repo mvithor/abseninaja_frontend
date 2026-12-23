@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import CatatanInternal from "src/apps/guru-bk/pengaduan/Detail/CatatanInternal";
+import CatatPenanganan from "src/apps/guru-bk/pengaduan/Detail/CatatPenanganan";
 import IsiPengaduan from "src/apps/guru-bk/pengaduan/Detail/IsiPengaduan";
 import KelolaPengaduanPanel from "src/apps/guru-bk/pengaduan/Detail/KelolaPengaduanPanel";
 import LaciPengaduan from "src/apps/guru-bk/pengaduan/Detail/LaciPengaduan";
@@ -25,6 +26,14 @@ const PengaduanDetail = () => {
   const timezone = useSchoolTimezone();
   const toast = useToast();
   const [kabar, setKabar] = useState("");
+  const [catat, setCatat] = useState(false);
+  // Kiriman catatan yang sedang berjalan tidak boleh diputus: ref dibaca serentak, state untuk tampilan tombol.
+  const [sibuk, setSibuk] = useState(false);
+  const sedangKirim = useRef(false);
+  const aturSibuk = (nilai) => {
+    sedangKirim.current = nilai;
+    setSibuk(nilai);
+  };
   const safeId = useMemo(() => (id && isUUID(id) ? id : null), [id]);
   const { data: konteks } = useKonteksBk();
 
@@ -58,26 +67,56 @@ const PengaduanDetail = () => {
     setKabar(`${pesan.judul}. ${pesan.teks || ""}`.trim());
     toast(pesan);
   };
-  const tutup = () => navigate(`${URL_PENGADUAN}${search}`);
-  // Formulir Catat Penanganan di dalam laci belum dibuat: tempatnya di sini, sementara memakai halaman tambah jurnal.
-  const catatJurnal = () => navigate(`/dashboard/guru-bk/jurnal/tambah?pengaduan=${p.id}`);
+  const tutup = () => {
+    if (!sedangKirim.current) navigate(`${URL_PENGADUAN}${search}`);
+  };
+  const catatJurnal = () => setCatat(true);
+  const kembaliKeDetail = () => {
+    if (!sedangKirim.current) setCatat(false);
+  };
+  const tersimpan = (kodeTiket) => {
+    aturSibuk(false);
+    setCatat(false);
+    tampilPesan({ judul: "Catatan tersimpan", teks: `Catatan penanganan ditautkan ke ${kodeTiket}.` });
+  };
 
   return (
-    <LaciPengaduan kode={p?.kode_tiket} judul="Detail pengaduan" kabar={kabar} onTutup={tutup}>
+    <LaciPengaduan
+      kode={p?.kode_tiket}
+      judul={catat ? "Catat penanganan" : "Detail pengaduan"}
+      kabar={kabar}
+      sibuk={sibuk}
+      tahanLatar={catat}
+      onTutup={tutup}
+    >
       {p ? (
         <>
-          <IsiPengaduan pengaduan={p} timezone={timezone} />
-          <KelolaPengaduanPanel
-            key={`kelola-${p.id}`}
-            pengaduan={p}
-            isKoordinator={Boolean(konteks?.is_koordinator)}
-            bkId={konteks?.id}
-            awalTutup={Boolean(state?.tutup)}
-            onPesan={tampilPesan}
-            onCatatJurnal={catatJurnal}
-          />
-          <PercakapanPelapor key={p.id} pengaduan={p} timezone={timezone} bisaBalas={STATUS_AKTIF.includes(p.status?.kode)} />
-          <CatatanInternal key={`catatan-${p.id}`}pengaduan={p} timezone={timezone} />
+          {catat && (
+            <CatatPenanganan
+              pengaduanId={p.id}
+              terbaru={p}
+              tahanInduk={belumTerbukti(kueri)}
+              onSibuk={aturSibuk}
+              onBatal={kembaliKeDetail}
+              onTersimpan={tersimpan}
+              onDitolak={refetch}
+            />
+          )}
+          {/* Rincian tetap terpasang selagi mencatat, supaya balasan dan catatan yang sedang diketik tidak hilang. */}
+          <div hidden={catat}>
+            <IsiPengaduan pengaduan={p} timezone={timezone} />
+            <KelolaPengaduanPanel
+              key={`kelola-${p.id}`}
+              pengaduan={p}
+              isKoordinator={Boolean(konteks?.is_koordinator)}
+              bkId={konteks?.id}
+              awalTutup={Boolean(state?.tutup)}
+              onPesan={tampilPesan}
+              onCatatJurnal={catatJurnal}
+            />
+            <PercakapanPelapor key={p.id} pengaduan={p} timezone={timezone} bisaBalas={STATUS_AKTIF.includes(p.status?.kode)} />
+            <CatatanInternal key={`catatan-${p.id}`}pengaduan={p} timezone={timezone} />
+          </div>
         </>
       ) : belumTerbukti(kueri) && !ditolak ? (
         <BilahGalatBk judul="Rincian belum bisa dimuat" onCobaLagi={() => refetch()}>

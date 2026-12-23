@@ -2,29 +2,27 @@ import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
 import CancelButton from "src/components/button-group/CancelButton";
 import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import PeringatanSalinan from "src/apps/guru-bk/jurnal/PeringatanSalinan";
-import { isianMenyalinAduan } from "src/apps/guru-bk/jurnal/salinanAduan";
+import { useKirimCatatan } from "src/apps/guru-bk/jurnal/useKirimCatatan";
+import { LARANGAN_SALIN, useSumberAduan } from "src/apps/guru-bk/jurnal/useSumberAduan";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { metaStatusJadwal } from "src/components/jadwal-bk/jadwalConfig";
-import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
 import { aksesDitolak, belumTerbukti, cobaUlangBk } from "src/components/jurnal-bk/aksesBk";
 import { alamatTanpaSisaLama } from "src/components/jurnal-bk/alamatLama";
 import PeringatanMurid from "src/components/jurnal-bk/PeringatanMurid";
 import { useKunciBuka } from "src/components/jurnal-bk/useKunciBuka";
 import { useMuridTujuan } from "src/components/jurnal-bk/useMuridTujuan";
-import { KATEGORI_KE_JURNAL } from "src/components/pengaduan-bk/pengaduanConfig";
-import { isKonflik, parseTanggalYMD, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import { isKonflik, parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
 
 const ambil = (path) => async () => (await axiosInstance.get(`${BK_API}${path}`)).data?.data;
 const uuidAtauNull = (v) => (isUUID(v || "") ? v : null);
-const PETUNJUK_DI_LUAR = "Keluarkan murid di luar kelas tanggung jawab dari isian Murid, lalu simpan lagi.";
 
 // Sumber isi awal (opsional). Murid dibawa lewat state router `muridTerpilih` ({ id }), bukan lewat URL; nama dan kelas
 // diambil dari server. Lewat query string:
@@ -43,8 +41,6 @@ const JurnalAdd = ({ onTutup }) => {
   const muridDibawa = tertanam ? null : state?.muridTerpilih;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  // Penolakan kiriman terakhir: menetap di dekat tombol Simpan.
-  const [galatKirim, setGalatKirim] = useState("");
   // Dibaca sekali, lalu state riwayat peramban dan parameter alamat lama dibersihkan.
   const [siswaId] = useState(() => uuidAtauNull(muridDibawa?.id));
   useEffect(() => {
@@ -65,17 +61,9 @@ const JurnalAdd = ({ onTutup }) => {
     gcTime: 0,
     retry: cobaUlangBk,
   });
-  // Kunci per pembukaan: salinan rincian milik halaman pengaduan tidak pernah dipakai sebagai sumber isian.
-  const bukaPengaduan = useKunciBuka(pengaduanId);
-  const pengaduanQ = useQuery({
-    queryKey: ["bk-pengaduan-detail", pengaduanId, bukaPengaduan],
-    queryFn: ambil(`/pengaduan/${pengaduanId}`),
-    enabled: !!pengaduanId,
-    gcTime: 0,
-    retry: cobaUlangBk,
-  });
+  const aduan = useSumberAduan(pengaduanId);
+  const { kueri: pengaduanQ, pengaduan, tertahan: pengaduanTertahan } = aduan;
   const jadwal = aksesDitolak(jadwalQ.error) ? undefined : jadwalQ.data;
-  const pengaduan = aksesDitolak(pengaduanQ.error) ? undefined : pengaduanQ.data;
 
   const sumber = [
     jadwalId && { nama: "sesi konseling", kueri: jadwalQ, data: jadwal },
@@ -91,7 +79,6 @@ const JurnalAdd = ({ onTutup }) => {
   if (!terpasang && !tujuan.memuat && !sumberKurang.length) setTerpasangUntuk(kunciSumber);
   // Sesudah terpasang: sumber yang tidak lagi terbukti (murid sesinya ikut) menahan simpan.
   const jadwalTertahan = Boolean(jadwalId) && (!jadwal || belumTerbukti(jadwalQ));
-  const pengaduanTertahan = Boolean(pengaduanId) && (!pengaduan || belumTerbukti(pengaduanQ));
   // Sesudah 409: sesi yang tidak lagi berstatus Terjadwal tidak bisa dicatat lagi. Simpan ditahan, ketikan tetap.
   const [pernahKonflik, setPernahKonflik] = useState(false);
   const statusSesi = jadwal?.status?.kode;
@@ -105,33 +92,22 @@ const JurnalAdd = ({ onTutup }) => {
         jenis_layanan: jadwal.jenis_layanan?.kode,
         judul: jadwal.topik,
       }
-    : pengaduan
-      ? {
-          kategori: KATEGORI_KE_JURNAL[pengaduan.kategori?.kode],
-          judul: `Tindak lanjut pengaduan ${pengaduan.kode_tiket}: ${pengaduan.kategori?.label}`,
-          rahasia: true,
-        }
-      : {};
+    : aduan.nilaiAwal || {};
   // Kosong sampai akses terbukti; formulir mengikuti bila murid datang belakangan atau kemudian ditolak.
   const siswaAwal = jadwal?.siswa || (tujuan.murid ? [tujuan.murid] : []);
 
-  const mutation = useMutation({
-    mutationFn: async (payload) =>
-      (await axiosInstance.post(`${BK_API}/jurnal`, { ...payload, jadwal_id: jadwalId || undefined, pengaduan_id: pengaduanId || undefined })).data,
-    onSuccess: (data) => {
-      invalidasiJurnal(queryClient);
-      ["bk-jadwal", "bk-jadwal-detail", "bk-pengaduan", "bk-pengaduan-detail"].forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+  const { mutation, galatKirim, salinan, kirim, batalSalinan, kirimSalinan } = useKirimCatatan({
+    jadwalId,
+    pengaduanId,
+    aduan: [pengaduan],
+    onTersimpan: (data) => {
       setError("");
-      setGalatKirim("");
       setSuccess(data?.msg || "Catatan penanganan berhasil disimpan");
       setTimeout(tutup, 1200);
     },
-    onError: (err) => {
-      const pesan = pesanGalat(err, "Terjadi kesalahan saat menyimpan catatan");
+    onGagal: (err, pesan) => {
       setSuccess("");
       setError(pesan);
-      const muridDiLuar = err?.response?.status === 403 && /siswa|murid/i.test(pesan);
-      setGalatKirim(muridDiLuar ? `${pesan.replace(/\.$/, "")}. ${PETUNJUK_DI_LUAR}` : pesan);
       // 409: sesi sudah punya catatan, dibatalkan, atau tidak hadir. Sumbernya diambil ulang; formulir tidak dibongkar.
       if (jadwalId && isKonflik(err)) {
         setPernahKonflik(true);
@@ -139,14 +115,6 @@ const JurnalAdd = ({ onTutup }) => {
       }
     },
   });
-
-  // Kiriman yang menunggu keputusan karena memuat kalimat pelapor. Hanya memegang ketikan pengguna sendiri.
-  const [salinan, setSalinan] = useState(null);
-  const kirim = (payload) => {
-    const isian = pengaduan ? isianMenyalinAduan(pengaduan, payload) : [];
-    if (isian.length) setSalinan({ payload, isian });
-    else mutation.mutate(payload);
-  };
   const tahan = jadwalTertahan || pengaduanTertahan || Boolean(tujuan.tertahan);
 
   return (
@@ -202,7 +170,7 @@ const JurnalAdd = ({ onTutup }) => {
             key={kunciSumber}
             siswaAwal={siswaAwal}
             nilaiAwal={nilaiAwal}
-            keteranganUraian={pengaduanId ? "Jangan menyalin teks pengaduan: kalimat pelapor bisa mengarah ke identitasnya." : undefined}
+            keteranganUraian={pengaduanId ? LARANGAN_SALIN : undefined}
             tahan={tahan}
             kunciSimpan={sesiTertutup}
             galatKirim={galatKirim}
@@ -233,11 +201,8 @@ const JurnalAdd = ({ onTutup }) => {
         <PeringatanSalinan
           kodeTiket={pengaduan?.kode_tiket}
           diUraian={salinan.isian.includes("uraian")}
-          onUbah={() => setSalinan(null)}
-          onSimpan={() => {
-            setSalinan(null);
-            mutation.mutate(salinan.payload);
-          }}
+          onUbah={batalSalinan}
+          onSimpan={kirimSalinan}
         />
       )}
     </>
