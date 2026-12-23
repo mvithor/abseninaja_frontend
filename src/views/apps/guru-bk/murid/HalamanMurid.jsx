@@ -574,7 +574,7 @@ const HalamanMurid = () => {
             ) : belumDipetakan ? (
               <KeadaanKosongBk icon={IconMapSearch} judul="Pemetaan belum diisi">
                 Lima dimensi (ekonomi, geografis, kesehatan, kendaraan, ekstrakurikuler) belum terisi untuk {data.nama}.
-                Pemetaan diisi oleh wali murid; faktor perlu perhatian muncul sesudahnya.
+                Faktor perlu perhatian muncul setelah pemetaan.
               </KeadaanKosongBk>
             ) : (
               <>
