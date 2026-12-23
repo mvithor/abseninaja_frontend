@@ -17,6 +17,20 @@ describe('lamaSejak', () => {
   });
 });
 
+describe('tanggal kosong atau tidak sah', () => {
+  it('lamaSejak null, bukan NaN atau hitungan sejak 1970', () => {
+    for (const iso of [undefined, null, '', 'bukan-tanggal']) assert.equal(lamaSejak(iso, KINI), null);
+  });
+
+  it('kartu dan rincian tetap menyebut yang ditunggu tanpa lamanya', () => {
+    const tanpa = { status: { kode: 'baru' } };
+    assert.equal(tungguKartu({ ...tanpa, jumlah_pesan: 2, menunggu_balasan: true }, KINI), 'Menunggu balasan BK');
+    assert.equal(tungguKartu({ ...tanpa, jumlah_pesan: 0 }, KINI), 'Belum dibalas');
+    assert.equal(tungguRincian({ ...tanpa, percakapan: [] }, KINI), 'Belum dibalas');
+    assert.equal(tungguRincian({ ...tanpa, percakapan: [{ dari: 'pelapor' }] }, KINI), 'Menunggu balasan BK');
+  });
+});
+
 describe('menunggu balasan', () => {
   it('kartu: belum dibalas, menunggu balasan, atau tidak ada', () => {
     assert.equal(tungguKartu({ ...baru, jumlah_pesan: 0 }, KINI), 'Belum dibalas 1 jam');

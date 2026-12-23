@@ -22,19 +22,24 @@ export const potongKata = (teks, maks = 88) => {
 /** "Rahmat Hidayat, S.Pd." menjadi "Rahmat Hidayat". */
 export const namaTanpaGelar = (nama) => String(nama ?? '').split(',')[0].trim();
 
-/** Lama sejak `iso` tanpa kata "lalu": "5 menit", "3 jam", "2 hari". */
+/** Lama sejak `iso` tanpa kata "lalu": "5 menit", "3 jam", "2 hari". Null bila tanggalnya kosong atau tidak sah. */
 export const lamaSejak = (iso, kini = Date.now()) => {
-  const menit = Math.max(0, Math.floor((kini - new Date(iso).getTime()) / 60000));
+  const waktu = iso ? new Date(iso).getTime() : NaN;
+  if (!Number.isFinite(waktu)) return null;
+  const menit = Math.max(0, Math.floor((kini - waktu) / 60000));
   if (menit < 60) return `${menit} menit`;
   const jam = Math.floor(menit / 60);
   return jam < 24 ? `${jam} jam` : `${Math.floor(jam / 24)} hari`;
 };
 
+/** "Belum dibalas 2 jam"; tanpa lamanya bila tanggalnya tidak diketahui. */
+const denganLama = (label, iso, kini) => [label, lamaSejak(iso, kini)].filter(Boolean).join(' ');
+
 /** Baris menunggu pada kartu papan, dari data daftar. Null bila tidak ada yang ditunggu. */
 export const tungguKartu = (p, kini = Date.now()) => {
   if (!STATUS_AKTIF.includes(p.status?.kode)) return null;
-  if (p.menunggu_balasan) return `Menunggu balasan BK ${lamaSejak(p.diperbarui_pada, kini)}`;
-  if ((p.jumlah_pesan ?? 0) === 0) return `Belum dibalas ${lamaSejak(p.dibuat_pada, kini)}`;
+  if (p.menunggu_balasan) return denganLama('Menunggu balasan BK', p.diperbarui_pada, kini);
+  if ((p.jumlah_pesan ?? 0) === 0) return denganLama('Belum dibalas', p.dibuat_pada, kini);
   return null;
 };
 
@@ -44,6 +49,6 @@ export const tungguRincian = (p, kini = Date.now()) => {
   const akhir = p.percakapan?.[p.percakapan.length - 1];
   if (akhir?.dari === 'bk') return null;
   return akhir
-    ? `Menunggu balasan BK ${lamaSejak(akhir.waktu, kini)}`
-    : `Belum dibalas ${lamaSejak(p.dibuat_pada, kini)}`;
+    ? denganLama('Menunggu balasan BK', akhir.waktu, kini)
+    : denganLama('Belum dibalas', p.dibuat_pada, kini);
 };

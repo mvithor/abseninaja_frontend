@@ -7,6 +7,7 @@ import { validate as isUUID } from "uuid";
 import Alerts from "src/components/alerts/Alerts";
 import BingkaiFormulir from "src/apps/guru-bk/jurnal/BingkaiFormulir";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
+import { URL_JURNAL, kembaliDariFormulir } from "src/apps/guru-bk/jurnal/kembaliKeDaftar";
 import { muridSama } from "src/apps/guru-bk/jurnal/daftarMurid";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
@@ -17,14 +18,12 @@ import { pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
 import { galatSesiBerganti, jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 
-const URL_JURNAL = "/dashboard/guru-bk/jurnal";
-
 // `id` dan `onTutup`: dibuka sebagai dialog di atas Jurnal Harian; tanpanya id dibaca dari alamat /edit/:id.
 const JurnalEdit = ({ id: idDipilih, onTutup }) => {
   const { id: idAlamat } = useParams();
   const id = idDipilih ?? idAlamat;
   const navigate = useNavigate();
-  const tutup = onTutup ?? (() => navigate(-1));
+  const tutup = onTutup ?? (() => kembaliDariFormulir(navigate));
   const queryClient = useQueryClient();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");

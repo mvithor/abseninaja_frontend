@@ -68,7 +68,7 @@ const HapusPenangananDialog = ({ entri, onClose, onSuccess, onError, sebaris = f
   return (
     <Dialog
       open={Boolean(entri)}
-      onClose={onClose}
+      onClose={mutation.isPending ? undefined : onClose}
       maxWidth="xs"
       fullWidth
       slotProps={{ paper: { sx: { borderRadius: `${RADIUS}px`, bgcolor: t.kertas, color: t.t9, backgroundImage: 'none', fontFamily: FONT_ISI } } }}

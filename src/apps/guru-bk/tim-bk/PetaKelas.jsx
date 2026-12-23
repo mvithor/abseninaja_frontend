@@ -10,6 +10,8 @@ import { KosongTim, TombolAturKelas } from './potonganTim';
 import { jumlahMurid, namaPendek } from './timUtil';
 
 const TANPA_BK = '';
+// Kolom guru BK selalu yang ketiga, ada atau tidak label "Belum ada guru" di kolom kedua.
+const KOLOM_BK = { gridColumn: 3, [PONSEL_BK]: { gridColumn: 'auto' } };
 
 /**
  * Panel kanan Tim BK: kelas sekolah per tingkat dengan guru BK penanggung jawab dipilih di barisnya. Bila satu anggota
@@ -118,7 +120,7 @@ const PetaKelas = ({
                       </Box>
                     )}
                     {bolehKelola ? (
-                      <Box sx={{ minWidth: 0 }}>
+                      <Box sx={{ minWidth: 0, ...KOLOM_BK }}>
                         <Dropdown
                           abaikanPilihUlang
                           id={`tm-kelas-${k.id}`}
@@ -140,7 +142,7 @@ const PetaKelas = ({
                         />
                       </Box>
                     ) : (
-                      <Box sx={{ fontSize: 14, color: k.bk ? t.t9 : t.t5, whiteSpace: 'nowrap' }}>
+                      <Box sx={{ fontSize: 14, color: k.bk ? t.t9 : t.t5, whiteSpace: 'nowrap', ...KOLOM_BK }}>
                         {k.bk ? namaPendek(k.bk.nama) : 'Belum ada guru'}
                       </Box>
                     )}
