@@ -2,7 +2,7 @@
 // Bentuk respons: /api/v1/mobile/wali-siswa (jadwal-mapel-anak, jadwal-lengkap/all-jadwal?date=, ekskul-anak).
 import { NAMA_BULAN } from '../../../components/wali-mobile/mobileConfig.js';
 import { jamTitik } from '../dasbor/dataBeranda.js';
-import { hariKe, NAMA_HARI, tambahHari } from '../kehadiran/dataKehadiran.js';
+import { hariKe, kodeStatus, NAMA_HARI, tambahHari } from '../kehadiran/dataKehadiran.js';
 
 const daftar = (nilai) => (Array.isArray(nilai) ? nilai : []);
 const teks = (nilai) => (typeof nilai === 'string' && nilai.trim() && nilai.trim() !== '-' ? nilai.trim() : null);
@@ -38,6 +38,19 @@ export const pelajaranTanggal = (respons) => daftar(respons?.data).map((j, i) =>
     status: null, badge: null, halangan: null,
   });
 }).filter(Boolean).sort((a, b) => a.mulai - b.mulai);
+
+/** Absensi harian anak yang ikut pada jadwal hari ini (`absensi_global`): kode warna dan teks "Masuk 06.48". */
+export const absensiHariIni = (entri) => {
+  const g = daftar(entri?.jadwal).find((j) => j.absensi_global)?.absensi_global;
+  const label = teks(g?.label);
+  if (!label || label === 'Belum Absen') return null;
+  const jam = jamTitik(label === 'Pulang' ? g.jam_pulang : g.jam_masuk);
+  const kode = label === 'Pulang' ? 'hadir' : kodeStatus(label) || 'lain';
+  return { kode, teks: jam && (kode === 'hadir' || kode === 'telat') ? `${label} ${jam}` : label };
+};
+
+/** Jenis hari selain hari belajar biasa ("Libur", kegiatan); null bila reguler. */
+export const hariKhusus = (tipeHari) => (teks(tipeHari) && teks(tipeHari).toLowerCase() !== 'reguler' ? teks(tipeHari) : null);
 
 // ─── Pekan ───────────────────────────────────────────────────────────────────
 

@@ -4,16 +4,17 @@ import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { Popover } from '@mui/material';
 import {
-  IconAccessPoint, IconAlertCircle, IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconFileText, IconLogout, IconSun,
+  IconAlertCircle, IconCalendar, IconChevronLeft, IconChevronRight, IconClock, IconFileText, IconLogout, IconSun,
 } from '@tabler/icons-react';
 import { formatTanggal, geserBulan, NAMA_BULAN } from 'src/components/wali-mobile/mobileConfig';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import Info from 'src/apps/wali/dasbor/Info';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { pelajaranHariIni } from 'src/apps/wali/jadwal/dataJadwal';
-import { bulanDari, hariKe, KEPALA_HARI, kodeStatus, mapelTanggal, tambahHari, urutanBulan } from './dataKehadiran';
+import { bulanDari, hariKe, KEPALA_HARI, mapelTanggal, tambahHari, urutanBulan } from './dataKehadiran';
 import { PENJELASAN } from './penjelasan';
 import TagHadir from './TagHadir';
+import TagPelajaran from './TagPelajaran';
 
 const akhirPekan = (iso) => hariKe(iso) === 0 || hariKe(iso) === 6;
 
@@ -149,21 +150,6 @@ const Alasan = ({ catatan }) => {
   );
 };
 Alasan.propTypes = { catatan: PropTypes.object.isRequired };
-
-/** Tag satu pelajaran hari ini: sedang berlangsung, status yang dicatat, atau tahapnya. */
-const TagPelajaran = ({ p }) => {
-  const kode = kodeStatus(p.status);
-  return (
-    <span className="tgs">
-      {p.badge === 'BERLANGSUNG' && <span className="tg jalan"><IconAccessPoint size={14} stroke={2} aria-hidden="true" />Berlangsung</span>}
-      {p.badge === 'DILIBURKAN' && <span className="tg">Diliburkan</span>}
-      {kode && <TagHadir kode={kode} label={(kode === 'tk' && 'Tidak hadir') || (kode === 'lain' && p.status) || undefined} />}
-      {!kode && p.badge === 'SEGERA' && <span className="tg">Belum mulai</span>}
-      {!kode && p.badge === 'SELESAI' && <span className="tg">Selesai</span>}
-    </span>
-  );
-};
-TagPelajaran.propTypes = { p: PropTypes.object.isRequired };
 
 /**
  * Pelajaran satu tanggal. Hari ini dari `jadwal-mapel-anak` (jam, guru, status); tanggal lain dari riwayat absensi mata

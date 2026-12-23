@@ -1,0 +1,58 @@
+/* Jadwal orang tua. Disalin dari rancangan (ortu.html), dibatasi ke .bw; bilah anak dan daftar pelajaran memakai
+   kehadiran.css, gaya dasar apps/wali/dasbor/beranda.css. */
+.bw .wg{display:grid;gap:8px;align-items:stretch}
+.bw .wg-d{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:8px;background:var(--kb);min-width:0}
+.bw .wg-d b{font-weight:600}
+.bw .wg-d span{font-size:13px;color:var(--t5)}
+.bw .wg-d .tg{margin-top:6px;font-size:12px}
+.bw .wg-d.today{background:var(--m100);color:var(--m800)}
+.bw .wg-d.today span{color:var(--m700)}
+.bw .wg-d.today .tg.jalan{background:var(--kp)}
+.bw .wt{padding:12px 0;font-size:13px;color:var(--t5);font-variant-numeric:tabular-nums}
+.bw .wk{display:contents;list-style:none}
+.bw .wc{display:flex;flex-direction:column;gap:8px;min-height:78px;padding:12px 14px;border-radius:8px;background:var(--kb);min-width:0;list-style:none}
+.bw .wc .wi{display:flex;flex-direction:column;gap:2px;min-width:0}
+.bw .wc b{font-weight:600;overflow-wrap:anywhere}
+.bw .wc .g{font-size:13px;color:var(--t5);overflow-wrap:anywhere}
+.bw .wc .tgs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.bw .wc .tgs:empty{display:none}
+.bw .wc.td{background:var(--m50)}
+.bw .wc.live{background:var(--m100)}
+.bw .wc.live .tg.jalan{background:var(--kp)}
+.bw .wc.e,.bw .wc.jeda{background:transparent;border:1px dashed var(--gr)}
+.bw .wb{display:flex;align-items:center;gap:8px;padding:4px 14px;font-size:13px;color:var(--t5)}
+
+.bw .wm{display:none}
+.bw .wd{border-top:1px solid var(--gr)}
+.bw .wd:first-child{border-top:0}
+.bw .wd summary{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 0;list-style:none;cursor:pointer}
+.bw .wd summary::-webkit-details-marker{display:none}
+.bw .wd .sd{flex:1;min-width:0}
+.bw .wd .sd b{display:block;font-weight:600}
+.bw .wd .sd small{color:var(--t5);font-size:14px}
+.bw .wd summary>svg{flex:0 0 auto;color:var(--t5);transition:transform .15s}
+.bw .wd[open] summary>svg{transform:rotate(180deg)}
+.bw .wd .jl{margin-bottom:12px}
+.bw .jl li.live{background:var(--m50);border-radius:8px;margin:0 -12px;padding-left:12px;padding-right:12px}
+.bw .jl li.live+li{border-top-color:transparent}
+.bw .jl li.brk{padding:10px 0;color:var(--t5)}
+.bw .jl li.brk .mp{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--t5)}
+.bw .jl li.brk .mp svg{flex:0 0 auto}
+
+.bw .ek-h{display:flex;align-items:center;gap:12px;margin-bottom:20px;padding-right:44px}
+.bw .ek-h h2{flex:1;min-width:0}
+.bw .ek-h .ico{flex:0 0 40px;height:40px;border-radius:var(--r-tag);background:var(--m100);color:var(--m700);display:flex;align-items:center;justify-content:center}
+.bw .ekg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.bw .fc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.bw .fc li{display:flex;align-items:center;gap:12px;color:var(--t7)}
+.bw .fc svg{flex:0 0 auto;color:var(--m500)}
+
+.bw .jtab{display:flex}
+
+@media (prefers-reduced-motion:reduce){.bw .wd summary>svg{transition:none}}
+@media (max-width:1100px){.bw .ekg{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.bw .wg{display:none}.bw .wm{display:block}}
+@media (max-width:720px){
+.bw .jl li.live{margin:0 -8px;padding-left:8px;padding-right:8px}
+.bw .ek-h{flex-wrap:wrap}
+}

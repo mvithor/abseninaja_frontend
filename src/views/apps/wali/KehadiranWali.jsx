@@ -8,14 +8,14 @@ import PageContainer from 'src/components/container/PageContainer';
 import { bulanIni, formatTanggal, tanggalHariIni } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import {
-  useJadwalBeranda, useNamaAnakBeranda, useRekapKehadiran, useRiwayatKehadiran, useStatusBeranda,
+  useJadwalBeranda, useRekapKehadiran, useRiwayatKehadiran,
 } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
-import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
 import { URL_WALI } from 'src/apps/wali/navWali';
-import { KartuSesiPantau, KeadaanPantau, PilihAnak } from 'src/apps/wali/pantau/komponen';
-import { bulanDari, daftarAnak, isoDari, NAMA_STATUS, perhatian, petaRiwayat, teksSemester, urutanBulan } from 'src/apps/wali/kehadiran/dataKehadiran';
-import { useAnakPilihan, useHistoryAnak } from 'src/apps/wali/kehadiran/usePerAnak';
+import { KartuSesiPantau, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
+import { bulanDari, isoDari, NAMA_STATUS, perhatian, petaRiwayat, teksSemester, urutanBulan } from 'src/apps/wali/kehadiran/dataKehadiran';
+import { useDaftarAnak, useHistoryAnak } from 'src/apps/wali/kehadiran/usePerAnak';
+import BilahAnak from 'src/apps/wali/kehadiran/BilahAnak';
 import { KartuPerhatian, KartuRekap } from 'src/apps/wali/kehadiran/Ringkasan';
 import { KartuKalender } from 'src/apps/wali/kehadiran/Kalender';
 import KartuRincian from 'src/apps/wali/kehadiran/RincianHari';
@@ -30,37 +30,21 @@ const milik = (q, anakId) => (q.data && q.data.siswa?.id !== anakId ? { ...q, da
 
 const tglPendek = (iso) => formatTanggal(iso, { hari: true });
 
-/** Baris di atas isi: pemilih anak (atau identitas anak tunggal) dan semester yang direkap. */
-const BilahAnak = ({ daftar, anak, pilih, semester }) => {
+/** Semester yang direkap, di kanan bilah anak. */
+const Semester = ({ semester }) => {
   const mulai = isoDari(semester?.tanggal_mulai);
   const selesai = isoDari(semester?.tanggal_selesai);
-  const judulSemester = teksSemester(semester);
+  const judul = teksSemester(semester);
+  if (!judul) return null;
   return (
-    <div className="kbar">
-      <div>
-        {daftar.length > 1 ? (
-          <PilihAnak daftar={daftar.map((a) => ({ id: a.id, nama: a.panggil, sub: a.kelas }))} terpilih={anak.id} onPilih={pilih} />
-        ) : (
-          <div className="kidone">
-            <span className="avt" aria-hidden="true">{inisial(anak.nama)}</span>
-            <span>
-              <b>{anak.nama}</b>
-              {anak.kelas && <small>{anak.kelas}</small>}
-            </span>
-          </div>
-        )}
-      </div>
-      {judulSemester && (
-        <div className="sem">
-          <IconCalendar size={18} stroke={1.8} aria-hidden="true" />
-          <span>{judulSemester}</span>
-          {mulai && selesai && <small>{`${formatTanggal(mulai)} sampai ${formatTanggal(selesai)}`}</small>}
-        </div>
-      )}
+    <div className="sem">
+      <IconCalendar size={18} stroke={1.8} aria-hidden="true" />
+      <span>{judul}</span>
+      {mulai && selesai && <small>{`${formatTanggal(mulai)} sampai ${formatTanggal(selesai)}`}</small>}
     </div>
   );
 };
-BilahAnak.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object.isRequired, pilih: PropTypes.func.isRequired, semester: PropTypes.object };
+Semester.propTypes = { semester: PropTypes.object };
 
 /** Isi halaman untuk satu anak; dipasang dengan `key` id anak agar tanggal dan bulan pilihan tidak terbawa. */
 const IsiAnak = ({ daftar, anak, pilih, hariIni, kini }) => {
@@ -93,7 +77,9 @@ const IsiAnak = ({ daftar, anak, pilih, hariIni, kini }) => {
 
   return (
     <>
-      <BilahAnak daftar={daftar} anak={anak} pilih={pilih} semester={semester} />
+      <BilahAnak daftar={daftar} anak={anak} pilih={pilih}>
+        <Semester semester={semester} />
+      </BilahAnak>
       {tanpaKelas ? (
         <section className="kt">
           <div className="kosong">
@@ -154,12 +140,9 @@ IsiAnak.propTypes = {
 };
 
 const Halaman = ({ timeZone }) => {
-  const qAnak = useNamaAnakBeranda();
-  const qStatus = useStatusBeranda();
-  const daftar = daftarAnak(qAnak.data, qStatus.data);
-  const { anak, pilih } = useAnakPilihan(daftar);
+  const { q, daftar, anak, pilih } = useDaftarAnak();
   return (
-    <KeadaanPantau query={qAnak} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
+    <KeadaanPantau query={q} kosong={() => !anak} pesanKosong={TANPA_ANAK} tinggi={420}>
       {() => <IsiAnak key={anak.id} daftar={daftar} anak={anak} pilih={pilih} hariIni={tanggalHariIni(timeZone)} kini={bulanIni(timeZone)} />}
     </KeadaanPantau>
   );
