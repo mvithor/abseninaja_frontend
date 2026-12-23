@@ -19,6 +19,7 @@ import { LOKASI_SARAN } from 'src/components/jadwal-bk/jadwalConfig';
 import { BK_API, LINGKUP } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { formatTanggalYMD, isKonflik, parseTanggalYMD, pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { galatSesiBerganti, jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
 import { hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
 import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { periksaTanggalJadwal, tanggalAsliJadwal, tanggalAwalJadwal, tanggalBolehDipilih } from './tanggalJadwal';
@@ -28,7 +29,7 @@ import DialogBk from '../tampilan/DialogBk';
 import {
   FONT_ISI, KASAR_BK, PONSEL_BK, RADIUS, campurWarna, useToken,
 } from '../tampilan/tokenBk';
-import { AvatarInisialBk } from '../tampilan/potonganBk';
+import { AvatarInisialBk, TombolKecil } from '../tampilan/potonganBk';
 import { labelTanggal } from '../tampilan/hariBk';
 
 // Lokasi yang berupa ruang di sekolah; hanya ini yang bisa dipakai bersamaan oleh dua guru BK.
@@ -39,6 +40,17 @@ const tambahMenit = (jam, menit) => {
   const total = Math.min(h * 60 + m + menit, 23 * 60 + 59);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 };
+
+const himpunanId = (daftar) => new Set((daftar || []).map((s) => s.id));
+
+/** Daftar murid dibandingkan sebagai himpunan id; urutan tidak dihitung. */
+const muridSama = (a, b) => {
+  const x = himpunanId(a);
+  const y = himpunanId(b);
+  return x.size === y.size && [...x].every((id) => y.has(id));
+};
+
+const sebutMurid = (daftar) => daftar.map((s) => s.nama).join(', ');
 
 /** Satu isian formulir (rancangan .fld). */
 const Isian = ({ label, untuk, children }) => (
@@ -118,9 +130,13 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, bisaLi
   // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
   const { ids: muridDitolak } = useTolakanMurid(queryClient);
   const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
+  // Daftar murid di server yang menjadi dasar isian: saat dialog dibuka, lalu yang terakhir dimuat atau disetujui.
+  const [dasar, setDasar] = useState(() => jadwal?.siswa);
+  // Daftar di server yang ternyata sudah berbeda dari `dasar`; simpan ditahan sampai dipilih sikapnya.
+  const [berubah, setBerubah] = useState(null);
   // Mode Ubah: murid lama yang ditolak perlu persetujuan dan tetap tersimpan (tersembunyi) di isian, supaya kembali bila
   // aksesnya terbukti lagi.
-  const keluar = useMuridKeluar(jadwal?.siswa, muridDitolak);
+  const keluar = useMuridKeluar(dasar, muridDitolak);
   const dikeluarkan = form.siswa.filter((s) => muridDitolak.has(s.id) && !keluar.idLama.has(s.id)).length;
   const [galat, setGalat] = useState({});
   const [galatKirim, setGalatKirim] = useState('');
@@ -155,9 +171,18 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, bisaLi
   const kotakBentrokRef = useRef(null);
   const rentang = (s) => `${jamTitik(s.jam_mulai)} – ${jamTitik(s.jam_selesai)}`;
 
-  const mutation = useMutation({
-    mutationFn: async (payload) =>
-      (isBaru ? await axiosInstance.post(`${BK_API}/jadwal`, payload) : await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data,
+  const mutation = useMutation(jagaMutasiSesi({
+    mutationFn: async (payload) => {
+      if (isBaru) return (await axiosInstance.post(`${BK_API}/jadwal`, payload)).data;
+      // Server mengganti seluruh daftar murid tanpa memeriksa versinya, jadi daftarnya diambil ulang sekali sebelum
+      // PATCH supaya perubahan dari perangkat atau tab lain tidak tertimpa diam-diam.
+      const sah = rekamSesi();
+      const terbaru = (await axiosInstance.get(`${BK_API}/jadwal/${jadwal.id}`)).data?.data?.siswa;
+      if (!Array.isArray(terbaru)) throw new Error('Daftar murid jadwal belum bisa diperiksa');
+      if (!muridSama(terbaru, dasar)) throw Object.assign(new Error('Daftar murid sudah diubah'), { daftarTerbaru: terbaru });
+      if (!sah()) throw galatSesiBerganti();
+      return (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, payload)).data;
+    },
     onSuccess: (_res, payload) => {
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
       queryClient.invalidateQueries({ queryKey: ['bk-jadwal-detail'] });
@@ -168,14 +193,37 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, bisaLi
       });
     },
     onError: (err) => {
+      if (err.daftarTerbaru) {
+        setBerubah(err.daftarTerbaru);
+        queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
+        return;
+      }
       // 409 bentrok / bukan lagi "Terjadwal": kalender di belakang dialog perlu disegarkan.
       if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ['bk-jadwal'] });
       setGalatKirim(pesanGalat(err, 'Jadwal gagal disimpan'));
     },
-  });
+  }));
+
+  // Dua sikap atas daftar yang sudah diubah di tempat lain: ambil daftar server, atau sadar mempertahankan isian.
+  const muatDaftarTerbaru = () => {
+    set('siswa', berubah);
+    setDasar(berubah);
+    setBerubah(null);
+  };
+  const tetapPakaiDaftarSaya = () => {
+    setDasar(berubah);
+    setBerubah(null);
+  };
+  const idTerbaru = himpunanId(berubah);
+  const idDipilih = himpunanId(siswa);
+  const idDasar = himpunanId(dasar);
+  const terbaruTerlihat = (berubah || []).filter((s) => !muridDitolak.has(s.id));
+  const terbaruTersembunyi = (berubah || []).length - terbaruTerlihat.length;
+  const akanKeluar = terbaruTerlihat.filter((s) => !idDipilih.has(s.id));
+  const akanKembali = berubah ? siswa.filter((s) => idDasar.has(s.id) && !idTerbaru.has(s.id)) : [];
 
   const handleSimpan = () => {
-    if (tahanMurid || keluar.perluSetuju) return undefined;
+    if (tahanMurid || keluar.perluSetuju || berubah) return undefined;
     const salah = {};
     if (!siswa.length) salah.murid = 'Pilih minimal satu murid';
     if (form.topik.trim().length < 3) salah.topik = 'Topik minimal 3 karakter';
@@ -232,7 +280,7 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, bisaLi
           >
             Batal
           </Button>
-          <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || tahanMurid || keluar.perluSetuju}>
+          <Button variant="contained" onClick={handleSimpan} disabled={mutation.isPending || tahanMurid || keluar.perluSetuju || Boolean(berubah)}>
             {mutation.isPending ? 'Menyimpan...' : 'Simpan'}
           </Button>
         </>
@@ -356,6 +404,27 @@ const JadwalFormDialog = ({ jadwal, awal, peringatan, tahanMurid = false, bisaLi
         </Isian>
 
         {galatKirim && <Alert severity="error" sx={{ mb: '12px' }}>{galatKirim}</Alert>}
+        {berubah && (
+          <Alert severity="warning" sx={{ mb: '12px' }}>
+            <Box sx={{ borderRadius: '0px' }}>
+              <b>Daftar murid jadwal ini sudah diubah di tempat lain.</b> Belum ada yang disimpan dan isian di formulir tetap ada.
+            </Box>
+            <Box sx={{ mt: '6px', borderRadius: '0px' }}>
+              Daftar terbaru: {sebutMurid(terbaruTerlihat) || 'tidak ada nama yang bisa ditampilkan'}.
+              {terbaruTersembunyi > 0 && ` ${terbaruTersembunyi} murid lain tidak lagi dapat dibuka.`}
+            </Box>
+            {akanKeluar.length > 0 && (
+              <Box sx={{ mt: '6px', borderRadius: '0px' }}>Menyimpan daftar di formulir akan mengeluarkan: {sebutMurid(akanKeluar)}.</Box>
+            )}
+            {akanKembali.length > 0 && (
+              <Box sx={{ mt: '6px', borderRadius: '0px' }}>Menyimpan daftar di formulir akan mengembalikan: {sebutMurid(akanKembali)}.</Box>
+            )}
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '8px', mt: '12px', borderRadius: '0px' }}>
+              <TombolKecil onClick={muatDaftarTerbaru}>Muat daftar terbaru</TombolKecil>
+              <TombolKecil onClick={tetapPakaiDaftarSaya}>Tetap pakai daftar saya</TombolKecil>
+            </Box>
+          </Alert>
+        )}
         {!tahanMurid && keluar.jumlah > 0 && (
           <PersetujuanKeluar jumlah={keluar.jumlah} objek="jadwal" disetujui={keluar.disetujui} onSetuju={keluar.setSetuju} />
         )}
