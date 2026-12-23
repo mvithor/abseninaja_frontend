@@ -32,7 +32,7 @@ import {
   formatTanggal, geserBulan, hariIniDiZona, judulAgendaTampil, labelBulan, liburNasionalDariKalender, menyentuhLampau,
   rentangBulan, susunHasil, teksPeringatanPola, urutkanTanggal,
 } from 'src/apps/agenda-akademik/aturanAgenda';
-import { URL_HARI, namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
+import { namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
 import AgendaTable from 'src/apps/admin-sekolah/agenda-akademik/List/AgendaTable';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import DialogAgenda from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgenda';
@@ -54,9 +54,11 @@ import {
   cadanganFokusBaris, fokusTerlepas, pemicuYangDicatat, penandaBaris, pulihkanFokus,
 } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
+import { useLayar } from 'src/portals/konteksLayar';
 
 export const DaftarAgenda = ({ userId }) => {
   const navigate = useNavigate();
+  const layar = useLayar('agenda-akademik');
   // Hasil yang dititipkan lewat state rute dibaca sekali (nilai awal di bawah) lalu dibuang dari riwayat.
   const lokasi = useLocation();
   const titipan = lokasi.state;
@@ -385,7 +387,7 @@ export const DaftarAgenda = ({ userId }) => {
             severity="warning"
             icon={<IkonStatus nama="IconAlertTriangle" warna="warning" ukuran={20} />}
             sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" component={Link} to={URL_HARI}>Buka Menu Hari</Button>}
+            action={layar.ada('hari') && <Button color="inherit" size="small" component={Link} to={layar.alamat('hari')}>Buka Menu Hari</Button>}
           >
             {peringatanPola}
           </Alert>

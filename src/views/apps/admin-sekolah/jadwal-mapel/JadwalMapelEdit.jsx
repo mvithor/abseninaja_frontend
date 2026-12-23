@@ -8,6 +8,7 @@ import Alerts from "src/components/alerts/Alerts";
 import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
 import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchJadwalById = async (id) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
@@ -17,6 +18,7 @@ const fetchJadwalById = async (id) => {
 const JadwalMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
   const queryClient = useQueryClient();
 
   const [error, setError] = useState("");
@@ -80,7 +82,7 @@ const JadwalMapelEdit = () => {
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel", id] });
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 3000);
+      setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 3000);
     },
     onError: (err) => {
       const { msg, detail } = buildUpdateErrorMessage(err);

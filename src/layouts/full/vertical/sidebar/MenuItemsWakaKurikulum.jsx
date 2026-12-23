@@ -1,6 +1,19 @@
-import { IconDashboard, IconFileText, IconUsers, IconCalendarDue, IconArchive, IconCalendarStats, IconLockOpen, IconClockHour4, IconTargetArrow } from '@tabler/icons-react';
+import {
+  IconArchive, IconBook, IconBuilding, IconCalendar, IconCalendarDue, IconCalendarEvent, IconCalendarMonth, IconCalendarStats,
+  IconCalendarTime, IconCategory, IconClock, IconClockHour4, IconDashboard, IconDeviceDesktop, IconFileText, IconLockOpen,
+  IconReplace, IconSchool, IconStairs, IconSun, IconTargetArrow, IconUserCheck, IconUserOff, IconUserShield, IconUsers,
+  IconUsersGroup,
+} from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
+
+// Butir layar Admin Sekolah yang dibuka lewat portal Waka. `layarWaka` = kunci layar di portals/aksesLayar.js: butirnya
+// hanya tampil bila server mendukung dan layarnya sudah dibuka (saringMenuWaka di menuSekolah.js).
+const layar = (title, icon, kunci) => ({
+  id: uniqueId(), title, icon, href: `/dashboard/waka-kurikulum/${kunci}`, layarWaka: kunci,
+});
+// Subjudul kelompok yang isinya layar bersama: ikut hilang bila kelompoknya kosong.
+const kelompok = (subheader) => ({ navlabel: true, subheader, kelompokWaka: true });
 
 const MenuitemsWakaKurikulum = [
   {
@@ -63,6 +76,42 @@ const MenuitemsWakaKurikulum = [
     title: 'Arsip',
     icon: IconArchive,
     href: '/dashboard/waka-kurikulum/arsip',
+  },
+  kelompok('Penyusunan Jadwal'),
+  layar('Jadwal Pelajaran', IconCalendarTime, 'jadwal-mapel'),
+  layar('Guru Mata Pelajaran', IconUsersGroup, 'guru-mapel'),
+  layar('Mata Pelajaran', IconBook, 'mata-pelajaran'),
+  layar('Jam Pelajaran', IconClock, 'waktu'),
+  layar('Agenda Akademik', IconCalendarEvent, 'agenda-akademik'),
+  kelompok('Pantauan Harian'),
+  layar('Sesi Mengajar', IconDeviceDesktop, 'sesi'),
+  layar('Guru Piket', IconUserShield, 'guru-piket'),
+  layar('Guru Pengganti', IconReplace, 'guru-pengganti'),
+  layar('Izin Pegawai', IconUserOff, 'perizinan-pegawai'),
+  kelompok('Data Sekolah'),
+  {
+    id: uniqueId(),
+    title: 'Kelas dan Jurusan',
+    icon: IconBuilding,
+    href: '',
+    children: [
+      layar('Kelas', IconSchool, 'kelas'),
+      layar('Tingkat', IconStairs, 'tingkat'),
+      layar('Jurusan', IconCategory, 'jurusan'),
+      layar('Wali Kelas', IconUserCheck, 'wali-kelas'),
+    ],
+  },
+  {
+    id: uniqueId(),
+    title: 'Kalender dan Waktu',
+    icon: IconCalendar,
+    href: '',
+    children: [
+      layar('Hari', IconSun, 'hari'),
+      layar('Kategori Waktu', IconCategory, 'kategori-waktu'),
+      layar('Tahun Ajaran', IconCalendar, 'tahun-ajaran'),
+      layar('Semester', IconCalendarMonth, 'semester-ajaran'),
+    ],
   },
 ];
 

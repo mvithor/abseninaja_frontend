@@ -22,6 +22,7 @@ import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tansta
 import axiosInstance from "src/utils/axiosInstance";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchDropdowns = async () => {
   // Promise.all: kategori waktu & hari paralel
@@ -79,6 +80,7 @@ const WaktuList = () => {
   const [hariOptions, setHariOptions] = useState([]);
 
   const navigate = useNavigate();
+  const layar = useLayar('waktu');
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -129,10 +131,10 @@ const WaktuList = () => {
   };
 
   // navigations
-  const handleAdd = () => navigate('/dashboard/admin-sekolah/waktu/tambah-waktu');
+  const handleAdd = () => navigate(layar.alamat('waktu/tambah-waktu'));
   const handleEdit = (id) => {
     if (!id) return;
-    navigate(`/dashboard/admin-sekolah/waktu/edit/${id}`);
+    navigate(layar.alamat(`waktu/edit/${id}`));
   };
 
   // delete

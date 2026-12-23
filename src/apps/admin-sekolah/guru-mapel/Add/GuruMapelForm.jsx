@@ -7,9 +7,11 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const TambahGuruMapelForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('guru-mapel');
   const [formState, setFormState] = useState({
     pegawai_id: "",
     offering_id: "",
@@ -40,7 +42,7 @@ const TambahGuruMapelForm = ({ setSuccess, setError }) => {
     onSuccess: (data) => {
       setSuccess(data.msg || "Berhasil menambahkan guru pengampu");
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/guru-mapel"), 2000);
+      setTimeout(() => navigate(layar.alamat('guru-mapel')), 2000);
     },
     onError: (error) => {
       const details = error.response?.data?.errors || [];

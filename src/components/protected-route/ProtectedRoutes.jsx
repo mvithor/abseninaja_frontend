@@ -19,7 +19,8 @@ const ProtectedRoute = ({ allowedRoles, requireKepalaJurusan = false, requireGur
       return response.data;
     },
     // Tidak menembak API dengan token kosong atau kedaluwarsa
-    enabled: requireJurusanFiturAktif && role === 'admin sekolah' && !tokenExpired,
+    // Portal Waka membuka daftar jurusan (baca saja) dengan syarat fitur yang sama.
+    enabled: requireJurusanFiturAktif && (role === 'admin sekolah' || requirePortal === 'waka-kurikulum') && !tokenExpired,
   });
 
   const halamanMasuk = '/login';

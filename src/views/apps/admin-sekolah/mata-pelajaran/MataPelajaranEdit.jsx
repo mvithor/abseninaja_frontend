@@ -7,6 +7,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import MataPelajaranEditForm from "src/apps/admin-sekolah/mata-pelajaran/Edit/MataPelajaranEditForm";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchMataPelajaranById = async (id) => {
     try {
@@ -24,6 +25,7 @@ const fetchMataPelajaranById = async (id) => {
 const MataPelajaranEdit = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const layar = useLayar('mata-pelajaran');
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [mapelData, setMapelData] = useState({
@@ -76,7 +78,7 @@ const MataPelajaranEdit = () => {
             setMapelData(response.data);
             queryClient.invalidateQueries({ queryKey: ['mataPelajaran', id] });
             setTimeout(() => {
-                navigate('/dashboard/admin-sekolah/mata-pelajaran')
+                navigate(layar.alamat('mata-pelajaran'))
             }, 3000);
         },
         onError: (error) => {
@@ -208,7 +210,7 @@ export default MataPelajaranEdit;
 //             setMapelData(response.data);
 //             queryClient.invalidateQueries(['mataPelajaran', id]);
 //             setTimeout(() => {
-//                 navigate('/dashboard/admin-sekolah/mata-pelajaran')
+//                 navigate(layar.alamat('mata-pelajaran'))
 //             }, 3000);
 //         },
 //         onError: (error) => {

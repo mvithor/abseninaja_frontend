@@ -12,6 +12,7 @@ import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const SlotRow = ({
   namaHari,
@@ -147,6 +148,7 @@ const SlotRow = ({
 
 const JadwalMapelForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
   const queryClient = useQueryClient();
   const [selectedClass, setSelectedClass] = useState("");
   const [formState, setFormState] = useState({});
@@ -432,7 +434,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
       setSuccess(res.msg);
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 2500);
+      setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 2500);
     },
     onError: (err) => {
       const message = extractErrorMessage(err);

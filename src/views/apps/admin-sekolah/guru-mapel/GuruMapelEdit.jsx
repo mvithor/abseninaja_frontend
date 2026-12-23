@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import GuruMapelEditForm from "src/apps/admin-sekolah/guru-mapel/Edit/GuruMapelEditForm";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchGuruMapelById = async (id) => {
   try {
@@ -22,6 +23,7 @@ const fetchGuruMapelById = async (id) => {
 const GuruMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const layar = useLayar('guru-mapel');
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [guruMapelData, setGuruMapelData] = useState({
@@ -53,7 +55,7 @@ const GuruMapelEdit = () => {
       setSuccess(response.data.msg);
       queryClient.invalidateQueries({ queryKey: ["guru-mapel-paged"] });
       setTimeout(() => {
-        navigate("/dashboard/admin-sekolah/guru-mapel");
+        navigate(layar.alamat('guru-mapel'));
       }, 3000);
     },
     onError: (error) => {

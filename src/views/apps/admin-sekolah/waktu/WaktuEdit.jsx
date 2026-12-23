@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import WaktuEditForm from "src/apps/admin-sekolah/waktu/Edit/WaktuEditForm";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchWaktuById = async (id) => {
     try {
@@ -22,6 +23,7 @@ const fetchWaktuById = async (id) => {
 const WaktuEdit = () => {
     const { id } = useParams();
     const navigate = useNavigate();
+    const layar = useLayar('waktu');
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [waktuData, setWaktuData] = useState({
@@ -58,7 +60,7 @@ const WaktuEdit = () => {
             setSuccess(response.data.msg);
             queryClient.invalidateQueries({ queryKey: ['waktu'] });
             setTimeout(() => {
-                navigate('/dashboard/admin-sekolah/waktu');
+                navigate(layar.alamat('waktu'));
             }, 3000);
         },
         onError: (error) => {

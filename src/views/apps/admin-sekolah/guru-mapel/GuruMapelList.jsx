@@ -26,6 +26,7 @@ import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchGuruMapelPaged = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -122,6 +123,7 @@ const GuruMapelList = () => {
   }, []);
 
   const navigate = useNavigate();
+  const layar = useLayar('guru-mapel');
   const queryClient = useQueryClient();
 
   const effectiveLimit = rowsPerPage === -1 ? "all" : rowsPerPage;
@@ -162,8 +164,8 @@ const GuruMapelList = () => {
   };
 
   // navigations
-  const handleAdd = () => navigate('/dashboard/admin-sekolah/guru-mapel/tambah-guru-mapel');
-  const handleEdit = (id) => navigate(`/dashboard/admin-sekolah/guru-mapel/edit/${id}`);
+  const handleAdd = () => navigate(layar.alamat('guru-mapel/tambah-guru-mapel'));
+  const handleEdit = (id) => navigate(layar.alamat(`guru-mapel/edit/${id}`));
 
   // delete flow
   const deleteMutation = useMutation({
@@ -254,7 +256,7 @@ const GuruMapelList = () => {
         </Box>
 
         {semesterKosong ? (
-          <SemesterKosong peran="admin" />
+          <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} />
         ) : (
           <GuruMapelTable
             guruMapel={rows}

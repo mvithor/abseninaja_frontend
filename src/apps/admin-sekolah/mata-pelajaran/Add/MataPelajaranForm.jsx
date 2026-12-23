@@ -10,9 +10,11 @@ import CancelButton from "src/components/button-group/CancelButton";
 import { IconBook2, IconNumbers } from '@tabler/icons-react'; 
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('mata-pelajaran');
 
   const [formState ,setFormState] = useState ({
     kode_mapel: '',
@@ -45,7 +47,7 @@ const TambahMataPelajaranForm = ({ setSuccess, setError }) => {
         ? ` • ${count} penawaran terbuat (contoh: ${response.offerings[0].kode_offering})`
         : '';
       setSuccess(`${response.msg}${preview}`);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/mata-pelajaran"), 2000);
+      setTimeout(() => navigate(layar.alamat('mata-pelajaran')), 2000);
     },
     onError: (error) => {
       const errorDetails = error.response?.data?.errors || [];

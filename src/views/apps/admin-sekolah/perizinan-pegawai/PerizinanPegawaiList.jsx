@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchPerizinanPegawai = async () => {
     try {
@@ -30,6 +31,7 @@ const PerizinanPegawaiList = () => {
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
     const navigate = useNavigate();
+    const layar = useLayar('perizinan-pegawai');
 
     const { data: perizinan = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['perizinanPegawai'],
@@ -52,7 +54,7 @@ const PerizinanPegawaiList = () => {
     };
 
     const handleEdit = (id) => {
-        navigate(`/dashboard/admin-sekolah/perizinan-pegawai/edit/${id}`)
+        navigate(layar.alamat(`perizinan-pegawai/edit/${id}`))
     };
 
     const handleRowsPerPageChange = (event) => {
@@ -81,7 +83,7 @@ const PerizinanPegawaiList = () => {
                 <FilterButton/>
                 </Box>
                 {semesterKosong ? (
-                  <SemesterKosong peran="admin" />
+                  <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} />
                 ) : (
                   <PerizinanPegawaiTable
                       perizinan={filteredPerizinanPegawai}

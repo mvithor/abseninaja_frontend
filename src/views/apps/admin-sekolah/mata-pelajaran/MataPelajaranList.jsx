@@ -11,6 +11,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTable from "src/apps/admin-sekolah/mata-pelajaran/List/MataPelajaranTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchMataPelajaran = async () => {
     try {
@@ -29,6 +30,7 @@ const MataPelajaranList = () => {
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [searchQuery, setSearchQuery] = useState("");
     const navigate = useNavigate();
+    const layar = useLayar('mata-pelajaran');
 
     const { data: mapel = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['mataPelajaran'],
@@ -52,15 +54,15 @@ const MataPelajaranList = () => {
         
     
     const handleAdd = () => {
-        navigate('/dashboard/admin-sekolah/mata-pelajaran/tambah-mapel')
+        navigate(layar.alamat('mata-pelajaran/tambah-mapel'))
     };
 
     const handleDetail = (id) => {
-        navigate(`/dashboard/admin-sekolah/mata-pelajaran/detail/${id}`)
+        navigate(layar.alamat(`mata-pelajaran/detail/${id}`))
     };
 
     const handleEdit = (id) => {
-        navigate(`/dashboard/admin-sekolah/mata-pelajaran/edit/${id}`)
+        navigate(layar.alamat(`mata-pelajaran/edit/${id}`))
     };
     
     const handleRowsPerPageChange = (event) => {

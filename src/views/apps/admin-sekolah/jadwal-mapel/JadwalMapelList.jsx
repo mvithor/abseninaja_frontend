@@ -26,6 +26,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchKelasList = async () => {
   try {
@@ -118,6 +119,7 @@ const JadwalMapelList = () => {
   const [guruOptions, setGuruOptions] = useState([]);
 
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
   const queryClient = useQueryClient();
 
   // ==========================
@@ -206,10 +208,10 @@ const JadwalMapelList = () => {
   };
 
   // navigations
-  const handleAdd = () => navigate("/dashboard/admin-sekolah/jadwal-mapel/tambah-jadwal");
+  const handleAdd = () => navigate(layar.alamat('jadwal-mapel/tambah-jadwal'));
   const handleEdit = (id) => {
     if (!id || !isUUID(id)) return;
-    navigate(`/dashboard/admin-sekolah/jadwal-mapel/edit/${id}`);
+    navigate(layar.alamat(`jadwal-mapel/edit/${id}`));
   };
 
   // Filter dialog

@@ -20,6 +20,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import MataPelajaranTableDetail from "src/apps/admin-sekolah/mata-pelajaran/Detail/MataPelajaranTableDetail";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchMataPelajaranDetailById = async (mapelId) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/detail`);
@@ -34,6 +35,7 @@ const fetchKelasList = async () => {
 const MataPelajaranDetail = () => {
   const { id: mapelId } = useParams();
   const navigate = useNavigate();
+  const layar = useLayar('mata-pelajaran');
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
@@ -165,7 +167,7 @@ const MataPelajaranDetail = () => {
   const handleChangePage = (_, newPage) => setPage(Number(newPage));
   const handleChangeRowsPerPage = (e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); };
 
-  const handleBack = () => navigate("/dashboard/admin-sekolah/mata-pelajaran");
+  const handleBack = () => navigate(layar.alamat('mata-pelajaran'));
 
   return (
     <PageContainer title="Detail Offering Mata Pelajaran" description="Penawaran mapel per kelas (semester aktif)">

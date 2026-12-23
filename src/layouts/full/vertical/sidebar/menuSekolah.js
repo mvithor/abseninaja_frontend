@@ -2,6 +2,7 @@
 // Dipakai SidebarItems untuk setiap portal, jadi aturannya diuji di sini tanpa merender sidebar.
 import { LABEL_KEPALA_SEKOLAH, adaFiturAktif } from '../../../../utils/sekolahSesi.js';
 import { susunMenuAdminSekolah } from './menuWhatsapp.js';
+import { LAYAR_WAKA_SIAP } from '../../../../portals/aksesLayar.js';
 
 /**
  * Menyaring menu secara rekursif: item bertanda `requiredFiturAktif: '<kunci>'` hanya tampil bila `fiturAktif`
@@ -47,16 +48,36 @@ export function susunMenuSekolah(menu, { fiturAktif, labelJabatan = LABEL_KEPALA
 }
 
 /**
+ * Butir `layarWaka` (layar Admin Sekolah di portal Waka) hanya tampil bila server mendukung (`didukung`), layarnya sudah
+ * dibuka, dan untuk jurusan fiturnya aktif. Induk dan subjudul kelompok yang jadi kosong ikut dibuang. Tanpa keterangan
+ * apa pun hasilnya menu Waka tanpa satu pun layar bersama.
+ */
+export function saringMenuWaka(menu, { didukung = false, jurusan = false, siap = LAYAR_WAKA_SIAP } = {}) {
+  const boleh = (layar) => didukung && siap.includes(layar) && (layar !== 'jurusan' || jurusan);
+  const saring = (daftar) => daftar.flatMap((item) => {
+    if (item.layarWaka && !boleh(item.layarWaka)) return [];
+    if (!item.children) return [item];
+    const children = saring(item.children);
+    if (children.length === 0) return [];
+    const takBerubah = children.length === item.children.length && children.every((a, i) => a === item.children[i]);
+    return [takBerubah ? item : { ...item, children }];
+  });
+  const tersisa = saring(Array.isArray(menu) ? menu : []);
+  return tersisa.filter((item, i) => !item.kelompokWaka || Boolean(tersisa[i + 1] && !tersisa[i + 1].subheader));
+}
+
+/**
  * Menu satu portal untuk sidebar. Portal admin sekolah lebih dulu disaring status fitur jurusan dan WhatsApp
  * (`susunMenuAdminSekolah`); semua portal lalu disusun menurut data sekolah di sesi (`susunMenuSekolah`).
  * `SidebarItems` memakai fungsi ini untuk setiap portal, jadi hasil akhir yang diteruskan ke sidebar diuji di sini.
  */
 export function susunMenuPortal(kunciPortal, menu, {
-  fiturEnabledMap = {}, whatsappNonaktif = false, fiturAktif, labelJabatan,
+  fiturEnabledMap = {}, whatsappNonaktif = false, fiturAktif, labelJabatan, aksesWaka,
 } = {}) {
   const dataSekolah = { fiturAktif, labelJabatan };
   if (kunciPortal === 'admin-sekolah') {
     return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif }), dataSekolah);
   }
+  if (kunciPortal === 'waka-kurikulum') return susunMenuSekolah(saringMenuWaka(menu, aksesWaka), dataSekolah);
   return susunMenuSekolah(menu, dataSekolah);
 }

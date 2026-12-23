@@ -1,11 +1,13 @@
 // Menu sidebar portal kepala sekolah: menu kepala sekolah (menuKepsek.js), lalu menu peran lain akun ini di bawahnya,
-// dengan sumber dan gerbang yang sama dengan SidebarItems. Tidak ada permintaan ke rute admin sekolah.
+// dengan sumber dan gerbang yang sama dengan SidebarItems. Tidak ada permintaan ke rute admin sekolah, kecuali status
+// fitur jurusan untuk menu Waka yang servernya mendukung.
 import { useSelector } from 'react-redux';
 import { MENU_BY_PORTAL } from 'src/layouts/full/vertical/sidebar/menuPerPortal';
 import MenuitemsGuruLad from 'src/layouts/full/vertical/sidebar/MenuItemsGuruLad';
 import { gabungMenuLad } from 'src/layouts/full/vertical/sidebar/menuLad';
 import { susunMenuPortal } from 'src/layouts/full/vertical/sidebar/menuSekolah';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
+import useAksesWaka from 'src/apps/waka-kurikulum/akses/useAksesWaka';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import { getUserPortals } from 'src/portals/registry';
 import isTokenExpired from 'src/utils/isTokenExpired';
@@ -20,7 +22,9 @@ export default function useMenuKepsek() {
   const aktif = Boolean(user?.accessToken) && !isTokenExpired(user.accessToken) && !sesiPresensiSaja(user.accessToken);
   const { boleh } = useAksesLad({ aktif });
 
-  const opsi = { fiturAktif: fiturAktifUntukMenu(user), labelJabatan: labelJabatanKepala(user?.bentukPendidikan) };
+  const aksesWaka = useAksesWaka();
+
+  const opsi = { fiturAktif: fiturAktifUntukMenu(user), labelJabatan: labelJabatanKepala(user?.bentukPendidikan), aksesWaka };
   const susun = (kunci) => susunMenuPortal(kunci, MENU_BY_PORTAL[kunci] || [], opsi);
   const portal = getUserPortals(user);
   const lain = portal.filter((p) => p.key !== KEPSEK).flatMap((p) => susun(p.key));

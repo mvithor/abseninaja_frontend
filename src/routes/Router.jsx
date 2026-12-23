@@ -17,6 +17,7 @@ import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
 import PilihPresensi, { KhususPresensi } from "src/views/apps/presensi-pegawai/PilihPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
+import { ruteLayarWaka } from "./ruteLayarWaka";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -453,6 +454,9 @@ const DeadlinePerangkatAjarAdd = Loadable(lazy(() => import('../views/apps/waka-
 const DeadlinePerangkatAjarEdit = Loadable(lazy(() => import('../views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarEdit')));
 // Arsip Perangkat Ajar
 const ArsipPerangkatAjarList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/arsip/ArsipPerangkatAjarList')));
+
+// Layar Admin Sekolah yang juga dibuka lewat portal Waka
+const PortalWaka = Loadable(lazy(() => import('../apps/waka-kurikulum/akses/PortalWaka')));
 
 // Authentication
 const Login = Loadable(lazy(() => import('../views/authentication/auth/Login')));
@@ -974,6 +978,48 @@ const Router = [
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
                     { path: 'beban-mengajar', element: <WakaBebanMengajar /> },
                     { path: 'cakupan-tp', element: <WakaCakupanTp /> },
+                    // Layar Admin Sekolah yang juga dipakai Waka: komponen yang sama, tanpa salinan. Akses per layar ada di
+                    // portals/aksesLayar.js; hanya layar yang sudah dibuka di sana yang punya rute.
+                    {
+                        element: <PortalWaka />,
+                        children: [
+                            ...ruteLayarWaka([
+                                { path: 'jadwal-mapel', element: <JadwalMapelList/> },
+                                { path: 'jadwal-mapel/tambah-jadwal', element: <JadwalMapelAdd/> },
+                                { path: 'jadwal-mapel/edit/:id', element: <JadwalMapelEdit/> },
+                                { path: 'guru-mapel', element: <GuruMapelList/> },
+                                { path: 'guru-mapel/tambah-guru-mapel', element: <GuruMapelAdd/> },
+                                { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
+                                { path: 'mata-pelajaran', element: <MataPelajaranList/> },
+                                { path: 'mata-pelajaran/tambah-mapel', element: <MataPelajaranAdd/> },
+                                { path: 'mata-pelajaran/edit/:id', element: <MataPelajaranEdit/> },
+                                { path: 'mata-pelajaran/detail/:id', element: <MataPelajaranDetail/> },
+                                { path: 'waktu', element: <WaktuList/> },
+                                { path: 'waktu/tambah-waktu', element: <WaktuAdd/> },
+                                { path: 'waktu/edit/:id', element: <WaktuEdit/> },
+                                { path: 'agenda-akademik', element: <AgendaList/> },
+                                { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
+                                { path: 'guru-pengganti', element: <GuruPenggantiPage/> },
+                                // Baca saja
+                                { path: 'sesi', element: <AdminSekolahSesi /> },
+                                { path: 'kelas', element: <KelasList/> },
+                                { path: 'tingkat', element: <TingkatList/> },
+                                { path: 'wali-kelas', element: <WaliKelasList/> },
+                                { path: 'hari', element: <HariList/> },
+                                { path: 'kategori-waktu', element: <KategoriWaktuList/> },
+                                { path: 'tahun-ajaran', element: <TahunAjaranList/> },
+                                { path: 'semester-ajaran', element: <SemesterAjaranList/> },
+                                { path: 'perizinan-pegawai', element: <PerizinanPegawaiList/> },
+                                // Halaman ubah izin menjadi halaman rincian bagi Waka (tanpa keputusan).
+                                { path: 'perizinan-pegawai/edit/:id', element: <PerizinanPegawaiEdit/> },
+                            ]),
+                            ...ruteLayarWaka([{
+                                path: 'jurusan',
+                                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="waka-kurikulum" requireJurusanFiturAktif />,
+                                children: [{ path: '', element: <JurusanList/> }],
+                            }]),
+                        ],
+                    },
                 ]
             },
             {

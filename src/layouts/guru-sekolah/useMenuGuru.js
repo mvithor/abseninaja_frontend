@@ -1,7 +1,7 @@
 // Menu sidebar portal guru: menu semua portal yang boleh dibuka akun ini (guru sekolah, Analitik Pembelajaran, Arsip,
 // Presensi Pegawai, dan portal peran lain bila merangkap), dengan sumber dan gerbang yang sama dengan SidebarItems.
 // Menu Piket hanya ada di sini, hanya pada hari piket.
-// Tidak ada permintaan ke rute admin sekolah.
+// Tidak ada permintaan ke rute admin sekolah, kecuali status fitur jurusan untuk menu Waka yang servernya mendukung.
 import { useSelector } from 'react-redux';
 import { MENU_BY_PORTAL } from 'src/layouts/full/vertical/sidebar/menuPerPortal';
 import MenuitemsGuruLad from 'src/layouts/full/vertical/sidebar/MenuItemsGuruLad';
@@ -10,6 +10,7 @@ import { susunMenuPortal } from 'src/layouts/full/vertical/sidebar/menuSekolah';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useStatusPiket from 'src/apps/guru-sekolah/piket/useStatusPiket';
+import useAksesWaka from 'src/apps/waka-kurikulum/akses/useAksesWaka';
 import { canAccessPortal, getUserPortals, hanyaPortalArsip } from 'src/portals/registry';
 import isTokenExpired from 'src/utils/isTokenExpired';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
@@ -26,7 +27,9 @@ export default function useMenuGuru() {
   // Menu Piket bergantung pada jadwal piket hari ini; galatnya hanya menyembunyikan butir itu.
   const piket = useStatusPiket({ aktif: aktif && canAccessPortal(user, 'guru') });
 
-  const opsi = { fiturAktif: fiturAktifUntukMenu(user), labelJabatan: labelJabatanKepala(user?.bentukPendidikan) };
+  const aksesWaka = useAksesWaka();
+
+  const opsi = { fiturAktif: fiturAktifUntukMenu(user), labelJabatan: labelJabatanKepala(user?.bentukPendidikan), aksesWaka };
   const portal = getUserPortals(user);
   const menuPortal = portal.flatMap((p) => susunMenuPortal(p.key, MENU_BY_PORTAL[p.key] || [], opsi));
   const denganLad = gabungMenuLad(menuPortal, MenuitemsGuruLad, {

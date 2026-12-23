@@ -18,10 +18,10 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import HariTable from "src/apps/admin-sekolah/Hari/List/HariTable";
 import { pisahkanHari } from "src/apps/admin-sekolah/Hari/aturanHari";
-import { URL_AGENDA } from "src/apps/agenda-akademik/rute";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchHari = async () => {
     try {
@@ -45,6 +45,7 @@ const HariList = () => {
     const [deleteHari, setDeleteHari] = useState(null);
     const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
     const navigate = useNavigate();
+    const layar = useLayar('hari');
     const queryClient = useQueryClient();
 
     const { data: hari = [], isLoading, isError, error: queryError } = useQuery({
@@ -94,11 +95,11 @@ const HariList = () => {
     };
 
     const handleAdd = () => {
-        navigate('/dashboard/admin-sekolah/hari/tambah-hari');
+        navigate(layar.alamat('hari/tambah-hari'));
     };
 
     const handleEdit = (id) => {
-        navigate(`/dashboard/admin-sekolah/hari/edit/${id}`)
+        navigate(layar.alamat(`hari/edit/${id}`))
     };
 
     const handleDelete = async () => {
@@ -176,7 +177,9 @@ const HariList = () => {
                                     Baris bertanggal khusus, masih dibaca sistem. Rapikan lewat Agenda Akademik.
                                 </Typography>
                             </Box>
-                            <Button variant="outlined" component={Link} to={URL_AGENDA}>Buka Agenda Akademik</Button>
+                            {layar.ada('agenda-akademik') && (
+                                <Button variant="outlined" component={Link} to={layar.alamat('agenda-akademik')}>Buka Agenda Akademik</Button>
+                            )}
                         </Box>
                         <HariTable
                             denganTanggal

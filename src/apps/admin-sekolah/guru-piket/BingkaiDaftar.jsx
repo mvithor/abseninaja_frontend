@@ -8,12 +8,14 @@ import Kartu, { DataUsang } from '../dasbor/umum/Kartu.jsx';
 import Kosong from '../dasbor/umum/Kosong.jsx';
 import { PONSEL } from '../dasbor/umum/layar.js';
 import { pesanMuat } from './api.js';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const TINGGI = 240;
 
 /** `children(data)` hanya dipanggil bila daftarnya berisi. */
 const IsiDaftar = ({ kueri, kosong, children }) => {
   const { data, error, refetch } = kueri;
+  const layar = useLayar('guru-piket');
   if (data) {
     return (
       <>
@@ -22,7 +24,7 @@ const IsiDaftar = ({ kueri, kosong, children }) => {
       </>
     );
   }
-  if (adalahTanpaSemesterAktif(error)) return <SemesterKosong peran="admin" ringkas />;
+  if (adalahTanpaSemesterAktif(error)) return <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} ringkas />;
   if (error) {
     return (
       <Box role="alert" sx={{ minHeight: TINGGI, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, textAlign: 'center' }}>
