@@ -1,7 +1,8 @@
 // Laporan Kalender portal Waka Kurikulum berdesain baru: kalender semester dan rincian (pekan efektif, realisasi mengajar,
-// kehadiran murid). Angka dari tiga laporan /waka-kurikulum/laporan; status tiap hari dari kalender dan agenda akademik yang
-// dibuka server untuk Waka (waka-akses-v1). Jumlah permintaan tetap per pilihan semester dan tingkat; laporan realisasi dan
-// kehadiran baru diminta saat lapisan atau tab-nya dibuka, murid per halaman. Nama guru dan murid tidak masuk URL.
+// kehadiran murid). Angka dari laporan /waka-kurikulum/laporan; status tiap hari pada lapisan hari efektif dari kalender dan
+// agenda akademik yang dibuka server untuk Waka (waka-akses-v1). Jumlah permintaan tetap per pilihan semester dan tingkat;
+// realisasi, kehadiran, dan kalender-harian (angka per hari) baru diminta saat lapisan atau tab-nya dibuka, murid per halaman.
+// Server tanpa rute kalender-harian (404) tetap menampilkan angka semester. Nama guru dan murid tidak masuk URL.
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -16,13 +17,15 @@ import {
 } from 'src/apps/agenda-akademik/apiLaporanKalender';
 import { kalimatPeringatan, pilihanKelas } from 'src/apps/agenda-akademik/aturanLaporanKalender';
 import { PESAN_SIAP_COBA_LAGI } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
-import { tanggalSingkat } from 'src/apps/kepala-sekolah/aturanLaporanKalender';
+import { ambilKalenderHarian } from 'src/apps/kepala-sekolah/apiLaporanKalender';
+import { susunKolomPekan, tanggalSingkat } from 'src/apps/kepala-sekolah/aturanLaporanKalender';
 import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
 import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
 import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useAksesWaka from 'src/apps/waka-kurikulum/akses/useAksesWaka';
 import {
-  awalDariAlamat, susunKolom, tabAlamat, tileEfektif, tileKehadiran, tileRealisasi,
+  PESAN_TANPA_HARIAN, awalDariAlamat, susunAngkaHari, susunKolom, susunKolomAngka, susunPolaAngka, tabAlamat, tileEfektif,
+  tileKehadiran, tileRealisasi,
 } from 'src/apps/waka-kurikulum/lapkal/aturanLapkal';
 import KartuKalender from 'src/apps/waka-kurikulum/lapkal/KartuKalender';
 import KartuRincian from 'src/apps/waka-kurikulum/lapkal/KartuRincian';
@@ -115,6 +118,17 @@ const LaporanKalenderPage = () => {
     enabled: siap && perluHarian && akses.didukung,
     ...OPSI,
   });
+  // Angka per hari: hanya saat lapisan angka dibuka (jatah laju dipakai bersama laporan lain). Sekali server menjawab bahwa
+  // rutenya belum ada, tidak diminta lagi selama halaman terbuka.
+  const lapisanAngka = lapisan !== 'efektif';
+  const [tanpaRute, setTanpaRute] = useState(false);
+  const harian = useQuery({
+    queryKey: ['laporan-kalender', userId, PERAN, 'harian', semesterId, tingkatId],
+    queryFn: ({ signal }) => ambilKalenderHarian(axiosInstance, pilihan, signal, { peran: PERAN }),
+    enabled: siap && lapisanAngka && !tanpaRute,
+    ...OPSI,
+  });
+  if (!tanpaRute && harian.error?.info?.jenis === 'belum_tersedia') setTanpaRute(true);
   const tenggat = useQuery({
     // Awalan sama dengan daftar tenggat, supaya perubahan di halaman Tenggat ikut membatalkannya.
     queryKey: ['waka-deadline-list', 'lapkal', userId, masa?.id],
@@ -122,7 +136,7 @@ const LaporanKalenderPage = () => {
       const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/deadline`, { params: { semester_ajaran_id: masa.id } });
       return Array.isArray(res.data?.data) ? res.data.data : [];
     },
-    enabled: siap && perluHarian && akses.didukung && Boolean(masa?.id),
+    enabled: siap && Boolean(masa?.id) && (perluHarian ? akses.didukung : lapisanAngka && Boolean(harian.data)),
     ...OPSI,
   });
 
@@ -162,7 +176,7 @@ const LaporanKalenderPage = () => {
 
   useArahkanBilaTerlarang(
     semester.error?.response?.status === 403 ? { info: { tanpaAkses: true } } : null,
-    tingkat.error, pekan.error, realisasi.error, realisasiRentang.error, kelas.error, murid.error,
+    tingkat.error, pekan.error, realisasi.error, realisasiRentang.error, kelas.error, murid.error, harian.error,
   );
   const sisa = useSisaTenggat(CAKUPAN.laporanKalender);
 
@@ -201,6 +215,18 @@ const LaporanKalenderPage = () => {
       kolom: susunKolom({
         semester: masa, pekan: data.pekan, kalender: kalender.data.hari, agenda: agenda.data, tenggat: tenggat.data,
       }),
+    };
+  };
+
+  const sumberAngka = () => {
+    if (tanpaRute) return { tidakTersedia: PESAN_TANPA_HARIAN };
+    if (harian.isError) return galatLaporan(harian);
+    if (!harian.data) return { memuat: true };
+    return {
+      kolom: susunKolomAngka({
+        kolom: susunKolomPekan(data, harian.data), lapisan, hariIni: data.hari_ini, tenggat: tenggat.data,
+      }),
+      pola: susunPolaAngka(harian.data, lapisan),
     };
   };
 
@@ -248,10 +274,13 @@ const LaporanKalenderPage = () => {
 
   // Peringatan dari laporan yang sedang dilihat, tanpa kalimat ganda.
   const peringatan = [...new Set([
-    badanPekan,
-    (lapisan === 'meng' || tab === 'guru') && sumberRealisasi.data,
-    (lapisan === 'hadir' || tab === 'kelas' || tab === 'murid') && sumberKelas.data,
-  ].filter((b) => b && b.total).flatMap((b) => kalimatPeringatan(b.peringatan, { adaAngka: true })))];
+    ...[
+      badanPekan,
+      (lapisan === 'meng' || tab === 'guru') && sumberRealisasi.data,
+      (lapisan === 'hadir' || tab === 'kelas' || tab === 'murid') && sumberKelas.data,
+    ].filter((b) => b && b.total),
+    ...(lapisanAngka && harian.data ? [harian.data] : []),
+  ].flatMap((b) => kalimatPeringatan(b.peringatan, { adaAngka: true })))];
 
   const pekanKosong = badanPekan && badanPekan.total === null;
   const galatPekan = pekan.isError ? galatLaporan(pekan) : null;
@@ -342,13 +371,14 @@ const LaporanKalenderPage = () => {
                 lapisan={lapisan}
                 onLapisan={setLapisan}
                 tile={tile}
-                harian={perluHarian ? sumberHarian() : { memuat: true }}
+                harian={lapisanAngka ? sumberAngka() : sumberHarian()}
                 hariIni={data.hari_ini}
                 hariEfektif={data.total.hari_efektif}
+                angkaHari={harian.data ? susunAngkaHari(harian.data) : undefined}
                 onBukaTenggat={() => keHalaman('deadline')}
               />
             )}
-            {data && lapisan === 'efektif' && tenggat.isError && (
+            {data && tenggat.isError && (
               <KeadaanGagal judul="Tanda tenggat belum dapat dimuat" onUlang={() => tenggat.refetch()} />
             )}
             <KartuRincian tab={tab} onTab={pilihTab}>{isiTab()}</KartuRincian>

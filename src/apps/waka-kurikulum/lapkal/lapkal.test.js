@@ -10,6 +10,7 @@ before(async () => {
     {
       halaman: 'src/views/apps/waka-kurikulum/LaporanKalenderPage.jsx',
       aturan: 'src/apps/waka-kurikulum/lapkal/aturanLapkal.js',
+      kartu: 'src/apps/waka-kurikulum/lapkal/KartuKalender.jsx',
     },
     {
       tiruan: {
@@ -142,6 +143,145 @@ describe('halaman: permintaan', () => {
     const hal = (n, total) => ({ murid: { total_data: total, data: Array.from({ length: n }, (_, i) => ({ siswa_id: i })) } });
     assert.equal(o.getNextPageParam(hal(25, 40), [hal(25, 40)]), 2);
     assert.equal(o.getNextPageParam(hal(15, 40), [hal(25, 40), hal(15, 40)]), undefined);
+  });
+});
+
+const persen = (bagian, total) => (bagian * 100) / total;
+const hadir = (ada, wajib) => ({ hari_wajib: wajib, hadir: ada, persen: persen(ada, wajib) });
+const jp = (ada, tempo) => ({ jp_jatuh_tempo: tempo, jp_terealisasi: ada, persen: persen(ada, tempo) });
+const hariServer = (tanggal, hariKe, status, lain = {}) => ({
+  tanggal, hari_ke: hariKe, pekan_ke: 1, status, agenda: [], kehadiran: null, realisasi: null, sebagian_kelas_masuk: false, ...lain,
+});
+const HARIAN = {
+  semester: SEMESTER,
+  arsip: false,
+  belum_mulai: false,
+  hari_ini: '2026-07-21',
+  peringatan: [],
+  hari: [
+    hariServer('2026-07-14', 2, 'TATAP_MUKA', { kehadiran: hadir(96, 100), realisasi: jp(33, 40) }),
+    hariServer('2026-07-15', 3, 'KEPERLUAN_LAIN', { agenda: [{ nama: 'MPLS', jenis: 'KEGIATAN', lingkup: 'SEKOLAH' }] }),
+    hariServer('2026-07-16', 4, 'LIBUR'),
+    hariServer('2026-07-17', 5, 'LIBUR', { kehadiran: hadir(18, 20), sebagian_kelas_masuk: true }),
+    hariServer('2026-07-18', 6, 'TATAP_MUKA'),
+    hariServer('2026-07-20', 1, 'TATAP_MUKA', { kehadiran: hadir(90, 100), realisasi: jp(79, 100) }),
+    hariServer('2026-07-22', 3, 'TATAP_MUKA'),
+  ],
+  pola_hari: [
+    { hari_ke: 1, nama: 'Senin', jumlah_hari: 1, kehadiran: hadir(90, 100), realisasi: jp(79, 100) },
+    { hari_ke: 2, nama: 'Selasa', jumlah_hari: 1, kehadiran: hadir(96, 100), realisasi: jp(33, 40) },
+  ],
+  hari_terendah: { kehadiran: 1, realisasi: 1 },
+  agenda_mendatang: [],
+};
+
+describe('halaman: angka per hari', () => {
+  const siap = () => ({ pekan: () => ({ data: PEKAN }), tingkat: () => ({ data: [{ id: 12, nama: 'VII' }] }) });
+  const kueriHarian = (h) => [...h.opsi].reverse().find((o) => o.queryKey[3] === 'harian');
+  const kartu = (h) => semua(h.r.render(), 'KartuKalender')[0].props;
+  const buka = (h, lapisan) => { kartu(h).onLapisan(lapisan); return aktif(h); };
+  const jawabServer = (h, jawaban) => {
+    globalThis.__klien.get = async (jalur, o) => {
+      h.panggilan.push({ jalur, params: o?.params });
+      return jawaban(jalur);
+    };
+  };
+
+  it('hanya diminta saat lapisan angka dibuka, satu kunci untuk kedua lapisan, tanpa parameter berlebih', async () => {
+    const h = pasang(siap());
+    assert.ok(aktif(h).every((k) => k[3] !== 'harian'), 'tidak diminta saat halaman dimuat');
+    assert.equal(kartu(h).angkaHari, undefined);
+
+    const meng = buka(h, 'meng').filter((k) => k[3] === 'harian');
+    assert.equal(meng.length, 1);
+    jawabServer(h, () => ({ data: HARIAN }));
+    await kueriHarian(h).queryFn({});
+    assert.deepEqual(h.panggilan, [{ jalur: '/api/v1/waka-kurikulum/laporan/kalender-harian', params: {} }]);
+    assert.deepEqual(kartu(h).harian, { memuat: true });
+    assert.deepEqual(buka(h, 'hadir').filter((k) => k[3] === 'harian'), meng);
+  });
+
+  it('semester arsip dan tingkat ikut ke kalender harian', async () => {
+    const h = pasang(siap(), { semester: { semesterTerpilih: { id: 4, is_aktif: false } } });
+    semua(h.r.render(), 'Pilihan')[0].props.onPilih(12);
+    buka(h, 'hadir');
+    jawabServer(h, () => ({ data: HARIAN }));
+    await kueriHarian(h).queryFn({});
+    assert.deepEqual(h.panggilan.at(-1).params, { semester_id: 4, tingkat_id: 12 });
+  });
+
+  it('kotak, pola, dan baris rincian hari berasal dari jawaban server', async () => {
+    const jawab = siap();
+    const h = pasang(jawab);
+    buka(h, 'meng');
+    jawabServer(h, () => ({ data: HARIAN }));
+    const data = await kueriHarian(h).queryFn({});
+    jawab.harian = () => ({ data });
+
+    const jenis = (p) => Object.fromEntries(p.harian.kolom.flatMap((k) => k.hari).map((x) => [x.tanggal.slice(8), x.jenis]));
+    let props = kartu(h);
+    assert.deepEqual(
+      ['13', '14', '15', '16', '17', '18', '20', '22'].map((t) => jenis(props)[t]),
+      ['luar', 'b2', 'lain', 'tidak', 'tidak', 'belum', 'b1', 'belum'],
+    );
+    assert.deepEqual(props.harian.pola.slice(0, 3), [
+      { nama: 'Senin', persen: 79, teks: '79%' },
+      { nama: 'Selasa', persen: 82.5, teks: '82,5%' },
+      { nama: 'Rabu', persen: 0, teks: '-' },
+    ]);
+    assert.deepEqual(props.angkaHari.get('2026-07-14'), {
+      realisasi: 'Terlaksana 33 dari 40 JP (82,5%)', hadir: 'Hadir 96 dari 100 murid (96%)', sebagianKelasMasuk: false,
+    });
+    assert.equal(props.angkaHari.get('2026-07-17').sebagianKelasMasuk, true);
+
+    buka(h, 'hadir');
+    props = kartu(h);
+    assert.deepEqual(['14', '15', '16', '17', '20'].map((t) => jenis(props)[t]), ['b5', 'belum', 'tidak', 'b2', 'b2']);
+    const ket = (t) => m.aturan.labelKotak(props.harian.kolom.flatMap((k) => k.hari).find((x) => x.tanggal === `2026-07-${t}`));
+    assert.match(ket('14'), /hadir 96%/);
+    assert.match(ket('18'), /belum ada angka/);
+    assert.match(ket('22'), /belum berjalan/);
+
+    // Kartu nyata: memilih satu kotak menampilkan baris angkanya.
+    const k = renderDangkal(m.kartu.default, props);
+    const isi = () => semua(k.render(), 'Sumber').map((s) => s.props).find((s) => s.sumber === props.harian).children();
+    const dalam = renderDangkal(isi().type, isi().props);
+    assert.match(teksPohon(semua(dalam.render(), 'Petunjuk')[0]), /agenda dan angka hari itu/);
+    isi().props.onPilih('2026-07-14');
+    const rincian = semua(dalam.render(isi().props), 'RincianHari')[0];
+    const teks = teksPohon(renderDangkal(rincian.type, rincian.props).render());
+    assert.match(teks, /Terlaksana 33 dari 40 JP \(82,5%\)/);
+    assert.match(teks, /Hadir 96 dari 100 murid \(96%\)/);
+  });
+
+  it('server tanpa rute: keterangan lama, tidak diminta lagi, dan tanpa permintaan tenggat tambahan', async () => {
+    const jawab = siap();
+    const h = pasang(jawab);
+    buka(h, 'meng');
+    jawabServer(h, () => { throw Object.assign(new Error('404'), { response: { status: 404, data: { error: 'Endpoint not found' } } }); });
+    const error = await kueriHarian(h).queryFn({}).catch((e) => e);
+    jawab.harian = () => ({ error, isError: true });
+
+    const props = kartu(h);
+    assert.deepEqual(props.harian, { tidakTersedia: m.aturan.PESAN_TANPA_HARIAN });
+    assert.equal(props.angkaHari, undefined);
+    assert.equal(h.navigasi.length, 0);
+    for (const lapisan of ['meng', 'hadir']) {
+      const kunci = buka(h, lapisan);
+      assert.ok(kunci.every((k) => k[3] !== 'harian' && k[1] !== 'lapkal'), lapisan);
+    }
+  });
+
+  it('404 data tidak ditemukan bukan server tanpa rute: galatnya tampil', async () => {
+    const jawab = siap();
+    const h = pasang(jawab);
+    buka(h, 'hadir');
+    jawabServer(h, () => { throw Object.assign(new Error('404'), { response: { status: 404, data: { kode: 'TIDAK_DITEMUKAN', msg: 'Data tidak ditemukan.' } } }); });
+    const error = await kueriHarian(h).queryFn({}).catch((e) => e);
+    jawab.harian = () => ({ error, isError: true });
+    const sumber = kartu(h).harian;
+    assert.equal(sumber.tidakTersedia, undefined);
+    assert.ok(sumber.galat);
   });
 });
 
