@@ -4,6 +4,8 @@ import PropTypes from 'prop-types';
 import { Alert, Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTolakanMurid } from 'src/components/jurnal-bk/muridDitolak';
+import { useMuridKeluar } from 'src/components/jurnal-bk/useMuridKeluar';
+import PersetujuanKeluar from 'src/components/jurnal-bk/PersetujuanKeluar';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
@@ -62,7 +64,11 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
   // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
   const { ids: muridDitolak } = useTolakanMurid(useQueryClient());
   const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
-  const dikeluarkan = form.siswa.length - siswa.length;
+  // Mode Ubah: murid lama yang ditolak perlu persetujuan dan tetap tersimpan (tersembunyi) di isian, supaya kembali bila
+  // aksesnya terbukti lagi.
+  const keluar = useMuridKeluar(entri?.siswa, muridDitolak);
+  const dikeluarkan = form.siswa.filter((s) => muridDitolak.has(s.id) && !keluar.idLama.has(s.id)).length;
+  const ubahMurid = (v) => set('siswa', [...v, ...form.siswa.filter((s) => muridDitolak.has(s.id) && keluar.idLama.has(s.id))]);
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
@@ -84,7 +90,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (tahan) return;
+    if (tahan || keluar.perluSetuju) return;
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
       setError('Lengkapi isian yang ditandai merah.');
@@ -159,7 +165,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
           {tahan ? (
             <Alert severity="info">Murid disembunyikan sampai akses berhasil diperiksa.</Alert>
           ) : (
-            <SiswaBinaanAutocomplete value={siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
+            <SiswaBinaanAutocomplete value={siswa} onChange={ubahMurid} error={tandai('siswa')} />
           )}
           {!tahan && dikeluarkan > 0 && (
             <Alert severity="warning" sx={{ mt: 1 }}>{dikeluarkan} murid dikeluarkan dari isian karena tidak lagi dapat dibuka.</Alert>
@@ -260,9 +266,12 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = fal
 
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       {galatKirim && <Alert severity="error" sx={{ mt: 2 }}>{galatKirim}</Alert>}
+      {!tahan && keluar.jumlah > 0 && (
+        <PersetujuanKeluar jumlah={keluar.jumlah} objek="catatan" disetujui={keluar.disetujui} onSetuju={keluar.setSetuju} />
+      )}
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={isSubmitting} disabled={tahan}>Simpan</SubmitButton>
+        <SubmitButton isLoading={isSubmitting} disabled={tahan || keluar.perluSetuju}>Simpan</SubmitButton>
         <CancelButton onClick={onCancel}>Batal</CancelButton>
       </Box>
     </Box>
