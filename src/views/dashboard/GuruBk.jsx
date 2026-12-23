@@ -363,7 +363,7 @@ const DashboardGuruBk = () => {
   );
   const tabelKelas = (
     <TabelKelasBinaan
-      perKelas={belumSiap ? [] : ringkasan?.per_kelas || []}
+      perKelas={belumAdaKelas ? [] : ringkasan?.per_kelas || []}
       isLoading={statusRingkasan.memuat}
       galat={statusRingkasan.galat}
       onCobaLagi={() => kueriRingkasan.refetch()}

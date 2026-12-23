@@ -208,3 +208,21 @@ describe('dasbor BK: cache jurnal rahasia', () => {
     periksa(await opsi.queryFn());
   });
 });
+
+describe('dasbor BK: kartu kelas binaan sebelum pemetaan terisi', () => {
+  const kosongIsian = [{ kode: 'ekonomi', kategori: [{ kode: 'belum_diisi', jumlah: 40 }] }];
+
+  it('kelas sudah dipilih tetapi belum dipetakan: daftar kelas tetap diteruskan', () => {
+    const belum = { ...ringkasan, total_perhatian: 0, total_prioritas: 0, dimensi: kosongIsian };
+    const { pohon, navigasi } = render({ ringkasan: belum });
+    assert.ok(cariNama(pohon, 'PanduanSiapkan'), 'prasyarat: dasbor dalam keadaan penyiapan');
+    assert.deepEqual(prop(pohon, 'TabelKelasBinaan').perKelas, belum.per_kelas);
+    prop(pohon, 'TabelKelasBinaan').onPilihKelas(1);
+    assert.equal(navigasi.length, 1);
+  });
+
+  it('belum ada kelas binaan: daftar tetap kosong', () => {
+    const { pohon } = render({ ringkasan: { ...ringkasan, total_siswa: 0, per_kelas: [], dimensi: [] } });
+    assert.deepEqual(prop(pohon, 'TabelKelasBinaan').perKelas, []);
+  });
+});

@@ -2,7 +2,7 @@
 // tampil sebagai nol, dan profil dibuka tanpa id di query string.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
 const uji = globalThis;
 let halaman;
@@ -28,13 +28,14 @@ before(async () => {
 });
 
 const TOTAL = 2500;
-const render = ({ placeholder = false, ringkasanGagal = false } = {}) => {
+const render = ({ placeholder = false, ringkasanGagal = false, isiRingkasan, search = '', kelas = [] } = {}) => {
   const permintaan = [];
   const navigasi = [];
   let opsi;
   uji.__uji = {
     state: { user: { userId: 'u1' } },
     navigate: (...a) => navigasi.push(a),
+    searchParams: [new URLSearchParams(search), () => {}],
     // Server tiruan menolak limit di luar 1..1000 seperti src/guru-bk/skema.js.
     get: async (_url, { params }) => {
       permintaan.push(params);
@@ -45,11 +46,11 @@ const render = ({ placeholder = false, ringkasanGagal = false } = {}) => {
     },
     useQuery: (o) => {
       const dasar = { isLoading: false, isError: false, error: null, refetch: () => {} };
-      if (o.queryKey[0] === 'bk-konteks') return { ...dasar, data: { aktif: true, kelas: [] } };
+      if (o.queryKey[0] === 'bk-konteks') return { ...dasar, data: { aktif: true, kelas } };
       if (o.queryKey[0] === 'bk-pemetaan-ringkasan') {
         return ringkasanGagal
           ? { ...dasar, data: undefined, isError: true, error: { response: { status: 500, data: {} } } }
-          : { ...dasar, data: { total_siswa: TOTAL, per_kelas: [], dimensi: [] } };
+          : { ...dasar, data: isiRingkasan || { total_siswa: TOTAL, per_kelas: [], dimensi: [] } };
       }
       opsi = o;
       return { ...dasar, data: { list: [{ id: 0 }], total: TOTAL }, isPlaceholderData: placeholder };
@@ -102,6 +103,54 @@ describe('Pemetaan Murid: muat bertahap', () => {
     assert.equal(cariNama(pohon, 'StripSaring'), null);
     assert.equal(cariNama(pohon, 'SebaranDimensi'), null);
     assert.equal(cariNama(pohon, 'GalatPanel').props.pesan, 'Data pemetaan gagal dimuat.');
+  });
+});
+
+describe('Pemetaan Murid: sebelum pemetaan terisi', () => {
+  const semuaKosong = (total) => ({
+    total_siswa: total,
+    total_perhatian: 0,
+    total_prioritas: 0,
+    per_kelas: [{ kelas: { id: 'k-1', nama: 'X 1' }, jumlah_siswa: total }],
+    dimensi: [
+      ...['ekonomi', 'geografis', 'kesehatan', 'kendaraan'].map((kode) => (
+        { kode, jumlah_perhatian: 0, kategori: [{ kode: 'belum_diisi', jumlah: total }] })),
+      { kode: 'ekskul', kategori: [{ kode: 'tidak_ikut', jumlah: total }] },
+    ],
+  });
+  const keterangan = (pohon) => cariNama(pohon, 'CatatanHalaman');
+  const tampil = (opsi) => render({ kelas: [{ id: 'k-1' }], ...opsi }).pohon;
+
+  it('murid ada: daftar, pencarian, dan pilihan kelas tetap tersedia, dengan keterangan di atasnya', () => {
+    const pohon = tampil({ isiRingkasan: semuaKosong(30) });
+    assert.equal(cariNama(pohon, 'KosongPemetaan'), null);
+    const tabelMurid = isiTabel(pohon);
+    assert.equal(typeof tabelMurid.onCari, 'function');
+    assert.deepEqual(tabelMurid.daftarKelas, [{ id: 'k-1', nama: 'X 1', jumlah: 30 }]);
+    assert.ok(cariNama(pohon, 'StripSaring'));
+    assert.ok(cariNama(pohon, 'SebaranDimensi'));
+    assert.match(teksPohon(keterangan(pohon)), /^Pemetaan belum terisi/);
+    const urutan = cariSemua(pohon, (_e, n) => n === 'CatatanHalaman' || n === 'TabelPemetaan').map(namaElemen);
+    assert.deepEqual(urutan, ['CatatanHalaman', 'TabelPemetaan'], 'keterangan berada di atas daftar');
+  });
+
+  it('tidak ada murid: keadaan kosong penuh, tanpa daftar dan tanpa keterangan', () => {
+    const pohon = tampil({ isiRingkasan: { ...semuaKosong(0), per_kelas: [] } });
+    assert.ok(cariNama(pohon, 'KosongPemetaan'));
+    assert.equal(cariNama(pohon, 'TabelPemetaan'), null);
+    assert.equal(keterangan(pohon), null);
+  });
+
+  it('kelas terpilih tanpa murid: daftar dan pilihan kelas tetap ada untuk kembali', () => {
+    const pohon = tampil({ isiRingkasan: semuaKosong(0), search: 'kelas=k-1' });
+    assert.equal(cariNama(pohon, 'KosongPemetaan'), null);
+    assert.equal(isiTabel(pohon).kelasId, 'k-1');
+  });
+
+  it('pemetaan sudah terisi: tanpa keterangan', () => {
+    const isi = semuaKosong(30);
+    isi.dimensi[0] = { kode: 'ekonomi', jumlah_perhatian: 1, kategori: [{ kode: 'belum_diisi', jumlah: 29 }] };
+    assert.equal(keterangan(tampil({ isiRingkasan: isi })), null);
   });
 });
 

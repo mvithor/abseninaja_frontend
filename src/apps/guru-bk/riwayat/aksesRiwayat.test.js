@@ -146,3 +146,48 @@ describe('murid tidak masuk URL', () => {
     assert.ok(env.panggilan.some((p) => p.url.endsWith(`/riwayat/${lain}`)));
   });
 });
+
+describe('hapus catatan yang gagal', () => {
+  it('pesannya tampil sebagai galat, bukan sukses; sukses sesudahnya mengganti galat', async () => {
+    const layar = pasang();
+    let pohon = await muat(layar);
+    const dialog = () => cariNama(pohon, 'HapusPenangananDialog').props;
+    dialog().onError('Catatan gagal dihapus');
+    pohon = layar.render();
+    let alert = cariNama(pohon, 'Alerts').props;
+    assert.equal(alert.error, 'Catatan gagal dihapus');
+    assert.ok(!alert.success);
+
+    dialog().onSuccess('Catatan dihapus');
+    pohon = layar.render();
+    alert = cariNama(pohon, 'Alerts').props;
+    assert.equal(alert.success, 'Catatan dihapus');
+    assert.ok(!alert.error);
+    layar.bongkar();
+  });
+});
+
+describe('daftar kosong', () => {
+  const judul = (props) => {
+    const pohon = renderDangkal(m.daftar.default, {
+      rows: [], perHalaman: 50, daftarKelas: [], lingkup: 'saya', adaRiwayat: true,
+      onPilih: () => {}, onLingkup: () => {}, onCari: () => {}, onToggleFilter: () => {}, onFilter: () => {}, ...props,
+    }).render();
+    return cariNama(pohon, 'KeadaanKosongBk').props.judul;
+  };
+
+  it('semua murid ditampilkan dan tetap kosong: memang belum ada murid', () => {
+    assert.equal(judul({ adaRiwayat: false }), 'Belum ada murid');
+  });
+
+  it('dengan saringan lain: tidak cocok', () => {
+    for (const saringan of [{ kelasId: 'k-1' }, { kategori: 'akademik' }, { tindakLanjut: true }, { cari: 'bu' },
+      { isKoordinator: true, lingkup: 'semua' }]) {
+      assert.equal(judul({ adaRiwayat: false, ...saringan }), 'Tidak ada murid yang cocok', JSON.stringify(saringan));
+    }
+  });
+
+  it('bawaan (hanya yang punya riwayat): belum ada riwayat', () => {
+    assert.equal(judul({}), 'Belum ada riwayat penanganan');
+  });
+});
