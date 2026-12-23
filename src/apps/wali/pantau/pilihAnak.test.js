@@ -93,6 +93,7 @@ describe('hook data per anak', () => {
     globalThis.__uji = {
       queryClient: { invalidateQueries: (s) => batal.push(s.queryKey?.join('/')) },
       useMutation: (o) => { opsi = o; return {}; },
+      useQuery: () => ({ data: undefined }),
     };
     renderDangkal(function Pakai() { hook.data.useAjukanIzin(); return null; });
     opsi.onSuccess();

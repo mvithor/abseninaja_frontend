@@ -142,8 +142,11 @@ export const useRekapIzin = () => useQ(['izin-rekap'], () => get('/perizinan/pro
 export const useRiwayatIzin = () => useQ(['izin-riwayat'], () => get('/perizinan/history'));
 export const useAjukanIzin = () => {
   const qc = useQueryClient();
+  // Badan memuat `siswa_id`: server yang bisa memilih anak diberi penanda yang sama dengan permintaan per anak lain. Daftar
+  // anaknya sudah diambil halaman Izin (kunci yang sama) dan tidak diambil ulang saat formulir dibuka.
+  const fitur = useNamaAnakBeranda({ refetchOnMount: false }).data?.meta?.fitur?.includes(TAJUK_PILIH_ANAK['X-Client-Features']);
   return useMutation({
-    mutationFn: (formData) => axiosMobile.post(`${A}/perizinan`, formData).then((r) => r.data),
+    mutationFn: (formData) => axiosMobile.post(`${A}/perizinan`, formData, fitur ? { headers: TAJUK_PILIH_ANAK } : undefined).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['wali-mobile', 'izin-rekap'] });
       // Jumlah pengajuan menunggu di Beranda, dari daftar maupun dari ringkasan server.
