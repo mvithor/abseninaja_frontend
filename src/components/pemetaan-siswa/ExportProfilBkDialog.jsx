@@ -41,7 +41,7 @@ const ExportProfilBkDialog = ({ siswa, onClose }) => {
   return (
     <Dialog open={Boolean(siswa)} onClose={() => !sedang && onClose()} fullWidth maxWidth="xs">
       <DialogTitle>
-        Unduh Profil Siswa
+        Unduh Profil Murid
         <Typography variant="body2" color="text.secondary">{siswa?.nama} · {siswa?.kelas?.nama}</Typography>
       </DialogTitle>
       <DialogContent dividers>
@@ -59,12 +59,12 @@ const ExportProfilBkDialog = ({ siswa, onClose }) => {
             label="Sertakan isi catatan rahasia"
           />
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', ml: 4, mt: -0.5 }}>
-            Hanya catatan rahasia yang boleh Anda baca yang ikut tercetak. Catatan rahasia lain ditulis
+            Hanya catatan rahasia yang boleh dibaca akun ini yang ikut tercetak. Catatan rahasia lain ditulis
             &quot;(Catatan rahasia tidak disertakan)&quot;.
           </Typography>
         </Box>
         <Alert severity="warning" sx={{ mt: 1 }}>
-          Dokumen ini berisi data pribadi siswa. Bagikan hanya untuk keperluan layanan BK.
+          Dokumen ini berisi data pribadi murid. Bagikan hanya untuk keperluan layanan BK.
         </Alert>
         {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>

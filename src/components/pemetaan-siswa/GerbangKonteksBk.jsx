@@ -100,8 +100,8 @@ const GerbangKonteksBk = () => {
   if (isError) {
     if (error?.response?.status === 403) {
       return (
-        <Pesan icon={IconLock} judul="Anda belum terdaftar di Tim BK">
-          Hubungi koordinator BK agar Anda ditambahkan ke Tim BK beserta kelas
+        <Pesan icon={IconLock} judul="Akun ini belum terdaftar di Tim BK">
+          Hubungi koordinator BK agar akun ini ditambahkan ke Tim BK beserta kelas
           tanggung jawabnya.
         </Pesan>
       );
@@ -130,9 +130,9 @@ const GerbangKonteksBk = () => {
 
   if (konteks && !konteks.aktif) {
     return (
-      <Pesan icon={IconUserOff} judul="Akun BK Anda dinonaktifkan koordinator">
-        Anda tidak dapat membuka data siswa, jurnal, pengaduan, maupun jadwal.
-        Hubungi koordinator BK untuk mengaktifkan kembali akun Anda.
+      <Pesan icon={IconUserOff} judul="Akun BK dinonaktifkan koordinator">
+        Data murid, jurnal, pengaduan, dan jadwal tidak dapat dibuka. Hubungi
+        koordinator BK untuk mengaktifkan kembali akun ini.
       </Pesan>
     );
   }
