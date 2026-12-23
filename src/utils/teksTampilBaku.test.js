@@ -121,7 +121,7 @@ describe('teks tampil portal wali', () => {
   it('kalimat tampil memakai "murid"', () => {
     const ADA = [
       ['views/apps/wali/TugasWali.jsx', 'lewat akun murid.'],
-      ['views/apps/wali/PrestasiDetailWali.jsx', '`${p.anggota_total} murid`'],
+      ['apps/wali/prestasi/RincianPrestasi.jsx', '`Kelompok, ${total} murid`'],
       ['views/apps/wali/DataAnakWali.jsx', 'description="Isi data anak"'],
       ['views/apps/wali/IsiDataWali.jsx', 'description="Isi data anak"'],
     ];

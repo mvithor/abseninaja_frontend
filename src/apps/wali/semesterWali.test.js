@@ -16,32 +16,22 @@ before(async () => {
   });
 });
 
-/** Subjudul kartu berjudul `judul`, dicari sampai komponen lokal yang merendernya. */
-const subjudul = (Halaman, judul) => {
-  let hasil;
-  const telusuri = (pohon) => cariSemua(pohon, () => true).forEach((el) => {
-    if (el.props.judul === judul && 'subjudul' in el.props) hasil = el.props.subjudul;
-    else if (el.type?.name === 'Katalog') telusuri(renderDangkal(el.type, el.props).render());
-    // Isi KeadaanPantau berupa fungsi.
-    else if (el.type?.name === 'KeadaanPantau' && typeof el.props.children === 'function') telusuri(el.props.children({ data: {}, daftar_ekskul: [] }));
-  });
-  telusuri(renderDangkal(Halaman, {}).render());
-  return hasil;
-};
-
 describe('subjudul semester', () => {
-  const dengan = (semester) => { globalThis.__data = { data: semester && { semester } }; };
-  const halaman = () => [subjudul(m.ekskul.default, 'Ekskul di sekolah')];
+  // Ekskul menulis semester di bawah judul halaman, sesudah kelas anak (kosong di sini).
+  const halaman = () => cariSemua(renderDangkal(m.ekskul.default, {}).render(), (el, nama) => nama === 'JudulHalaman')[0].props.sub;
+  const dengan = (semester) => {
+    globalThis.__data = { data: { anak: [{ siswa: { id: 'r', nama: 'R', sekolah: 'A' } }], ...(semester && { semester }) } };
+  };
 
   it('tanpa tahun ajaran tidak menulis "undefined"', () => {
     dengan({ id: 1, semester: 'ganjil' });
-    assert.deepEqual(halaman(), ['Semester ganjil']);
+    assert.equal(halaman(), 'Semester ganjil');
   });
 
   it('lengkap tetap utuh; tanpa data semester tidak ada teks', () => {
     dengan({ semester: 'genap', tahun_ajaran: '2026/2027' });
-    assert.deepEqual(halaman(), ['Semester genap 2026/2027']);
+    assert.equal(halaman(), 'Semester genap 2026/2027');
     dengan({ id: 1 });
-    assert.deepEqual(halaman(), [' ']);
+    assert.equal(halaman(), '');
   });
 });
