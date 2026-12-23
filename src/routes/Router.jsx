@@ -49,6 +49,7 @@ const GuruPengumumanDetail = Loadable(lazy(() => import('../views/apps/guru-seko
 // Laporan Kalender (pekan efektif, realisasi mengajar, kehadiran semester)
 const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
 const WakaLaporanKalender = Loadable(lazy(() => import('../views/apps/waka-kurikulum/LaporanKalenderPage')));
+const WakaBebanMengajar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/BebanMengajarPage')));
 const KepsekLaporanKalender = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanKalenderPage')));
 const GuruLaporanKalender = Loadable(lazy(() => import('../views/apps/guru-sekolah/LaporanKalenderPage')));
 
@@ -165,6 +166,7 @@ const JadwalEkskulEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah
 const GuruMapelList = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelList')));
 const GuruMapelAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelAdd')));
 const GuruMapelEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelEdit')));
+const AdminSekolahBebanMengajar = Loadable(lazy(() => import('../views/apps/admin-sekolah/BebanMengajarPage')));
 
 // Guru piket (admin sekolah)
 const JadwalGuruPiketPage = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-piket/JadwalGuruPiketPage')));
@@ -641,6 +643,8 @@ const Router = [
                     { path: 'guru-mapel', element: <GuruMapelList/> },
                     { path: 'guru-mapel/tambah-guru-mapel', element: <GuruMapelAdd/> },
                     { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
+                    // Beban Mengajar
+                    { path: 'beban-mengajar', element: <AdminSekolahBebanMengajar /> },
 
                     // Guru piket
                     { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
@@ -967,6 +971,7 @@ const Router = [
                     // Arsip Perangkat Ajar
                     { path: 'arsip', element: <ArsipPerangkatAjarList/> },
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
+                    { path: 'beban-mengajar', element: <WakaBebanMengajar /> },
                 ]
             },
             {
