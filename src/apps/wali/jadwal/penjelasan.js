@@ -10,4 +10,29 @@ export const PENJELASAN = Object.freeze({
     teks: '"Berikutnya" adalah tanggal terdekat mulai hari ini yang jatuh pada hari rutin ekskul.',
     sumber: 'Jadwal ekstrakurikuler sekolah',
   },
+  ujian: {
+    judul: 'Jadwal ujian',
+    teks: 'Ujian yang akan datang diurutkan dari tanggal terdekat. Yang tanggalnya sudah lewat pindah ke "Sudah lewat". "Tanggal perkiraan" berarti sekolah belum memastikannya.',
+    sumber: 'Jadwal ujian sekolah',
+  },
+  kalenderUjian: {
+    judul: 'Kalender ujian',
+    teks: 'Tanggal bertanda berarti ada ujian yang dijadwalkan untuk kelas anak. Akhir pekan di tengah rentang ujian tidak ditandai.',
+    sumber: 'Jadwal ujian sekolah',
+  },
+  piket: {
+    judul: 'Giliran per hari',
+    teks: 'Petugas piket kelas diatur per hari. Hari giliran anak diberi tanda.',
+    sumber: 'Daftar piket kelas',
+  },
+  piketBerikutnya: {
+    judul: 'Giliran berikutnya',
+    teks: 'Tanggal terdekat mulai hari ini yang jatuh pada hari piket anak. Hari libur belum diperhitungkan.',
+    sumber: 'Daftar piket kelas',
+  },
+  anggotaPiket: {
+    judul: 'Petugas piket',
+    teks: 'Murid yang bertugas pada hari giliran anak berikutnya.',
+    sumber: 'Daftar piket kelas',
+  },
 });
