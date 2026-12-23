@@ -6,6 +6,7 @@ import {
 } from '@tabler/icons-react';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
 import { MENU_WALI, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
+import { rapikanJalur } from 'src/theme/admin/rute';
 import { ringkasData, susunAnak } from 'src/apps/wali/dasbor/dataBeranda';
 import { useIsianBeranda, useTugasIzin } from 'src/apps/wali/dasbor/useBeranda';
 
@@ -19,12 +20,28 @@ const IKON = {
   izin: IconFileText, pengumuman: IconSpeakerphone, prestasi: IconTrophy, ekskul: IconUsers, guru: IconUserCircle,
   'data-anak': IconPencil,
 };
-const LABEL = { guru: 'Guru & Staf' };
-
 // Formulir isian beralamat /isi/..., di luar alamat menunya.
 const AWALAN = { 'data-anak': [`${URL_WALI}/isi`] };
 
-const butir = (m) => ({ id: `wali-${m.kode}`, title: LABEL[m.kode] || m.label, icon: IKON[m.kode] || m.ikon, href: m.path, awalan: AWALAN[m.kode] });
+// Submenu menurut rancangan: tab halaman Jadwal. Tab yang bukan bawaan dibedakan lewat `?tab=` (lihat `jalurMenuWali`).
+const URL_JADWAL = `${URL_WALI}/jadwal`;
+const ANAK_MENU = {
+  jadwal: [
+    { id: 'wali-jadwal-pelajaran', title: 'Pelajaran', href: URL_JADWAL },
+    { id: 'wali-jadwal-ekskul', title: 'Ekskul', href: `${URL_JADWAL}?tab=ekskul` },
+  ],
+};
+
+/** Alamat yang dicocokkan dengan menu samping: `?tab=ekskul` hanya berarti di halaman Jadwal. */
+export const jalurMenuWali = ({ pathname, search }) => {
+  const jalur = rapikanJalur(pathname);
+  return jalur === URL_JADWAL && new URLSearchParams(search).get('tab') === 'ekskul' ? `${jalur}?tab=ekskul` : jalur;
+};
+
+const butir = (m) => ({
+  id: `wali-${m.kode}`, title: m.label, icon: IKON[m.kode] || m.ikon,
+  ...(ANAK_MENU[m.kode] ? { children: ANAK_MENU[m.kode] } : { href: m.path, awalan: AWALAN[m.kode] }),
+});
 
 const MENU = KELOMPOK.flatMap(([judul, kode], i) => {
   const isi = kode.map((k) => MENU_WALI.find((m) => m.kode === k)).filter(Boolean);

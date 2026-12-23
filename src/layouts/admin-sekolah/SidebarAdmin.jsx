@@ -42,10 +42,13 @@ const NamaPengguna = styled('div')(({ theme }) => ({
 const labelAdmin = () => 'Admin Sekolah';
 
 const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal = {} }) => {
-  const { akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu } = portal;
+  const {
+    akar = AKAR_ADMIN, useHitungan = useHitunganIzin, labelAkun = labelAdmin, labelMenu, jalurMenu,
+  } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const dispatch = useDispatch();
   const hitungan = useHitungan();
 
@@ -91,7 +94,7 @@ const SidebarAdmin = ({ desktop, menuItems, minta = null, onMintaSelesai, portal
         menuItems={menuItems}
         ciut={ciut}
         laci={!desktop}
-        jalur={rapikanJalur(pathname)}
+        jalur={jalurMenu ? jalurMenu(location) : rapikanJalur(pathname)}
         hitungan={hitungan}
         onPilih={tutup}
         minta={minta}

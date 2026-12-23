@@ -5,6 +5,7 @@
 // `portal` kosong = admin sekolah. Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
 //   useMenu, useHitungan, useSumber   hook pengganti sumber data admin
 //   akar, labelAkun(user), labelMenu, teksCari, hanyaMenu   teks, tautan beranda, dan lingkup pencarian
+//   jalurMenu(location)   alamat yang dicocokkan menu samping (bawaan: pathname), bila butirnya dibedakan lewat ?kueri
 //   isiDesain(jalur)   halaman yang isinya memakai tema admin
 //   kertasPenuh        true: semua halaman berlatar kertas dengan jarak desain, juga yang isinya belum didesain ulang
 //   tanpaJejak         true: tanpa jejak halaman di atas judul

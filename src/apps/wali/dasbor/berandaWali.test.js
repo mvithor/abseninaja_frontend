@@ -296,6 +296,16 @@ describe('menu samping', () => {
     assert.deepEqual(aktif('/dashboard/wali/izin/ajukan'), ['wali-izin']);
     assert.deepEqual(aktif('/dashboard/wali/isian'), []);
   });
+
+  it('Jadwal punya submenu Pelajaran dan Ekskul, tersorot menurut tab', () => {
+    const butir = m.lencana.useMenuWali();
+    const aktif = (pathname, search = '') => jejakMenu(butir, m.lencana.jalurMenuWali({ pathname, search })).simpul.map((x) => x.id);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal'), ['wali-jadwal', 'wali-jadwal-pelajaran']);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal', '?tab=pelajaran&anak=r'), ['wali-jadwal', 'wali-jadwal-pelajaran']);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal', '?anak=r&tab=ekskul'), ['wali-jadwal', 'wali-jadwal-ekskul']);
+    assert.deepEqual(aktif('/dashboard/wali/ekskul', '?tab=ekskul'), ['wali-ekskul']);
+    assert.equal(butir.find((b) => b.id === 'wali-guru').title, 'Guru & Staf');
+  });
 });
 
 describe('ringkasan sesudah mutasi', () => {

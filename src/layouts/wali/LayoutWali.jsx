@@ -5,7 +5,7 @@ import { Outlet } from 'react-router-dom';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import BilahAtasWali from './BilahAtasWali.jsx';
-import { useHitunganWali, useMenuWali } from './useMenuWali';
+import { jalurMenuWali, useHitunganWali, useMenuWali } from './useMenuWali';
 
 const semuaHalaman = () => true;
 const labelAkun = () => 'Orang tua';
@@ -21,6 +21,7 @@ const PORTAL_WALI = Object.freeze({
   akar: URL_WALI,
   useMenu: useMenuWali,
   useHitungan: useHitunganWali,
+  jalurMenu: jalurMenuWali,
   labelAkun,
   labelMenu: 'Menu orang tua',
   isiDesain: semuaHalaman,

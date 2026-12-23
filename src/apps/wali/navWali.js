@@ -34,7 +34,7 @@ const SEMUA_MENU_WALI = [
   { kode: 'pengumuman', label: 'Pengumuman', path: `${URL_WALI}/pengumuman`, ikon: IconSpeakerphone, sub: 'Pengumuman dari sekolah', tanpaAksesCepat: true },
   { kode: 'prestasi', label: 'Prestasi', path: `${URL_WALI}/prestasi`, ikon: IconTrophy, sub: 'Prestasi akademik dan non-akademik' },
   { kode: 'ekskul', label: 'Ekskul', path: `${URL_WALI}/ekskul`, ikon: IconBallFootball, sub: 'Ekskul anak dan jadwalnya' },
-  { kode: 'guru', label: 'Guru & Staff', path: `${URL_WALI}/guru`, ikon: IconSchool, sub: 'Wali kelas, guru mapel, dan staf' },
+  { kode: 'guru', label: 'Guru & Staf', path: `${URL_WALI}/guru`, ikon: IconSchool, sub: 'Wali kelas, guru mapel, dan staf' },
   { kode: 'data-anak', label: 'Isi Data Anak', path: URL_DATA_ANAK, ikon: IconForms, sub: 'Ekonomi, alamat, kesehatan, transportasi' },
 ];
 
