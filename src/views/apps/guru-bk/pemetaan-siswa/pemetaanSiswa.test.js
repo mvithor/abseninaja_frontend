@@ -19,7 +19,7 @@ before(async () => {
         '^@mui/material$': `
           const buat = (nama) => ({ [nama]: function () { return null; } })[nama];
           export const Box = buat('Box'), ButtonBase = buat('ButtonBase'), InputBase = buat('InputBase'),
-            MenuItem = buat('MenuItem'), Skeleton = buat('Skeleton');
+            MenuItem = buat('MenuItem'), Popover = buat('Popover'), Skeleton = buat('Skeleton');
           export const useMediaQuery = () => false;
           export const useTheme = () => ({ palette: { mode: 'light' }, breakpoints: { down: () => '' } });`,
       },
