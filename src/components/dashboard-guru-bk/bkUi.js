@@ -1,4 +1,4 @@
-// Helper tampilan dashboard Guru BK (design system "AbseninAja Guru BK").
+// Helper tampilan dashboard Guru BK (design system "Abseninaja Guru BK").
 
 /** Inisial dari nama lengkap, tanpa gelar di belakang koma: "Rahmat Hidayat, S.Pd." → "RH". */
 export const inisial = (nama = '') =>
