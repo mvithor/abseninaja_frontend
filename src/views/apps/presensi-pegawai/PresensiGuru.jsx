@@ -1,6 +1,7 @@
 // Halaman "Presensi" guru, susunan B rancangan guru.html: Presensi hari ini dan Jam kerja di kiri, Riwayat (kalender bulan)
 // di kanan. Satu GET hari-ini dan satu GET riwayat per bulan yang dibuka; jumlahnya tidak naik mengikuti jumlah hari.
-// Peran lain tetap memakai PresensiHariIni dan RiwayatPresensi (lihat PilihPresensi).
+// Dipakai juga akun yang hanya mengisi presensi. Peran lain tetap memakai PresensiHariIni dan RiwayatPresensi (lihat
+// PilihPresensi).
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';

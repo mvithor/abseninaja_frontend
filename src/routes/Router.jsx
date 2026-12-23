@@ -15,7 +15,7 @@ import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
-import PilihPresensi from "src/views/apps/presensi-pegawai/PilihPresensi";
+import PilihPresensi, { KhususPresensi } from "src/views/apps/presensi-pegawai/PilihPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 
 // Layout
@@ -200,6 +200,7 @@ const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agend
 const PresensiHariIni = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiHariIni')));
 const RiwayatPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/RiwayatPresensi')));
 const PresensiGuru = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiGuru')));
+const UnduhPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/UnduhPresensi')));
 const KehadiranPegawai = Loadable(lazy(() => import('../views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai')));
 const PengaturanPresensiPegawai = Loadable(lazy(() => import('../views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai')));
 // Hari
@@ -940,6 +941,7 @@ const Router = [
                                     // Akun berkerangka guru: satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja).
                                     { path: '', element: <PilihPresensi guru={<PresensiGuru />} lain={<PresensiHariIni />} /> },
                                     { path: 'riwayat', element: <PilihPresensi guru={<PresensiGuru />} lain={<RiwayatPresensi />} /> },
+                                    { path: 'unduh', element: <KhususPresensi><UnduhPresensi /></KhususPresensi> },
                                 ],
                             },
                         ],

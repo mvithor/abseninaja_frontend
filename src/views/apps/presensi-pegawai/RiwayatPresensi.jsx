@@ -9,7 +9,7 @@ import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
-import { PESAN_FITUR_MATI } from 'src/apps/presensi-pegawai/aturanPresensi';
+import { PESAN_FITUR_MATI, TEKS_BULAN_KOSONG } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { keteranganPresensiMulai } from 'src/apps/presensi-pegawai/presensiMulai';
 import KartuPresensi from 'src/apps/presensi-pegawai/KartuPresensi';
 import CatatanPemantauan from 'src/apps/presensi-pegawai/CatatanPemantauan';
@@ -43,7 +43,7 @@ const RiwayatPresensi = () => {
   } else if (kueri.data.daftar.length === 0) {
     isi = (
       <KartuPresensi component="div" role="status">
-        <Typography variant="body2" color="text.secondary">{sebelumDicatat ?? 'Belum ada catatan presensi pada bulan ini.'}</Typography>
+        <Typography variant="body2" color="text.secondary">{sebelumDicatat ?? TEKS_BULAN_KOSONG}</Typography>
       </KartuPresensi>
     );
   } else {

@@ -70,10 +70,11 @@ const pasang = (komponen, { props = {}, hariIni, riwayat, pengguna = {}, galatPo
 
 describe('pemilih halaman presensi', () => {
   const akun = (...kode) => ({ role: 'pegawai', daftarPersona: kode.map((k) => ({ kode: k })) });
-  it('halaman baru hanya untuk akun berkerangka guru; peran lain memakai layar lama', () => {
+  it('halaman baru untuk akun berkerangka guru dan akun khusus presensi; peran lain memakai layar lama', () => {
     for (const [kode, harap] of [
       [['guru_mapel', 'presensi_pegawai'], 'baru'], [['guru_arsip', 'presensi_pegawai'], 'baru'],
-      [['presensi_pegawai'], 'lama'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
+      [['presensi_pegawai'], 'baru'], [['guru_bk', 'presensi_pegawai'], 'lama'], [['waka_kurikulum', 'presensi_pegawai'], 'lama'],
+      [['kepala_sekolah', 'presensi_pegawai'], 'lama'],
     ]) {
       const s = pasang(m.pilih.default, { props: { guru: 'baru', lain: 'lama' }, pengguna: akun(...kode) });
       assert.equal(s.pohon(), harap, kode.join());
@@ -229,6 +230,56 @@ describe('halaman Presensi guru', () => {
     await Promise.all([tekan('MASUK'), tekan('MASUK')]);
     assert.deepEqual(halaman.permintaan.map((p) => p.slice(0, 2)), [['post', '/api/v1/presensi-pegawai/masuk']]);
     halaman.layar.bongkar();
+  });
+});
+
+describe('kalender guru di Presensi dan Dashboard: hanya tanggal yang dikirim server yang dinilai', () => {
+  // Guru yang mulai bekerja 10 Des, sedangkan presensi sekolah sudah dicatat sejak Oktober.
+  const SEJAK_10 = Array.from({ length: 7 }, (_, i) => ({
+    tanggal: `2026-12-${10 + i}`, status: i === 1 ? 'BELUM_PRESENSI' : 'HADIR', masuk_at: null, pulang_at: null,
+  }));
+  const halamanPresensi = (daftar) => {
+    const s = pasang(m.riwayat.IsiRiwayat, {
+      props: {
+        bulan: '2026-12', daftar, presensiMulai: '2026-10-01', hariIni: '2026-12-16', zona: 'Asia/Jakarta', dipilih: null,
+        jabatan: 'kepala sekolah', onPilih: () => {},
+      },
+    });
+    return s.pohon();
+  };
+  const dasbor = (daftar) => {
+    const presensi = {
+      data: HARI, zona: 'Asia/Jakarta', fase: null, hasil: null, tanpaLokasi: null, sisaDetik: 0, terkunci: false, tekan: () => {},
+      hariIni: { isPending: false, isError: false },
+      riwayat: { isPending: false, isError: false, data: { daftar, presensi_mulai: '2026-10-01' } },
+    };
+    const kalender = cariNama(pasang(m.dasbor.default, { props: { presensi, onRiwayat: () => {} } }).pohon(), 'Kalender');
+    return pasang(kalender.type, { props: kalender.props }).pohon();
+  };
+  // Petak bertanggal: li di Dashboard, button atau span di halaman Presensi.
+  const petak = (pohon) => cariSemua(pohon, (el) => /^c /.test(el.props.className ?? ''));
+  const angka = (pohon, kelas) => cariSemua(cariSemua(pohon, (el) => el.props.className === kelas)[0], (el) => el.type === 'b')
+    .map((el) => teksPohon(el));
+
+  it('sebelum mulai bekerja tidak belum presensi; baris BELUM_PRESENSI tetap; angka kedua kalender sama', () => {
+    const halaman = halamanPresensi(SEJAK_10);
+    const beranda = dasbor(SEJAK_10);
+    for (const pohon of [halaman, beranda]) {
+      assert.equal(petak(pohon).filter((el) => /^c belum/.test(el.props.className)).length, 1);
+      assert.match(teksPohon(pohon), /6 dari 7 hari sekolah hadir/);
+    }
+  });
+
+  it('bulan tanpa baris: tanpa "0 dari 0", tanpa cacah nol, dan hari ini bukan petak belum presensi', () => {
+    const halaman = halamanPresensi([]);
+    const beranda = dasbor([]);
+    for (const pohon of [halaman, beranda]) {
+      assert.doesNotMatch(teksPohon(pohon), /hari sekolah hadir/);
+      assert.equal(petak(pohon).filter((el) => !/^c depan/.test(el.props.className)).length, 0);
+    }
+    assert.match(teksPohon(halaman), /Belum ada catatan presensi pada bulan ini\./);
+    assert.deepEqual(angka(beranda, 'gr-lg2'), ['-', '-', '-', '-']);
+    assert.equal(cariSemua(halaman, (el) => el.type === 'button').length, 0);
   });
 });
 

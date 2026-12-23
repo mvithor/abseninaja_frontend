@@ -98,6 +98,17 @@ export const pakaiIsiDesainGuru = (jalur) => {
 };
 
 /**
+ * Akun yang hanya punya Presensi Pegawai memakai tampilan kerangka guru, tetapi hanya di akar portalnya. `hanyaPresensi` dari registri
+ * portal (`hanyaPortalPresensi`), sama dengan syarat halaman dan menunya.
+ */
+export const RUTE_UNDUH_PRESENSI = `${AKAR_PRESENSI_PEGAWAI}/unduh`;
+export const pakaiKerangkaPresensi = (jalur, hanyaPresensi) => (
+  Boolean(hanyaPresensi) && diBawah(rapikanJalur(jalur), AKAR_PRESENSI_PEGAWAI)
+);
+const RUTE_ISI_DESAIN_PRESENSI = Object.freeze([AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, RUTE_UNDUH_PRESENSI]);
+export const pakaiIsiDesainPresensi = (jalur) => RUTE_ISI_DESAIN_PRESENSI.includes(rapikanJalur(jalur));
+
+/**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit
  * menyimpan isian di state lokal, jadi tanpa pasang ulang isian A sempat tampil di alamat B. Halaman lain berkunci
  * sama ('') sehingga perilakunya tidak berubah.
