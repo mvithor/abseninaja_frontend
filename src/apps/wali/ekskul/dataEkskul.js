@@ -20,6 +20,14 @@ export const teksHari = (jadwal) => {
 export const teksJadwal = (jadwal = []) =>
   jadwal.length ? jadwal.map((j) => [hari(j), jamJadwal(j)].filter(Boolean).join(', ')).join(' · ') : 'Jadwal belum diatur';
 
+/** Teks jadwal di kartu yang diikuti: hari latihan yang jatuh hari ini disebut lebih dulu. */
+export const teksLatihan = (jadwal = [], hariSekarang = '') => {
+  const kini = jadwal.find((j) => hari(j) === hariSekarang);
+  if (!kini) return teksJadwal(jadwal);
+  const mulai = formatJam(kini.jam || kini.jam_mulai);
+  return ['Latihan hari ini', mulai].filter(Boolean).join(', ');
+};
+
 export const barisJadwal = (jadwal = []) => jadwal.map((j) => ({ hari: hari(j), jam: jamJadwal(j) }));
 
 const NADA = ['m', 'h', 'a', 'c'];

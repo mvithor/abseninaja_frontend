@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { IconSearch, IconUsersGroup } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
 import AvatarInisial from 'src/components/dashboard-guru-bk/AvatarInisial';
-import { labelSemester } from 'src/components/wali-mobile/mobileConfig';
+import { hariIni, labelSemester } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
 import { useEkskulAnak, useKatalogEkskul } from 'src/components/wali-mobile/useMobileWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
@@ -84,7 +84,7 @@ export const Jelajah = ({ daftar, anak, ikut, onBuka }) => {
 Jelajah.propTypes = { daftar: PropTypes.array.isRequired, anak: PropTypes.object.isRequired, ikut: PropTypes.object, onBuka: PropTypes.func.isRequired };
 
 const EkskulWali = () => {
-  const { status, pesan } = useSesiMobile();
+  const { status, pesan, timeZone } = useSesiMobile();
   const [sp, setSp] = useSearchParams();
   const q = useEkskulAnak();
   const qKatalog = useKatalogEkskul();
@@ -152,7 +152,7 @@ const EkskulWali = () => {
                       <h2 className="ekjd" id="h-ekm">Diikuti {namaDepan(anak.siswa.nama)}</h2>
                       {ikut ? (
                         <div className="ekbigs">
-                          <KartuDiikuti ekskul={ikut} disetujui={anak.status === 'disetujui'} jadwal={ikut.jadwal} pembina={ikut.pembina} onBuka={() => setTerbuka(ikut)} />
+                          <KartuDiikuti ekskul={ikut} disetujui={anak.status === 'disetujui'} jadwal={ikut.jadwal} pembina={ikut.pembina} hari={hariIni(timeZone)} onBuka={() => setTerbuka(ikut)} />
                         </div>
                       ) : (
                         <KartuWali>

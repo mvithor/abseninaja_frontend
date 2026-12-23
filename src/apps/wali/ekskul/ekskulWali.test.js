@@ -2,7 +2,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { bedaSekolah, medali, prestasiPerTahun, saringKatalog, teksHari, teksJadwal } from './dataEkskul.js';
+import { bedaSekolah, medali, prestasiPerTahun, saringKatalog, teksHari, teksJadwal, teksLatihan } from './dataEkskul.js';
 
 const jadwal = (hari, mulai = '15:30:00', selesai = '17:00:00') => ({ hari, jam_mulai: mulai, jam_selesai: selesai });
 
@@ -11,6 +11,11 @@ describe('data ekskul', () => {
     assert.equal(teksHari([jadwal('Rabu'), jadwal('Sabtu')]), 'Rabu dan Sabtu');
     assert.equal(teksHari([]), 'Jadwal belum diatur');
     assert.equal(teksJadwal([jadwal('Rabu')]), 'Rabu, 15.30–17.00');
+  });
+
+  it('hari latihan yang jatuh hari ini disebut', () => {
+    assert.equal(teksLatihan([jadwal('Rabu'), jadwal('Sabtu')], 'Sabtu'), 'Latihan hari ini, 15.30');
+    assert.equal(teksLatihan([jadwal('Rabu')], 'Kamis'), 'Rabu, 15.30–17.00');
   });
 
   it('saring hari dan cari pembina', () => {
