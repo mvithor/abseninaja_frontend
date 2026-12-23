@@ -89,7 +89,7 @@ export const PERUSAHAAN_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LA
 //  1. Artikel nyata menggantikan dummy di data/blog.js (judul, ringkasan, isi,
 //     tanggal, menit baca, kategori, daftar isi). Jumlah artikel dan hitungan
 //     kategori sudah diturunkan dari data, tidak ada angka yang perlu diganti.
-//  2. Nama penulis ("Tim Absenin Aja") dan inisial avatar ("SR") adalah dummy;
+//  2. Nama penulis ("Tim Abseninaja") dan inisial avatar ("SR") adalah dummy;
 //     ganti dengan penulis sebenarnya atau hapus avatar.
 //  3. Pertanyaan, pilihan jawaban, rumus skor (jumlah nilai dibagi dua kali
 //     jumlah soal), ambang tingkat (35 dan 70), dan tiga teks saran di

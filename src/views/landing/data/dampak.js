@@ -15,7 +15,7 @@ import { JUMLAH_SEKOLAH } from './sekolahMitra';
 // DUMMY wajib diganti sebelum main: klaim izin ("sudah memberi izin") di
 // description dan HERO.sub; pastikan izin tertulis sekolah memang ada.
 export const META = {
-  title: 'Dampak | Absenin Aja',
+  title: 'Dampak | Abseninaja',
   description: 'Angka dari sekolah mitra yang sudah memberi izin.',
 };
 

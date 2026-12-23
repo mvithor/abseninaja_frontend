@@ -16,7 +16,7 @@
 //    artikel memakai isi contoh yang sama dari desain)
 //  - daftar isi eksplisit artikel utama ("Siapkan data murid", "Bagikan kartu QR",
 //    "Pantau dari dasbor"): tidak sama dengan judul bagian di isi contoh
-//  - penulis "Tim Absenin Aja" dan inisial avatar "SR" (tidak cocok satu sama lain)
+//  - penulis "Tim Abseninaja" dan inisial avatar "SR" (tidak cocok satu sama lain)
 //  - empat kartu kategori di hero ("Panduan", "Tips sekolah", "Kabar produk",
 //    "Cerita mitra"): hiasan dari desain, tidak sama dengan kategori artikel
 import {
@@ -31,12 +31,12 @@ import {
 } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Blog | Absenin Aja',
+  title: 'Blog | Abseninaja',
   description: 'Panduan, tips, dan kabar terbaru untuk sekolah yang ingin lebih rapi.',
 };
 
 // Judul halaman artikel: `${judul}${AKHIRAN_JUDUL}`.
-export const AKHIRAN_JUDUL = ' | Absenin Aja';
+export const AKHIRAN_JUDUL = ' | Abseninaja';
 
 export const HERO = {
   eyebrow: 'Blog',
@@ -91,7 +91,7 @@ export const DAFTAR = {
 const AJAKAN_DEMO = {
   judul: 'Jadwalkan demo gratis',
   sub: {
-    web: 'Lihat langsung bagaimana Absenin Aja bekerja untuk sekolah Anda.',
+    web: 'Lihat langsung bagaimana Abseninaja bekerja untuk sekolah Anda.',
     mobile: 'Lihat cara kerjanya untuk sekolah Anda.',
   },
   aksi: { label: 'Jadwalkan Demo', rute: 'demo' },
@@ -114,7 +114,7 @@ export const CTA = {
 export const ARTIKEL_HALAMAN = {
   remah: { label: 'Remah roti', blog: 'Blog' },
   // DUMMY wajib diganti sebelum main (nama penulis dan inisial avatar)
-  penulis: { nama: 'Tim Absenin Aja', inisial: 'SR', verifikasi: 'Verifikasi penulis' },
+  penulis: { nama: 'Tim Abseninaja', inisial: 'SR', verifikasi: 'Verifikasi penulis' },
   daftarIsi: { id: 'judul-isi-artikel', judul: 'Isi artikel' },
   bilah: { label: 'Bilah samping', ajakan: AJAKAN_DEMO },
   terkait: { id: 'judul-artikel-terkait', eyebrow: 'Artikel terkait', judul: 'Baca juga' },

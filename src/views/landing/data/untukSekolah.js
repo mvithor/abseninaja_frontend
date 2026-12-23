@@ -14,7 +14,7 @@ import { IconBriefcase, IconChartLine, IconSchool } from '@tabler/icons-react';
 import { URL_MODUL_SMK } from './urlModul.js';
 
 export const META = {
-  title: 'Untuk Sekolah | Absenin Aja',
+  title: 'Untuk Sekolah | Abseninaja',
   description: 'Pilih jenis sekolah untuk melihat modul dan peran yang dipakai.',
 };
 

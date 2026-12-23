@@ -14,7 +14,7 @@
 import { IconCalendar, IconCheck, IconPlayerPlay, IconSchool, IconWallet } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Promo | Absenin Aja',
+  title: 'Promo | Abseninaja',
   description: 'Potongan khusus untuk sekolah yang mulai semester ini.',
 };
 

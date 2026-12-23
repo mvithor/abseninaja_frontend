@@ -159,7 +159,7 @@ export default function Header() {
         <Box
           component={RouterLink}
           to="/"
-          aria-label="Absenin Aja, beranda"
+          aria-label="Abseninaja, beranda"
           sx={{ ...resetTautan, display: 'inline-flex', alignItems: 'center', minHeight: layout.targetSentuh, flex: 'none' }}
         >
           <LogoMerek />

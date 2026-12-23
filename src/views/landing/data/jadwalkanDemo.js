@@ -17,7 +17,7 @@ import { IconLock, IconMessage, IconPlayerPlay, IconShieldCheck } from '@tabler/
 const AJAKAN_SINGKAT = 'Hubungi tim lewat WhatsApp untuk menyepakati jadwal demo.';
 
 export const META = {
-  title: 'Jadwalkan Demo | Absenin Aja',
+  title: 'Jadwalkan Demo | Abseninaja',
   description: 'Isi formulir singkat. Tim kami menghubungi lewat WhatsApp.',
   tanpaFormulir: { description: AJAKAN_SINGKAT },
 };
@@ -46,7 +46,7 @@ export const FORMULIR = {
   judul: 'Formulir demo',
   teksKirim: 'Kirim Permintaan Demo',
   // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
-  pesanWa: 'Halo Absenin Aja, saya ingin menjadwalkan demo untuk sekolah saya.',
+  pesanWa: 'Halo Abseninaja, saya ingin menjadwalkan demo untuk sekolah saya.',
   terkirim: {
     // "jam kerja" dikonfirmasi pemilik 28 Nov 2026
     sub: {

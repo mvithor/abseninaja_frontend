@@ -19,7 +19,7 @@
 export const JUMLAH_SEKOLAH = 120;
 
 export const META = {
-  title: 'Sekolah Mitra | Absenin Aja',
+  title: 'Sekolah Mitra | Abseninaja',
   description: 'Dari sekolah negeri sampai swasta, dari kota sampai kabupaten.',
 };
 

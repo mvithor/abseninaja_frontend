@@ -1,6 +1,6 @@
 import { endpointValid } from '../lib/endpoint.js';
 
-// Satu sumber nilai gaya landing Absenin Aja.
+// Satu sumber nilai gaya landing Abseninaja.
 // Sumber kebenaran: desain kanvas (gen/common.py, gen/mobile.py, Sistem-Desain v3).
 // Nilai yang sama dengan tema aplikasi (src/theme/DefaultColors.jsx):
 //   brand = primary.main, yellow = primary.about, brandDark = secondary.main.
