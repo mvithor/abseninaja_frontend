@@ -10,6 +10,9 @@ import { FONT_ISI, KASAR_BK, PONSEL_BK, RADIUS, RADIUS_TAG, gayaKartu, useToken 
 import { BarisRangka } from './KeadaanPemetaan';
 import { SX_KOSONG_KARTU, sxAksiUtama } from './sxPemetaan';
 
+/** Menandai pembungkus yang sedang tergeser, tanpa merender ulang daftar. */
+const tandaiGeser = (e) => e.currentTarget.toggleAttribute('data-geser', e.currentTarget.scrollLeft > 0);
+
 // Jarak ditulis dengan koma desimal: "16,5 km", bukan "16.5 km".
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
@@ -136,8 +139,16 @@ const gayaTabel = (t) => ({
     background: t.penanda,
     color: t.telat,
   },
-  '& .vh': { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
-  '@media (min-width:721px)': { '& tbody td:not(:first-of-type)': { textAlign: 'center' } },
+  // Satuan 'px' wajib: di sx, `width: 1` berarti 100%, dan teks tersembunyi ini lalu melebarkan area geser tabel.
+  '& .vh': { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
+  '@media (min-width:721px)': {
+    '& tbody td:not(:first-of-type)': { textAlign: 'center' },
+    // Kolom nama menempel di kiri saat kolom lain digeser; latarnya harus pekat.
+    '& thead th:first-of-type, & tbody td:first-of-type': { position: 'sticky', left: 0, zIndex: 1 },
+    '& tbody td:first-of-type': { background: t.kertas },
+    // Garis pemisah hanya selagi tergeser, supaya tabel yang diam tetap seperti rancangan.
+    '[data-geser] > & thead th:first-of-type, [data-geser] > & tbody td:first-of-type': { boxShadow: `inset -1px 0 0 ${t.garis}` },
+  },
   [PONSEL_BK]: {
     display: 'block',
     minWidth: 0,
@@ -246,7 +257,7 @@ const TabelPemetaan = ({
     }
 
     return (
-      <Box sx={{ position: 'relative', overflowX: 'auto', borderRadius: '0px' }}>
+      <Box onScroll={tandaiGeser} sx={{ position: 'relative', overflowX: 'auto', overscrollBehaviorX: 'none', borderRadius: '0px' }}>
         <Box component="table" sx={gayaTabel(t)}>
           <thead>
             <tr>
