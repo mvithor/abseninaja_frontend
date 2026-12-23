@@ -3,6 +3,7 @@
 // mengikuti jumlah baris.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 import { jejakMenu } from '../../../layouts/admin-sekolah/jejakMenu.js';
 
@@ -377,4 +378,11 @@ describe('keadaan antara di beranda', () => {
     assert.doesNotMatch(teks, /Tidak ada tugas/);
     assert.match(teks, /Belum ada anak yang terhubung dengan akun ini\./);
   });
+});
+
+it('kartu anak di ponsel: nama boleh berbaris dan lencana status turun ke baris sendiri; layar lebar tidak berubah', () => {
+  const css = readFileSync(new URL('./beranda.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width:520px\)\{\n\.bw \.kid-h\{flex-wrap:wrap;row-gap:8px\}\n\.bw \.kid-h \.nm\{flex-basis:calc\(100% - 56px\)\}/);
+  assert.match(css, /@media \(max-width:720px\)\{[^@]*\.bw \.kid-h b\{white-space:normal;overflow-wrap:anywhere\}/);
+  assert.match(css, /^\.bw \.kid-h\{display:flex;align-items:center;gap:16px\}$/m);
 });

@@ -161,6 +161,7 @@
 .bw .kt h2{font-size:16px}
 .bw .kt-h{margin-bottom:16px;flex-wrap:wrap}
 .bw .kid{gap:20px}
+.bw .kid-h b{white-space:normal;overflow-wrap:anywhere}
 .bw .kid .sisi{gap:20px}
 .bw .kid.one{grid-template-columns:minmax(0,1fr)}
 .bw .now{padding:18px 18px 16px}
@@ -179,6 +180,13 @@
 .bw .dk-fb .btn-s{width:100%}
 .bw .inf{top:12px;right:6px}
 .bw .mt-w>.inf{top:2px;right:2px}
+}
+
+/* Di ponsel lencana status turun ke baris sendiri, sejajar nama, supaya nama anak terbaca utuh. 56px = avatar + jarak. */
+@media (max-width:520px){
+.bw .kid-h{flex-wrap:wrap;row-gap:8px}
+.bw .kid-h .nm{flex-basis:calc(100% - 56px)}
+.bw .kid-h>.tg{margin-left:56px}
 }
 
 /* Tanpa isian data anak (ISI_DATA_ANAK_SIAP mati) hanya ada tiga kotak. */
