@@ -292,6 +292,13 @@ describe('tab ujian dan piket', () => {
     }
   });
 
+  it('menu samping meminta daftar anak sendiri (kunci bersama halaman), supaya submenu muncul di halaman mana pun', () => {
+    siapkan(cacheBaru());
+    anakMenu();
+    assert.deepEqual(globalThis.__panggilan.map((x) => x.url.split('/wali-siswa')[1]), ['/profile/nama-anak']);
+    assert.equal(globalThis.__panggilan[0].headers['X-Client-Features'], 'wali-pilih-anak-v1');
+  });
+
   it('tiap penanda hanya membuka tab dan butir submenunya sendiri', () => {
     siapkan(cacheBaru({ fitur: ['wali-pilih-anak-v1', 'wali-ujian-v1'] }), 'anak=s&tab=piket');
     teksHalaman();

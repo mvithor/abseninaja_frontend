@@ -1,5 +1,5 @@
 // Menu samping portal orang tua: butirnya dari navWali, pengelompokannya dari rancangan. Lencana hanya membaca cache yang
-// diisi Beranda, sehingga berpindah halaman tidak menambah permintaan.
+// diisi halaman, sehingga lencana tidak menambah permintaan.
 import { useMemo } from 'react';
 import {
   IconCalendarCheck, IconChartBar, IconClipboardList, IconClock, IconFileText, IconHome, IconPencil, IconSpeakerphone,
@@ -57,9 +57,10 @@ const susunMenu = (anak) => KELOMPOK.flatMap(([judul, kode], i) => {
   return [{ subheader: judul }, ...[...isi, ...sisa].map((m) => butir(m, anak))];
 });
 
-// Hanya membaca daftar anak yang sudah diambil halaman: menu tidak menambah permintaan.
+// Daftar anak dengan kunci cache bersama halaman: di halaman yang sudah memintanya tidak ada permintaan tambahan, dan di
+// halaman lain (mis. Isi Data Anak atau Notifikasi) satu permintaan supaya submenu Ujian dan Piket tetap muncul.
 export const useMenuWali = () => {
-  const { ujian, piket } = fiturJadwal(useNamaAnakBeranda({ enabled: false }).data);
+  const { ujian, piket } = fiturJadwal(useNamaAnakBeranda().data);
   return useMemo(() => susunMenu(anakMenu({ ujian, piket })), [ujian, piket]);
 };
 
