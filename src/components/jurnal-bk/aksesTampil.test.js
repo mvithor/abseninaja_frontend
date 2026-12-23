@@ -23,7 +23,7 @@ before(async () => {
   }, {
     tiruan: {
       ...TIRUAN_BK,
-      '(^|/)useKonteksKerangkaBk(\\.js)?$': 'export default () => ({ aktif: true, konteks: { is_koordinator: false, kelas: [] } });',
+      '(^|/)useKonteksKerangkaBk(\\.js)?$': 'export default () => ({ aktif: true, konteks: { is_koordinator: Boolean(globalThis.__koordinator), kelas: [] } });',
       '(^|/)useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta'; export const TZ_LABEL = { 'Asia/Jakarta': 'WIB' };",
     },
   });
@@ -201,6 +201,25 @@ describe('Jadwal Konseling: rincian dan formulir ubah', () => {
     assert.ok(form(isi).tahan, 'formulir diberi tahu untuk menahan isinya');
   });
 
+  it('Ubah: status terbaru diteruskan terpisah dari salinan awal, dan ada jalan ke rincian tanpa GET tambahan', async () => {
+    const layar = buka();
+    const pohon = await pilih(layar);
+    rincian(pohon).onUbah(rincian(pohon).jadwal);
+    const form = (p) => cariNama(p, 'JadwalFormDialog').props;
+    assert.equal(form(await layar.tunggu()).terkini.status.kode, 'terjadwal');
+    env.jawab = (url) => (url.includes('/jadwal/') ? { data: sesi({ status: { kode: 'selesai', label: 'Selesai' } }) } : sehat(url));
+    await env.qc.refetchQueries({ queryKey: ['bk-jadwal-detail'] });
+    const isi = form(await layar.tunggu());
+    assert.equal(isi.terkini.status.kode, 'selesai');
+    assert.equal(isi.jadwal.status.kode, 'terjadwal', 'salinan awal draf tidak ikut berganti');
+    const sebelum = mintaRincian();
+    isi.onLihatRincian();
+    const sesudah = await layar.tunggu();
+    assert.equal(cariNama(sesudah, 'JadwalFormDialog'), null);
+    assert.equal(rincian(sesudah).jadwal.status.kode, 'selesai');
+    assert.equal(mintaRincian(), sebelum);
+  });
+
   it('isi dialog rincian tanpa jawaban: tidak menyebut data, ada coba lagi', () => {
     let diulang = 0;
     env.pasang(m.rincian.default);
@@ -351,6 +370,69 @@ describe('Pencarian bilah atas', () => {
     hasil = await layar.tunggu();
     assert.deepEqual(nama(hasil), []);
     assert.equal(hasil.sumber.murid.isError, true);
+  });
+
+  // Jeda tutup-buka sengaja di bawah JEDA_MS: kata tertunda belum sempat berubah.
+  const tutupLaluBuka = async (layar, kata = 'mur') => {
+    layar.render({ kata: 'mur', terbuka: false });
+    await jeda(50);
+    return layar.render({ kata, terbuka: true });
+  };
+  const mintaMurid = () => env.panggilan.filter((p) => p.url.endsWith('/pemetaan/siswa')).map((p) => p.params.q);
+
+  it('dibuka lagi lebih cepat dari jeda: satu GET baru, hasil lama tidak tampil sebelum jawabannya', async () => {
+    const layar = pasangCari();
+    await muat(layar);
+    assert.deepEqual(mintaMurid(), ['mur']);
+    let lepas;
+    env.jawab = (url) => (url.endsWith('/pemetaan/siswa') ? new Promise((r) => { lepas = r; }) : sehat(url));
+    assert.deepEqual(nama(await tutupLaluBuka(layar)), []);
+    await jeda(350);
+    assert.deepEqual(nama(layar.render()), []);
+    assert.deepEqual(mintaMurid(), ['mur', 'mur']);
+    lepas({ data: [MURID] });
+    assert.deepEqual(nama(await layar.tunggu()), [MURID.nama]);
+  });
+
+  it('dibuka lagi lebih cepat dari jeda saat server gagal: nama lama tidak tampil', async () => {
+    const layar = pasangCari();
+    await muat(layar);
+    env.jawab = (url) => { if (url.endsWith('/pemetaan/siswa')) throw galat(500); return sehat(url); };
+    await tutupLaluBuka(layar);
+    await jeda(350);
+    const hasil = await layar.tunggu();
+    assert.deepEqual(nama(hasil), []);
+    assert.equal(hasil.sumber.murid.isError, true);
+    assert.equal(mintaMurid().length, 2);
+  });
+
+  it('dibuka lagi lebih cepat dari jeda dengan kata lain: hanya kata baru yang diminta', async () => {
+    const layar = pasangCari();
+    await muat(layar);
+    await tutupLaluBuka(layar, 'muri');
+    await jeda(400);
+    await layar.tunggu();
+    assert.deepEqual(mintaMurid(), ['mur', 'muri']);
+  });
+
+  it('panel tertutup tidak mengambil data, juga saat daftar disegarkan', async () => {
+    globalThis.__koordinator = true;
+    try {
+      const layar = pasangCari();
+      await muat(layar);
+      const sebelum = env.panggilan.length;
+      for (const tunggu of [0, 350]) {
+        layar.render({ kata: 'mur', terbuka: false });
+        await jeda(tunggu);
+        layar.render();
+        await env.qc.invalidateQueries({ queryKey: ['bk-pemetaan-siswa'] });
+        await env.qc.invalidateQueries({ queryKey: ['bk-referensi-kelas'] });
+        await layar.tunggu();
+        assert.equal(env.panggilan.length, sebelum);
+      }
+    } finally {
+      globalThis.__koordinator = false;
+    }
   });
 
   it('pemeriksaan ulang gagal: nama hilang dari hasil', async () => {

@@ -362,6 +362,11 @@ const JadwalKonselingPage = () => {
           key={form.jadwal?.id || "baru"}
           jadwal={form.jadwal}
           tahan={form.jadwal && !rincian.data ? <KeadaanRincian {...keadaanRincian} /> : null}
+          terkini={form.jadwal ? rincian.data : undefined}
+          onLihatRincian={() => {
+            setForm(null);
+            setDetail(form.jadwal);
+          }}
           awal={form.muridId ? { ...form.awal, siswa: tujuan.murid ? [tujuan.murid] : [] } : form.awal}
           peringatan={form.muridId ? <PeringatanMurid {...tujuan} /> : null}
           tahanMurid={Boolean(form.muridId && tujuan.tertahan)}

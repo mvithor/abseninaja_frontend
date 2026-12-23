@@ -81,6 +81,22 @@ describe('Tim BK: peta kelas', () => {
     assert.equal(pesan().success, 'Kelas dipindahkan');
   });
 
+  it('dua pilihan dalam satu putaran hanya satu POST; sesudah gagal atau berhasil boleh lagi', async () => {
+    jawab.post = () => galat409('Pemegang kelas sudah berubah');
+    const dua = async () => {
+      const { onPilihBk } = cariNama(halaman.render(), 'PetaKelas').props;
+      onPilihBk({ id: 1, bk: { id: 'bk-a' } }, 'bk-b');
+      onPilihBk({ id: 2, bk: { id: 'bk-a' } }, 'bk-b');
+      await jalan;
+    };
+    await dua();
+    assert.deepEqual(permintaan.map((p) => p.badan.kelas_id), [1]);
+    jawab.post = () => ({ msg: 'Kelas dipindahkan' });
+    await dua();
+    await dua();
+    assert.equal(permintaan.length, 3);
+  });
+
   it('menetapkan kelas kosong: dari_anggota_id null', async () => {
     await pilih({ id: 9, bk: null }, 'bk-b');
     assert.deepEqual(permintaan.map((p) => p.badan), [{ kelas_id: 9, dari_anggota_id: null, ke_anggota_id: 'bk-b' }]);

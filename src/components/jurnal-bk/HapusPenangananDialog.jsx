@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, Dialog, DialogActions, DialogContent, Typography } from '@mui/material';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +29,8 @@ const gayaTombol = (t) => ({
 const HapusPenangananDialog = ({ entri, onClose, onSuccess, onError, sebaris = false }) => {
   const t = useToken();
   const queryClient = useQueryClient();
+  // Menahan kiriman kedua selama yang pertama masih menunggu; tombol nonaktif baru berlaku sesudah render.
+  const sedangKirim = useRef(false);
   const mutation = useMutation(jagaMutasiSesi({
     mutationFn: async (id) =>
       (await axiosInstance.delete(`${BK_API}/jurnal/${id}`, { sesiMasihSama: rekamSesi() })).data,
@@ -36,14 +39,22 @@ const HapusPenangananDialog = ({ entri, onClose, onSuccess, onError, sebaris = f
       onSuccess(res?.msg || 'Catatan penanganan dihapus');
     },
     onError: (err) => onError(pesanGalat(err, 'Terjadi kesalahan saat menghapus catatan')),
+    // Dialog ini tetap terpasang sesudah selesai, jadi kuncinya dibuka apa pun hasilnya.
+    onSettled: () => { sedangKirim.current = false; },
   }));
+
+  const hapus = () => {
+    if (sedangKirim.current) return;
+    sedangKirim.current = true;
+    mutation.mutate(entri.id);
+  };
 
   const tombol = (
     <>
       <Button variant="outlined" onClick={onClose} disabled={mutation.isPending} sx={gayaTombol(t)}>
         Batal
       </Button>
-      <Button variant="contained" onClick={() => mutation.mutate(entri.id)} disabled={mutation.isPending} sx={gayaTombol(t)}>
+      <Button variant="contained" onClick={hapus} disabled={mutation.isPending} sx={gayaTombol(t)}>
         {mutation.isPending ? 'Menghapus...' : 'Ya, hapus'}
       </Button>
     </>

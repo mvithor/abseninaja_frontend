@@ -34,7 +34,8 @@ function pasang({ zonaSekolah, jadwal = null, awal = {} }) {
     state: { user: { timezone_sekolah: zonaSekolah } },
     queryClient: { invalidateQueries() {} },
     useQuery: () => ({ data: undefined }), // pemeriksaan bentrok pada tanggal terpilih
-    useMutation: () => ({ mutate: (isi) => kiriman.push(isi), isPending: false }),
+    // Tiap kiriman dianggap selesai dengan galat, jadi kunci kirim ganda dibuka sebelum percobaan berikutnya.
+    useMutation: (opsi) => ({ mutate: (isi) => { kiriman.push(isi); opsi.onSettled?.(undefined, new Error('selesai')); }, isPending: false }),
   };
   const layar = renderDangkal(m.dialog.default, { jadwal, awal: { siswa, ...awal }, onClose() {}, onSuccess() {} });
   const pemilih = () => cariNama(layar.render(), 'PemilihTanggal');
