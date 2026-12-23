@@ -1,12 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
 import { IconChevronDown, IconLock } from '@tabler/icons-react';
 import { pesanMobile } from 'src/components/wali-mobile/mobileConfig';
 import { useUbahProfil } from 'src/components/wali-mobile/useMobileWali';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { warnaDesain } from 'src/apps/wali/pantau/warna';
 import {
-  anakLain, berubah, galatIsian, HUBUNGAN, isianAwal, KONTAK, LABEL, opsiPekerjaan, PEKERJAAN, susunKiriman,
+  anakLain, berubah, disalin, galatIsian, HUBUNGAN, isianAwal, LABEL, opsiPekerjaan, PEKERJAAN, susunKiriman,
 } from './dataProfil';
 import { gayaIsian, gayaKisiIsian, gayaTombol } from './gayaProfil';
 import IsianProfil from './IsianProfil';
@@ -27,7 +28,7 @@ Pilihan.propTypes = { children: PropTypes.node };
 
 /**
  * Ubah data diri. `salinKe` (nama anak lain) hanya diisi bila server dapat menulis ke anak tertentu; isian kontak yang
- * berubah lalu ditulis juga ke tautan anak itu.
+ * berubah dan terisi (kecuali hubungan) lalu ditulis juga ke tautan anak itu.
  */
 const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) => {
   const ubah = useUbahProfil();
@@ -37,25 +38,18 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
   const [sama, setSama] = useState(true);
   const [galat, setGalat] = useState({});
   const [galatServer, setGalatServer] = useState('');
-  const sibuk = ubah.isPending || salin.isPending;
+  // Kunci seluruh simpan, termasuk penyalinan: `isPending` baru berubah pada render berikutnya.
+  const mengirim = useRef(false);
+  const [menyimpan, setMenyimpan] = useState(false);
+  const sibuk = menyimpan || ubah.isPending || salin.isPending;
 
   const atur = (kunci, nilai) => {
     setIsi((p) => ({ ...p, [kunci]: nilai }));
     setGalat((p) => ({ ...p, [kunci]: '' }));
   };
 
-  const simpan = async (e) => {
-    e.preventDefault();
-    if (sibuk) return;
-    setGalatServer('');
-    const g = galatIsian(akun, isi);
-    setGalat(g);
-    if (Object.keys(g).length) return;
-    const kunci = berubah(akun, isi);
-    if (!kunci.length) {
-      onSelesai('Tidak ada perubahan.');
-      return;
-    }
+  const kirim = async (kunci) => {
+    const masihSah = rekamSesi();
     let res;
     try {
       res = await ubah.mutateAsync(susunKiriman(isi, kunci));
@@ -63,22 +57,38 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
       setGalatServer(pesanMobile(err, 'Profil gagal disimpan.'));
       return;
     }
-    const kontak = kunci.filter((k) => KONTAK.includes(k));
-    if (salinKe && sama && kontak.length && res?.data?.siswa_id) {
-      const gagal = [];
-      for (const r of anakLain(daftar, res.data.siswa_id)) {
-        try {
-          await salin.mutateAsync({ siswaId: r.siswa_id, kiriman: susunKiriman(isi, kontak) });
-        } catch {
-          gagal.push(r.nama_siswa);
-        }
-      }
+    const kontak = disalin(isi, kunci);
+    const tujuan = salinKe && sama && kontak.length && res?.data?.siswa_id ? anakLain(daftar, res.data.siswa_id) : [];
+    if (tujuan.length) {
+      const gagal = await salin.mutateAsync({ tujuan, kiriman: susunKiriman(isi, kontak), masihSah });
       if (gagal.length) {
         onSelesai(`Profil tersimpan, tetapi data untuk ${gagal.join(' dan ')} belum ikut berubah. Coba simpan lagi nanti.`);
         return;
       }
     }
     onSelesai(res?.msg || 'Profil berhasil diperbarui.');
+  };
+
+  const simpan = async (e) => {
+    e.preventDefault();
+    if (mengirim.current) return;
+    setGalatServer('');
+    const g = galatIsian(akun, isi, { pekerjaanLain: lain });
+    setGalat(g);
+    if (Object.keys(g).length) return;
+    const kunci = berubah(akun, isi);
+    if (!kunci.length) {
+      onSelesai('Tidak ada perubahan.');
+      return;
+    }
+    mengirim.current = true;
+    setMenyimpan(true);
+    try {
+      await kirim(kunci);
+    } finally {
+      mengirim.current = false;
+      setMenyimpan(false);
+    }
   };
 
   const masukan = (kunci, props = {}) => (
@@ -123,7 +133,7 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
             <option value={LAIN}>Lainnya (tulis sendiri)</option>
           </Pilihan>
           {lain && (
-            <Box component="input" type="text" maxLength={100} aria-label="Pekerjaan lainnya" placeholder="Tulis pekerjaannya" value={isi.pekerjaan} onChange={(e) => atur('pekerjaan', e.target.value)} sx={[gayaIsian, { mt: '8px' }]} />
+            <Box component="input" type="text" maxLength={100} aria-label="Pekerjaan lainnya" aria-invalid={galat.pekerjaan ? true : undefined} placeholder="Tulis pekerjaannya" value={isi.pekerjaan} onChange={(e) => atur('pekerjaan', e.target.value)} sx={[gayaIsian, { mt: '8px' }]} />
           )}
         </IsianProfil>
         <IsianProfil {...bingkai('nomor_telepon')} keterangan={`Dipakai sekolah untuk menghubungi ${sapa}`}>
@@ -145,7 +155,7 @@ const FormDiri = ({ akun, daftar, salinKe, sapa, fokus, onSelesai, onBatal }) =>
           <Box component="input" type="checkbox" checked={sama} onChange={(e) => setSama(e.target.checked)} sx={(theme) => ({ width: 20, height: 20, m: '2px 0 0', flexShrink: 0, accentColor: warnaDesain(theme).merek })} />
           <Box component="span" sx={{ fontSize: 14 }}>
             Pakai juga untuk data {salinKe}
-            <Box component="small" sx={(theme) => ({ display: 'block', fontSize: 12, color: warnaDesain(theme).redup })}>Hubungan, pekerjaan, telepon, dan alamat tercatat per anak.</Box>
+            <Box component="small" sx={(theme) => ({ display: 'block', fontSize: 12, color: warnaDesain(theme).redup })}>Pekerjaan, telepon, dan alamat yang diisi ikut disalin. Hubungan tidak.</Box>
           </Box>
         </Box>
       )}

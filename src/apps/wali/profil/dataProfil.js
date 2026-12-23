@@ -7,8 +7,8 @@ export const HUBUNGAN = [['Ayah', 'Ayah'], ['Ibu', 'Ibu'], ['Kakak', 'Kakak'], [
 export const PEKERJAAN = ['Ibu rumah tangga', 'Petani', 'Buruh harian', 'Pedagang', 'Wiraswasta', 'Karyawan swasta', 'PNS', 'Guru', 'Sopir', 'Nelayan', 'Tidak bekerja'];
 
 export const ISIAN = ['nama_wali', 'hubungan', 'pekerjaan', 'nomor_telepon', 'alamat'];
-/** Isian yang tercatat per tautan anak (nama ada di akun). */
-export const KONTAK = ISIAN.slice(1);
+/** Isian yang boleh ikut ditulis ke anak lain. Hubungan tidak termasuk: orang yang sama bisa Ayah bagi satu anak, Paman bagi yang lain. */
+const SALIN = ['pekerjaan', 'nomor_telepon', 'alamat'];
 export const LABEL = {
   nama_wali: 'Nama lengkap', hubungan: 'Hubungan dengan anak', pekerjaan: 'Pekerjaan', nomor_telepon: 'Nomor telepon', alamat: 'Alamat',
 };
@@ -30,11 +30,16 @@ export const susunKiriman = (isi, kunci, foto) => {
   return fd;
 };
 
+/** Isian berubah yang disalin ke anak lain; isian kosong tidak pernah disalin, supaya tidak menghapus data anak itu. */
+export const disalin = (isi, kunci) => kunci.filter((k) => SALIN.includes(k) && isi[k].trim());
+
 /** Nomor hanya diperiksa bila diubah, supaya nomor lama yang tidak baku tidak menahan isian lain. */
-export const galatIsian = (akun, isi) => {
+export const galatIsian = (akun, isi, { pekerjaanLain = false } = {}) => {
   const galat = {};
   if (!isi.nama_wali.trim()) galat.nama_wali = 'Nama wajib diisi.';
+  if (pekerjaanLain && !isi.pekerjaan.trim()) galat.pekerjaan = 'Tulis pekerjaannya, atau pilih jawaban lain.';
   const nomor = isi.nomor_telepon.trim();
+  if (!nomor && String(akun.nomor_telepon || '').trim()) galat.nomor_telepon = 'Nomor telepon tidak boleh dikosongkan.';
   if (nomor && nomor !== (akun.nomor_telepon || '') && !/^(\+62|62|0)\d{8,13}$/.test(nomor.replace(/[\s-]/g, ''))) {
     galat.nomor_telepon = 'Tulis nomor yang benar, contoh 081234567890.';
   }

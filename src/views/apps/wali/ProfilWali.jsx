@@ -61,7 +61,10 @@ const KartuIdentitas = ({ akun, utama, onSelesai }) => {
     setUrl(pratinjau.current);
     setFoto(file);
   };
+  const mengirim = useRef(false);
   const pakai = async () => {
+    if (mengirim.current) return;
+    mengirim.current = true;
     setGalat('');
     try {
       const res = await ubah.mutateAsync(susunKiriman({}, [], foto));
@@ -69,6 +72,8 @@ const KartuIdentitas = ({ akun, utama, onSelesai }) => {
       onSelesai(res?.msg || 'Profil berhasil diperbarui.');
     } catch (err) {
       setGalat(err?.response?.status === 413 ? 'Ukuran foto terlalu besar. Maksimal 1 MB.' : pesanMobile(err, 'Foto gagal disimpan.'));
+    } finally {
+      mengirim.current = false;
     }
   };
 
