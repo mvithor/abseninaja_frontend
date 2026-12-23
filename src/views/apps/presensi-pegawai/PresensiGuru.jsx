@@ -25,7 +25,8 @@ import { hanyaPortalPresensi } from 'src/portals/registry';
 
 const PresensiGuru = () => {
   const jabatan = useSelector(pilihLabelJabatanKepalaKecil);
-  // Layar riwayat lama akun khusus presensi menyebut bulan tanpa catatan; kalimatnya dipertahankan untuk akun itu saja.
+  // Seperti layar riwayat lama akun khusus presensi: hanya tanggal yang dikirim server yang dinilai, dan bulan tanpa catatan
+  // disebut. Akun lain tidak berubah.
   const hanyaPresensi = useSelector((state) => hanyaPortalPresensi(state.user));
   const zonaToken = useSchoolTimezone();
   const keluar = useLogout();
@@ -73,7 +74,7 @@ const PresensiGuru = () => {
         <KartuRiwayat
           riwayat={riwayat} bulan={bulan} bulanMaks={bulanIni} onBulan={gantiBulan} hariIni={tanggal} zona={zona}
           dipilih={dipilih} onPilih={setDipilih} jabatan={jabatan} onMasukUlang={keluar}
-          teksKosong={hanyaPresensi ? TEKS_BULAN_KOSONG : undefined}
+          teksKosong={hanyaPresensi ? TEKS_BULAN_KOSONG : undefined} hanyaBaris={hanyaPresensi}
         />
       </div>
     );

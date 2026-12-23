@@ -12,8 +12,8 @@ import { tanggalPanjang } from '../dasbor/ringkasDasbor.js';
  * Kalender satu bulan untuk halaman Presensi. Seperti kalender dasbor, tetapi hari ini yang belum ada catatannya belum
  * dihitung sebagai "Belum presensi" (harinya belum selesai), dan hanya hari sekolah yang sudah berlalu dapat dipilih.
  */
-export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
-  const dasar = kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai);
+export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, opsi) {
+  const dasar = kalenderPresensi(bulan, daftar, hariIni, zona, presensiMulai, opsi);
   const peta = new Map((Array.isArray(daftar) ? daftar : []).map((b) => [b.tanggal, b]));
   const sel = dasar.sel.map((s) => ({
     ...s,

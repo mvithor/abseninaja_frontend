@@ -177,6 +177,14 @@ describe('kerangka akun khusus presensi', () => {
     assert.match(panel.map((el) => teksPohon(el)).join(' '), /belum diaktifkan/);
   });
 
+  it('kalender hanya menilai tanggal dari server untuk akun khusus presensi, tidak untuk guru', () => {
+    const guru = akun(['guru_mapel', 'presensi_pegawai'], { accessToken: token() });
+    for (const [user, harap] of [[akun(), true], [guru, false]]) {
+      siapkan({ user });
+      assert.equal(cariNama(renderDangkal(m.presensi.default).render(), 'KartuRiwayat').props.hanyaBaris, harap);
+    }
+  });
+
   it('jumlah permintaan: Presensi dua (hari ini dan satu bulan), Unduh satu (satu bulan)', async () => {
     const alamat = async (komponen) => {
       const u = siapkan();

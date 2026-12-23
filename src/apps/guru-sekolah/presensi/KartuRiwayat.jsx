@@ -41,8 +41,8 @@ const Rincian = ({ rincian }) => (
 );
 Rincian.propTypes = { rincian: PropTypes.object.isRequired };
 
-export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan, teksKosong = null }) => {
-  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
+export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan, teksKosong = null, hanyaBaris = false }) => {
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai, { hanyaBaris });
   const tanpaAngka = tanpaAngkaBulan(b);
   const terpilih = tanggalTerpilih(b.sel, dipilih, hariIni);
   const rincian = terpilih && rincianHari(terpilih, daftar.find((x) => x.tanggal === terpilih), { zona, hariIni, jabatan });
@@ -89,10 +89,12 @@ export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipili
 IsiRiwayat.propTypes = {
   bulan: PropTypes.string.isRequired, daftar: PropTypes.array.isRequired, presensiMulai: PropTypes.string, hariIni: PropTypes.string.isRequired,
   zona: PropTypes.string.isRequired, dipilih: PropTypes.string, onPilih: PropTypes.func.isRequired, jabatan: PropTypes.string.isRequired,
-  teksKosong: PropTypes.string,
+  teksKosong: PropTypes.string, hanyaBaris: PropTypes.bool,
 };
 
-const KartuRiwayat = ({ riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipilih, onPilih, jabatan, onMasukUlang, teksKosong }) => {
+const KartuRiwayat = ({
+  riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipilih, onPilih, jabatan, onMasukUlang, teksKosong, hanyaBaris,
+}) => {
   let isi;
   if (riwayat.isPending && riwayat.fetchStatus === 'paused') {
     isi = <LuringPresensi />;
@@ -109,7 +111,7 @@ const KartuRiwayat = ({ riwayat, bulan, bulanMaks, onBulan, hariIni, zona, dipil
     isi = (
       <IsiRiwayat
         bulan={bulan} daftar={riwayat.data.daftar} presensiMulai={riwayat.data.presensi_mulai} hariIni={hariIni} zona={riwayat.data.zona || zona}
-        dipilih={dipilih} onPilih={onPilih} jabatan={jabatan} teksKosong={teksKosong}
+        dipilih={dipilih} onPilih={onPilih} jabatan={jabatan} teksKosong={teksKosong} hanyaBaris={hanyaBaris}
       />
     );
   }
@@ -126,7 +128,7 @@ KartuRiwayat.propTypes = {
   riwayat: PropTypes.object.isRequired, bulan: PropTypes.string.isRequired, bulanMaks: PropTypes.string.isRequired,
   onBulan: PropTypes.func.isRequired, hariIni: PropTypes.string.isRequired, zona: PropTypes.string.isRequired,
   dipilih: PropTypes.string, onPilih: PropTypes.func.isRequired, jabatan: PropTypes.string.isRequired, onMasukUlang: PropTypes.func.isRequired,
-  teksKosong: PropTypes.string,
+  teksKosong: PropTypes.string, hanyaBaris: PropTypes.bool,
 };
 
 export default KartuRiwayat;

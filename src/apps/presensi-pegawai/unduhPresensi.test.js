@@ -39,7 +39,8 @@ describe('isi berkas', () => {
       ['15 Des 2026', 'Selasa', '', '', 'Tanpa keterangan'],
       ['16 Des 2026', 'Rabu', '', '', 'Belum presensi'],
     ]);
-    const sel = bulanPresensi(ARG.bulan, DAFTAR, ARG.hariIni, ARG.zona, ARG.presensiMulai).sel.filter((s) => s.kelas !== 'depan');
+    const sel = bulanPresensi(ARG.bulan, DAFTAR, ARG.hariIni, ARG.zona, ARG.presensiMulai, { hanyaBaris: true }).sel
+      .filter((s) => s.kelas !== 'depan');
     assert.equal(sel.length, isi.baris.length);
     sel.forEach((s, i) => assert.equal(isi.baris[i][2], s.jam, s.tanggal));
   });
@@ -70,6 +71,23 @@ describe('isi berkas', () => {
     for (const terlarang of ['ALASAN-RAHASIA', '4321', '9876', 'Perangkat baru', 'radius', 'Lokasi', '910']) {
       assert.ok(!csv.includes(terlarang), terlarang);
     }
+  });
+});
+
+describe('pegawai yang mulai bekerja di tengah bulan', () => {
+  // Server hanya mengirim baris sejak tanggal mulai bekerja, walau presensi sekolah sudah dicatat sebelumnya.
+  const arg = { ...ARG, presensiMulai: '2026-12-01' };
+
+  it('tanggal sebelum baris pertama tidak ditulis dan tidak dihitung belum presensi', () => {
+    const isi = susunBerkas(arg);
+    assert.equal(isi.baris[0][0], '10 Des 2026');
+    assert.deepEqual(isi.rekap, susunBerkas(ARG).rekap);
+  });
+
+  it('tanpa opsi itu kalender halaman guru tetap seperti semula', () => {
+    const hitung = (opsi) => bulanPresensi('2026-12', DAFTAR, ARG.hariIni, ARG.zona, '2026-12-01', opsi).ringkas.belum;
+    assert.equal(hitung(), 10);
+    assert.equal(hitung({ hanyaBaris: true }), 1);
   });
 });
 
