@@ -1,0 +1,23 @@
+/* Riwayat versi: garis waktu (rancangan dasbor-waka-kurikulum.html). */
+.wk .wtm{list-style:none;margin:0;padding:0}
+.wk .wte{position:relative;display:flex;gap:16px;padding-bottom:28px}
+.wk .wte:last-child{padding-bottom:0}
+.wk .wte::before{content:'';position:absolute;left:15px;top:40px;bottom:8px;width:2px;border-radius:1px;background:var(--gr)}
+.wk .wte:last-child::before{display:none}
+.wk .wte-n{flex:0 0 32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.wk .wte-n.nD{background:var(--m500);color:var(--kp)}
+.wk .wte-n.nM{background:var(--m100);color:var(--m800)}
+.wk .wte-n.nR{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .wte-n.nU{background:var(--kb);color:var(--t7)}
+.wk .wte-c{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.wk .wte-h{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wk .wte-h b{font:600 15px/1.6 'Open Sans',sans-serif}
+.wk .wte-v{padding:2px 8px;border-radius:var(--r-tag);background:var(--kb);font:600 12px/1.5 'Open Sans',sans-serif;color:var(--t7)}
+.wk .wte-v.baru{background:var(--m100);color:var(--m800)}
+.wk .wte-m{margin:0;font-size:13px;color:var(--t5)}
+.wk .wte-q{margin:4px 0 0;padding:12px 16px;border-radius:10px;background:var(--kb);font-size:14px;color:var(--t9);white-space:pre-line}
+.wk .wte-f{display:flex;align-items:center;gap:12px;margin-top:4px;padding:8px 8px 8px 16px;border:1px solid var(--gr);border-radius:10px}
+.wk .wte-fn{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.wk .wte-fn>span{display:flex;flex-direction:column;min-width:0}
+.wk .wte-fn b{font:600 13px/1.5 'Open Sans',sans-serif;overflow-wrap:anywhere}
+.wk .wte-fn small{font-size:12px;color:var(--t5)}

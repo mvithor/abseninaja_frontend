@@ -54,6 +54,22 @@ const render = ({ user = WAKA, akses, pathname = '/dashboard/waka-kurikulum/wakt
   return { pohon, diminta };
 };
 
+describe('useAksesWaka luring', () => {
+  const hasil = (akses) => {
+    render({ akses: { data: [] } });
+    globalThis.__uji.useQueries = (queries) => queries.map((q) => (q.queryKey[0] === 'waka-akses' ? akses : { data: { enabled: false } }));
+    let nilai;
+    renderDangkal(() => { nilai = m.akses.default(); return null; });
+    return nilai;
+  };
+
+  it('pemeriksaan yang ditahan tanpa jaringan ditandai; yang sudah punya jawaban tidak', () => {
+    assert.equal(hasil({ isPending: true, fetchStatus: 'paused' }).luring, true);
+    assert.equal(hasil({ data: [FITUR_AKSES_WAKA], fetchStatus: 'paused' }).luring, false);
+    assert.equal(hasil({ isPending: true, fetchStatus: 'fetching' }).luring, false);
+  });
+});
+
 describe('PortalWaka', () => {
   it('memeriksa: penanda muat, layar belum dipasang', () => {
     const { pohon } = render({ akses: { isPending: true } });

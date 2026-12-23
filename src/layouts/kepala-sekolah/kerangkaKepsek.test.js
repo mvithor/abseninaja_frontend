@@ -91,6 +91,7 @@ describe('penentuan kerangka', () => {
           'KerangkaKepsek$': kosong('KerangkaKepsek'),
           'KerangkaGuru$': kosong('KerangkaGuru'),
           'KerangkaPresensi$': kosong('KerangkaPresensi'),
+          'KerangkaWaka$': kosong('KerangkaWaka'),
           'KerangkaBk$': kosong('KerangkaBk'),
         },
       });
@@ -156,9 +157,15 @@ describe('penentuan kerangka', () => {
       }
     });
 
+    // Sejak portal Waka berkerangka desain baru, halamannya tidak lagi di kerangka lama (dan tetap bukan kerangka kepsek).
+    it('kepala sekolah yang juga Waka di portal Waka memakai KerangkaWaka, bukan KerangkaKepsek atau sidebar lama', () => {
+      const hasil = pohon(akun(['waka_kurikulum', 'kepala_sekolah']), '/dashboard/waka-kurikulum');
+      assert.ok(cariNama(hasil, 'KerangkaWaka'));
+      for (const lain of ['KerangkaKepsek', 'SidebarLama', 'HeaderLama']) assert.equal(cariNama(hasil, lain), null, lain);
+    });
+
     it('halaman peran lain dan akun tanpa persona tetap memakai kerangka lama', () => {
       const kasus = [
-        [akun(['waka_kurikulum', 'kepala_sekolah']), '/dashboard/waka-kurikulum'],
         [akun(['kepala_sekolah']), '/akun/ganti-password'],
         [akun(['guru_mapel']), AKAR],
         [{ role: 'super admin' }, AKAR],

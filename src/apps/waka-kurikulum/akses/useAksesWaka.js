@@ -9,7 +9,7 @@ import { sesiPresensiSaja } from '../../presensi-pegawai/sesiPresensi.js';
 import { FITUR_AKSES_WAKA, FITUR_SEMESTER_WAKA, opsiAksesWaka, opsiJurusanAktif } from './aksesWaka.js';
 
 /**
- * `{ didukung, semesterSusun, jurusan, memeriksa, galat, ulang }`. `semesterSusun` = server menerima `semester_id`;
+ * `{ didukung, semesterSusun, jurusan, memeriksa, galat, luring, ulang }`. `semesterSusun` = server menerima `semester_id`;
  * `jurusan` = fitur jurusan sekolah aktif.
  */
 export default function useAksesWaka() {
@@ -28,6 +28,8 @@ export default function useAksesWaka() {
     jurusan: Boolean(jurusan?.data?.enabled),
     memeriksa: aktif && Boolean(akses?.isPending),
     galat: Boolean(akses?.isError),
+    // Tanpa jaringan pemeriksaannya ditahan, bukan gagal.
+    luring: akses?.fetchStatus === 'paused' && !akses.data,
     ulang: () => akses?.refetch(),
   };
 }

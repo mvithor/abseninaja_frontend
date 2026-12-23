@@ -1,0 +1,105 @@
+/* Halaman Tenggat, disalin dari rancangan dasbor-waka-kurikulum.html. Gaya .tg-bg, .tg-ut, .tg-cepat, .tg-pra, dan
+   tombol ada di tampilan/waka.css. */
+.wk .tgm{container-type:inline-size}
+.wk .tg-w{display:flex;flex-direction:column;gap:24px}
+.wk .tg-st{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 10px;border-radius:var(--r-tag);font:600 12px/1.3 'Open Sans',sans-serif;white-space:nowrap}
+.wk .tg-st.sK{background:var(--kb);color:var(--t7);box-shadow:inset 0 0 0 1px var(--gr)}
+.wk .tg-st.sS{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .tg-st.sJ{background:var(--sakit-l);color:var(--sakit-t)}
+.wk .tg-st.sN{color:var(--t5);border:1px dashed var(--t4)}
+.wk .tg-ln{position:relative;display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0;border:0;background:transparent;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--m700)}
+.wk .tg-ln::after{content:'';position:absolute;inset:-8px 0}
+.wk .tg-ln:hover{text-decoration:underline}
+
+/* kalender dan rincian: dua kartu sama tinggi, daftar semua di bawahnya */
+.wk .tg-cal{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:stretch}
+.wk .tg-bl{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.wk .tg-bl h2{margin:0;font:600 17px/1.45 'Poppins',sans-serif}
+.wk .tg-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.wk .tg-hr{padding-bottom:6px;text-align:center;font:600 12px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.wk .tg-h{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;min-width:0;min-height:76px;padding:8px 2px;border:1px solid var(--gr);border-radius:10px;background:var(--kp);font:400 14px/1.4 'Open Sans',sans-serif;color:var(--t9)}
+.wk .tg-h.tg-nol{border:0;background:transparent;cursor:default}
+.wk .tg-h:not(.tg-nol):hover{background:var(--kb)}
+.wk .tg-h.kini .tg-no{min-width:26px;border-radius:50%;background:var(--m500);color:var(--kp);font-weight:600;line-height:26px}
+.wk .tg-h[aria-pressed=true]{border-color:var(--m500);box-shadow:0 0 0 2px var(--m500)}
+.wk .tg-cp{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;max-width:100%}
+.wk .tg-cp em{max-width:100%;padding:1px 6px;border-radius:var(--r-tag);font:600 11px/1.5 'Open Sans',sans-serif;font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.wk .tg-cp em.sK{background:var(--kb);color:var(--t7);box-shadow:inset 0 0 0 1px var(--gr)}
+.wk .tg-cp em.sS{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .tg-cp em.sJ{background:var(--sakit-l);color:var(--sakit-t)}
+.wk .tg-leg{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-size:12.5px;color:var(--t5)}
+.wk .tg-leg span{display:inline-flex;align-items:center;gap:6px}
+.wk .tg-leg span::before{content:'';width:12px;height:12px;border-radius:3px}
+.wk .tg-leg .sK::before{background:var(--kb);box-shadow:inset 0 0 0 1px var(--t4)}
+.wk .tg-leg .sS::before{background:var(--terlambat-l);box-shadow:inset 0 0 0 1px var(--terlambat-t)}
+.wk .tg-leg .sJ::before{background:var(--sakit-l);box-shadow:inset 0 0 0 1px var(--sakit-t)}
+
+.wk .tg-smp{display:flex;flex-direction:column;gap:20px;scroll-margin-top:88px}
+.wk .tg-sh{padding-bottom:16px;border-bottom:1px solid var(--gr)}
+.wk .tg-sh h2{margin:0;font:600 17px/1.45 'Poppins',sans-serif}
+.wk .tg-sh p{margin:4px 0 0;font-size:13px;color:var(--t5)}
+
+.wk .tg-d{display:flex;flex-direction:column;gap:16px}
+.wk .tg-dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 20px;margin:0;padding:0 4px}
+.wk .tg-dl>div{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.wk .tg-dl dt{font-size:12.5px;color:var(--t5)}
+.wk .tg-dl dd{margin:0;font:600 14px/1.5 'Open Sans',sans-serif;color:var(--t9)}
+.wk .tg-jl{display:block;flex:none;height:8px;border-radius:4px;background:var(--gr);overflow:hidden}
+.wk .tg-jl i{display:block;height:100%;background:var(--m500)}
+.wk .tg-ket{margin:0;padding:0 4px;overflow-wrap:anywhere}
+.wk .tg-d .tg-ln{align-self:flex-start}
+.wk .tg-ak{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.wk .tg-ak .dabt{flex:1 1 0;min-width:0;margin:0;gap:8px}
+.wk .tg-nihil{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:32px 16px;text-align:center}
+.wk .tg-nihil>span{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:12px;background:var(--kb);color:var(--t5)}
+.wk .tg-nihil p{margin:0;max-width:260px;font-size:14px;color:var(--t5)}
+.wk .tg-nihil .dabt{margin:0}
+
+.wk .tg-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:var(--r-btn);background:var(--kb)}
+.wk .tg-seg button{min-height:44px;border:0;border-radius:8px;background:transparent;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7)}
+.wk .tg-seg button[aria-pressed=true]{background:var(--kp);color:var(--m700);box-shadow:inset 0 0 0 1px var(--m300)}
+
+/* daftar semua tenggat */
+.wk .tg-sm ul{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-auto-flow:column;grid-template-rows:repeat(var(--tg-baris,4),auto);column-gap:32px;margin:0;padding:0;list-style:none}
+.wk .tg-sm li{display:flex;min-width:0;border-top:1px solid var(--gr)}
+.wk .tg-br{display:flex;align-items:center;gap:16px;width:100%;min-width:0;min-height:72px;padding:12px 8px;border:0;border-radius:0;background:transparent;font:400 14px/1.5 'Open Sans',sans-serif;color:var(--t9);text-align:left}
+.wk button.tg-br:hover{background:var(--kb)}
+.wk .tg-br[aria-current=date]{background:var(--m50)}
+.wk .tg-bt{display:flex;flex:none;flex-direction:column;align-items:center;width:44px}
+.wk .tg-bt b{font:600 18px/1.2 'Poppins',sans-serif}
+.wk .tg-bt span{font-size:12px;color:var(--t5)}
+.wk .kosongan .tg-bt b{font:600 12px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.wk .tg-bn{display:flex;flex:1;flex-direction:column;min-width:0}
+.wk .tg-bn b{font:600 14px/1.5 'Open Sans',sans-serif}
+.wk .tg-bn>span{font-size:12.5px;color:var(--t5)}
+.wk .tg-br>.tg-st{flex:none}
+.wk .tg-br .dabt{flex:none;margin:0}
+
+@container (max-width:900px){.wk .tg-cal{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:760px){.wk .tg-sm ul{grid-template-columns:minmax(0,1fr);grid-auto-flow:row;grid-template-rows:none}}
+@container (max-width:560px){
+ .wk .tg-grid{gap:3px}
+ .wk .tg-h{min-height:52px;padding:4px 0;gap:3px}
+ .wk .tg-cp em{width:8px;height:8px;padding:0;overflow:hidden;text-indent:-99px;border-radius:50%}
+ .wk .tg-cp em.sK{background:var(--t4)}
+ .wk .tg-cp em.sS{background:var(--terlambat-t)}
+ .wk .tg-cp em.sJ{background:var(--sakit-t)}
+ .wk .tg-br,.wk .tg-sm li.tg-br{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px 14px;padding:14px 4px}
+ .wk .tg-bt{align-self:start}
+ .wk .tg-br>.tg-st,.wk .tg-br .dabt{grid-column:2;justify-self:start}
+}
+
+/* dialog */
+.wk .tg-form{display:flex;flex-direction:column;gap:24px}
+.wk .tg-ut.pilih .MuiInputBase-root{margin-top:6px;background:var(--kp);font-weight:600}
+.wk .tg-ganti{margin:0;font-size:12.5px;color:var(--terlambat-t)}
+.wk.wk-tg .inp{min-width:0;font-size:14px}
+.wk.wk-tg .txa{min-height:68px}
+/* isian tanggal dan jam baku dibuat serupa .inp; border-box membuat isian MUI menyusut */
+.wk .wk-isian .MuiInputBase-root{height:44px;border-radius:var(--r-btn);font-size:14px}
+.wk .wk-isian input{box-sizing:content-box}
+
+@media (max-width:720px){
+ .wk-tenggat.wk .wk-kanan .dabt{flex:1 1 100%}
+ .wk.wk-tg .inp,.wk .wk-isian .MuiInputBase-root{font-size:16px}
+}

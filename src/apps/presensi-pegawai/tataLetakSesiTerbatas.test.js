@@ -35,6 +35,7 @@ describe('pemanggil otomatis di tata letak', () => {
     'src/layouts/admin-sekolah/useMenuAdmin.js': 'hanya kerangka admin sekolah',
     'src/layouts/admin-sekolah/useSumberPencarian.js': 'hanya kerangka admin sekolah',
     'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
+    'src/layouts/waka-kurikulum/useHitunganWaka.js': 'lencana Buka Kunci: hanya persona Waka, mati untuk sesi SAJA',
     // Dua berkas kerangka BK: hanya di portal BK, dan mati untuk sesi SAJA lewat useKonteksKerangkaBk (diperiksa di bawah).
     'src/layouts/guru-bk/useHitunganBk.js': 'hanya kerangka BK',
     'src/layouts/guru-bk/useSumberPencarianBk.js': 'hanya kerangka BK',
@@ -69,8 +70,14 @@ describe('pemanggil otomatis di tata letak', () => {
     assert.deepEqual(pengimpor('KerangkaAdmin'), [
       'src/layouts/full/FullLayout.jsx', 'src/layouts/guru-bk/KerangkaBk.jsx', 'src/layouts/guru-sekolah/KerangkaGuru.jsx',
       'src/layouts/guru-sekolah/KerangkaPresensi.jsx', 'src/layouts/kepala-sekolah/KerangkaKepsek.jsx',
-      'src/layouts/wali/LayoutWali.jsx',
+      'src/layouts/waka-kurikulum/KerangkaWaka.jsx', 'src/layouts/wali/LayoutWali.jsx',
     ]);
+    // Waka: menu dan lencana sendiri, tanpa pencarian, sehingga sumber pencarian admin tidak pernah terpasang.
+    const portalWaka = tanpaKomentar(baca('src/layouts/waka-kurikulum/portalKerangkaWaka.js'));
+    for (const hook of ['useMenu', 'useHitungan']) assert.match(portalWaka, new RegExp(`\\b${hook}:`), `portalKerangkaWaka ${hook}`);
+    assert.match(portalWaka, /tanpaCari: true/);
+    assert.match(tanpaKomentar(baca('src/layouts/full/pilihKerangka.js')), /pakaiKerangkaWaka\(jalur, canAccessPortal\(user, 'waka-kurikulum'\)\)/);
+    assert.match(tanpaKomentar(baca('src/layouts/waka-kurikulum/useHitunganWaka.js')), /!sesiPresensiSaja\(user\.accessToken\)/);
     const konteksBk = tanpaKomentar(baca('src/layouts/guru-bk/useKonteksKerangkaBk.js'));
     assert.match(konteksBk, /!sesiPresensiSaja\(token\)/);
     assert.match(konteksBk, /useKonteksBk\(\{ aktif: boleh \}\)/);

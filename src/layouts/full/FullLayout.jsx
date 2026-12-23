@@ -15,6 +15,7 @@ import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
 import KerangkaPresensi from 'src/layouts/guru-sekolah/KerangkaPresensi';
+import KerangkaWaka from 'src/layouts/waka-kurikulum/KerangkaWaka';
 import KerangkaBk from 'src/layouts/guru-bk/KerangkaBk';
 import pilihKerangka from './pilihKerangka';
 
@@ -65,6 +66,7 @@ const FullLayout = () => {
   if (kerangka === 'kepsek') return <KerangkaKepsek halaman={halaman} />;
   if (kerangka === 'guru') return <KerangkaGuru halaman={halaman} />;
   if (kerangka === 'presensi') return <KerangkaPresensi halaman={halaman} />;
+  if (kerangka === 'waka') return <KerangkaWaka halaman={halaman} />;
   if (kerangka === 'bk') return <KerangkaBk halaman={halaman} />;
 
   return (

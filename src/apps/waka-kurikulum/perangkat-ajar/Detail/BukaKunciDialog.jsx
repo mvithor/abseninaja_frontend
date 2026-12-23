@@ -160,6 +160,7 @@ const BukaKunciDialog = ({ target, timezone, onClose, onSuccess }) => {
 
   const mutation = useMutation({
     mutationKey: ['bukaKunciPerangkatAjar'],
+    networkMode: 'always',
     mutationFn: async (payload) => {
       const res = await axiosInstance.post(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/buka-kunci`, payload);
       return res.data;
