@@ -4,7 +4,7 @@ import {
   LABEL_PENGGUNAAN, hadirTepatWaktu, namaGuru, namaKelas,
 } from '../../agenda-akademik/aturanLaporanKalender.js';
 import {
-  angkaTampil, persenKal, tanggalHariPanjang, tanggalSingkat,
+  angkaTampil, detailHari, kelasKotak, persenKal, susunPola as susunPolaServer, tanggalHariPanjang, tanggalSingkat,
 } from '../../kepala-sekolah/aturanLaporanKalender.js';
 
 export const AMBANG_RENDAH = 80;
@@ -36,6 +36,16 @@ export const PESAN_KEHADIRAN_KOSONG = 'Belum ada hari wajib yang dapat dihitung 
 export const PESAN_MURID_KOSONG = 'Tidak ada murid pada pilihan ini.';
 export const PESAN_CARI_KOSONG = 'Tidak ada yang cocok dengan pencarian atau saringan.';
 export const PESAN_URUTAN_TANGGAL = 'Tanggal awal harus sebelum tanggal akhir.';
+/** Server belum punya rute kalender-harian Waka. */
+export const PESAN_TANPA_HARIAN = 'Angka per hari belum tersedia untuk lapisan ini. Rinciannya ada di tabel pada kartu Rincian.';
+
+/** Legenda lima tingkat warna per lapisan angka, batasnya dari rancangan. */
+export const SKALA = Object.freeze({
+  meng: Object.freeze(['di bawah 80%', '80 sampai 85%', '85 sampai 90%', '90 sampai 95%', '95% ke atas']),
+  hadir: Object.freeze(['di bawah 89%', '89 sampai 91%', '91 sampai 93%', '93 sampai 95%', '95% ke atas']),
+});
+/** Ambang realisasi berbeda dari kehadiran (kehadiran memakai `bucketPersen`, lewat `kelasKotak`). */
+const emberRealisasi = (persen) => `b${1 + [80, 85, 90, 95].filter((batas) => persen >= batas).length}`;
 
 /**
  * Tautan lama `?tab=pekan|realisasi|kehadiran` tetap berlaku: menentukan lapisan dan tab rincian awal.
@@ -105,6 +115,65 @@ export function susunKolom({ semester, pekan, kalender, agenda, tenggat }) {
   }));
 }
 
+// ---------------------------------------------------------------------------------------------
+// Lapisan angka (realisasi mengajar, kehadiran murid): dari kalender-harian, diolah dengan aturan kepala sekolah
+// ---------------------------------------------------------------------------------------------
+
+function kotakAngka(h, lapisan, hariIni, tanda) {
+  const tenggat = h.luar ? [] : tanda.get(h.tanggal) ?? [];
+  if (h.luar) {
+    return {
+      tanggal: h.tanggal, wd: h.wd, jenis: 'luar', agenda: [], tenggat,
+    };
+  }
+  let dasar = 'tatap';
+  if (h.status === 'LIBUR') dasar = 'tidak';
+  else if (h.status === 'KEPERLUAN_LAIN') dasar = 'lain';
+  const persen = (lapisan === 'hadir' ? h.kehadiran : h.realisasi)?.persen ?? null;
+  let jenis = kelasKotak(h, lapisan);
+  let ket;
+  if (persen !== null) {
+    if (lapisan === 'meng') jenis = emberRealisasi(persen);
+    ket = `${lapisan === 'hadir' ? 'hadir' : 'terlaksana'} ${persenTeks(persen)}`;
+  } else if (jenis === 'tidak') ket = 'libur';
+  else if (jenis === 'lain') ket = 'tanpa jadwal mengajar';
+  else ket = h.tanggal < hariIni ? 'belum ada angka' : 'belum berjalan';
+  return {
+    tanggal: h.tanggal,
+    wd: h.wd,
+    jenis,
+    dasar,
+    ket,
+    libur: dasar === 'tidak',
+    adaAgenda: dasar === 'tatap' && h.agenda.some((a) => a.jenis !== 'LIBUR'),
+    agenda: [...new Set(h.agenda.map((a) => a.nama))],
+    tenggat,
+  };
+}
+
+/** `kolom` dari `susunKolomPekan` (kepala sekolah). */
+export function susunKolomAngka({ kolom, lapisan, hariIni, tenggat }) {
+  const tanda = petaTenggat(tenggat);
+  return kolom.map((k) => ({
+    n: k.n, mulai: k.mulai, selesai: k.selesai, hari: k.hari.map((h) => kotakAngka(h, lapisan, hariIni, tanda)),
+  }));
+}
+
+/** Persen Senin sampai Sabtu dari `pola_hari` server. */
+export function susunPolaAngka(kalender, lapisan) {
+  return susunPolaServer(kalender, lapisan).nilai.map((persen, wd) => ({
+    nama: NAMA_HARI[wd], persen: persen ?? 0, teks: persenTeks(persen),
+  }));
+}
+
+/** Baris angka rincian hari per tanggal: "Terlaksana x dari y JP" dan "Hadir x dari y murid". */
+export function susunAngkaHari(kalender) {
+  return new Map((kalender?.hari ?? []).map((h) => {
+    const d = detailHari({ ...h, luar: false }, {});
+    return [h.tanggal, { realisasi: d.realisasi, hadir: d.hadir, sebagianKelasMasuk: d.sebagianKelasMasuk }];
+  }));
+}
+
 /** Tanggal tenggat perangkat ajar -> nama jenisnya. */
 export function petaTenggat(daftar) {
   const peta = new Map();
@@ -117,16 +186,21 @@ export function petaTenggat(daftar) {
   return peta;
 }
 
+/** "Jumat, 11 Des 2026": judul rincian hari seperti rancangan (label kotak tetap memakai nama bulan penuh). */
+export const tanggalHari = (ymd) => `${tanggalHariPanjang(ymd).split(',')[0]}, ${tanggalSingkat(ymd)}`;
+
 /** Keterangan jenis hari, untuk label kotak dan panel rincian. */
 export function tagHari(h) {
-  if (h.jenis === 'luar') return { kelas: 'nn', teks: 'Di luar semester', ikon: 'kosong' };
-  if (h.jenis === 'tidak') return { kelas: 'nn', teks: h.libur ? 'Libur' : 'Tidak ada pelajaran', ikon: 'kosong' };
-  if (h.jenis === 'lain') return { kelas: 'w', teks: 'Asesmen, kegiatan, atau administrasi', ikon: 'revisi' };
+  // Pada lapisan angka, warna kotak mengikuti angka; keterangannya tetap mengikuti status harinya (`dasar`).
+  const jenis = h.dasar ?? h.jenis;
+  if (jenis === 'luar') return { kelas: 'nn', teks: 'Di luar semester', ikon: 'kosong' };
+  if (jenis === 'tidak') return { kelas: 'nn', teks: h.libur ? 'Libur' : 'Tidak ada pelajaran', ikon: 'kosong' };
+  if (jenis === 'lain') return { kelas: 'w', teks: 'Asesmen, kegiatan, atau administrasi', ikon: 'revisi' };
   return { kelas: 'i', teks: h.adaAgenda ? 'Hari belajar, ada agenda' : 'Hari belajar', ikon: 'check' };
 }
 
 export function labelKotak(h) {
-  const bagian = [`${tanggalHariPanjang(h.tanggal)}, ${tagHari(h).teks.toLowerCase()}`];
+  const bagian = [`${tanggalHariPanjang(h.tanggal)}, ${h.ket ?? tagHari(h).teks.toLowerCase()}`];
   if (h.agenda.length) bagian.push(h.agenda.join(', '));
   if (h.tenggat.length) bagian.push(`Tenggat ${h.tenggat.join(', ')}`);
   return bagian.join('. ');
