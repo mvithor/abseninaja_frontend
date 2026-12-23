@@ -405,14 +405,20 @@ describe('halaman kepala sekolah berdiri sendiri', () => {
     assert.doesNotMatch(isi, /admin-sekolah|waka-kurikulum|\/guru\//);
   });
 
-  it('halaman admin dan waka tetap membungkus HalamanLaporanKalender untuk perannya sendiri, dan komponen kepala sekolah tidak mengimpor modul bersama yang mengubahnya', () => {
+  it('halaman admin tetap membungkus HalamanLaporanKalender, waka memakai sumber data perannya sendiri, dan komponen kepala sekolah tidak mengimpor modul bersama yang mengubahnya', () => {
     // Portal guru memakai susunan baru sendiri (laporanKalenderGuru.test.js), dengan halaman lama sebagai cadangan.
-    const peran = { 'admin-sekolah': 'admin-sekolah', 'waka-kurikulum': 'waka-kurikulum' };
+    const peran = { 'admin-sekolah': 'admin-sekolah' };
     Object.entries(peran).forEach(([folder, nilai]) => {
       const isi = baca(`views/apps/${folder}/LaporanKalenderPage.jsx`);
       assert.match(isi, /import HalamanLaporanKalender from 'src\/apps\/agenda-akademik\/HalamanLaporanKalender'/, folder);
       assert.ok(isi.includes(`<HalamanLaporanKalender peran="${nilai}" />`), folder);
     });
+    // Portal Waka berdesain baru: halaman sendiri dengan fungsi ambil bersama yang sama untuk perannya.
+    const waka = baca('views/apps/waka-kurikulum/LaporanKalenderPage.jsx');
+    assert.match(waka, /const PERAN = 'waka-kurikulum';/);
+    assert.match(waka, /from 'src\/apps\/agenda-akademik\/apiLaporanKalender'/);
+    assert.match(waka, /useArahkanBilaTerlarang\(/);
+    assert.doesNotMatch(waka, /HalamanLaporanKalender/);
     // Modul bersama hanya dibaca: kepala sekolah mengimpor fungsi ambil dan aturan murni, tidak menimpa apa pun di sana.
     const api = baca('apps/kepala-sekolah/apiLaporanKalender.js');
     assert.match(api, /from '\.\.\/agenda-akademik\/apiLaporanKalender\.js'/);

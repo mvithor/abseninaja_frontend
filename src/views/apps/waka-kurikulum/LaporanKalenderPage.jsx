@@ -1,5 +1,367 @@
-import HalamanLaporanKalender from 'src/apps/agenda-akademik/HalamanLaporanKalender';
+// Laporan Kalender portal Waka Kurikulum berdesain baru: kalender semester dan rincian (pekan efektif, realisasi mengajar,
+// kehadiran murid). Angka dari tiga laporan /waka-kurikulum/laporan; status tiap hari dari kalender dan agenda akademik yang
+// dibuka server untuk Waka (waka-akses-v1). Jumlah permintaan tetap per pilihan semester dan tingkat; laporan realisasi dan
+// kehadiran baru diminta saat lapisan atau tab-nya dibuka, murid per halaman. Nama guru dan murid tidak masuk URL.
+import { useState } from 'react';
+import { useSelector } from 'react-redux';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import axiosInstance from 'src/utils/axiosInstance';
+import { useSemesterTerpilih } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { WAKA_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { ambilAgenda, ambilKalender } from 'src/apps/agenda-akademik/apiAgendaAkademik';
+import {
+  OPSI_KUERI_LAPORAN_KALENDER, ambilDaftarTingkat, ambilKehadiran, ambilPekanEfektif, ambilRealisasi, kunciKehadiran, kunciPekan,
+  kunciRealisasi, kunciTingkatLaporan, pesanBatasLaju,
+} from 'src/apps/agenda-akademik/apiLaporanKalender';
+import { kalimatPeringatan, pilihanKelas } from 'src/apps/agenda-akademik/aturanLaporanKalender';
+import { PESAN_SIAP_COBA_LAGI } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
+import { tanggalSingkat } from 'src/apps/kepala-sekolah/aturanLaporanKalender';
+import { CAKUPAN } from 'src/apps/kepala-sekolah/tenggat';
+import useSisaTenggat from 'src/apps/kepala-sekolah/useSisaTenggat';
+import { useArahkanBilaTerlarang } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
+import useAksesWaka from 'src/apps/waka-kurikulum/akses/useAksesWaka';
+import {
+  awalDariAlamat, susunKolom, tabAlamat, tileEfektif, tileKehadiran, tileRealisasi,
+} from 'src/apps/waka-kurikulum/lapkal/aturanLapkal';
+import KartuKalender from 'src/apps/waka-kurikulum/lapkal/KartuKalender';
+import KartuRincian from 'src/apps/waka-kurikulum/lapkal/KartuRincian';
+import {
+  PanelBulan, PanelGuru, PanelKelas, PanelMurid, PanelPekan,
+} from 'src/apps/waka-kurikulum/lapkal/PanelRincian';
+import { Pilihan, Sumber } from 'src/apps/waka-kurikulum/lapkal/Potongan';
+import HalamanWaka from 'src/apps/waka-kurikulum/tampilan/HalamanWaka';
+import IkonWaka from 'src/apps/waka-kurikulum/tampilan/IkonWaka';
+import {
+  BannerArsip, KeadaanGagal, KeadaanKosong, Rangka,
+} from 'src/apps/waka-kurikulum/tampilan/Keadaan';
+import KepalaHalaman from 'src/apps/waka-kurikulum/tampilan/KepalaHalaman';
+import PemilihSemesterWaka from 'src/apps/waka-kurikulum/tampilan/PemilihSemesterWaka';
+import 'src/apps/waka-kurikulum/lapkal/lapkal.css';
 
-const LaporanKalenderPage = () => <HalamanLaporanKalender peran="waka-kurikulum" />;
+const PERAN = 'waka-kurikulum';
+const JUDUL = 'Laporan Kalender';
+const SUB = 'Pekan efektif, realisasi mengajar, dan kehadiran murid satu semester';
+const AKAR = '/dashboard/waka-kurikulum';
+const OPSI = OPSI_KUERI_LAPORAN_KALENDER;
+const PESAN_KALENDER_TIDAK_TERSEDIA = 'Kalender per hari belum tersedia di server yang sedang dipakai.';
+
+const Memuat = () => (
+  <>
+    <div className="kt wskl"><Rangka tinggi={22} lebar="30%" /><Rangka tinggi={96} /></div>
+    <div className="wg2">
+      <div className="kt wskl"><Rangka tinggi={22} lebar="40%" /><Rangka /><Rangka /><Rangka /></div>
+      <div className="kt wskl"><Rangka tinggi={22} lebar="50%" /><Rangka tinggi={128} lebar={128} /><Rangka tinggi={16} lebar="70%" /></div>
+    </div>
+    <span className="vh" role="status">Memuat laporan kalender</span>
+  </>
+);
+
+const LaporanKalenderPage = () => {
+  const userId = useSelector((state) => state.user?.userId) ?? null;
+  const navigate = useNavigate();
+  const [alamat, setAlamat] = useSearchParams();
+  const semester = useSemesterTerpilih(WAKA_API);
+  const terpilih = semester.semesterTerpilih;
+  // Semester aktif tidak dikirim: server memakainya sendiri, juga bila daftar semester gagal dimuat.
+  const semesterId = terpilih && !terpilih.is_aktif ? terpilih.id : null;
+  const siap = Boolean(userId) && !(alamat.get('semester') && semester.isLoading);
+
+  const [awal] = useState(() => awalDariAlamat(alamat.get('tab')));
+  const [lapisan, setLapisan] = useState(awal.lapisan);
+  const [tab, setTab] = useState(awal.rincian);
+  const [tingkatId, setTingkatId] = useState(null);
+  const [kelasId, setKelasId] = useState(null);
+  const [rentang, setRentang] = useState(null);
+  // Semester berganti: kelas dan rentang tanggal lama bukan milik semester itu.
+  const [semesterLama, setSemesterLama] = useState(semesterId);
+  if (semesterLama !== semesterId) {
+    setSemesterLama(semesterId);
+    setKelasId(null);
+    setRentang(null);
+  }
+
+  const pilihan = { semesterId, tingkatId };
+  const tingkat = useQuery({
+    queryKey: kunciTingkatLaporan(userId, PERAN),
+    queryFn: ({ signal }) => ambilDaftarTingkat(axiosInstance, PERAN, signal),
+    enabled: Boolean(userId),
+    ...OPSI,
+  });
+  const pekan = useQuery({
+    queryKey: kunciPekan(userId, PERAN, pilihan),
+    queryFn: ({ signal }) => ambilPekanEfektif(axiosInstance, PERAN, pilihan, signal),
+    enabled: siap,
+    ...OPSI,
+  });
+  const badanPekan = pekan.data;
+  const data = badanPekan?.total ? badanPekan : null;
+  const masa = data?.semester;
+
+  // Kalender harian: hanya untuk lapisan hari efektif.
+  const akses = useAksesWaka();
+  const rentangHarian = { dari: masa?.tanggal_mulai, sampai: masa?.tanggal_selesai, ...(tingkatId ? { tingkat_id: tingkatId } : {}) };
+  const perluHarian = lapisan === 'efektif' && Boolean(masa?.tanggal_mulai && masa?.tanggal_selesai);
+  const kunciHarian = (jenis) => ['laporan-kalender', userId, PERAN, jenis, masa?.tanggal_mulai, masa?.tanggal_selesai, tingkatId];
+  const kalender = useQuery({
+    queryKey: kunciHarian('kalender-akademik'),
+    queryFn: () => ambilKalender(axiosInstance, rentangHarian),
+    enabled: siap && perluHarian && akses.didukung,
+    ...OPSI,
+  });
+  const agenda = useQuery({
+    queryKey: kunciHarian('agenda-akademik'),
+    queryFn: () => ambilAgenda(axiosInstance, rentangHarian),
+    enabled: siap && perluHarian && akses.didukung,
+    ...OPSI,
+  });
+  const tenggat = useQuery({
+    // Awalan sama dengan daftar tenggat, supaya perubahan di halaman Tenggat ikut membatalkannya.
+    queryKey: ['waka-deadline-list', 'lapkal', userId, masa?.id],
+    queryFn: async () => {
+      const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/deadline`, { params: { semester_ajaran_id: masa.id } });
+      return Array.isArray(res.data?.data) ? res.data.data : [];
+    },
+    enabled: siap && perluHarian && akses.didukung && Boolean(masa?.id),
+    ...OPSI,
+  });
+
+  const perluRealisasi = lapisan === 'meng' || tab === 'guru';
+  const realisasi = useQuery({
+    queryKey: kunciRealisasi(userId, PERAN, pilihan),
+    queryFn: ({ signal }) => ambilRealisasi(axiosInstance, PERAN, pilihan, signal),
+    enabled: siap && perluRealisasi,
+    ...OPSI,
+  });
+  const pilihanRentang = { ...pilihan, ...rentang };
+  const realisasiRentang = useQuery({
+    queryKey: kunciRealisasi(userId, PERAN, pilihanRentang),
+    queryFn: ({ signal }) => ambilRealisasi(axiosInstance, PERAN, pilihanRentang, signal),
+    enabled: siap && tab === 'guru' && Boolean(rentang),
+    ...OPSI,
+  });
+  const pilihanKelasRekap = { ...pilihan, rincian: 'kelas' };
+  const kelas = useQuery({
+    queryKey: kunciKehadiran(userId, PERAN, pilihanKelasRekap),
+    queryFn: ({ signal }) => ambilKehadiran(axiosInstance, PERAN, pilihanKelasRekap, signal),
+    enabled: siap && (lapisan === 'hadir' || tab === 'kelas' || tab === 'murid'),
+    ...OPSI,
+  });
+  const pilihanMurid = { ...pilihan, rincian: 'murid', kelasId };
+  const murid = useInfiniteQuery({
+    queryKey: kunciKehadiran(userId, PERAN, { ...pilihanMurid, halaman: 'bertahap' }),
+    queryFn: ({ pageParam, signal }) => ambilKehadiran(axiosInstance, PERAN, { ...pilihanMurid, halaman: pageParam }, signal),
+    initialPageParam: 1,
+    getNextPageParam: (terakhir, semua) => {
+      const dimuat = semua.reduce((n, h) => n + h.murid.data.length, 0);
+      return terakhir.murid.data.length > 0 && dimuat < terakhir.murid.total_data ? semua.length + 1 : undefined;
+    },
+    enabled: siap && tab === 'murid',
+    ...OPSI,
+  });
+
+  useArahkanBilaTerlarang(
+    semester.error?.response?.status === 403 ? { info: { tanpaAkses: true } } : null,
+    tingkat.error, pekan.error, realisasi.error, realisasiRentang.error, kelas.error, murid.error,
+  );
+  const sisa = useSisaTenggat(CAKUPAN.laporanKalender);
+
+  /** Galat laporan menjadi `{ galat, onUlang }`; selama batas laju tombol disembunyikan dan hitung mundur tampil. */
+  const galatLaporan = (kueri, ulang = () => kueri.refetch()) => {
+    const info = kueri.error?.info ?? { pesan: kueri.error?.message, bisaCobaLagi: true };
+    if (info.jenis === 'batas_laju') {
+      return sisa > 0 ? { galat: pesanBatasLaju(sisa) } : { galat: PESAN_SIAP_COBA_LAGI, onUlang: ulang };
+    }
+    return { galat: info.pesan, onUlang: info.bisaCobaLagi ? ulang : undefined };
+  };
+  const sumberLaporan = (kueri) => {
+    if (kueri.isError) return galatLaporan(kueri);
+    if (!kueri.data) return { memuat: true };
+    if (kueri.data.total === null) {
+      return { kosong: kalimatPeringatan(kueri.data.peringatan, { adaAngka: false }).join(' ') || 'Belum ada angka untuk semester ini.' };
+    }
+    return { data: kueri.data };
+  };
+  const denganTile = (sumber, susun) => (sumber.data ? { daftar: susun(sumber.data) } : sumber);
+
+  const sumberRealisasi = sumberLaporan(realisasi);
+  const sumberKelas = sumberLaporan(kelas);
+  let tile = { daftar: data ? tileEfektif(data.total) : [] };
+  if (lapisan === 'meng') tile = denganTile(sumberRealisasi, tileRealisasi);
+  if (lapisan === 'hadir') tile = denganTile(sumberKelas, tileKehadiran);
+
+  const sumberHarian = () => {
+    if (akses.memeriksa) return { memuat: true };
+    if (akses.galat) return { galat: 'Ketersediaan kalender per hari belum dapat diperiksa.', onUlang: akses.ulang };
+    if (!akses.didukung) return { tidakTersedia: PESAN_KALENDER_TIDAK_TERSEDIA };
+    if (kalender.isError) return { galat: kalender.error?.message, onUlang: () => kalender.refetch() };
+    // Nama agenda menyusul bila daftarnya lambat atau gagal: kotak tetap tampil dengan judul dari kalender.
+    if (!kalender.data || (!agenda.data && !agenda.isError) || !masa) return { memuat: true };
+    return {
+      kolom: susunKolom({
+        semester: masa, pekan: data.pekan, kalender: kalender.data.hari, agenda: agenda.data, tenggat: tenggat.data,
+      }),
+    };
+  };
+
+  const halamanMurid = murid.data?.pages ?? [];
+  const barisMurid = halamanMurid.flatMap((h) => h.murid.data);
+  let sumberMurid = { memuat: true };
+  if (halamanMurid.length) {
+    sumberMurid = {
+      murid: barisMurid,
+      total: halamanMurid.at(-1).murid.total_data,
+      adaLagi: Boolean(murid.hasNextPage),
+      memuatLagi: Boolean(murid.isFetchingNextPage),
+      onLagi: () => murid.fetchNextPage(),
+    };
+  } else if (murid.isError) sumberMurid = galatLaporan(murid);
+
+  const pilihTab = (nilai) => {
+    setTab(nilai);
+    setAlamat((lama) => {
+      const baru = new URLSearchParams(lama);
+      baru.set('tab', tabAlamat(nilai));
+      return baru;
+    }, { replace: true });
+  };
+  const pilihTingkat = (nilai) => {
+    setTingkatId(nilai === '' ? null : nilai);
+    setKelasId(null);
+  };
+  const lihatMurid = (id) => {
+    setKelasId(id);
+    pilihTab('murid');
+    globalThis.requestAnimationFrame?.(() => globalThis.document?.getElementById('lk-kelas')?.focus());
+  };
+  const keHalaman = (ruas) => navigate(`${AKAR}/${ruas}${semesterId ? `?semester=${semesterId}` : ''}`);
+
+  const daftarTingkat = tingkat.data ?? [];
+  const namaTingkat = daftarTingkat.find((t) => t.id === tingkatId)?.nama;
+  const berjalan = Boolean(masa?.aktif) && !badanPekan.belum_mulai && badanPekan.hari_ini <= masa.tanggal_selesai;
+  const catatan = [
+    tingkatId === null
+      ? 'Hanya agenda seluruh sekolah. Pilih tingkat untuk ikut menghitung agenda khususnya.'
+      : `Agenda seluruh sekolah dan khusus tingkat ${namaTingkat ?? 'terpilih'}. Agenda khusus satu kelas tidak ikut.`,
+    berjalan && `Angka berjalan sampai ${tanggalSingkat(badanPekan.hari_ini)}.`,
+  ].filter(Boolean).join(' ');
+
+  // Peringatan dari laporan yang sedang dilihat, tanpa kalimat ganda.
+  const peringatan = [...new Set([
+    badanPekan,
+    (lapisan === 'meng' || tab === 'guru') && sumberRealisasi.data,
+    (lapisan === 'hadir' || tab === 'kelas' || tab === 'murid') && sumberKelas.data,
+  ].filter((b) => b && b.total).flatMap((b) => kalimatPeringatan(b.peringatan, { adaAngka: true })))];
+
+  const pekanKosong = badanPekan && badanPekan.total === null;
+  const sumberPekan = pekan.isError ? galatLaporan(pekan) : { memuat: !data };
+
+  const isiTab = () => {
+    if (tab === 'bulan' || tab === 'pekan') {
+      return (
+        <Sumber sumber={sumberPekan} judul="Pekan efektif belum bisa dimuat">
+          {() => (tab === 'bulan'
+            ? <PanelBulan bulan={data.bulan} />
+            : <PanelPekan pekan={data.pekan} penggunaan={data.total.penggunaan} />)}
+        </Sumber>
+      );
+    }
+    if (tab === 'guru') {
+      return (
+        <PanelGuru
+          key={`${semesterId}`}
+          sumber={rentang ? sumberLaporan(realisasiRentang) : sumberRealisasi}
+          semester={masa ?? realisasi.data?.semester}
+          rentang={rentang}
+          onRentang={setRentang}
+        />
+      );
+    }
+    if (tab === 'kelas') return <PanelKelas sumber={sumberKelas} onLihat={lihatMurid} />;
+    return (
+      <PanelMurid
+        key={`${semesterId}-${tingkatId}-${kelasId}`}
+        sumber={sumberMurid}
+        kelasOpsi={pilihanKelas(kelas.data?.kelas)}
+        kelasId={kelasId}
+        onKelas={setKelasId}
+      />
+    );
+  };
+
+  return (
+    <HalamanWaka judul={JUDUL} keterangan={SUB} kelas="wk-lapkal">
+      <KepalaHalaman judul={JUDUL} sub={[SUB]}>
+        <PemilihSemesterWaka options={semester.options} value={semester.semesterId} onChange={semester.setSemesterId} isLoading={semester.isLoading} />
+      </KepalaHalaman>
+
+      {semester.isError && (
+        <KeadaanGagal judul="Daftar semester belum dapat dimuat" pesan="Laporan memakai semester aktif." onUlang={() => semester.refetch()} />
+      )}
+      {tingkat.isError && tingkat.error?.info?.jenis !== 'akses_ditolak' && (
+        <KeadaanGagal judul="Daftar tingkat belum dapat dimuat" pesan={tingkat.error?.info?.pesan} onUlang={() => tingkat.refetch()} />
+      )}
+      {data?.arsip && <BannerArsip onBukaArsip={() => keHalaman('arsip')} />}
+
+      {!badanPekan && !pekan.isError && <Memuat />}
+
+      {pekanKosong && (
+        <section className="kt">
+          <KeadaanKosong
+            ikon="info"
+            judul={badanPekan.peringatan.includes('SEMESTER_TANPA_TANGGAL') ? 'Kalender semester belum diatur' : 'Laporan belum tersedia'}
+            teks={badanPekan.peringatan.includes('SEMESTER_TANPA_TANGGAL')
+              ? 'Pekan efektif dihitung dari kalender sekolah. Admin Sekolah perlu mengisi tanggal semester dan agendanya lebih dulu.'
+              : kalimatPeringatan(badanPekan.peringatan, { adaAngka: false }).join(' ')}
+          />
+        </section>
+      )}
+
+      {(data || pekan.isError) && (
+        <>
+          <div className="lk-kon">
+            <div className="lk-tk">
+              <span>Tingkat</span>
+              <Pilihan
+                kelas="lk-sg"
+                label="Tingkat"
+                opsi={[{ nilai: '', label: 'Semua' }, ...daftarTingkat.map((t) => ({ nilai: t.id, label: t.nama }))]}
+                nilai={tingkatId ?? ''}
+                onPilih={pilihTingkat}
+              />
+            </div>
+            <p className="lk-nt">
+              <IkonWaka nama="info" w={1.8} />
+              <span>{catatan}</span>
+            </p>
+          </div>
+          {peringatan.map((teks) => (
+            <p key={teks} className="lk-rg"><IkonWaka nama="alert" s={14} w={2} />{teks}</p>
+          ))}
+          <div className="wkol lk-isi">
+            {pekan.isError && <KeadaanGagal judul="Laporan kalender belum bisa dimuat" pesan={sumberPekan.galat} onUlang={sumberPekan.onUlang} />}
+            {data && (
+              <KartuKalender
+                key={`${semesterId}-${tingkatId}`}
+                semester={masa}
+                lapisan={lapisan}
+                onLapisan={setLapisan}
+                tile={tile}
+                harian={perluHarian ? sumberHarian() : { memuat: true }}
+                hariIni={data.hari_ini}
+                hariEfektif={data.total.hari_efektif}
+                onBukaTenggat={() => keHalaman('deadline')}
+              />
+            )}
+            {data && lapisan === 'efektif' && tenggat.isError && (
+              <KeadaanGagal judul="Tanda tenggat belum dapat dimuat" onUlang={() => tenggat.refetch()} />
+            )}
+            <KartuRincian tab={tab} onTab={pilihTab}>{isiTab()}</KartuRincian>
+          </div>
+        </>
+      )}
+    </HalamanWaka>
+  );
+};
 
 export default LaporanKalenderPage;
