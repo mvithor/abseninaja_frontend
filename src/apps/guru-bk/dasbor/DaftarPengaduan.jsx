@@ -3,20 +3,20 @@ import { Box } from '@mui/material';
 import {
   IconAlertTriangle,
   IconChevronRight,
-  IconInbox,
-  IconMessageDots,
+  IconShieldLock,
   IconUser,
 } from '@tabler/icons-react';
 import { metaUrgensi, waktuRelatif } from 'src/components/pengaduan-bk/pengaduanConfig';
-import { FONT_ISI, RADIUS, useToken } from '../tampilan/tokenBk';
+import { FONT_ISI, LACI_BK, RADIUS, useToken } from '../tampilan/tokenBk';
 import { BarisKlik, Kartu, KeadaanKosongBk, RangkaBaris, Tag, TautanKartu } from '../tampilan/potonganBk';
 import GalatPanel from './GalatPanel';
 
 /**
  * Pengaduan anonim yang masih aktif, paling mendesak di atas. Identitas pelapor tidak pernah ada
- * di data ini. Pengaduan darurat diberi bilah penanda di atas daftar (prototipe .bk-bn.dr).
+ * di data ini. Pengaduan darurat diberi bilah penanda di atas daftar (rancangan .bk-bn.dr).
+ * `belumSiap`: dasbor masih dalam penyiapan, jadi keadaan kosongnya menjelaskan fitur ini.
  */
-const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, galat, onCobaLagi }) => {
+const DaftarPengaduan = ({ list, ringkasan, isLoading, belumSiap = false, onBuka, onLihatSemua, galat, onCobaLagi }) => {
   const t = useToken();
   const r = ringkasan || {};
   const darurat = r.darurat_aktif || 0;
@@ -26,7 +26,7 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, gal
       judul="Pengaduan anonim"
       tandaJudul={r.baru > 0 ? <Tag nada="merek">{r.baru} baru</Tag> : null}
       keterangan={
-        isLoading || galat
+        isLoading || galat || (belumSiap && list.length === 0)
           ? undefined
           : `${r.aktif || 0} aktif · ${r.baru || 0} baru · ${r.menunggu_balasan || 0} menunggu balasan. Identitas pelapor dirahasiakan.`
       }
@@ -45,18 +45,21 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, gal
             fontSize: 15,
             lineHeight: 1.5,
             color: t.t7,
+            [LACI_BK]: { flexWrap: 'wrap', rowGap: 0 },
           }}
         >
           <Box sx={{ flex: '0 0 18px', display: 'flex', color: t.darurat }}>
             <IconAlertTriangle size={18} />
           </Box>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: 1, minWidth: 0, [LACI_BK]: { flexBasis: 'calc(100% - 40px)' } }}>
             <Box component="b" sx={{ color: t.t9 }}>
               {darurat} pengaduan darurat
             </Box>{' '}
             perlu ditangani hari ini.
           </Box>
-          <TautanKartu onClick={onLihatSemua}>Tangani</TautanKartu>
+          <Box sx={{ flex: 'none', [LACI_BK]: { ml: '30px' } }}>
+            <TautanKartu onClick={onLihatSemua}>Tangani</TautanKartu>
+          </Box>
         </Box>
       )}
 
@@ -69,8 +72,14 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, gal
           onCobaLagi={onCobaLagi}
         />
       ) : list.length === 0 ? (
-        <KeadaanKosongBk icon={IconInbox} judul="Tidak ada pengaduan aktif">
-          Pengaduan yang dikirim murid secara anonim akan muncul di sini.
+        <KeadaanKosongBk
+          icon={IconShieldLock}
+          judul={belumSiap ? 'Belum ada pengaduan' : 'Tidak ada pengaduan aktif'}
+          ringkas
+        >
+          {belumSiap
+            ? 'Murid mengirim pengaduan tanpa nama. Identitas pelapor dirahasiakan.'
+            : 'Pengaduan yang dikirim murid secara anonim akan muncul di sini.'}
         </KeadaanKosongBk>
       ) : (
         <>
@@ -88,22 +97,10 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, gal
                     <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 8px' }}>
                         <Box sx={{ font: `600 14px/1.4 ${FONT_ISI}`, color: t.t9 }}>{p.kategori?.label}</Box>
-                        {kode === 'darurat' ? (
-                          <Tag nada="darurat" icon={IconAlertTriangle}>
-                            {meta.label}
-                          </Tag>
-                        ) : kode === 'tinggi' ? (
-                          <Tag nada="penanda" icon={IconAlertTriangle}>
-                            {meta.label}
-                          </Tag>
-                        ) : (
-                          <Tag nada="netral">{meta.label}</Tag>
-                        )}
-                        {p.menunggu_balasan && (
-                          <Tag nada="merek" icon={IconMessageDots}>
-                            Pesan baru
-                          </Tag>
-                        )}
+                        <Tag nada={kode === 'darurat' ? 'darurat' : kode === 'tinggi' ? 'penanda' : 'netral'}>
+                          {meta.label}
+                        </Tag>
+                        {p.menunggu_balasan && <Tag nada="merek">Pesan baru</Tag>}
                       </Box>
                       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 14px', fontSize: 14, color: t.t5 }}>
                         <span>{waktuRelatif(p.dibuat_pada)}</span>
@@ -113,10 +110,10 @@ const DaftarPengaduan = ({ list, ringkasan, isLoading, onBuka, onLihatSemua, gal
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: '5px',
-                            ...(belumDitugaskan && { fontWeight: 600, color: t.t9, '& svg': { color: t.telat } }),
+                            ...(belumDitugaskan && { fontWeight: 700, color: t.t9, '& svg': { color: t.telat } }),
                           }}
                         >
-                          {belumDitugaskan ? <IconAlertTriangle size={14} /> : <IconUser size={14} />}
+                          <IconUser size={14} />
                           {p.ditugaskan_ke?.nama || 'Belum ditugaskan'}
                         </Box>
                       </Box>
@@ -144,6 +141,7 @@ DaftarPengaduan.propTypes = {
   list: PropTypes.array.isRequired,
   ringkasan: PropTypes.object,
   isLoading: PropTypes.bool,
+  belumSiap: PropTypes.bool,
   onBuka: PropTypes.func.isRequired,
   onLihatSemua: PropTypes.func.isRequired,
   galat: PropTypes.string,

@@ -127,7 +127,7 @@ describe('dasbor BK: galat bukan data kosong', () => {
 
   it('respons sukses tanpa isi tidak dianggap galat', () => {
     const { pohon } = render();
-    assert.equal(sel(pohon, 'Konseling hari ini').keterangan, 'Belum ada sesi hari ini');
+    assert.equal(sel(pohon, 'Konseling hari ini').keterangan, 'Tidak ada sesi');
     assert.equal(prop(pohon, 'DaftarPrioritas').galat, null);
     assert.equal(prop(pohon, 'TabBagian').galat.layanan, undefined);
   });
