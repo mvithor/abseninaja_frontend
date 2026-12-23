@@ -1,35 +1,45 @@
 import PropTypes from 'prop-types';
 import PertanyaanBlok from '../masukan/PertanyaanBlok';
+import PilihanDaftar from '../masukan/PilihanDaftar';
 import PilihanKartu from '../masukan/PilihanKartu';
-import PilihanChip from '../masukan/PilihanChip';
 import PenghitungAngka from '../masukan/PenghitungAngka';
 import PilihPekerjaan from '../masukan/PilihPekerjaan';
 import { BANTUAN, PEKERJAAN_AYAH, PEKERJAAN_IBU, PENGHASILAN } from 'src/components/wali-data/waliConfig';
 
-const FormEkonomi = ({ nilai, ubah, galat, aksen }) => (
+const FormEkonomi = ({ nilai, ubah, galat }) => (
   <>
-    <PertanyaanBlok id="f-penghasilan_rentang" nomor={1} judul="Berapa penghasilan keluarga setiap bulan?" bantuan="Jumlah penghasilan ayah dan ibu. Pilih rentang yang paling mendekati." galat={galat.penghasilan_rentang}>
-      <PilihanKartu ariaLabel="Penghasilan keluarga per bulan" aksen={aksen} opsi={PENGHASILAN} nilai={nilai.penghasilan_rentang} onChange={(v) => ubah((f) => ({ ...f, penghasilan_rentang: v }))} />
-    </PertanyaanBlok>
+    <section className="dakl">
+      <h2>Keuangan keluarga</h2>
+      <div className="dafg">
+        <PertanyaanBlok id="f-penghasilan_rentang" htmlFor="i-penghasilan_rentang" judul="Penghasilan keluarga per bulan" bantuan="Gabungan ayah dan ibu" galat={galat.penghasilan_rentang}>
+          <PilihanDaftar id="i-penghasilan_rentang" opsi={PENGHASILAN} nilai={nilai.penghasilan_rentang} galat={galat.penghasilan_rentang} onChange={(v) => ubah((f) => ({ ...f, penghasilan_rentang: v }))} />
+        </PertanyaanBlok>
 
-    <PertanyaanBlok id="f-bantuan" nomor={2} judul="Apakah keluarga menerima bantuan pemerintah?" bantuan="Pilih semua yang diterima. Kosongkan bila tidak menerima." opsional galat={galat.bantuan}>
-      <PilihanChip ganda ariaLabel="Bantuan pemerintah" aksen={aksen} opsi={BANTUAN.map((b) => ({ kode: b.kode, label: `${b.label} · ${b.deskripsi}` }))} nilai={nilai.bantuan} onChange={(v) => ubah((f) => ({ ...f, bantuan: v }))} />
-    </PertanyaanBlok>
+        <PertanyaanBlok id="f-tanggungan" htmlFor="i-tanggungan" judul="Jumlah tanggungan" bantuan="Termasuk anak ini" galat={galat.tanggungan}>
+          <PenghitungAngka id="i-tanggungan" label="jumlah tanggungan" satuan="orang" min={1} max={15} nilai={nilai.tanggungan} galat={galat.tanggungan} onChange={(v) => ubah((f) => ({ ...f, tanggungan: v }))} />
+        </PertanyaanBlok>
 
-    <PertanyaanBlok id="f-tanggungan" nomor={3} judul="Berapa orang yang menjadi tanggungan keluarga?" bantuan="Termasuk anak ini dan anggota keluarga yang dibiayai." galat={galat.tanggungan}>
-      <PenghitungAngka label="jumlah tanggungan" satuan="orang" aksen={aksen} min={1} max={15} nilai={nilai.tanggungan} onChange={(v) => ubah((f) => ({ ...f, tanggungan: v }))} />
-    </PertanyaanBlok>
+        <PertanyaanBlok id="f-bantuan" grup penuh judul="Bantuan pemerintah" bantuan="Boleh dikosongkan" galat={galat.bantuan}>
+          <PilihanKartu ganda ariaLabel="Bantuan pemerintah" opsi={BANTUAN} nilai={nilai.bantuan} onChange={(v) => ubah((f) => ({ ...f, bantuan: v }))} />
+        </PertanyaanBlok>
+      </div>
+    </section>
 
-    <PertanyaanBlok id="f-pekerjaan_ayah" nomor={4} judul="Apa pekerjaan ayah?" galat={galat.pekerjaan_ayah}>
-      <PilihPekerjaan label="Pekerjaan ayah" aksen={aksen} opsi={PEKERJAAN_AYAH} nilai={nilai.pekerjaan_ayah} onChange={(v) => ubah((f) => ({ ...f, pekerjaan_ayah: v }))} />
-    </PertanyaanBlok>
+    <section className="dakl">
+      <h2>Pekerjaan orang tua</h2>
+      <div className="dafg">
+        <PertanyaanBlok id="f-pekerjaan_ayah" htmlFor="i-pekerjaan_ayah" judul="Pekerjaan ayah" galat={galat.pekerjaan_ayah}>
+          <PilihPekerjaan id="i-pekerjaan_ayah" label="Pekerjaan ayah" opsi={PEKERJAAN_AYAH} nilai={nilai.pekerjaan_ayah} galat={galat.pekerjaan_ayah} onChange={(v) => ubah((f) => ({ ...f, pekerjaan_ayah: v }))} />
+        </PertanyaanBlok>
 
-    <PertanyaanBlok id="f-pekerjaan_ibu" nomor={5} judul="Apa pekerjaan ibu?" galat={galat.pekerjaan_ibu}>
-      <PilihPekerjaan label="Pekerjaan ibu" aksen={aksen} opsi={PEKERJAAN_IBU} nilai={nilai.pekerjaan_ibu} onChange={(v) => ubah((f) => ({ ...f, pekerjaan_ibu: v }))} />
-    </PertanyaanBlok>
+        <PertanyaanBlok id="f-pekerjaan_ibu" htmlFor="i-pekerjaan_ibu" judul="Pekerjaan ibu" galat={galat.pekerjaan_ibu}>
+          <PilihPekerjaan id="i-pekerjaan_ibu" label="Pekerjaan ibu" opsi={PEKERJAAN_IBU} nilai={nilai.pekerjaan_ibu} galat={galat.pekerjaan_ibu} onChange={(v) => ubah((f) => ({ ...f, pekerjaan_ibu: v }))} />
+        </PertanyaanBlok>
+      </div>
+    </section>
   </>
 );
 
-FormEkonomi.propTypes = { nilai: PropTypes.object.isRequired, ubah: PropTypes.func.isRequired, galat: PropTypes.object.isRequired, aksen: PropTypes.string.isRequired };
+FormEkonomi.propTypes = { nilai: PropTypes.object.isRequired, ubah: PropTypes.func.isRequired, galat: PropTypes.object.isRequired };
 
 export default FormEkonomi;
