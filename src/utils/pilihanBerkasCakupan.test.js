@@ -40,7 +40,7 @@ const CAKUPAN = {
   'apps/admin-sekolah/identitas-sekolah/Edit/PanelLogoSekolah.jsx': 'selalu',
   'apps/guru-lad/impor/ImporBlankoDialog.jsx': 'selalu',
   'components/perangkat-ajar/PilihBerkas.jsx': 'selalu',
-  'views/apps/wali/AjukanIzinWali.jsx': 'selalu',
+  'apps/wali/izin/FormIzin.jsx': 'selalu',
   'views/apps/wali/ProfilWali.jsx': 'selalu',
 };
 

@@ -164,8 +164,6 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
       'apps/wali/pantau/komponen.jsx': 1, // tab aktif
       'components/dashboard-guru-bk/MeterBk.jsx': 1, // isian meter
       'components/glass/gayaDasbor.js': 4, // isian bergaris batang data
-      'views/apps/wali/AjukanIzinWali.jsx': 1, // tombol kirim
-      'views/apps/wali/IzinWali.jsx': 1, // tombol ajukan
     });
   });
 });
