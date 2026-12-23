@@ -2,10 +2,12 @@
 // aktif: layar berjalan seperti biasa. Semester berikutnya: isi dipasang ulang dengan simpanan kueri sendiri (data dua
 // semester tidak pernah tercampur), bacaan yang disebut kontrak diberi `semester_id`, dan tiap tulisan membawa semester
 // layar yang memulainya. Selama ada tulisan yang belum selesai, pilihan terkunci.
-import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+// Tulisan di ruang ini tidak pernah diantre: saat luring gagal seketika dan diulang pengguna. Tulisan yang diantre akan
+// terkirim belakangan atas nama sesi yang berlaku saat itu, juga sesudah penanda semester ditarik.
+import { Fragment, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
-import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, FormHelperText, MenuItem } from '@mui/material';
 import CustomFormLabel from '../../../components/forms/theme-elements/CustomFormLabel.jsx';
 import CustomSelect from '../../../components/forms/theme-elements/CustomSelect.jsx';
@@ -16,6 +18,8 @@ import { KonteksSemesterSusun } from '../../../portals/konteksLayar.js';
 import {
   JALUR_SEMESTER, LAYAR_BERSEMESTER, konfigTulis, pasangSemester, semesterBerikutnya,
 } from './semesterSusun.js';
+
+const tanpaAntrean = (bawaan) => ({ ...bawaan, mutations: { ...bawaan.mutations, networkMode: 'always', retry: 0 } });
 
 const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) => {
   const [pilihan, setPilihan] = useState('');
@@ -33,9 +37,19 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
   const opsi = bersemester ? semesterBerikutnya(daftar.data) : [];
   const terpilih = opsi.find((s) => s.id === pilihan);
   const id = terpilih?.id ?? '';
+  // Semester aktif di ruang: simpanan utama yang sama (data dan tulisan), hanya bawaan mutasinya yang berbeda.
+  const klienAktif = useMemo(() => new QueryClient({
+    queryCache: klienUtama.getQueryCache(),
+    mutationCache: klienUtama.getMutationCache(),
+    defaultOptions: tanpaAntrean(klienUtama.getDefaultOptions()),
+  }), [klienUtama]);
   const klienSemester = useMemo(() => {
     if (!id) return null;
-    if (!klienPerSemester.has(id)) klienPerSemester.set(id, buatKlienKueri());
+    if (!klienPerSemester.has(id)) {
+      const baru = buatKlienKueri();
+      baru.setDefaultOptions(tanpaAntrean(baru.getDefaultOptions()));
+      klienPerSemester.set(id, baru);
+    }
     const klien = klienPerSemester.get(id);
     klien.removeQueries(); // bacaan selalu dimuat ulang saat semester dibuka lagi
     return klien;
@@ -43,12 +57,6 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
   const konfig = useMemo(() => (bersemester ? konfigTulis(id) : null), [bersemester, id]);
   // Efek tata letak: terpasang sebelum kueri di bawahnya berjalan.
   useLayoutEffect(() => (id ? pasangSemester(axiosInstance, id) : undefined), [id]);
-  // Simpanan semester tetap tersambung walau tidak sedang dipakai, supaya tulisan yang tertunda (luring) dilanjutkan.
-  useEffect(() => {
-    const semua = [...klienPerSemester.values()];
-    semua.forEach((k) => k.mount());
-    return () => semua.forEach((k) => k.unmount());
-  }, [klienPerSemester, klienSemester]);
 
   const semuaKlien = () => [klienUtama, ...klienPerSemester.values()];
   const adaTulisan = () => semuaKlien().some((k) => k.isMutating() > 0);
@@ -95,7 +103,7 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
           {`Sedang menyusun ${terpilih.label}, semester yang belum aktif.`}
         </Alert>
       )}
-      <QueryClientProvider client={klienSemester ?? klienUtama}>
+      <QueryClientProvider client={bersemester ? (klienSemester ?? klienAktif) : klienUtama}>
         <KonteksSemesterSusun.Provider value={konfig}>
           <Fragment key={id}>{children}</Fragment>
         </KonteksSemesterSusun.Provider>

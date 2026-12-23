@@ -1,17 +1,17 @@
 // Semester berikutnya: hanya bila server menandainya, parameter hanya pada rute kontrak, simpanan kueri terpisah dari
-// semester aktif, dan tiap tulisan memakai semester layar yang memulainya.
+// semester aktif, tiap tulisan memakai semester layar yang memulainya, dan tidak ada tulisan yang diantre.
 import { setImmediate } from 'node:timers';
 import { afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import axios from 'axios';
-import { QueryClient } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 
 // Klien axios sungguhan (interceptor asli) dengan adapter pencatat: tidak ada permintaan jaringan.
 const terkirim = [];
 const klienAxios = axios.create({
   adapter: async (config) => {
-    terkirim.push({ metode: config.method, url: config.url, params: config.params });
+    terkirim.push({ metode: config.method, url: config.url, params: config.params, sesi: globalThis.__sesi });
+    if (globalThis.__luring) throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', config });
     return { data: { data: [] }, status: 200, statusText: 'OK', headers: {}, config };
   },
 });
@@ -25,6 +25,8 @@ before(async () => {
     {
       aturan: 'src/apps/waka-kurikulum/akses/semesterSusun.js',
       ruang: 'src/apps/waka-kurikulum/akses/RuangSemester.jsx',
+      // QueryClient dan onlineManager milik bundel: instans yang sama dengan yang dipakai layar.
+      query: '@tanstack/react-query',
       jadwalDaftar: `${V}/jadwal-mapel/JadwalMapelList.jsx`,
       jadwalTambah: `${AP}/jadwal-mapel/Add/JadwalMapelForm.jsx`,
       jadwalUbah: `${V}/jadwal-mapel/JadwalMapelEdit.jsx`,
@@ -46,7 +48,13 @@ before(async () => {
 });
 
 const terpasang = [];
-afterEach(() => { terpasang.splice(0).forEach((layar) => layar.bongkar()); terkirim.length = 0; });
+afterEach(() => {
+  terpasang.splice(0).forEach((layar) => layar.bongkar());
+  terkirim.length = 0;
+  globalThis.__luring = false;
+  globalThis.__sesi = undefined;
+  m.query.onlineManager.setOnline(true);
+});
 
 describe('rute yang diberi semester_id', () => {
   const api = '/api/v1/admin-sekolah';
@@ -84,7 +92,7 @@ const DAFTAR = [
 const pasangRuang = (kunci, { didukung = true } = {}) => {
   const tujuan = [];
   const diminta = [];
-  const utama = new QueryClient();
+  const utama = new m.query.QueryClient();
   const uji = {
     queryClient: utama,
     navigate: (jalur) => tujuan.push(jalur),
@@ -106,6 +114,7 @@ const pasangRuang = (kunci, { didukung = true } = {}) => {
     pemilih: () => cariNama(pohon, 'CustomSelect'),
     pilih: (nilai) => { layar.pemilih().props.onChange({ target: { value: nilai } }); ulang(); },
     pindah: (tujuanLayar) => { props = { ...props, kunci: tujuanLayar }; ulang(); },
+    tarikPenanda: () => { props = { ...props, semesterDidukung: false }; ulang(); },
     klien: () => cariNama(pohon, 'QueryClientProvider').props.client,
     konfig: () => konteks()?.value,
   };
@@ -139,7 +148,7 @@ describe('RuangSemester', () => {
     assert.equal(layar.klien(), layar.utama);
   });
 
-  it('memilih semester berikutnya: simpanan sendiri, kembali ke daftar; semester aktif memakai simpanan utama', async () => {
+  it('memilih semester berikutnya: simpanan sendiri, kembali ke daftar; semester aktif memakai data simpanan utama', async () => {
     const layar = pasangRuang('jadwal-mapel');
     layar.pilih('b');
     assert.deepEqual(layar.tujuan, ['/dashboard/waka-kurikulum/jadwal-mapel']);
@@ -147,7 +156,8 @@ describe('RuangSemester', () => {
     await klienAxios.get('/api/v1/admin-sekolah/jadwal-mapel');
     assert.deepEqual(terkirim.at(-1).params, { semester_id: 'b' });
     layar.pilih('');
-    assert.equal(layar.klien(), layar.utama);
+    assert.equal(layar.klien().getQueryCache(), layar.utama.getQueryCache());
+    assert.equal(layar.klien().getMutationCache(), layar.utama.getMutationCache());
     await klienAxios.get('/api/v1/admin-sekolah/jadwal-mapel');
     assert.equal(terkirim.at(-1).params, undefined);
   });
@@ -187,6 +197,26 @@ describe('RuangSemester', () => {
     assert.equal(layar.pemilih().props.disabled, false);
   });
 
+  it('pemasang parameter: parameter lama tetap, rute di luar kontrak utuh, bisa dilepas', () => {
+    const daftar = [];
+    const klien = { interceptors: { request: { use: (fn) => { daftar.push(fn); return 0; }, eject: () => { daftar.length = 0; } } } };
+    const lepas = m.aturan.pasangSemester(klien, 'b');
+    assert.deepEqual(daftar[0]({ method: 'get', url: '/api/v1/admin-sekolah/jadwal-mapel', params: { a: 1 } }).params, { a: 1, semester_id: 'b' });
+    assert.equal(daftar[0]({ method: 'get', url: '/api/v1/admin-sekolah/waktu' }).params, undefined);
+    lepas();
+    assert.equal(daftar.length, 0);
+  });
+
+  it('hanya klien ruang yang tanpa antrean; bawaan simpanan utama tidak diubah', () => {
+    const layar = pasangRuang('jadwal-mapel');
+    assert.equal(layar.klien().getDefaultOptions().mutations.networkMode, 'always');
+    layar.pilih('b');
+    assert.equal(layar.klien().getDefaultOptions().mutations.networkMode, 'always');
+    layar.pindah('waktu');
+    assert.equal(layar.klien(), layar.utama);
+    assert.equal(layar.utama.getDefaultOptions().mutations, undefined);
+  });
+
   it('tulisan tanpa identitas semester ditolak, bukan masuk semester aktif', async () => {
     const layar = pasangRuang('jadwal-mapel');
     layar.pilih('b');
@@ -212,20 +242,21 @@ const TULISAN = [
   },
 ];
 
-/** Memasang layar di bawah ruang semester `konfig`; mengembalikan mutationFn yang dibawa layar itu. */
-const mulaiTindakan = ({ modul, ke = 0 }, konfig) => {
+/** Memasang layar di bawah ruang semester `konfig`; mengembalikan opsi useMutation milik layar itu. */
+const mulaiOpsi = ({ modul, ke = 0 }, konfig) => {
   const mutasi = [];
   globalThis.__uji = {
     konteks: konfig,
     params: { id: 'x1' },
     state: { user: { userId: 7 }, customizer: {} },
-    queryClient: new QueryClient(),
+    queryClient: new m.query.QueryClient(),
     useQuery: () => ({ data: undefined, isError: false, refetch: () => {} }),
     useMutation: (opsi) => { mutasi.push(opsi); return { mutate: () => {}, isPending: false }; },
   };
   terpasang.push(renderDangkal(m[modul].default, { setSuccess: () => {}, setError: () => {} }));
-  return mutasi[ke].mutationFn;
+  return mutasi[ke];
 };
+const mulaiTindakan = (tulisan, konfig) => mulaiOpsi(tulisan, konfig).mutationFn;
 
 describe('operasi tertunda lalu pilihan berubah: semester tetap yang dipilih saat tindakan dimulai', () => {
   for (const tulisan of TULISAN) {
@@ -255,5 +286,64 @@ describe('operasi tertunda lalu pilihan berubah: semester tetap yang dipilih saa
       await mulaiTindakan(tulisan, undefined)(tulisan.isi);
       assert.equal(tulisanTerkirim()[0].params, undefined, tulisan.nama);
     }
+  });
+});
+
+const jeda = () => new Promise((selesai) => { setImmediate(selesai); });
+const tunggu = async (syarat) => { for (let i = 0; i < 50 && !syarat(); i += 1) await jeda(); };
+
+/**
+ * Menjalankan tulisan layar saat luring lewat klien yang disediakan ruang, seperti useMutation: opsi layar (tanpa efek
+ * hasilnya) digabung dengan bawaan klien itu.
+ */
+const tulisLuring = async (ruang, tulisan) => {
+  const opsi = mulaiOpsi(tulisan, ruang.konfig());
+  const klien = ruang.klien();
+  globalThis.__sesi = 'lama';
+  globalThis.__luring = true;
+  m.query.onlineManager.setOnline(false);
+  const mutasi = klien.getMutationCache().build(klien, { ...opsi, onMutate: undefined, onSuccess: undefined, onError: undefined });
+  mutasi.execute(tulisan.isi).catch(() => {});
+  await tunggu(() => mutasi.state.status !== 'pending' || mutasi.state.isPaused);
+  return { klien, mutasi };
+};
+
+/** Jaringan pulih: klien utama dan klien ruang melanjutkan apa pun yang masih mengantre. */
+const daringLagi = async (...klien) => {
+  globalThis.__luring = false;
+  m.query.onlineManager.setOnline(true);
+  await Promise.all(klien.map((k) => k.resumePausedMutations()));
+  await jeda();
+};
+
+describe('tulisan di ruang semester tidak pernah diantre', () => {
+  for (const semester of ['', 'b']) {
+    for (const tulisan of TULISAN) {
+      it(`${tulisan.nama}, semester ${semester || 'aktif'}: luring gagal seketika, tidak terkirim dengan sesi baru`, async () => {
+        const ruang = pasangRuang('jadwal-mapel');
+        if (semester) ruang.pilih(semester);
+        const { klien, mutasi } = await tulisLuring(ruang, tulisan);
+        assert.equal(mutasi.state.isPaused, false);
+        assert.equal(mutasi.state.status, 'error');
+        // Akun berganti: ruang akun lama dilepas, lalu jaringan pulih.
+        ruang.bongkar();
+        globalThis.__sesi = 'baru';
+        await daringLagi(ruang.utama, klien);
+        assert.deepEqual(tulisanTerkirim().map((p) => p.sesi), ['lama']);
+      });
+    }
+  }
+
+  it('penanda ditarik: tidak ada antrean lama yang mengirim semester_id', async () => {
+    const ruang = pasangRuang('jadwal-mapel');
+    ruang.pilih('b');
+    const { klien, mutasi } = await tulisLuring(ruang, TULISAN.find((t) => t.modul === 'guruTambah'));
+    assert.equal(mutasi.state.status, 'error');
+    ruang.tarikPenanda();
+    assert.equal(ruang.pemilih(), null);
+    assert.equal(ruang.klien(), ruang.utama);
+    terkirim.length = 0;
+    await daringLagi(ruang.utama, klien);
+    assert.deepEqual(tulisanTerkirim(), []);
   });
 });
