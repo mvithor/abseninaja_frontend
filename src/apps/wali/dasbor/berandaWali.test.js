@@ -138,6 +138,7 @@ describe('pilih anak', () => {
     const minta = panggilan('/tugas-mapel-anak');
     assert.ok(minta.length > 0);
     assert.ok(minta.every((p) => p.params.siswa_id === undefined));
+    assert.ok(minta.every((p) => !p.headers?.['X-Client-Features']));
   });
 
   it('jawaban milik anak lain tidak ditempelkan', () => {

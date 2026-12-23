@@ -65,7 +65,7 @@ export const useTugasIzin = ({ nama, anak, isian, ambil = true }) => {
     queries: anak.map((a) => ({
       queryKey: ['wali-mobile', 'beranda', 'tugas', a.id, fitur, userId],
       queryFn: () => axiosMobile.get(`${MOBILE_API}/tugas-mapel-anak`, {
-        params: { siswa_id: fitur ? a.id : undefined, limit: BATAS_TUGAS }, headers: TAJUK_PILIH_ANAK,
+        params: { siswa_id: fitur ? a.id : undefined, limit: BATAS_TUGAS }, headers: fitur ? TAJUK_PILIH_ANAK : undefined,
       }).then((r) => r.data),
       enabled: ambil && aktif && !menunggu && !dariTugas && bisaPerAnak,
       staleTime: 60_000,
