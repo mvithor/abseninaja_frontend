@@ -148,9 +148,24 @@ const GrafikDimensi = ({ ringkasan, isLoading, sorot, onSorot, onPilihDimensi, o
                   columnGap: '10px',
                   height: TINGGI,
                   borderBottom: `1px solid ${t.garis}`,
-                  background: `repeating-linear-gradient(to top, ${t.garis} 0, ${t.garis} 1px, transparent 1px, transparent ${TINGGI / 3}px)`,
                 }}
               >
+                {/* Garis bantu digambar sebagai elemen garis; portal di repo ini tanpa gradasi. */}
+                {[langkah, langkah * 2, puncak].map((v) => (
+                  <Box
+                    key={`bantu-${v}`}
+                    aria-hidden
+                    sx={{
+                      position: 'absolute',
+                      left: 0,
+                      right: 0,
+                      bottom: `${(v / puncak) * 100}%`,
+                      height: '1px',
+                      bgcolor: t.garis,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                ))}
                 {data.map((d) => {
                   const aktif = sorot === d.kode;
                   return (

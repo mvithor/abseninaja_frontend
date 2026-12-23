@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import { Box, ButtonBase, InputBase, Menu, MenuItem } from '@mui/material';
 import { IconCalendar, IconChevronDown, IconSearch } from '@tabler/icons-react';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import {
   JENIS_LAYANAN,
   KATEGORI_MASALAH,
@@ -18,10 +17,6 @@ const STATUS = [
   { kode: STATUS_PENANGANAN.DIRUJUK, label: 'Dirujuk' },
   { kode: STATUS_PENANGANAN.SELESAI, label: 'Selesai' },
 ];
-
-// Rentang tanggal tetap kecil dan selebar 160 supaya muat di dalam menu pintasan.
-// Batas atas memakai hari sekolah lewat maxDate, bukan batas bawaan yang mengikuti jam peramban.
-const sxTanggal = { textField: { size: 'small', sx: { width: 160 } } };
 
 const PINTASAN = [
   { label: 'Hari ini', hari: 0 },
@@ -46,11 +41,8 @@ const SaringJurnal = ({
   cari,
   onCari,
   labelRentang,
-  dariTanggal,
-  sampaiTanggal,
-  batasHariIni,
+  pemilihRentang,
   onPintasan,
-  onRentang,
   jenisLayanan,
   kategori,
   onFilter,
@@ -193,7 +185,8 @@ const SaringJurnal = ({
         ))}
       </Box>
 
-      <Menu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
+      {/* keepMounted: pemilih rentang tetap ada di pohon walau menu tertutup (batas hari sekolah ikut diperiksa uji). */}
+      <Menu keepMounted anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}>
         {PINTASAN.map((p) => (
           <MenuItem
             key={p.label}
@@ -205,23 +198,9 @@ const SaringJurnal = ({
             {p.label}
           </MenuItem>
         ))}
+        {/* Pemilih rentang dibuat halaman (pemiliknya teks dan batas hari sekolah), dipasang di sini. */}
         <Box sx={{ display: 'flex', gap: '12px', p: '12px 16px 4px', borderTop: `1px solid ${t.garis}`, mt: '4px' }}>
-          <PemilihTanggal
-            label="Dari"
-            value={dariTanggal}
-            onChange={(d) => onRentang('dari', d)}
-            maxDate={batasHariIni}
-            fullWidth={false}
-            slotProps={sxTanggal}
-          />
-          <PemilihTanggal
-            label="Sampai"
-            value={sampaiTanggal}
-            onChange={(d) => onRentang('sampai', d)}
-            maxDate={batasHariIni}
-            fullWidth={false}
-            slotProps={sxTanggal}
-          />
+          {pemilihRentang}
         </Box>
       </Menu>
     </Box>
@@ -237,11 +216,8 @@ SaringJurnal.propTypes = {
   cari: PropTypes.string,
   onCari: PropTypes.func.isRequired,
   labelRentang: PropTypes.string,
-  dariTanggal: PropTypes.instanceOf(Date),
-  sampaiTanggal: PropTypes.instanceOf(Date),
-  batasHariIni: PropTypes.instanceOf(Date),
+  pemilihRentang: PropTypes.node,
   onPintasan: PropTypes.func.isRequired,
-  onRentang: PropTypes.func.isRequired,
   jenisLayanan: PropTypes.string,
   kategori: PropTypes.string,
   onFilter: PropTypes.func.isRequired,

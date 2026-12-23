@@ -52,7 +52,10 @@ const TERANG = {
   telat: '#C68100',
   sukses: '#1C9765',
   izin: '#008DB7',
-  gradasi: 'linear-gradient(135deg, #5E5CE6 0%, #4B48CE 55%, #3C38AD 100%)',
+  // Prototipe memakai gradasi merek untuk tombol utama; portal di repo ini wajib tanpa gradasi,
+  // jadi dipakai warna padat m600 dengan teks putih (kontras 7,5:1).
+  tombolIsi: '#4B48CE',
+  tombolTekan: '#3C38AD',
 };
 
 // Prototipe hanya menyediakan mode terang. Mode gelap diturunkan di sini: skala merek dibalik
@@ -79,7 +82,8 @@ const GELAP = {
   telat: '#E0A33A',
   sukses: '#4ADE9B',
   izin: '#4FC3E8',
-  gradasi: 'linear-gradient(135deg, #5D87FF 0%, #4570EA 55%, #3C38AD 100%)',
+  tombolIsi: '#4B48CE',
+  tombolTekan: '#3C38AD',
 };
 
 /** Token sesuai mode tema aktif. */

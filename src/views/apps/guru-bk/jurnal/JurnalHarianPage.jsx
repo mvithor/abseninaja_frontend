@@ -6,6 +6,7 @@ import { validate as isUUID } from "uuid";
 import { IconLock, IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
 import PageContainer from "src/components/container/PageContainer";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import RingkasJurnal from "src/apps/guru-bk/jurnal/RingkasJurnal";
 import SaringJurnal from "src/apps/guru-bk/jurnal/SaringJurnal";
 import LinimasaJurnal from "src/apps/guru-bk/jurnal/LinimasaJurnal";
@@ -177,6 +178,8 @@ const JurnalHarianPage = () => {
   };
 
   const adaSaringan = Boolean(status || jenisLayanan || kategori || penulis || search);
+  // Rentang tanggal tetap kecil dan selebar 160 supaya muat di dalam menu pintasan saringan.
+  const sxTanggal = { textField: { size: "small", sx: { width: 160 } } };
 
   return (
     <PageContainer title="Jurnal Harian" description="Jurnal harian penanganan murid">
@@ -267,11 +270,27 @@ const JurnalHarianPage = () => {
           cari={searchInput}
           onCari={setSearchInput}
           labelRentang={labelRentang(dari, sampai)}
-          dariTanggal={dariTanggal}
-          sampaiTanggal={sampaiTanggal}
-          batasHariIni={batasHariIni}
+          pemilihRentang={
+            <>
+              <PemilihTanggal
+                label="Dari"
+                value={dariTanggal}
+                onChange={(d) => setRentang("dari", d)}
+                maxDate={batasHariIni}
+                fullWidth={false}
+                slotProps={sxTanggal}
+              />
+              <PemilihTanggal
+                label="Sampai"
+                value={sampaiTanggal}
+                onChange={(d) => setRentang("sampai", d)}
+                maxDate={batasHariIni}
+                fullWidth={false}
+                slotProps={sxTanggal}
+              />
+            </>
+          }
           onPintasan={(hari) => setParam({ dari: geserTanggal(hariIni, -hari), sampai: hariIni })}
-          onRentang={setRentang}
           jenisLayanan={jenisLayanan}
           kategori={kategori}
           onFilter={setParam}

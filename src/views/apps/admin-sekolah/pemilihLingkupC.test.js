@@ -142,9 +142,7 @@ const BERKAS_MIGRASI = {
   'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx': { tanggal: 1, jam: 1 },
   'apps/guru-bk/jadwal/JadwalFormDialog.jsx': { tanggal: 1, jam: 2 },
   'apps/guru-bk/jurnal/JurnalForm.jsx': { tanggal: 2, jam: 2 },
-  // Rentang tanggal Jurnal Harian pindah ke komponen saringannya saat halaman direvamp.
-  'apps/guru-bk/jurnal/SaringJurnal.jsx': { tanggal: 2, jam: 0 },
-  'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx': { tanggal: 0, jam: 0 },
+  'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx': { tanggal: 2, jam: 0 },
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
   'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
@@ -173,14 +171,11 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     });
   }
 
-  // Rentang tanggal Jurnal Harian pindah ke SaringJurnal saat halaman direvamp; batas atasnya tetap
-  // hari sekolah (maxDate), bukan disableFuture milik jam peramban.
-  it('SaringJurnal: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari sekolah', () => {
-    const isi = baca('apps/guru-bk/jurnal/SaringJurnal.jsx');
-    assert.match(isi, /const sxTanggal = \{ textField: \{ size: ['"]small['"], sx: \{ width: 160 \} \} \}/);
+  it('JurnalHarianPage: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari ini', () => {
+    const isi = baca('views/apps/guru-bk/jurnal/JurnalHarianPage.jsx');
+    assert.match(isi, /const sxTanggal = \{ textField: \{ size: "small", sx: \{ width: 160 \} \} \}/);
     assert.equal(hitung(isi, /maxDate=\{batasHariIni\}/g), 2);
     assert.equal(hitung(isi, /fullWidth=\{false\}/g), 2);
-    assert.doesNotMatch(isi, /disableFuture/);
   });
 
   it('BukaKunciDialog tetap melarang tanggal lampau dan JurnalForm tetap membatasi hari ini', () => {

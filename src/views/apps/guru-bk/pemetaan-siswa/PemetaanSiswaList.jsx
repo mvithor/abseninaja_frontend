@@ -192,6 +192,7 @@ const PemetaanSiswaList = () => {
     });
   }
 
+  const adaSaringan = Boolean(kategori || perhatian || search);
   const tanpaKelas = konteks && konteks.kelas?.length === 0 && lingkupEfektif === LINGKUP.SAYA;
 
   return (
@@ -263,7 +264,8 @@ const PemetaanSiswaList = () => {
             <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
               <IconInfoCircle size={18} />
             </Box>
-            Belum ada kelas tanggung jawab. Minta koordinator BK menugaskan kelas di menu Tim BK.
+            Akun ini belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di
+            menu Tim BK.
           </Box>
         )}
 
@@ -301,6 +303,7 @@ const PemetaanSiswaList = () => {
           onUrut={(v) => setFilter({ sort: v === "kelas" ? "" : v })}
           saringan={saringan}
           onHapusSaringan={() => setFilter({ kategori: "", perhatian: "" })}
+          judulKosong={adaSaringan ? "Tidak ada murid yang cocok" : "Belum ada murid yang dipetakan"}
           onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
           onMuatLagi={() => setBatas((b) => b + LANGKAH_MUAT)}
           lingkupSaya={lingkupEfektif === LINGKUP.SAYA}

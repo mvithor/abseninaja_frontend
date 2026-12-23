@@ -335,7 +335,7 @@ Segmen.propTypes = {
   ariaLabel: PropTypes.string,
 };
 
-/** Tombol aksi utama (prototipe .btn-p): isian gradasi merek, tanpa garis tepi. */
+/** Tombol aksi utama (prototipe .btn-p): isian merek padat, tanpa garis tepi. */
 export const TombolUtama = ({ onClick, icon: Icon, children, sx }) => {
   const t = useToken();
   return (
@@ -348,8 +348,9 @@ export const TombolUtama = ({ onClick, icon: Icon, children, sx }) => {
         minHeight: 40,
         px: '20px',
         borderRadius: `${RADIUS}px`,
-        background: t.gradasi,
+        bgcolor: t.tombolIsi,
         color: '#fff',
+        '&:hover': { bgcolor: t.tombolTekan },
         font: `600 15px/1 ${FONT_ISI}`,
         whiteSpace: 'nowrap',
         ...sx,

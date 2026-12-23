@@ -185,9 +185,26 @@ const KalenderBk = ({
                     borderLeft: `1px solid ${t.garis}`,
                     cursor: 'cell',
                     bgcolor: iniHariIni ? t.m50 : 'transparent',
-                    backgroundImage: `repeating-linear-gradient(to bottom, ${t.garis} 0, ${t.garis} 1px, transparent 1px, transparent ${TINGGI_JAM}px)`,
                   }}
                 >
+                  {/* Garis jam digambar sebagai elemen garis; portal di repo ini tanpa gradasi. */}
+                  {jamList.map((jam, i) =>
+                    i === 0 ? null : (
+                      <Box
+                        key={`garis-${jam}`}
+                        aria-hidden
+                        sx={{
+                          position: 'absolute',
+                          left: 0,
+                          right: 0,
+                          top: i * TINGGI_JAM,
+                          height: '1px',
+                          bgcolor: t.garis,
+                          pointerEvents: 'none',
+                        }}
+                      />
+                    ),
+                  )}
                   {iniHariIni && sekarangMenit != null && sekarangMenit >= JAM_AWAL * 60 && sekarangMenit <= JAM_AKHIR * 60 && (
                     <Box
                       aria-hidden

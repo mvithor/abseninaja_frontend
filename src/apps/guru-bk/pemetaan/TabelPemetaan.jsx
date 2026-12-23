@@ -77,6 +77,7 @@ const TabelPemetaan = ({
   onDetail,
   onMuatLagi,
   lingkupSaya,
+  judulKosong,
 }) => {
   const t = useToken();
   const ponsel = useMediaQuery(useTheme().breakpoints.down('md'));
@@ -177,7 +178,7 @@ const TabelPemetaan = ({
       return (
         <KeadaanKosongBk
           icon={IconUsers}
-          judul={saringan.length || cari ? 'Tidak ada murid yang cocok' : 'Belum ada murid yang dipetakan'}
+          judul={judulKosong || (saringan.length || cari ? 'Tidak ada murid yang cocok' : 'Belum ada murid yang dipetakan')}
         >
           {saringan.length || cari
             ? 'Ubah kata kunci atau lepas saringan di atas untuk melihat murid lain.'
@@ -444,6 +445,7 @@ TabelPemetaan.propTypes = {
   onDetail: PropTypes.func.isRequired,
   onMuatLagi: PropTypes.func.isRequired,
   lingkupSaya: PropTypes.bool,
+  judulKosong: PropTypes.string,
 };
 
 export default TabelPemetaan;
