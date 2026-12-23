@@ -1,90 +1,38 @@
 import PropTypes from 'prop-types';
-import { Box, ButtonBase, Typography } from '@mui/material';
 import { IconCheck } from '@tabler/icons-react';
 
-// Pilihan tunggal berupa kartu besar (tinggi ≥ 56px, mudah disentuh jempol). Dipakai untuk pilihan yang
-// perlu penjelasan: penghasilan, kondisi kesehatan, cara berangkat. `kolom` = jumlah kolom pada layar ≥ 400px.
-const PilihanKartu = ({ opsi, nilai, onChange, aksen, kolom = 1, ariaLabel }) => (
-  <Box
-    role="radiogroup"
-    aria-label={ariaLabel}
-    sx={{ display: 'grid', gridTemplateColumns: { xs: kolom > 1 ? 'repeat(2, minmax(0, 1fr))' : '1fr', sm: `repeat(${kolom}, minmax(0, 1fr))` }, gap: 1.25 }}
-  >
-    {opsi.map((o) => {
-      const Ikon = o.ikon;
-      const dipilih = nilai === o.kode;
-      return (
-        <ButtonBase
-          key={o.kode}
-          role="radio"
-          aria-checked={dipilih}
-          onClick={() => onChange(o.kode)}
-          sx={(theme) => ({
-            position: 'relative',
-            display: 'flex',
-            flexDirection: Ikon && kolom > 1 ? 'column' : 'row',
-            alignItems: 'center',
-            justifyContent: Ikon && kolom > 1 ? 'center' : 'flex-start',
-            gap: 1.25,
-            minHeight: 60,
-            px: 2,
-            py: 1.25,
-            textAlign: Ikon && kolom > 1 ? 'center' : 'left',
-            borderRadius: '16px',
-            border: '2px solid',
-            borderColor: dipilih ? aksen : 'rgba(110,122,170,0.28)',
-            bgcolor: dipilih ? `${aksen}18` : 'background.paper',
-            transition: 'transform .12s, border-color .15s, background-color .15s, box-shadow .15s',
-            '&:active': { transform: 'scale(0.97)' },
-            '&.Mui-focusVisible': { outline: `3px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-          })}
-        >
-          {Ikon && (
-            <Box aria-hidden sx={{ display: 'inline-flex', color: dipilih ? aksen : 'text.secondary' }}>
-              <Ikon size={26} />
-            </Box>
-          )}
-          <Box sx={{ minWidth: 0, flex: Ikon && kolom > 1 ? 'none' : 1 }}>
-            <Typography component="span" sx={{ display: 'block', fontSize: '1rem', lineHeight: '1.375rem', fontWeight: 600 }}>
-              {o.label}
-            </Typography>
-            {o.deskripsi && (
-              <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block', fontSize: '0.875rem', lineHeight: '1.25rem' }}>
-                {o.deskripsi}
-              </Typography>
-            )}
-          </Box>
-          {dipilih && (
-            <Box
-              aria-hidden
-              sx={{
-                ...(Ikon && kolom > 1 ? { position: 'absolute', top: 8, right: 8 } : {}),
-                width: 22,
-                height: 22,
-                borderRadius: '50%',
-                display: 'grid',
-                placeItems: 'center',
-                bgcolor: aksen,
-                color: '#fff',
-                flexShrink: 0,
-              }}
-            >
-              <IconCheck size={14} stroke={3} />
-            </Box>
-          )}
-        </ButtonBase>
-      );
-    })}
-  </Box>
-);
+// Pilihan berupa kartu (tinggi >= 48px). Tunggal, atau jamak bila `ganda` (nilai berupa larik).
+// Kolom mengikuti rancangan: sampai 3 pilihan sejajar; lebih dari itu 3 kolom (tunggal) atau 2 kolom (jamak).
+const PilihanKartu = ({ opsi, nilai, onChange, ariaLabel, ganda = false }) => {
+  const terpilih = (kode) => (ganda ? (nilai || []).includes(kode) : nilai === kode);
+  const klik = (kode) => {
+    if (!ganda) return onChange(kode);
+    const sekarang = nilai || [];
+    return onChange(sekarang.includes(kode) ? sekarang.filter((x) => x !== kode) : [...sekarang, kode]);
+  };
+  const banyak = opsi.length > 3;
+
+  return (
+    <div role={ganda ? 'group' : 'radiogroup'} aria-label={ariaLabel} className={`daop n${banyak ? (ganda ? 2 : 6) : 3}`}>
+      {opsi.map((o) => (
+        <button key={o.kode} type="button" role={ganda ? 'checkbox' : 'radio'} aria-checked={terpilih(o.kode)} className="daopt" onClick={() => klik(o.kode)}>
+          <i className={ganda ? 'c' : 'r'} aria-hidden="true">{ganda && <IconCheck size={13} stroke={3.2} />}</i>
+          <span>
+            <b>{o.label}</b>
+            {o.deskripsi && <small>{o.deskripsi}</small>}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};
 
 PilihanKartu.propTypes = {
-  opsi: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, label: PropTypes.string, deskripsi: PropTypes.string, ikon: PropTypes.elementType })).isRequired,
-  nilai: PropTypes.string,
+  opsi: PropTypes.arrayOf(PropTypes.shape({ kode: PropTypes.string, label: PropTypes.string, deskripsi: PropTypes.string })).isRequired,
+  nilai: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
   onChange: PropTypes.func.isRequired,
-  aksen: PropTypes.string.isRequired,
-  kolom: PropTypes.number,
   ariaLabel: PropTypes.string,
+  ganda: PropTypes.bool,
 };
 
 export default PilihanKartu;

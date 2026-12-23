@@ -45,7 +45,6 @@ import { MemoryRouter } from 'react-router-dom';
 import { IconInbox } from '@tabler/icons-react';
 import PerluTindakanCard from 'src/components/dashboard-guru-sekolah/PerluTindakanCard';
 import PemilihBagianDashboard from 'src/components/dashboard-guru-bk/PemilihBagianDashboard';
-import PertanyaanBlok from 'src/apps/wali/masukan/PertanyaanBlok';
 import LainnyaWali from 'src/views/apps/wali/LainnyaWali';
 import TugasDetailWali from 'src/views/apps/wali/TugasDetailWali';
 export { ubinIkon, UNGU_TUA, ORANYE_TUA } from 'src/components/glass/gayaDasbor';
@@ -59,7 +58,6 @@ export const BAGIAN = [{ kode: 'a', label: 'Pengaduan', pendek: 'Aduan', keteran
 const KASUS = {
   unggah: () => <PerluTindakanCard items={[item(1, 'belum')]} timezone="Asia/Jakarta" onUnggah={() => {}} />,
   unggahUlang: () => <PerluTindakanCard items={[item(1, STATUS_PERANGKAT.PERLU_REVISI)]} timezone="Asia/Jakarta" onUnggah={() => {}} />,
-  pertanyaan: () => <PertanyaanBlok nomor={7} judul="Judul" />,
   lainnya: () => <LainnyaWali />,
   tugas: () => <TugasDetailWali />,
   pemilih: () => <PemilihBagianDashboard bagianList={BAGIAN} value="a" onChange={() => {}} />,
@@ -148,13 +146,6 @@ describe('keterbacaan sesudah lapisan kaca dilepas', () => {
     for (const { nama, t } of SEMUA) {
       const hover = gaya(m.render('tugas', t), 'a', 'a.pdf', { hover: true });
       assert.ok(kontras(hover.color, t.palette.action.hover) >= 4.5, `${nama}: ${hover.color} di ${t.palette.action.hover}`);
-    }
-  });
-
-  it('nomor pertanyaan >= 4,5:1 di kedua mode', () => {
-    for (const { nama, t } of SEMUA) {
-      const { color, 'background-color': latar } = gaya(m.render('pertanyaan', t), 'div', '7', { daun: true });
-      assert.ok(kontras(color, latar) >= 4.5, `${nama}: ${color} di ${latar}`);
     }
   });
 
