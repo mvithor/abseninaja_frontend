@@ -1,21 +1,7 @@
-import { useState } from "react";
-import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import DeadlinePerangkatAjarForm from "src/apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm";
+import { HalamanTenggat } from "./DeadlinePerangkatAjarList";
 
-const DeadlinePerangkatAjarAdd = () => {
-  const [success, setSuccess] = useState("");
-  const [error, setError] = useState("");
+const DIALOG = { mode: "tambah" };
 
-  return (
-    <PageContainer title="Tambah Tenggat" description="Tambah Tenggat Pengumpulan Perangkat Ajar">
-      <ParentCard title="Form Tambah Tenggat Perangkat Ajar">
-        <Alerts error={error} success={success} />
-        <DeadlinePerangkatAjarForm setError={setError} setSuccess={setSuccess} />
-      </ParentCard>
-    </PageContainer>
-  );
-};
+const DeadlinePerangkatAjarAdd = () => <HalamanTenggat title="Tambah Tenggat" dialogRute={DIALOG} />;
 
 export default DeadlinePerangkatAjarAdd;
