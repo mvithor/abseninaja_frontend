@@ -6,10 +6,17 @@ import axiosInstance from 'src/utils/axiosInstance';
 import { BK_API } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { invalidasiJurnal } from 'src/components/jurnal-bk/jurnalConfig';
 import { pesanGalat } from 'src/components/perangkat-ajar/perangkatAjarConfig';
-import { jagaMutasiSesi } from 'src/utils/cacheSesi';
+import { jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
 import { isianMenyalinAduan } from './salinanAduan';
 
 const PETUNJUK_DI_LUAR = 'Keluarkan murid di luar kelas tanggung jawab dari isian Murid, lalu simpan lagi.';
+// 422 server saat sumber catatan hilang atau dialihkan; 422 lain adalah galat isian biasa.
+const SUMBER_HILANG = /^(jadwal|pengaduan) tidak ditemukan/i;
+/** Penolakan yang menyangkut sumber (hak, status, atau keberadaannya), sehingga sumbernya perlu diperiksa lagi. */
+const menyangkutSumber = (err) => {
+  const status = err?.response?.status;
+  return [403, 404, 409].includes(status) || (status === 422 && SUMBER_HILANG.test(err.response.data?.msg || ''));
+};
 
 /**
  * `aduan`: rincian pengaduan yang kalimat pelapornya tidak boleh tersalin. `onSibuk` dipanggil serentak dengan kiriman
@@ -26,8 +33,13 @@ export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], onSibuk, on
 
   const mutation = useMutation(
     jagaMutasiSesi({
+      // Interceptor memeriksa sesi asal tepat sebelum menempelkan token.
       mutationFn: async (payload) =>
-        (await axiosInstance.post(`${BK_API}/jurnal`, { ...payload, jadwal_id: jadwalId || undefined, pengaduan_id: pengaduanId || undefined })).data,
+        (await axiosInstance.post(
+          `${BK_API}/jurnal`,
+          { ...payload, jadwal_id: jadwalId || undefined, pengaduan_id: pengaduanId || undefined },
+          { sesiMasihSama: rekamSesi() },
+        )).data,
       // Isi catatan tidak tertinggal di cache mutasi sesudah formulir dilepas.
       gcTime: 0,
       onSuccess: (data) => {
@@ -42,7 +54,7 @@ export const useKirimCatatan = ({ jadwalId, pengaduanId, aduan = [], onSibuk, on
         const pesan = pesanGalat(err, 'Terjadi kesalahan saat menyimpan catatan');
         const muridDiLuar = err?.response?.status === 403 && /siswa|murid/i.test(pesan);
         setGalatKirim(muridDiLuar ? `${pesan.replace(/\.$/, '')}. ${PETUNJUK_DI_LUAR}` : pesan);
-        onGagal?.(err, pesan);
+        onGagal?.(err, pesan, menyangkutSumber(err));
       },
     }),
   );

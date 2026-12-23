@@ -8,6 +8,8 @@ import { useKunciBuka } from 'src/components/jurnal-bk/useKunciBuka';
 import { KATEGORI_KE_JURNAL } from 'src/components/pengaduan-bk/pengaduanConfig';
 
 export const LARANGAN_SALIN = 'Jangan menyalin teks pengaduan: kalimat pelapor bisa mengarah ke identitasnya.';
+// Server tidak mengirim tautan pengaduan pada catatan, jadi Ubah mengenalinya dari judul bawaan di bawah (kode berstrip).
+export const judulDariAduan = (judul) => /^Tindak lanjut pengaduan [A-Z0-9]+(-[A-Z0-9]+)+(?![\w-])/.test(judul || '');
 
 export const useSumberAduan = (pengaduanId) => {
   // Kunci per pembukaan: salinan rincian milik halaman pengaduan tidak pernah dipakai sebagai sumber isian.

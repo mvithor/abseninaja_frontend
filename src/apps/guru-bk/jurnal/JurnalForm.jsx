@@ -45,6 +45,8 @@ import { PONSEL_BK, useToken } from '../tampilan/tokenBk';
 const MIN_JUDUL = 5;
 const MAKS_JUDUL = 150;
 const MAKS_JUDUL_LACI = 120;
+// Tampilan isian bawaan sumber selagi akses sumber tidak terbukti.
+const TERSEMBUNYI = { tanggal: null, jam_mulai: '', jam_selesai: '', jenis_layanan: 'konseling_individu', kategori: '', judul: '' };
 
 // `hariIniYMD`: hari ini di zona sekolah. Catatan baru dimulai dari hari sekolah, bukan jam peramban; tanggal eksplisit
 // dari sumber lain (`awal.tanggal`, mis. jadwal konseling) menimpanya.
@@ -69,7 +71,8 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
-// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid disembunyikan dan simpan ditahan, isian lain tetap.
+// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid dan isian bawaan sumber yang belum diganti guru
+// disembunyikan (nilainya tetap tersimpan) dan simpan ditahan; ketikan guru tetap tampil.
 // `galatKirim`: penolakan server atas kiriman terakhir, ditampilkan di dekat tombol Simpan.
 // `kunciSimpan`: sumber catatan tidak bisa dicatat lagi; simpan ditahan, isian tetap terbaca.
 // `bentrokMurid`: daftar murid terbaru di server bila berbeda dari saat formulir dibuka; simpan ditahan sampai pengguna
@@ -89,6 +92,14 @@ const JurnalForm = ({
   const hariIniYMD = hariIniDi(zonaSekolah);
   const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
   useSiswaTujuan(siswaAwal, setForm);
+  // Dipotret saat dipasang: induk berhenti memberikan `nilaiAwal` begitu sumbernya ditolak.
+  const [bawaan] = useState(() => nilaiAwal || {});
+  // Judul bawaan yang hanya ditambahi masih memuat teks sumber, jadi ikut disembunyikan.
+  const tersembunyi = (k) => k in TERSEMBUNYI && bawaan[k] != null
+    && (form[k] === bawaan[k] || (k === 'judul' && bawaan.judul !== '' && form.judul.includes(bawaan.judul)));
+  const tampil = tahan
+    ? { ...form, ...Object.fromEntries(Object.entries(TERSEMBUNYI).filter(([k]) => tersembunyi(k))) }
+    : form;
   // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
   const { ids: muridDitolak } = useTolakanMurid(useQueryClient());
   const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
@@ -107,8 +118,8 @@ const JurnalForm = ({
   const [dicoba, setDicoba] = useState(false);
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
   // Referensi Date stabil antar render selama jamnya sama (MUI membandingkan prop value dengan ===).
-  const jamMulai = useMemo(() => hmKeTanggal(form.jam_mulai), [form.jam_mulai]);
-  const jamSelesai = useMemo(() => hmKeTanggal(form.jam_selesai), [form.jam_selesai]);
+  const jamMulai = useMemo(() => hmKeTanggal(tampil.jam_mulai), [tampil.jam_mulai]);
+  const jamSelesai = useMemo(() => hmKeTanggal(tampil.jam_selesai), [tampil.jam_selesai]);
 
   const set = (name, value) => setForm((p) => ({ ...p, [name]: value }));
   const handleChange = (e) => set(e.target.name, e.target.value);
@@ -197,7 +208,7 @@ const JurnalForm = ({
   const isianTanggal = (
     <Bidang galat={pesan('tanggal', 'Tanggal wajib diisi.')}>
       <CustomFormLabel htmlFor="tanggal" sx={label}>Tanggal</CustomFormLabel>
-      <PemilihTanggal id="tanggal" name="tanggal" value={form.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
+      <PemilihTanggal id="tanggal" name="tanggal" value={tampil.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
     </Bidang>
   );
   const isianJamMulai = (
@@ -262,7 +273,7 @@ const JurnalForm = ({
       <Pilih
         name="jenis_layanan"
         label="Jenis layanan"
-        value={form.jenis_layanan}
+        value={tampil.jenis_layanan}
         opsi={JENIS_LAYANAN}
         onChange={handleChange}
         sxTombol={laci ? GAYA_DROPDOWN_LACI : undefined}
@@ -275,7 +286,7 @@ const JurnalForm = ({
       <Pilih
         name="kategori"
         label="Kategori masalah"
-        value={form.kategori}
+        value={tampil.kategori}
         kosong="Pilih kategori"
         opsi={KATEGORI_MASALAH}
         galat={tandai('kategori')}
@@ -313,13 +324,15 @@ const JurnalForm = ({
     >
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', borderRadius: '0px' }}>
         <CustomFormLabel htmlFor="judul" sx={label}>Ringkasan masalah</CustomFormLabel>
-        {!laci && <Box component="span" sx={{ fontSize: 14, color: t.t5 }}>{`${form.judul.length}/${MAKS_JUDUL}`}</Box>}
+        {!laci && <Box component="span" sx={{ fontSize: 14, color: t.t5 }}>{`${tampil.judul.length}/${MAKS_JUDUL}`}</Box>}
       </Box>
       <CustomOutlinedInput
         id="judul"
         name="judul"
-        value={form.judul}
+        value={tampil.judul}
         onChange={handleChange}
+        // Selagi tersembunyi tidak bisa diketik, supaya isian yang tersimpan tidak tertimpa.
+        disabled={tampil.judul !== form.judul}
         placeholder="Mis. Alpa tiga kali dalam dua pekan"
         error={tandai('judul')}
         inputProps={{ maxLength: maksJudul }}
