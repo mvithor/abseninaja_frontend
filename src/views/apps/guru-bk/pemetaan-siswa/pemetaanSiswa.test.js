@@ -93,7 +93,8 @@ describe('Pemetaan Murid: muat bertahap', () => {
   it('profil murid dibuka tanpa query string', () => {
     const layar = render();
     isiTabel(layar.pohon).onDetail({ id: 'm-1' });
-    assert.deepEqual(layar.navigasi, [['/dashboard/guru-bk/murid/m-1']]);
+    // Asal dibawa lewat state router (jejak halaman di profil), alamat tetap tanpa query.
+    assert.deepEqual(layar.navigasi, [['/dashboard/guru-bk/murid/m-1', { state: { dari: 'pemetaan' } }]]);
   });
 
   it('ringkasan yang gagal tidak tampil sebagai nol murid', () => {

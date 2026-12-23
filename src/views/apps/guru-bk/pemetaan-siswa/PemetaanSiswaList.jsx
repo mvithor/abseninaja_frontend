@@ -321,7 +321,7 @@ const PemetaanSiswaList = () => {
           onHapusSaringan={hapusSaringan}
           onAturUlang={aturUlang}
           judulKosong={adaSaringan ? "Tidak ada murid yang cocok" : "Belum ada murid yang dipetakan"}
-          onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
+          onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`, { state: { dari: "pemetaan" } })}
           memuatLagi={isPlaceholderData}
           onMuatLagi={() => {
             // Selagi hasil sebelumnya belum tiba, klik ulang tidak menumpuk permintaan baru.

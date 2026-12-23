@@ -56,13 +56,12 @@ import {
   Kartu,
   TombolUtama,
 } from "src/apps/guru-bk/tampilan/potonganBk";
+import { GRADASI_MEREK, GRADASI_MEREK_HOVER } from "src/theme/admin/token";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_BK = "/dashboard/guru-bk";
 /** Dimensi yang isinya data pribadi; diberi penanda "Rahasia" seperti di rancangan. */
 const DIMENSI_RAHASIA = ["ekonomi", "kesehatan"];
-const GRADASI_UTAMA = "linear-gradient(135deg, #5E5CE6 0%, #4B48CE 55%, #3C38AD 100%)";
-const GRADASI_UTAMA_SOROT = "linear-gradient(135deg, #4B48CE 0%, #3C38AD 55%, #2D2C89 100%)";
 
 /** Baris kepala halaman tiap tombol aksi: dua kolom sama lebar di ponsel. */
 const AKSI_PONSEL = {
@@ -465,8 +464,8 @@ const HalamanMurid = () => {
             sx={{
               px: "16px",
               fontSize: "13px",
-              background: GRADASI_UTAMA,
-              "&:hover": { background: GRADASI_UTAMA_SOROT },
+              background: GRADASI_MEREK,
+              "&:hover": { background: GRADASI_MEREK_HOVER },
               [PONSEL_BK]: { ...AKSI_PONSEL, minHeight: 44, flexBasis: "100%", order: -1 },
             }}
           >
