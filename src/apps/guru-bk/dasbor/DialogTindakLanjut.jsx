@@ -89,6 +89,9 @@ const DialogTindakLanjut = ({ pembuka, timezone, hariIni, onClose, onProfil }) =
       if (!Array.isArray(terbaru?.siswa)) throw batalKirim('Rincian terbaru belum bisa diperiksa. Catatan belum ditandai selesai.');
       if (terbaru.status?.kode === STATUS_PENANGANAN.SELESAI) return { judul: terbaru.judul, sudahSelesai: true };
       if (!terbaru.bisa_ubah || terbaru.terbatas) throw batalKirim('Catatan ini tidak lagi dapat diubah dari akun ini.');
+      if (!terbaru.siswa.length) {
+        throw batalKirim('Catatan ini belum memuat murid, jadi belum ditandai selesai. Pilih murid lewat Ubah catatan di Jurnal.');
+      }
       await axiosInstance.patch(url, badanSelesai(terbaru), konfig);
       return { judul: terbaru.judul };
     },

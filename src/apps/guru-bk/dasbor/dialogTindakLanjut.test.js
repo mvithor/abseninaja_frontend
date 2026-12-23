@@ -160,6 +160,17 @@ describe('Tandai selesai', () => {
     });
   }
 
+  it('rincian terbaru tanpa murid: tanpa PATCH, dengan sebab yang jelas', async () => {
+    const layar = await buka();
+    rincian = { ...rincian, siswa: [] };
+    await tandai(layar);
+    await jeda(40);
+    assert.deepEqual(patch, []);
+    assert.match(pesanGalatDialog(layar), /belum memuat murid, jadi belum ditandai selesai/);
+    assert.equal(tutup, 0);
+    assert.deepEqual(toast, []);
+  });
+
   for (const [nama, data] of [['kosong', null], ['tanpa daftar murid', { id: ID_JURNAL, bisa_ubah: true }]]) {
     it(`rincian terbaru ${nama}: tanpa PATCH`, async () => {
       const layar = await buka();
