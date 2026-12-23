@@ -1,6 +1,7 @@
 // Halaman "Presensi" guru, susunan B rancangan guru.html: Presensi hari ini dan Jam kerja di kiri, Riwayat (kalender bulan)
 // di kanan. Satu GET hari-ini dan satu GET riwayat per bulan yang dibuka; jumlahnya tidak naik mengikuti jumlah hari.
-// Peran lain tetap memakai PresensiHariIni dan RiwayatPresensi (lihat PilihPresensi).
+// Dipakai juga akun yang hanya mengisi presensi. Peran lain tetap memakai PresensiHariIni dan RiwayatPresensi (lihat
+// PilihPresensi).
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
@@ -15,14 +16,17 @@ import KartuRiwayat from 'src/apps/guru-sekolah/presensi/KartuRiwayat';
 import GalatPresensi, { LuringPresensi } from 'src/apps/guru-sekolah/presensi/GalatPresensi';
 import usePresensiDasbor from 'src/apps/guru-sekolah/dasbor/usePresensiDasbor';
 import { bulanDariTanggal } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
-import { TEKS_PEMANTAUAN, hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
+import { TEKS_BULAN_KOSONG, TEKS_PEMANTAUAN, hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import InfoPengalihan from 'src/apps/presensi-pegawai/InfoPengalihan';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { pilihLabelJabatanKepalaKecil } from 'src/utils/sekolahSesi';
+import { hanyaPortalPresensi } from 'src/portals/registry';
 
 const PresensiGuru = () => {
   const jabatan = useSelector(pilihLabelJabatanKepalaKecil);
+  // Layar riwayat lama akun khusus presensi menyebut bulan tanpa catatan; kalimatnya dipertahankan untuk akun itu saja.
+  const hanyaPresensi = useSelector((state) => hanyaPortalPresensi(state.user));
   const zonaToken = useSchoolTimezone();
   const keluar = useLogout();
   const [bulanPilihan, setBulanPilihan] = useState(null);
@@ -69,6 +73,7 @@ const PresensiGuru = () => {
         <KartuRiwayat
           riwayat={riwayat} bulan={bulan} bulanMaks={bulanIni} onBulan={gantiBulan} hariIni={tanggal} zona={zona}
           dipilih={dipilih} onPilih={setDipilih} jabatan={jabatan} onMasukUlang={keluar}
+          teksKosong={hanyaPresensi ? TEKS_BULAN_KOSONG : undefined}
         />
       </div>
     );
