@@ -4,11 +4,11 @@ import { IconLock } from '@tabler/icons-react';
 import { formatTanggalPanjang, formatTanggalPendek, statusPenangananMeta } from './jurnalConfig';
 import { formatTanggalWaktu } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useEffect, useRef } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
-import axiosInstance from 'src/utils/axiosInstance';
-import { BK_API, teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
+import { teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import AksesRahasiaPanel from './AksesRahasiaPanel';
+import { isiLewatDetail, tanpaIsiRahasia } from './aksesBk';
+import { useIsiCatatan } from './useIsiCatatan';
 
 const Bagian = ({ judul, children }) => (
   <Box sx={{ mb: 2 }}>
@@ -21,6 +21,7 @@ Bagian.propTypes = { judul: PropTypes.string.isRequired, children: PropTypes.nod
 
 // `entri` dari daftar dipakai sebagai data awal; dialog mengambil versi terbaru dari server
 // supaya perubahan izin baca (setujui/cabut) langsung terlihat tanpa menutup dialog.
+// Catatan rahasia tidak memakai isi dari daftar: isinya baru tampil sesudah server menjawab, dan kosong bila ditolak.
 //
 // `entri` memuat nama murid dari lingkup (sekolah, persona) yang berlaku saat dialog DIBUKA. Bila lingkup berganti selagi
 // dialog terbuka, entri itu tidak lagi ditampilkan (dialog menutup), dan kunci cache memuat generasi lingkup supaya `initialData`
@@ -33,17 +34,28 @@ const PenangananDetailDialog = ({ entri: entriPembuka, timezone, onClose, onUbah
   const lingkupSama = generasiBuka.current === null || generasiBuka.current === generasi;
   const entriAwal = lingkupSama ? entriPembuka : null;
   useEffect(() => { if (entriPembuka && !lingkupSama) onClose?.(); }, [entriPembuka, lingkupSama, onClose]);
-  const { data } = useQuery({
-    queryKey: ['bk-jurnal-detail', entriAwal?.id, generasiBuka.current],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/jurnal/${entriAwal.id}`)).data?.data,
-    enabled: !!entriAwal?.id,
-    initialData: entriAwal || undefined,
+  const privat = isiLewatDetail(entriAwal);
+  const { data, ditolak, gagal, cobaLagi } = useIsiCatatan({
+    id: entriAwal?.id, generasi: generasiBuka.current, awal: entriAwal || undefined, privat,
   });
-  const entri = entriAwal ? data || entriAwal : null;
+  const entri = entriAwal && !ditolak ? data || (privat ? tanpaIsiRahasia(entriAwal) : entriAwal) : null;
+  const isiSiap = !privat || Boolean(data);
   const status = statusPenangananMeta(entri?.status?.kode);
 
   return (
     <Dialog open={Boolean(entriAwal)} onClose={onClose} fullWidth maxWidth="sm">
+      {entriAwal && ditolak && (
+        <>
+          <DialogContent dividers>
+            <Alert severity="warning" icon={<IconLock size={20} />}>
+              Catatan ini tidak lagi dapat dibuka. Izin baca mungkin sudah dicabut atau catatan sudah dihapus.
+            </Alert>
+          </DialogContent>
+          <DialogActions>
+            <Button variant="contained" onClick={onClose}>Tutup</Button>
+          </DialogActions>
+        </>
+      )}
       {entri && (
         <>
           <DialogTitle>
@@ -71,7 +83,16 @@ const PenangananDetailDialog = ({ entri: entriPembuka, timezone, onClose, onUbah
               </Alert>
             )}
             <AksesRahasiaPanel entri={entri} timezone={timezone} />
-            {!entri.terbatas && (
+            {!entri.terbatas && !isiSiap && (
+              gagal ? (
+                <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={cobaLagi}>Coba lagi</Button>}>
+                  Isi catatan gagal dimuat.
+                </Alert>
+              ) : (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Memuat isi catatan...</Typography>
+              )
+            )}
+            {!entri.terbatas && isiSiap && (
               <>
                 <Bagian judul="Uraian / kronologi masalah">{entri.uraian}</Bagian>
                 <Bagian judul="Tindakan / layanan yang diberikan">{entri.tindakan}</Bagian>
@@ -79,7 +100,7 @@ const PenangananDetailDialog = ({ entri: entriPembuka, timezone, onClose, onUbah
               </>
             )}
 
-            {entri.tindak_lanjut && (
+            {entri.tindak_lanjut && (isiSiap || entri.tindak_lanjut.tanggal) && (
               <Bagian judul={entri.status?.kode === 'dirujuk' ? 'Rujukan' : 'Rencana tindak lanjut'}>
                 {[entri.tindak_lanjut.rencana, entri.tindak_lanjut.tanggal && `Tanggal: ${formatTanggalPendek(entri.tindak_lanjut.tanggal)}`]
                   .filter(Boolean)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Box } from "@mui/material";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
@@ -13,6 +13,7 @@ import LinimasaJurnal from "src/apps/guru-bk/jurnal/LinimasaJurnal";
 import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import HapusPenangananDialog from "src/components/jurnal-bk/HapusPenangananDialog";
+import { tanpaIsiRahasia } from "src/components/jurnal-bk/aksesBk";
 import PermintaanAksesBanner from "src/components/jurnal-bk/PermintaanAksesBanner";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
@@ -26,6 +27,7 @@ import axiosInstance from "src/utils/axiosInstance";
 const URL_JURNAL = "/dashboard/guru-bk/jurnal";
 const BATAS_AWAL = 50; // kontrak API: "Tampilkan lebih banyak" menaikkan limit 50 → 100 → 150
 const LANGKAH_MUAT = 50;
+const BATAS_MAKS = 1000; // server menolak limit di atas ini; sesudahnya pindah halaman
 
 const BULAN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
@@ -49,7 +51,7 @@ const labelRentang = (dari, sampai) => {
 const fetchJurnal = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/jurnal`, { params });
   return {
-    list: res.data?.data || [],
+    list: (res.data?.data || []).map(tanpaIsiRahasia),
     total: res.data?.meta?.total ?? 0,
     ringkasan: res.data?.meta?.ringkasan || null,
   };
@@ -60,6 +62,8 @@ const fetchJurnal = async (params) => {
 const JurnalHarianPage = () => {
   const t = useToken();
   const navigate = useNavigate();
+  // Murid yang dibawa dari layar lain (state router, bukan URL) menjadi kata pencarian awal.
+  const muridDibawa = useLocation().state?.muridTerpilih?.nama || "";
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -77,8 +81,8 @@ const JurnalHarianPage = () => {
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
+  const [searchInput, setSearchInput] = useState(muridDibawa);
+  const [search, setSearch] = useState(muridDibawa);
   const [batas, setBatas] = useState(BATAS_AWAL);
   const [detail, setDetail] = useState(null);
   const [hapus, setHapus] = useState(null);
@@ -122,9 +126,14 @@ const JurnalHarianPage = () => {
     kategori: kategori || undefined,
     q: search || undefined,
   };
-  const params = { ...dasar, status: status || undefined, page: 1, limit: batas };
+  const saringanAktif = { ...dasar, status: status || undefined };
+  // Halaman di atas 1 terikat pada saringan saat dibuka; saringan lain kembali ke halaman 1.
+  const sidik = JSON.stringify(saringanAktif);
+  const [jendela, setJendela] = useState({ sidik: "", n: 1 });
+  const halaman = jendela.sidik === sidik ? jendela.n : 1;
+  const params = { ...saringanAktif, page: halaman, limit: batas };
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
+  const { data, isLoading, isError, error: queryError, isPlaceholderData, refetch } = useQuery({
     queryKey: ["bk-jurnal", params],
     queryFn: () => fetchJurnal(params),
     placeholderData: keepPreviousData,
@@ -146,6 +155,17 @@ const JurnalHarianPage = () => {
     queryFn: () => fetchJurnal(paramDirujuk),
     placeholderData: keepPreviousData,
   });
+
+  // Catatan di halaman terakhir bisa habis terhapus: mundur satu halaman, bukan menampilkan kosong.
+  const halamanHabis = halaman > 1 && !isPlaceholderData && data?.list.length === 0;
+  useEffect(() => {
+    if (halamanHabis) setJendela({ sidik, n: halaman - 1 });
+  }, [halamanHabis, sidik, halaman]);
+
+  const muatLagi = () => {
+    if (batas < BATAS_MAKS) setBatas((b) => Math.min(b + LANGKAH_MUAT, BATAS_MAKS));
+    else setJendela({ sidik, n: halaman + 1 });
+  };
 
   const ringkasan = semua?.ringkasan;
   const totalSemua = semua?.total;
@@ -298,7 +318,7 @@ const JurnalHarianPage = () => {
 
         <LinimasaJurnal
           entriList={data?.list || []}
-          total={data?.total ?? 0}
+          total={(data?.total ?? 0) - (halaman - 1) * BATAS_MAKS}
           hariIni={hariIni}
           isLoading={isLoading}
           isError={isError}
@@ -308,7 +328,11 @@ const JurnalHarianPage = () => {
           onUbah={handleUbah}
           onHapus={setHapus}
           onTambah={() => navigate(`${URL_JURNAL}/tambah`)}
-          onMuatLagi={() => setBatas((b) => b + LANGKAH_MUAT)}
+          onMuatLagi={muatLagi}
+          labelMuat={batas < BATAS_MAKS ? undefined : "Tampilkan catatan berikutnya"}
+          sedangMuat={Boolean(isPlaceholderData)}
+          onAwal={halaman > 1 ? () => setJendela({ sidik, n: 1 }) : undefined}
+          onCobaLagi={() => refetch()}
         />
       </Box>
 

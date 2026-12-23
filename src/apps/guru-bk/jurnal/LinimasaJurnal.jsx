@@ -18,6 +18,9 @@ import {
   statusPenangananMeta,
   STATUS_PENANGANAN,
 } from 'src/components/jurnal-bk/jurnalConfig';
+import { isiLewatDetail } from 'src/components/jurnal-bk/aksesBk';
+import { useIsiCatatan } from 'src/components/jurnal-bk/useIsiCatatan';
+import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, useToken } from '../tampilan/tokenBk';
 import { tanggalRingkas } from 'src/components/dashboard-guru-bk/bkUi';
 import { KeadaanKosongBk, Tag, TombolKecil } from '../tampilan/potonganBk';
@@ -29,6 +32,92 @@ const warnaStatus = (t, kode) =>
     : kode === STATUS_PENANGANAN.DIRUJUK
       ? t.izin
       : t.sukses;
+
+/** Kotak keterangan di dalam rincian catatan (rahasia, ditolak, atau gagal dimuat). */
+const Keterangan = ({ children }) => {
+  const t = useToken();
+  return (
+    <Box sx={{ display: 'flex', gap: '12px', m: '0 0 16px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut, fontSize: 15, lineHeight: 1.7, color: t.t7 }}>
+      <Box sx={{ flex: '0 0 16px', mt: '4px', display: 'flex', color: t.telat }}>
+        <IconLock size={16} />
+      </Box>
+      <Box>{children}</Box>
+    </Box>
+  );
+};
+
+Keterangan.propTypes = { children: PropTypes.node };
+
+/** Uraian, tindakan, hasil, dan rencana tindak lanjut satu catatan. */
+export const IsiCatatan = ({ entri: e, hariIni }) => {
+  const t = useToken();
+  const lewat = isTindakLanjutLewat(e, hariIni);
+  const seksi = (judul, isi) =>
+    isi ? (
+      <Box sx={{ mb: '16px' }}>
+        <Box component="h4" sx={{ m: '0 0 8px', font: `600 12px/1.4 ${FONT_ISI}`, color: t.t5 }}>
+          {judul}
+        </Box>
+        <Box sx={{ m: 0, fontSize: 14, lineHeight: 1.75, color: t.t9, whiteSpace: 'pre-line' }}>{isi}</Box>
+      </Box>
+    ) : null;
+
+  if (e.terbatas) {
+    return (
+      <Keterangan>Catatan rahasia. Isi hanya dapat dibaca penulisnya atau koordinator yang diberi izin.</Keterangan>
+    );
+  }
+  return (
+    <>
+      {seksi('Uraian', e.uraian)}
+      {seksi('Tindakan', e.tindakan)}
+      {seksi('Hasil', e.hasil)}
+      {e.tindak_lanjut?.rencana && (
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: '12px', m: '0 0 16px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut, fontSize: 15, lineHeight: 1.7, color: t.t7 }}>
+          <Box sx={{ flex: '0 0 16px', mt: '4px', display: 'flex', color: lewat ? t.darurat : t.telat }}>
+            <IconAlertTriangle size={16} />
+          </Box>
+          <Box>
+            <Box component="b" sx={{ color: t.t9 }}>
+              Rencana tindak lanjut:
+            </Box>{' '}
+            {e.tindak_lanjut.rencana}
+            {e.tindak_lanjut.tanggal && (
+              <>
+                {' '}
+                ({lewat ? 'terlewat ' : ''}
+                {formatTanggalPendek(e.tindak_lanjut.tanggal)})
+              </>
+            )}
+          </Box>
+        </Box>
+      )}
+    </>
+  );
+};
+
+IsiCatatan.propTypes = { entri: PropTypes.object.isRequired, hariIni: PropTypes.string };
+
+/** Isi catatan rahasia: diminta ke server saat barisnya dibuka, jadi keputusan akses terbaru yang berlaku. */
+export const RincianRahasia = ({ id, hariIni }) => {
+  const generasi = useGenerasiSesi();
+  const { data, ditolak, gagal, cobaLagi } = useIsiCatatan({ id, generasi, privat: true });
+
+  if (ditolak) {
+    return <Keterangan>Isi catatan tidak dapat dibuka. Izin baca mungkin sudah dicabut atau catatan sudah dihapus.</Keterangan>;
+  }
+  if (gagal) {
+    return (
+      <Keterangan>
+        Isi catatan gagal dimuat. <TombolKecil onClick={cobaLagi}>Coba lagi</TombolKecil>
+      </Keterangan>
+    );
+  }
+  if (!data) return <Skeleton variant="rounded" height={72} sx={{ mb: '16px', borderRadius: `${RADIUS}px` }} />;
+  return <IsiCatatan entri={data} hariIni={hariIni} />;
+};
+
+RincianRahasia.propTypes = { id: PropTypes.string.isRequired, hariIni: PropTypes.string };
 
 /**
  * Linimasa catatan penanganan per hari (prototipe .jr-dy): tiap hari diberi judul dan jumlah
@@ -44,12 +133,16 @@ const LinimasaJurnal = ({
   isLoading,
   isError,
   pesanGalat,
+  onCobaLagi,
   adaSaringan,
   onDetail,
   onUbah,
   onHapus,
   onTambah,
   onMuatLagi,
+  labelMuat = 'Tampilkan lebih banyak',
+  sedangMuat = false,
+  onAwal,
 }) => {
   const t = useToken();
   const [terbuka, setTerbuka] = useState(null);
@@ -67,7 +160,12 @@ const LinimasaJurnal = ({
   if (isError) {
     return (
       <Box sx={{ border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas }}>
-        <KeadaanKosongBk icon={IconAlertTriangle} judul="Jurnal gagal dimuat">
+        <KeadaanKosongBk
+          icon={IconAlertTriangle}
+          judul="Jurnal gagal dimuat"
+          aksiLabel={onCobaLagi ? 'Coba lagi' : undefined}
+          onAksi={onCobaLagi}
+        >
           {pesanGalat}
         </KeadaanKosongBk>
       </Box>
@@ -100,16 +198,6 @@ const LinimasaJurnal = ({
     return acc;
   }, {});
 
-  const seksi = (judul, isi) =>
-    isi ? (
-      <Box sx={{ mb: '16px' }}>
-        <Box component="h4" sx={{ m: '0 0 8px', font: `600 12px/1.4 ${FONT_ISI}`, color: t.t5 }}>
-          {judul}
-        </Box>
-        <Box sx={{ m: 0, fontSize: 14, lineHeight: 1.75, color: t.t9, whiteSpace: 'pre-line' }}>{isi}</Box>
-      </Box>
-    ) : null;
-
   return (
     <Box>
       {Object.keys(kelompok).map((ymd, iHari) => (
@@ -132,7 +220,6 @@ const LinimasaJurnal = ({
               const buka = terbuka === e.id;
               const akhir = i === kelompok[ymd].length - 1;
               const chipAkses = chipAksesCatatan(e);
-              const lewat = isTindakLanjutLewat(e, hariIni);
               return (
                 <Box
                   component="li"
@@ -264,40 +351,10 @@ const LinimasaJurnal = ({
 
                     {buka && (
                       <Box sx={{ p: { xs: '4px 16px 16px', sm: '4px 24px 24px' } }}>
-                        {e.terbatas ? (
-                          <Box sx={{ display: 'flex', gap: '12px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut, fontSize: 15, lineHeight: 1.7, color: t.t7 }}>
-                            <Box sx={{ flex: '0 0 16px', mt: '4px', display: 'flex', color: t.telat }}>
-                              <IconLock size={16} />
-                            </Box>
-                            Catatan rahasia. Isi hanya dapat dibaca penulisnya atau koordinator yang
-                            diberi izin.
-                          </Box>
+                        {isiLewatDetail(e) ? (
+                          <RincianRahasia id={e.id} hariIni={hariIni} />
                         ) : (
-                          <>
-                            {seksi('Uraian', e.uraian)}
-                            {seksi('Tindakan', e.tindakan)}
-                            {seksi('Hasil', e.hasil)}
-                            {e.tindak_lanjut?.rencana && (
-                              <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: '12px', m: '0 0 16px', p: '14px 16px', borderRadius: `${RADIUS}px`, bgcolor: t.kabut, fontSize: 15, lineHeight: 1.7, color: t.t7 }}>
-                                <Box sx={{ flex: '0 0 16px', mt: '4px', display: 'flex', color: lewat ? t.darurat : t.telat }}>
-                                  <IconAlertTriangle size={16} />
-                                </Box>
-                                <Box>
-                                  <Box component="b" sx={{ color: t.t9 }}>
-                                    Rencana tindak lanjut:
-                                  </Box>{' '}
-                                  {e.tindak_lanjut.rencana}
-                                  {e.tindak_lanjut.tanggal && (
-                                    <>
-                                      {' '}
-                                      ({lewat ? 'terlewat ' : ''}
-                                      {formatTanggalPendek(e.tindak_lanjut.tanggal)})
-                                    </>
-                                  )}
-                                </Box>
-                              </Box>
-                            )}
-                          </>
+                          <IsiCatatan entri={e} hariIni={hariIni} />
                         )}
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
                           <TombolKecil onClick={() => onDetail(e)}>Lihat rincian</TombolKecil>
@@ -320,9 +377,14 @@ const LinimasaJurnal = ({
         </Box>
       ))}
 
-      {entriList.length < total && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', mt: '8px' }}>
-          <TombolKecil onClick={onMuatLagi}>Tampilkan lebih banyak</TombolKecil>
+      {(entriList.length < total || onAwal) && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '12px', mt: '8px' }}>
+          {onAwal && <TombolKecil onClick={onAwal}>Kembali ke catatan terbaru</TombolKecil>}
+          {entriList.length < total && (
+            <TombolKecil onClick={sedangMuat ? undefined : onMuatLagi}>
+              {sedangMuat ? 'Memuat...' : labelMuat}
+            </TombolKecil>
+          )}
         </Box>
       )}
     </Box>
@@ -338,12 +400,16 @@ LinimasaJurnal.propTypes = {
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
   pesanGalat: PropTypes.string,
+  onCobaLagi: PropTypes.func,
   adaSaringan: PropTypes.bool,
   onDetail: PropTypes.func.isRequired,
   onUbah: PropTypes.func,
   onHapus: PropTypes.func,
   onTambah: PropTypes.func,
   onMuatLagi: PropTypes.func.isRequired,
+  labelMuat: PropTypes.string,
+  sedangMuat: PropTypes.bool,
+  onAwal: PropTypes.func,
 };
 
 export default LinimasaJurnal;

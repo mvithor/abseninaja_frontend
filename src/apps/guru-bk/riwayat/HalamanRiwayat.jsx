@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Box } from '@mui/material';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { validate as isUUID } from 'uuid';
 import { IconLock } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
@@ -14,6 +14,13 @@ import { useKonteksBk } from 'src/components/pemetaan-siswa/useKonteksBk';
 import { useRingkasanPemetaan } from 'src/components/pemetaan-siswa/useRingkasanPemetaan';
 import { BK_API, LINGKUP } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { hariIniDi } from 'src/components/jurnal-bk/jurnalConfig';
+import {
+  aksesDitolak,
+  buangCacheMurid,
+  cobaUlangBk,
+  dataSegar,
+  tanpaIsiRahasia,
+} from 'src/components/jurnal-bk/aksesBk';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, muatFontBk, useToken } from '../tampilan/tokenBk';
@@ -23,6 +30,12 @@ import PanelRiwayat from './PanelRiwayat';
 const URL_RIWAYAT = '/dashboard/guru-bk/riwayat-siswa';
 const URL_JURNAL = '/dashboard/guru-bk/jurnal';
 const URL_JADWAL = '/dashboard/guru-bk/jadwal';
+const PER_HALAMAN = 200;
+
+const fetchRiwayat = async (id) => {
+  const data = (await axiosInstance.get(`${BK_API}/riwayat/${id}`)).data?.data;
+  return data && { ...data, penanganan: (data.penanganan || []).map(tanpaIsiRahasia) };
+};
 
 const fetchDaftar = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/riwayat`, { params });
@@ -37,6 +50,8 @@ const fetchDaftar = async (params) => {
 const HalamanRiwayat = ({ siswaId }) => {
   const t = useToken();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const muridDibawa = useLocation().state?.muridTerpilih?.id;
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -54,6 +69,8 @@ const HalamanRiwayat = ({ siswaId }) => {
   const [hapus, setHapus] = useState(null);
   const [unduh, setUnduh] = useState(null);
   const [pesan, setPesan] = useState('');
+  // Murid yang aksesnya sudah ditolak server: rinciannya tidak diminta lagi sampai dipilih ulang.
+  const [ditolakId, setDitolakId] = useState(null);
 
   // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
   useEffect(muatFontBk, []);
@@ -82,38 +99,56 @@ const HalamanRiwayat = ({ siswaId }) => {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const params = {
+  const saringan = {
     lingkup: lingkupEfektif,
     kelas_id: kelasId || undefined,
     kategori: kategoriMurid || undefined,
     ada_riwayat: adaRiwayat ? '1' : undefined,
     tindak_lanjut: tindakLanjut ? '1' : undefined,
     q: search || undefined,
-    page: 1,
-    limit: 200,
   };
+  // Nomor halaman terikat pada saringannya; saringan lain kembali ke halaman 1.
+  const sidik = JSON.stringify(saringan);
+  const [posisi, setPosisi] = useState({ sidik: '', n: 1 });
+  const halaman = posisi.sidik === sidik ? posisi.n : 1;
+  const params = { ...saringan, page: halaman, limit: PER_HALAMAN };
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isError, error, isPlaceholderData, refetch } = useQuery({
     queryKey: ['bk-riwayat', params],
     queryFn: () => fetchDaftar(params),
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
+    retry: cobaUlangBk,
   });
 
-  const rows = data?.list || [];
+  const daftarDitolak = aksesDitolak(error);
+  const rows = daftarDitolak ? [] : (data?.list || []).filter((r) => r.siswa?.id !== ditolakId);
   const safeId = useMemo(() => (siswaId && isUUID(siswaId) ? siswaId : null), [siswaId]);
-  const terpilih = safeId || rows[0]?.siswa?.id || null;
+  const idDibawa = muridDibawa && isUUID(muridDibawa) ? muridDibawa : null;
+  const terpilih = safeId || ditolakId || idDibawa || rows[0]?.siswa?.id || null;
+  const sudahDitolak = Boolean(terpilih) && ditolakId === terpilih;
 
-  const {
-    data: riwayat,
-    isLoading: riwayatLoading,
-    isError: riwayatError,
-    error: riwayatErr,
-  } = useQuery({
+  const kueriRiwayat = useQuery({
     queryKey: ['bk-riwayat-detail', terpilih],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/riwayat/${terpilih}`)).data?.data,
-    enabled: Boolean(terpilih),
+    queryFn: () => fetchRiwayat(terpilih),
+    enabled: Boolean(terpilih) && !sudahDitolak,
+    gcTime: 0,
+    retry: cobaUlangBk,
   });
+  const ditolakBaru = aksesDitolak(kueriRiwayat.error);
+  const ditolak = sudahDitolak || ditolakBaru;
+  // Hanya jawaban sejak murid ini dibuka yang tampil: cache lama tidak boleh mendahului pemeriksaan akses.
+  const riwayat = ditolak ? undefined : dataSegar(kueriRiwayat);
+  const riwayatGagal = !ditolak && !riwayat && Boolean(kueriRiwayat.isError);
+
+  useEffect(() => {
+    if (!ditolakBaru) return;
+    setDitolakId(terpilih);
+    setDetail(null);
+    setHapus(null);
+    setUnduh(null);
+    buangCacheMurid(queryClient, terpilih);
+  }, [ditolakBaru, terpilih, queryClient]);
 
   const siswa = riwayat?.siswa;
   const penanganan = useMemo(
@@ -124,6 +159,10 @@ const HalamanRiwayat = ({ siswaId }) => {
 
   const pilihMurid = (id) => {
     setKategoriRiwayat('');
+    setDitolakId(null);
+    setDetail(null);
+    setHapus(null);
+    setUnduh(null);
     navigate(`${URL_RIWAYAT}/${id}${window.location.search}`);
   };
 
@@ -131,6 +170,10 @@ const HalamanRiwayat = ({ siswaId }) => {
     setPesan(msg);
     setTimeout(() => setPesan(''), 4000);
   };
+
+  // Murid dibawa lewat state router, bukan lewat URL.
+  const bukaDenganMurid = (jalur) =>
+    navigate(jalur, { state: { muridTerpilih: { id: terpilih, nama: siswa?.nama, kelas: siswa?.kelas } } });
 
   return (
     <PageContainer title="Riwayat Murid" description="Riwayat penanganan murid binaan BK">
@@ -170,7 +213,7 @@ const HalamanRiwayat = ({ siswaId }) => {
         <Alerts
           error={
             (isError && (error?.response?.data?.msg || error?.message)) ||
-            (riwayatError && (riwayatErr?.response?.data?.msg || riwayatErr?.message))
+            (!ditolak && kueriRiwayat.error && (kueriRiwayat.error.response?.data?.msg || kueriRiwayat.error.message))
           }
           success={pesan}
         />
@@ -189,6 +232,13 @@ const HalamanRiwayat = ({ siswaId }) => {
             <DaftarMurid
               rows={rows}
               isLoading={isLoading}
+              gagal={isError && !daftarDitolak && !data}
+              onCobaLagi={() => refetch()}
+              halaman={halaman}
+              perHalaman={PER_HALAMAN}
+              total={daftarDitolak ? 0 : (data?.total ?? 0)}
+              sedangMuat={Boolean(isPlaceholderData)}
+              onHalaman={(n) => setPosisi({ sidik, n })}
               terpilih={terpilih}
               onPilih={pilihMurid}
               isKoordinator={isKoordinator}
@@ -220,11 +270,14 @@ const HalamanRiwayat = ({ siswaId }) => {
             penanganan={penanganan}
             kategori={kategoriRiwayat}
             onKategori={setKategoriRiwayat}
-            isLoading={riwayatLoading}
-            kosong={!isLoading && rows.length === 0}
+            isLoading={!riwayat}
+            kosong={!isLoading && !terpilih}
+            ditolak={ditolak}
+            gagal={riwayatGagal}
+            onCobaLagi={() => kueriRiwayat.refetch()}
             hariIni={hariIni}
-            onCatat={() => navigate(`${URL_JURNAL}/tambah?siswa=${terpilih}`)}
-            onJadwalkan={() => navigate(`${URL_JADWAL}?buat=1&siswa=${terpilih}`)}
+            onCatat={() => bukaDenganMurid(`${URL_JURNAL}/tambah`)}
+            onJadwalkan={() => bukaDenganMurid(`${URL_JADWAL}?buat=1`)}
             onProfil={() => navigate(`/dashboard/guru-bk/murid/${terpilih}`)}
             onUnduh={() => setUnduh(siswa)}
             onDetail={setDetail}
@@ -235,7 +288,7 @@ const HalamanRiwayat = ({ siswaId }) => {
       </Box>
 
       <PenangananDetailDialog
-        entri={detail}
+        entri={ditolak ? null : detail}
         timezone={timezone}
         onClose={() => setDetail(null)}
         onUbah={(e) => {
@@ -244,7 +297,7 @@ const HalamanRiwayat = ({ siswaId }) => {
         }}
       />
       <HapusPenangananDialog
-        entri={hapus}
+        entri={ditolak ? null : hapus}
         onClose={() => setHapus(null)}
         onSuccess={(msg) => {
           setHapus(null);
@@ -255,7 +308,7 @@ const HalamanRiwayat = ({ siswaId }) => {
           tampilkanPesan(msg);
         }}
       />
-      <ExportProfilBkDialog key={unduh?.id} siswa={unduh} onClose={() => setUnduh(null)} />
+      <ExportProfilBkDialog key={unduh?.id} siswa={ditolak ? null : unduh} onClose={() => setUnduh(null)} />
     </PageContainer>
   );
 };

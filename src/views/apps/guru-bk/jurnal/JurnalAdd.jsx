@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Box, CircularProgress } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
@@ -9,6 +9,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import JurnalForm from "src/apps/guru-bk/jurnal/JurnalForm";
 import { BK_API } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { invalidasiJurnal } from "src/components/jurnal-bk/jurnalConfig";
+import { aksesDitolak, cobaUlangBk } from "src/components/jurnal-bk/aksesBk";
 import { KATEGORI_KE_JURNAL } from "src/components/pengaduan-bk/pengaduanConfig";
 import { parseTanggalYMD, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import axiosInstance from "src/utils/axiosInstance";
@@ -16,17 +17,18 @@ import axiosInstance from "src/utils/axiosInstance";
 const ambil = (path) => async () => (await axiosInstance.get(`${BK_API}${path}`)).data?.data;
 const uuidAtauNull = (v) => (isUUID(v || "") ? v : null);
 
-// Sumber isi awal (opsional, lewat query string):
-//   ?siswa=<id>      dari Riwayat Siswa: siswa terisi
+// Sumber isi awal (opsional). Murid dibawa lewat state router `muridTerpilih` ({ id, nama, kelas }), bukan lewat URL.
+// Lewat query string:
 //   ?jadwal=<id>     "Catat hasil" sesi konseling: tanggal, jam, siswa, layanan, topik terisi; sesi jadi selesai
 //   ?pengaduan=<id>  dari pengaduan anonim: kategori & uraian terisi; pengaduan jadi ditindaklanjuti
 const JurnalAdd = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
+  const muridDibawa = useLocation().state?.muridTerpilih;
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const siswaId = uuidAtauNull(searchParams.get("siswa"));
+  const siswaId = uuidAtauNull(muridDibawa?.id);
   const jadwalId = uuidAtauNull(searchParams.get("jadwal"));
   const pengaduanId = uuidAtauNull(searchParams.get("pengaduan"));
 
@@ -34,6 +36,7 @@ const JurnalAdd = () => {
     queryKey: ["bk-pemetaan-siswa-detail", siswaId],
     queryFn: ambil(`/pemetaan/siswa/${siswaId}`),
     enabled: !!siswaId,
+    retry: cobaUlangBk,
   });
   const jadwalQ = useQuery({ queryKey: ["bk-jadwal-detail", jadwalId], queryFn: ambil(`/jadwal/${jadwalId}`), enabled: !!jadwalId });
   const pengaduanQ = useQuery({
@@ -64,7 +67,12 @@ const JurnalAdd = () => {
           rahasia: true,
         }
       : {};
-  const siswaAwal = siswa ? [{ id: siswa.id, nama: siswa.nama, nis: siswa.nis, kelas: siswa.kelas }] : [];
+  // Akses bisa sudah dicabut sejak layar asal dibuka: murid itu tidak diisikan. Gangguan lain memakai nama bawaan.
+  const muridDitolak = aksesDitolak(siswaQ.error);
+  const muridAwal = muridDitolak ? null : siswa || (siswaId ? muridDibawa : null);
+  const siswaAwal = muridAwal
+    ? [{ id: muridAwal.id, nama: muridAwal.nama, nis: muridAwal.nis, kelas: muridAwal.kelas }]
+    : [];
 
   const mutation = useMutation({
     mutationFn: async (payload) =>
@@ -85,7 +93,7 @@ const JurnalAdd = () => {
   return (
     <PageContainer title="Tambah Catatan Penanganan" description="Jurnal Harian Penanganan Siswa">
       <ParentCard title={jadwal ? "Catat Hasil Sesi Konseling" : "Tambah Catatan Penanganan"}>
-        <Alerts error={error} success={success} />
+        <Alerts error={error || (muridDitolak && "Murid dari layar sebelumnya tidak lagi dapat dibuka.")} success={success} />
         {jadwal && (
           <Alert severity="info" sx={{ mb: 3 }}>
             Setelah disimpan, sesi &quot;{jadwal.topik}&quot; otomatis ditandai <strong>Selesai</strong>.

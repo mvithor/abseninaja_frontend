@@ -5,7 +5,7 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { KATEGORI_MASALAH } from 'src/components/jurnal-bk/jurnalConfig';
 import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
 import { FONT_ISI, RADIUS, useToken } from '../tampilan/tokenBk';
-import { Segmen } from '../tampilan/potonganBk';
+import { Segmen, TombolKecil } from '../tampilan/potonganBk';
 
 /**
  * Panel kiri Riwayat Murid (prototipe): pemilih lingkup, pencarian, saringan yang bisa dilipat,
@@ -29,6 +29,13 @@ const DaftarMurid = ({
   adaRiwayat,
   tindakLanjut,
   onFilter,
+  gagal = false,
+  onCobaLagi,
+  halaman = 1,
+  perHalaman,
+  total = 0,
+  sedangMuat = false,
+  onHalaman,
 }) => {
   const t = useToken();
   const gayaKontrol = {
@@ -141,6 +148,11 @@ const DaftarMurid = ({
             <Skeleton key={i} variant="rounded" height={56} sx={{ borderRadius: `${RADIUS}px` }} />
           ))}
         </Box>
+      ) : gagal ? (
+        <Box sx={{ p: '24px 12px', textAlign: 'center', fontSize: 14, lineHeight: 1.6, color: t.t5 }}>
+          <Box sx={{ mb: '10px' }}>Daftar murid gagal dimuat.</Box>
+          <TombolKecil onClick={onCobaLagi}>Coba lagi</TombolKecil>
+        </Box>
       ) : rows.length === 0 ? (
         <Box sx={{ p: '24px 12px', textAlign: 'center', fontSize: 14, lineHeight: 1.6, color: t.t5 }}>
           Tidak ada murid yang cocok dengan saringan.
@@ -193,6 +205,24 @@ const DaftarMurid = ({
           })}
         </Box>
       )}
+
+      {!gagal && (total > perHalaman || halaman > 1) && (
+        <Box component="nav" aria-label="Halaman daftar murid" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', pt: '4px' }}>
+          <Box sx={{ fontSize: 14, color: t.t5 }}>
+            {sedangMuat
+              ? 'Memuat...'
+              : `Halaman ${halaman} dari ${Math.max(1, Math.ceil(total / perHalaman))} · ${total} murid`}
+          </Box>
+          <Box sx={{ display: 'flex', gap: '8px' }}>
+            {halaman > 1 && (
+              <TombolKecil onClick={() => !sedangMuat && onHalaman(halaman - 1)}>Sebelumnya</TombolKecil>
+            )}
+            {halaman * perHalaman < total && (
+              <TombolKecil onClick={() => !sedangMuat && onHalaman(halaman + 1)}>Berikutnya</TombolKecil>
+            )}
+          </Box>
+        </Box>
+      )}
     </Box>
   );
 };
@@ -215,6 +245,13 @@ DaftarMurid.propTypes = {
   adaRiwayat: PropTypes.bool,
   tindakLanjut: PropTypes.bool,
   onFilter: PropTypes.func.isRequired,
+  gagal: PropTypes.bool,
+  onCobaLagi: PropTypes.func,
+  halaman: PropTypes.number,
+  perHalaman: PropTypes.number,
+  total: PropTypes.number,
+  sedangMuat: PropTypes.bool,
+  onHalaman: PropTypes.func,
 };
 
 export default DaftarMurid;

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Box, ButtonBase, Skeleton } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
 import {
+  IconAlertTriangle,
   IconCalendarPlus,
   IconChevronRight,
   IconDownload,
@@ -27,6 +28,13 @@ import {
   teksNis,
 } from "src/components/pemetaan-siswa/pemetaanConfig";
 import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
+import {
+  aksesDitolak,
+  buangCacheMurid,
+  cobaUlangBk,
+  dataSegar,
+  tanpaIsiRahasia,
+} from "src/components/jurnal-bk/aksesBk";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import {
   FONT_ISI,
@@ -36,7 +44,7 @@ import {
   muatFontBk,
   useToken,
 } from "src/apps/guru-bk/tampilan/tokenBk";
-import { ChipFaktor, TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
+import { ChipFaktor, KeadaanKosongBk, TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
 import axiosInstance from "src/utils/axiosInstance";
 
 const URL_BK = "/dashboard/guru-bk";
@@ -134,6 +142,7 @@ TombolGaris.propTypes = {
 const HalamanMurid = () => {
   const t = useToken();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { siswaId } = useParams();
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
@@ -143,6 +152,8 @@ const HalamanMurid = () => {
   const [detail, setDetail] = useState(null);
   const [hapus, setHapus] = useState(null);
   const [pesan, setPesan] = useState("");
+  // Sekali server menolak murid ini, kuerinya dimatikan supaya cache yang dibuang tidak diminta lagi tanpa henti.
+  const [ditolakId, setDitolakId] = useState(null);
 
   // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
   useEffect(muatFontBk, []);
@@ -152,23 +163,70 @@ const HalamanMurid = () => {
     if (!safeId) navigate(`${URL_BK}/pemetaan-siswa`, { replace: true });
   }, [safeId, navigate]);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const sudahDitolak = Boolean(safeId) && ditolakId === safeId;
+  const kueriProfil = useQuery({
     queryKey: ["bk-pemetaan-siswa-detail", safeId],
     queryFn: async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${safeId}`)).data?.data,
-    enabled: Boolean(safeId),
+    enabled: Boolean(safeId) && !sudahDitolak,
+    gcTime: 0,
+    retry: cobaUlangBk,
   });
-
-  const { data: riwayat, isLoading: riwayatLoading } = useQuery({
+  const kueriRiwayat = useQuery({
     queryKey: ["bk-riwayat-detail", safeId],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/riwayat/${safeId}`)).data?.data,
-    enabled: Boolean(safeId),
+    queryFn: async () => {
+      const isi = (await axiosInstance.get(`${BK_API}/riwayat/${safeId}`)).data?.data;
+      return isi && { ...isi, penanganan: (isi.penanganan || []).map(tanpaIsiRahasia) };
+    },
+    enabled: Boolean(safeId) && !sudahDitolak,
+    gcTime: 0,
+    retry: cobaUlangBk,
   });
+  const ditolakBaru = aksesDitolak(kueriProfil.error) || aksesDitolak(kueriRiwayat.error);
+  const ditolak = sudahDitolak || ditolakBaru;
+
+  useEffect(() => {
+    if (!ditolakBaru) return;
+    setDitolakId(safeId);
+    setDetail(null);
+    setHapus(null);
+    setUnduh(null);
+    buangCacheMurid(queryClient, safeId);
+  }, [ditolakBaru, safeId, queryClient]);
+
+  // Hanya jawaban sejak halaman dibuka yang tampil: cache lama tidak boleh mendahului pemeriksaan akses.
+  const data = ditolak ? undefined : dataSegar(kueriProfil);
+  const riwayat = ditolak ? undefined : dataSegar(kueriRiwayat);
+  const profilGagal = !data && Boolean(kueriProfil.isError);
+  const riwayatGagal = !riwayat && Boolean(kueriRiwayat.isError);
+  const isLoading = !data && !profilGagal;
+  const galat = kueriProfil.error || kueriRiwayat.error;
 
   const penanganan = riwayat?.penanganan || [];
+  // Murid dibawa ke layar jurnal dan jadwal lewat state router, bukan lewat URL.
+  const murid = data || riwayat?.siswa;
+  const bukaDenganMurid = (jalur) => {
+    if (!murid) return;
+    navigate(jalur, { state: { muridTerpilih: { id: safeId, nama: murid.nama, kelas: murid.kelas } } });
+  };
   const tampilkanPesan = (msg) => {
     setPesan(msg);
     setTimeout(() => setPesan(""), 4000);
   };
+
+  if (ditolak) {
+    return (
+      <PageContainer title="Profil Murid" description="Profil pemetaan dan riwayat penanganan murid">
+        <KeadaanKosongBk
+          icon={IconLock}
+          judul="Data murid tidak dapat dibuka"
+          aksiLabel="Kembali ke daftar murid"
+          onAksi={() => navigate(`${URL_BK}/pemetaan-siswa`)}
+        >
+          Murid ini sudah tidak berada di kelas tanggung jawab akun ini.
+        </KeadaanKosongBk>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer title="Profil Murid" description="Profil pemetaan dan riwayat penanganan murid">
@@ -195,7 +253,7 @@ const HalamanMurid = () => {
           </Box>
         </Box>
 
-        <Alerts error={isError && (error?.response?.data?.msg || error?.message)} success={pesan} />
+        <Alerts error={galat && (galat.response?.data?.msg || galat.message)} success={pesan} />
 
         <Box
           sx={{
@@ -208,12 +266,12 @@ const HalamanMurid = () => {
         >
           <Box sx={{ minWidth: 0 }}>
             <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
-              {isLoading ? <Skeleton width={240} /> : data?.nama}
+              {isLoading ? <Skeleton width={240} /> : (murid?.nama ?? "Murid")}
             </Box>
             <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
               {isLoading ? (
                 <Skeleton width={260} />
-              ) : (
+              ) : profilGagal ? null : (
                 <>
                   {teksNis(data?.nis)} · {data?.kelas?.nama || "-"} ·{" "}
                   {labelJenisKelamin(data?.jenis_kelamin)}
@@ -232,16 +290,16 @@ const HalamanMurid = () => {
           </Box>
 
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: "12px", flex: "0 0 auto" }}>
-            <TombolGaris icon={IconDownload} onClick={() => setUnduh(data)}>
+            <TombolGaris icon={IconDownload} onClick={() => murid && setUnduh(murid)}>
               Unduh Profil
             </TombolGaris>
             <TombolGaris
               icon={IconCalendarPlus}
-              onClick={() => navigate(`${URL_BK}/jadwal?buat=1&siswa=${safeId}`)}
+              onClick={() => bukaDenganMurid(`${URL_BK}/jadwal?buat=1`)}
             >
               Jadwalkan Konseling
             </TombolGaris>
-            <TombolUtama icon={IconPlus} onClick={() => navigate(`${URL_BK}/jurnal/tambah?siswa=${safeId}`)}>
+            <TombolUtama icon={IconPlus} onClick={() => bukaDenganMurid(`${URL_BK}/jurnal/tambah`)}>
               Catat Penanganan
             </TombolUtama>
           </Box>
@@ -303,7 +361,16 @@ const HalamanMurid = () => {
               Profil berisi data kesehatan dan ekonomi. Hanya guru BK yang dapat melihatnya.
             </Box>
 
-            {isLoading ? (
+            {profilGagal ? (
+              <KeadaanKosongBk
+                icon={IconAlertTriangle}
+                judul="Profil gagal dimuat"
+                aksiLabel="Coba lagi"
+                onAksi={() => kueriProfil.refetch()}
+              >
+                Periksa koneksi lalu coba lagi.
+              </KeadaanKosongBk>
+            ) : isLoading ? (
               <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(2, minmax(0, 1fr))" }, gap: "20px" }}>
                 {[1, 2, 3, 4].map((i) => (
                   <Skeleton key={i} variant="rounded" height={200} sx={{ borderRadius: `${RADIUS}px` }} />
@@ -340,11 +407,14 @@ const HalamanMurid = () => {
             entriList={penanganan}
             total={penanganan.length}
             hariIni={hariIni}
-            isLoading={riwayatLoading}
+            isLoading={!riwayat && !riwayatGagal}
+            isError={riwayatGagal}
+            pesanGalat="Periksa koneksi lalu coba lagi."
+            onCobaLagi={() => kueriRiwayat.refetch()}
             onDetail={setDetail}
             onUbah={(e) => navigate(`${URL_BK}/jurnal/edit/${e.id}`)}
             onHapus={setHapus}
-            onTambah={() => navigate(`${URL_BK}/jurnal/tambah?siswa=${safeId}`)}
+            onTambah={() => bukaDenganMurid(`${URL_BK}/jurnal/tambah`)}
             onMuatLagi={() => {}}
           />
         )}
