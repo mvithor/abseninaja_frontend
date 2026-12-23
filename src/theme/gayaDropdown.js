@@ -11,7 +11,8 @@ export function warnaPilihan(palette) {
   // Warna utama bawaan adalah warna merek rancangan: token acuan dipakai apa adanya.
   if (main.toUpperCase() === MEREK[500]) return { latar: MEREK[100], teks: MEREK[800], centang: MEREK[600] };
   // Tema warna lain (pengaturan tampilan) dan mode gelap: diturunkan dari warna utama yang sedang dipakai.
-  if (palette.mode === 'dark') return { latar: alpha(main, 0.24), teks: palette.text.primary, centang: main };
+  // 0,16 = `selected` bawaan MUI; lebih pekat membuat keterangan `text.secondary` di baris tersorot di bawah 4,5:1.
+  if (palette.mode === 'dark') return { latar: alpha(main, 0.16), teks: palette.text.primary, centang: main };
   return { latar: alpha(main, 0.12), teks: darken(main, 0.4), centang: dark };
 }
 

@@ -60,6 +60,23 @@ describe('gaya dropdown pilihan', () => {
     }
   });
 
+  it('keterangan sekunder di baris tersorot terbaca pada semua tema warna, terang dan gelap', () => {
+    const hex = (c) => (c.startsWith('#') ? c : `#${c.match(/[\d.]+/g).slice(0, 3).map((n) => Math.round(Number(n)).toString(16).padStart(2, '0')).join('')}`);
+    const diAtas = (warna, dasar) => {
+      const a = /^rgba\(\d+, \d+, \d+, ([\d.]+)\)$/.exec(warna);
+      return a ? tumpukWarna(hex(warna), dasar, Number(a[1])) : hex(warna);
+    };
+    const uji = [['admin', admin]];
+    for (const nama of ['BLUE_THEME', 'AQUA_THEME', 'PURPLE_THEME', 'GREEN_THEME', 'CYAN_THEME', 'ORANGE_THEME']) {
+      uji.push([`${nama} terang`, tema('light', nama)], [`${nama} gelap`, tema('dark', nama)]);
+    }
+    for (const [nama, t] of uji) {
+      const latar = diAtas(baris(t)['&:hover'].backgroundColor, hex(t.palette.background.paper));
+      const rasio = rasioKontras(diAtas(t.palette.text.secondary, latar), latar);
+      assert.ok(rasio >= 4.5, `${nama}: ${rasio.toFixed(2)}`);
+    }
+  });
+
   it('LAD mempertahankan sasaran sentuh dan huruf besarnya', () => {
     assert.equal(baris(semua.lad).minHeight, 44);
     assert.equal(baris(semua.lad).fontSize, '1rem');
