@@ -139,6 +139,16 @@ const DialogTindakLanjut = ({
 
   const badan = badanTindakLanjut({ status, catatan }, pilihan.map((p) => p.kode));
   const terkunci = kunci.terkunci;
+  // `Select` MUI bukan `<select>`: `disabled` pada fieldset tidak mengenainya. Dikunci sendiri, dan daftar yang sedang
+  // terbuka ditutup (dan tidak terbuka lagi sendiri saat kunci lepas).
+  const [daftarTerbuka, setDaftarTerbuka] = useState(null);
+  if (terkunci && daftarTerbuka !== null) setDaftarTerbuka(null);
+  const kendaliDaftar = (nama) => ({
+    displayEmpty: true,
+    open: !terkunci && daftarTerbuka === nama,
+    onOpen: () => setDaftarTerbuka(nama),
+    onClose: () => setDaftarTerbuka(null),
+  });
   const bolehKirim = Boolean(badan) && !mengirim && !terkunci && sisaTenggat <= 0;
 
   const kirimFormulir = (e) => {
@@ -214,7 +224,8 @@ const DialogTindakLanjut = ({
               label="Status tindak lanjut"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
-              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+              disabled={terkunci}
+              slotProps={{ select: kendaliDaftar('status'), inputLabel: { shrink: true } }}
               fullWidth
             >
               <MenuItem value="">Pilih status</MenuItem>
@@ -225,9 +236,9 @@ const DialogTindakLanjut = ({
               label="Catatan"
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              disabled={pilihan.length === 0}
+              disabled={terkunci || pilihan.length === 0}
               helperText={pilihan.length === 0 ? 'Pilihan catatan tersedia setelah riwayat dimuat.' : 'Pilihan baku. Tanpa teks bebas.'}
-              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+              slotProps={{ select: kendaliDaftar('catatan'), inputLabel: { shrink: true } }}
               fullWidth
             >
               <MenuItem value="">Tanpa catatan</MenuItem>

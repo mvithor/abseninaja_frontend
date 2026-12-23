@@ -1019,6 +1019,25 @@ describe('Dialog Tindak Lanjut', () => {
     layar.opsiMutasi.at(-1).onSettled();
     kirimForm(layar);
     assert.equal(layar.kiriman.length, sebelum);
+    // `Select` MUI tidak ikut nonaktif oleh fieldset: dikunci sendiri, dan tidak dapat dibuka.
+    for (const label of ['Status tindak lanjut', 'Catatan']) {
+      assert.equal(isiField(layar, label).props.disabled, true, label);
+      isiField(layar, label).props.slotProps.select.onOpen();
+      assert.equal(isiField(layar, label).props.slotProps.select.open, false, label);
+    }
+    layar.bongkar();
+  });
+
+  it('daftar yang sedang terbuka tertutup saat formulir terkunci', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    layar.render();
+    pilih(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimForm(layar);
+    isiField(layar, 'Status tindak lanjut').props.slotProps.select.onOpen();
+    assert.equal(isiField(layar, 'Status tindak lanjut').props.slotProps.select.open, true);
+    layar.opsiMutasi.at(-1).onError(new Error('Network Error'), layar.kiriman[0], lingkunganSesi());
+    assert.equal(isiField(layar, 'Status tindak lanjut').props.slotProps.select.open, false);
     layar.bongkar();
   });
 
@@ -1649,6 +1668,13 @@ describe('pemulihan memakai GET baru, bukan promise yang sedang berjalan (temuan
     assert.equal(chipRiwayat(layar), 2);
     assert.equal(tombol(layar.render(), 'Sebelumnya').props.disabled, true);
     assert.equal(simpanTombol(layar).props.disabled, false);
+    // Sesudah pemulihan kedua pilihan terbuka kembali, tanpa daftar yang membuka sendiri.
+    const pilihanBaku = cariSemua(layar.render(), (_el, n) => n === 'TextField');
+    assert.equal(pilihanBaku.length, 2);
+    for (const el of pilihanBaku) {
+      assert.equal(el.props.disabled, false, el.props.label);
+      assert.equal(el.props.slotProps.select.open, false, el.props.label);
+    }
     layar.bongkar();
   });
 
