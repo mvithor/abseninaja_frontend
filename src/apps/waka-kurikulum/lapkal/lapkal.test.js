@@ -1,0 +1,244 @@
+// Laporan Kalender portal Waka: aturan murni dan sambungan halaman (rute yang dipanggil, data dimuat hanya saat dibuka,
+// jumlah permintaan tetap, murid per halaman, keadaan, 403). useQuery dan useInfiniteQuery ditiru; klien HTTP tiruan.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  m = await muatModulUji(
+    {
+      halaman: 'src/views/apps/waka-kurikulum/LaporanKalenderPage.jsx',
+      aturan: 'src/apps/waka-kurikulum/lapkal/aturanLapkal.js',
+    },
+    {
+      tiruan: {
+        '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
+        'useSemesterTerpilih(\\.js)?$': "export const labelSemester = (s) => String(s?.id ?? ''); export const useSemesterTerpilih = () => globalThis.__semester;",
+        'akses/useAksesWaka(\\.js)?$': 'export default () => globalThis.__akses;',
+      },
+    },
+  );
+});
+
+const SEMESTER = { id: 5, semester: 'GANJIL', tahun_ajaran: '2026/2027', tanggal_mulai: '2026-07-14', tanggal_selesai: '2026-07-25', aktif: true };
+const PEKAN = {
+  semester: SEMESTER,
+  arsip: false,
+  belum_mulai: false,
+  tingkat_id: null,
+  hari_ini: '2026-07-21',
+  peringatan: [],
+  pekan: [
+    { mulai: '2026-07-13', selesai: '2026-07-19', dari: '2026-07-14', sampai: '2026-07-19', efektif: true, nomor_pekan_efektif: 1, hari_efektif: 4, penggunaan: 'KEGIATAN', keterangan: ['MPLS'], status: 'LEWAT' },
+    { mulai: '2026-07-20', selesai: '2026-07-26', dari: '2026-07-20', sampai: '2026-07-25', efektif: true, nomor_pekan_efektif: 2, hari_efektif: 6, penggunaan: 'TATAP_MUKA', keterangan: [], status: 'BERJALAN' },
+  ],
+  bulan: [],
+  total: { pekan: 2, pekan_efektif: 2, pekan_tidak_efektif: 0, pekan_tatap_muka: 1, hari_efektif: 10, penggunaan: { KEGIATAN: 1, TATAP_MUKA: 1 } },
+};
+
+/** `jawab[jenis]` mengganti hasil kueri; jenis = bagian kunci yang dikenal. */
+function pasang(jawab = {}, { search = '', didukung = true, semester = {} } = {}) {
+  const opsi = [];
+  const tanpaBatas = [];
+  const panggilan = [];
+  const navigasi = [];
+  const alamat = [];
+  globalThis.__klien = { get: async (jalur, o) => { panggilan.push({ jalur, params: o?.params }); return { data: { data: [] } }; } };
+  globalThis.__semester = {
+    options: [], semesterId: 5, semesterTerpilih: { id: 5, is_aktif: true }, setSemesterId: () => {}, isLoading: false, isError: false, error: null, refetch: () => {}, ...semester,
+  };
+  globalThis.__akses = { didukung, memeriksa: false, galat: null, ulang: () => {} };
+  const jenis = (kunci) => kunci.find((k) => ['pekan', 'realisasi', 'kehadiran', 'tingkat', 'kalender-akademik', 'agenda-akademik', 'lapkal'].includes(k));
+  globalThis.__uji = {
+    state: { user: { userId: 7 } },
+    navigate: (...a) => navigasi.push(a),
+    searchParams: [new URLSearchParams(search), (fn) => alamat.push(String(fn(new URLSearchParams(search))))],
+    queryClient: undefined,
+    useQuery: (o) => {
+      opsi.push(o);
+      const j = jenis(o.queryKey) ?? o.queryKey[3];
+      return { data: undefined, error: null, isError: false, refetch: () => {}, ...(jawab[j]?.(o) ?? {}) };
+    },
+    useInfiniteQuery: (o) => {
+      tanpaBatas.push(o);
+      return { data: undefined, error: null, isError: false, refetch: () => {}, hasNextPage: false, ...(jawab.murid?.(o) ?? {}) };
+    },
+  };
+  const r = renderDangkal(m.halaman.default);
+  return { r, opsi, tanpaBatas, panggilan, navigasi, alamat };
+}
+
+const semua = (pohon, nama) => cariSemua(pohon, (_el, n) => n === nama);
+const terakhir = (opsi, bagian) => opsi.filter((o) => o.queryKey.includes(bagian)).at(-1);
+/** Mencerminkan pilihan di halaman: kueri yang aktif pada render terakhir. */
+const aktif = (h) => {
+  h.opsi.length = 0;
+  h.tanpaBatas.length = 0;
+  h.r.render();
+  return [...h.opsi, ...h.tanpaBatas].filter((o) => o.enabled !== false).map((o) => o.queryKey);
+};
+
+describe('halaman: permintaan', () => {
+  const siap = { pekan: () => ({ data: PEKAN }), tingkat: () => ({ data: [{ id: 12, nama: 'VII' }] }) };
+
+  it('awal: pekan efektif, tingkat, dan sumber kalender harian; realisasi dan kehadiran belum diminta', async () => {
+    const h = pasang(siap);
+    const kunci = aktif(h);
+    assert.equal(kunci.length, 5);
+    for (const o of h.opsi.filter((x) => x.enabled !== false)) await o.queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.map((p) => p.jalur).sort(), [
+      '/api/v1/admin-sekolah/agenda-akademik',
+      '/api/v1/admin-sekolah/kalender-akademik',
+      '/api/v1/waka-kurikulum/laporan/pekan-efektif',
+      '/api/v1/waka-kurikulum/perangkat-ajar/deadline',
+      '/api/v1/waka-kurikulum/referensi/tingkat',
+    ]);
+    const kalender = h.panggilan.find((p) => p.jalur.endsWith('kalender-akademik'));
+    assert.deepEqual(kalender.params, { dari: '2026-07-14', sampai: '2026-07-25' });
+  });
+
+  it('server tanpa waka-akses-v1: rute admin tidak dipanggil, angka tetap tampil', () => {
+    const h = pasang(siap, { didukung: false });
+    assert.equal(aktif(h).length, 2);
+    const kartu = semua(h.r.render(), 'KartuKalender')[0].props;
+    assert.equal(kartu.tile.daftar.length, 4);
+    assert.match(kartu.harian.tidakTersedia, /belum tersedia di server/);
+  });
+
+  it('tab dan lapisan memuat laporannya sendiri; ?tab= lama tetap berlaku dan ditulis kembali', async () => {
+    const h = pasang(siap, { search: '?tab=realisasi' });
+    let pohon = h.r.render();
+    assert.equal(semua(pohon, 'KartuRincian')[0].props.tab, 'guru');
+    assert.equal(semua(pohon, 'KartuKalender')[0].props.lapisan, 'meng');
+    assert.ok(h.opsi.some((o) => o.queryKey.includes('realisasi') && o.enabled), 'realisasi diminta pada lapisan dan tab ini');
+    semua(pohon, 'KartuRincian')[0].props.onTab('kelas');
+    assert.equal(h.alamat.at(-1), 'tab=kehadiran');
+    pohon = h.r.render();
+    await terakhir(h.opsi, 'kehadiran').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1), { jalur: '/api/v1/waka-kurikulum/laporan/kehadiran-semester', params: { rincian: 'kelas' } });
+    assert.equal(h.tanpaBatas.at(-1).enabled, false, 'murid hanya pada tabnya');
+  });
+
+  it('semester arsip mengirim id-nya; tingkat diteruskan ke laporan dan kalender', async () => {
+    const h = pasang(siap, { semester: { semesterTerpilih: { id: 4, is_aktif: false } } });
+    semua(h.r.render(), 'Pilihan')[0].props.onPilih(12);
+    h.opsi.length = 0;
+    h.r.render();
+    await terakhir(h.opsi, 'pekan').queryFn({}).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1).params, { semester_id: 4, tingkat_id: 12 });
+    await terakhir(h.opsi, 'kalender-akademik').queryFn().catch(() => {});
+    assert.equal(h.panggilan.at(-1).params.tingkat_id, 12);
+  });
+
+  it('murid diminta per halaman, halaman berikutnya hanya bila diminta; kelas tanpa tingkat_id', async () => {
+    const h = pasang(siap, { search: '?tab=kehadiran' });
+    semua(h.r.render(), 'PanelKelas')[0].props.onLihat(9);
+    h.r.render();
+    const o = h.tanpaBatas.at(-1);
+    assert.equal(o.enabled, true);
+    await o.queryFn({ pageParam: 2 }).catch(() => {});
+    assert.deepEqual(h.panggilan.at(-1).params, { rincian: 'murid', halaman: 2, per_halaman: 25, kelas_id: 9 });
+    const hal = (n, total) => ({ murid: { total_data: total, data: Array.from({ length: n }, (_, i) => ({ siswa_id: i })) } });
+    assert.equal(o.getNextPageParam(hal(25, 40), [hal(25, 40)]), 2);
+    assert.equal(o.getNextPageParam(hal(15, 40), [hal(25, 40), hal(15, 40)]), undefined);
+  });
+});
+
+describe('halaman: keadaan', () => {
+  it('memuat, lalu kalender belum diatur', () => {
+    assert.equal(semua(pasang().r.render(), 'Memuat').length, 1);
+    const h = pasang({ pekan: () => ({ data: { ...PEKAN, total: null, peringatan: ['SEMESTER_TANPA_TANGGAL'], semester: null } }) });
+    const pohon = h.r.render();
+    assert.equal(semua(pohon, 'KeadaanKosong')[0].props.judul, 'Kalender semester belum diatur');
+    assert.equal(semua(pohon, 'KartuKalender').length, 0);
+  });
+
+  it('403 laporan mengalihkan ke halaman terlarang; galat daftar semester hanya peringatan', () => {
+    const galat = Object.assign(new Error('x'), { info: { tanpaAkses: true, jenis: 'akses_ditolak' } });
+    const h = pasang({ pekan: () => ({ error: galat, isError: true }) });
+    assert.deepEqual(h.navigasi.at(-1), ['/forbidden', { replace: true }]);
+    const s = pasang({ pekan: () => ({ data: PEKAN }) }, { semester: { isError: true, error: new Error('putus'), semesterTerpilih: null } });
+    assert.equal(semua(s.r.render(), 'KeadaanGagal')[0].props.judul, 'Daftar semester belum dapat dimuat');
+    assert.equal(s.navigasi.length, 0);
+  });
+
+  it('pekan efektif gagal: satu pesan dengan coba lagi, tab rincian tetap dapat dipakai', () => {
+    const galat = Object.assign(new Error('x'), { info: { jenis: 'server', pesan: 'Laporan sementara tidak tersedia.', bisaCobaLagi: true } });
+    const pohon = pasang({ pekan: () => ({ error: galat, isError: true }) }).r.render();
+    const gagal = semua(pohon, 'KeadaanGagal');
+    assert.deepEqual(gagal.map((g) => g.props.pesan), ['Laporan sementara tidak tersedia.']);
+    assert.equal(typeof gagal[0].props.onUlang, 'function');
+    assert.equal(semua(pohon, 'KartuRincian').length, 1);
+    assert.equal(semua(pohon, 'KartuKalender').length, 0);
+  });
+
+  it('kalender akademik gagal: hanya kalender harian yang menawarkan coba lagi', () => {
+    const h = pasang({ pekan: () => ({ data: PEKAN }), 'kalender-akademik': () => ({ isError: true, error: new Error('Kalender belum dapat dimuat.') }) });
+    const kartu = semua(h.r.render(), 'KartuKalender')[0].props;
+    assert.equal(kartu.harian.galat, 'Kalender belum dapat dimuat.');
+    assert.equal(kartu.tile.daftar.length, 4);
+    assert.equal(h.navigasi.length, 0);
+  });
+});
+
+describe('aturan', () => {
+  const status = (tambahan) => ({ sifat: 'MASUK_KBM', sumber: 'POLA_MINGGUAN', pola: 'BELAJAR', judul: null, agenda_ids: [], ...tambahan });
+
+  it('jenis hari mengikuti status server', () => {
+    const { jenisHari } = m.aturan;
+    assert.equal(jenisHari(null), 'luar');
+    assert.equal(jenisHari(status({ sumber: 'SEMESTER' })), 'luar');
+    assert.equal(jenisHari(status({})), 'tatap');
+    assert.equal(jenisHari(status({ sifat: 'PULANG_CEPAT' })), 'tatap');
+    assert.equal(jenisHari(status({ sifat: 'LIBUR', sumber: 'LIBUR_NASIONAL' })), 'tidak');
+    assert.equal(jenisHari(status({ sifat: 'MASUK_NON_KBM' })), 'tidak', 'ekstrakurikuler tanpa KBM');
+    assert.equal(jenisHari(status({ sifat: 'MASUK_NON_KBM', sumber: 'AGENDA' })), 'lain');
+    assert.equal(jenisHari(status({ sifat: 'MASUK_NON_KBM', sumber: 'AGENDA', pola: 'LIBUR' })), 'tidak', 'kegiatan di hari libur');
+  });
+
+  it('kolom kalender: enam hari per pekan, nama agenda, tenggat, dan hari di luar semester', () => {
+    const kolom = m.aturan.susunKolom({
+      semester: SEMESTER,
+      pekan: PEKAN.pekan,
+      kalender: [{ tanggal: '2026-07-14', ...status({ sumber: 'AGENDA', sifat: 'MASUK_NON_KBM', judul: 'MPLS', agenda_ids: ['a1'] }) }],
+      agenda: [{ id: 'a1', judul: 'Masa pengenalan' }],
+      tenggat: [{ tanggal_deadline: '2026-07-14', jenis: { label: 'Modul ajar' } }, { tanggal_deadline: '2026-09-01' }],
+    });
+    assert.equal(kolom.length, 2);
+    assert.deepEqual(kolom[0].hari.map((h) => h.jenis), ['luar', 'lain', 'luar', 'luar', 'luar', 'luar']);
+    assert.deepEqual(kolom[0].hari[1].agenda, ['Masa pengenalan']);
+    assert.deepEqual(kolom[0].hari[1].tenggat, ['Modul ajar']);
+    assert.equal(m.aturan.labelKotak(kolom[0].hari[1]), 'Selasa, 14 Juli 2026, asesmen, kegiatan, atau administrasi. Masa pengenalan. Tenggat Modul ajar');
+  });
+
+  it('pola disebut hari efektif hanya bila jumlahnya sama dengan hitungan server', () => {
+    const kolom = [{ hari: ['tatap', 'lain', 'tidak', 'luar', 'tatap', 'tidak'].map((jenis) => ({ jenis })) }];
+    assert.equal(m.aturan.susunPola(kolom, 3)[0].teks, '1 hari efektif');
+    assert.equal(m.aturan.susunPola(kolom, 2)[0].teks, '1 hari masuk');
+  });
+
+  it('rentang: sisi kosong memakai batas semester; terbalik dan di luar semester ditolak', () => {
+    const { susunRentang } = m.aturan;
+    assert.deepEqual(susunRentang({ dari: '2026-07-20', sampai: '' }, SEMESTER), { rentang: { dari: '2026-07-20', sampai: '2026-07-25' } });
+    assert.match(susunRentang({ dari: '2026-07-25', sampai: '2026-07-20' }, SEMESTER).galat, /sebelum tanggal akhir/);
+    assert.match(susunRentang({ dari: '2026-07-01', sampai: '2026-07-20' }, SEMESTER).galat, /di dalam semester ini/);
+  });
+
+  it('angka, saringan guru, dan alamat', () => {
+    const data = {
+      total: { persen_terealisasi: 99.96, jp_terealisasi: 1200, jp_jatuh_tempo: 1201, jp_terjadwal: 2400 },
+      data: [{ nama_guru: 'Sari', nama_mapel: 'IPA', nama_kelas: 'VII A', persen_terealisasi: 70 }, { nama_guru: 'Budi', nama_mapel: 'IPS', nama_kelas: 'VII B', persen_terealisasi: null }],
+    };
+    assert.deepEqual(m.aturan.tileRealisasi(data).map((t) => t.nilai), ['99,9%', '1.200', '2.400', '1']);
+    assert.equal(m.aturan.saringGuru(data.data, { cari: 'vii b', hanyaRendah: false }).length, 1);
+    assert.equal(m.aturan.saringGuru(data.data, { cari: '', hanyaRendah: true })[0].nama_guru, 'Sari');
+    assert.deepEqual(m.aturan.awalDariAlamat('kehadiran'), { lapisan: 'hadir', rincian: 'kelas' });
+    assert.equal(m.aturan.tabAlamat('bulan'), 'pekan');
+  });
+
+  it('teks halaman tanpa em dash, "siswa", atau kata ganti', () => {
+    const h = pasang({ pekan: () => ({ data: PEKAN }) });
+    assert.doesNotMatch(teksPohon(h.r.render()), /—|\bAnda\b|\bsiswa\b|\bkamu\b/i);
+  });
+});
