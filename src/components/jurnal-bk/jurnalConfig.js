@@ -45,6 +45,14 @@ export const formatTanggalPanjang = (ymd) => {
   return new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
 };
 
+/** "Desember 2026" dari "2026-12" atau "2026-12-15". */
+export const formatBulanTahun = (ym) => {
+  const m = /^(\d{4})-(\d{2})/.exec(ym || '');
+  if (!m) return '-';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 15, 12));
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d);
+};
+
 export const formatTanggalPendek = (ymd) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
   if (!m) return '-';

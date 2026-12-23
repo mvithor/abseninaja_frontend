@@ -1,71 +1,64 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Alert, Box, Chip, Typography } from "@mui/material";
-import Grid from "@mui/material/Grid";
+import { Alert, Box } from "@mui/material";
 import { useSelector } from "react-redux";
 import { useQuery } from "@tanstack/react-query";
+import { IconFileText, IconLock } from "@tabler/icons-react";
 import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
-import KpiPemetaanRow from "src/components/dashboard-guru-bk/KpiPemetaanRow";
-import RingkasanDimensiCard from "src/components/dashboard-guru-bk/RingkasanDimensiCard";
-import SiswaPrioritasCard from "src/components/dashboard-guru-bk/SiswaPrioritasCard";
-import KelasBinaanCard from "src/components/dashboard-guru-bk/KelasBinaanCard";
-import TindakLanjutCard from "src/components/dashboard-guru-bk/TindakLanjutCard";
-import JadwalHariIniCard from "src/components/dashboard-guru-bk/JadwalHariIniCard";
-import PengaduanRingkasCard from "src/components/dashboard-guru-bk/PengaduanRingkasCard";
-import PemilihBagianDashboard from "src/components/dashboard-guru-bk/PemilihBagianDashboard";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
 import PermintaanAksesBanner from "src/components/jurnal-bk/PermintaanAksesBanner";
-import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
-import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
-import PemilihLingkup from "src/components/pemetaan-siswa/PemilihLingkup";
+import {
+  hariIniDi,
+  STATUS_PENANGANAN,
+} from "src/components/jurnal-bk/jurnalConfig";
+import { useSchoolTimezone, TZ_LABEL } from "src/hooks/useSchoolTimezone";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
-import DetailSiswaDrawer from "src/apps/guru-bk/pemetaan-siswa/DetailSiswaDrawer";
-import { masukBertahap } from "src/components/glass/glassGaya";
+import { persen } from "src/components/dashboard-guru-bk/bkUi";
 import { salam } from "src/components/glass/gayaDasbor";
-import {
-  IconCalendarEvent,
-  IconChartBar,
-  IconChecklist,
-  IconShieldCheck,
-} from "@tabler/icons-react";
+import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
+import { TautanKartu } from "src/apps/guru-bk/tampilan/potonganBk";
+import StripRingkasan from "src/apps/guru-bk/dasbor/StripRingkasan";
+import TabBagian from "src/apps/guru-bk/dasbor/TabBagian";
+import GrafikDimensi from "src/apps/guru-bk/dasbor/GrafikDimensi";
+import DaftarPrioritas from "src/apps/guru-bk/dasbor/DaftarPrioritas";
+import LinimasaJadwal from "src/apps/guru-bk/dasbor/LinimasaJadwal";
+import DaftarPengaduan from "src/apps/guru-bk/dasbor/DaftarPengaduan";
+import DaftarTindakLanjut from "src/apps/guru-bk/dasbor/DaftarTindakLanjut";
+import TabelKelasBinaan from "src/apps/guru-bk/dasbor/TabelKelasBinaan";
+import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
 
 const URL_PEMETAAN = "/dashboard/guru-bk/pemetaan-siswa";
+const URL_JADWAL = "/dashboard/guru-bk/jadwal";
+const URL_JURNAL = "/dashboard/guru-bk/jurnal";
+const URL_PENGADUAN = "/dashboard/guru-bk/pengaduan";
 
-// Dashboard dibagi 3 bagian; hanya satu yang tampil, dipilih lewat tombol di atas (disimpan di ?bagian=).
+// Tata letak akhir prototipe: tiga tab, satu bagian tampil (disimpan di ?bagian=).
 const BAGIAN = [
-  {
-    kode: "pemetaan",
-    label: "Pemetaan & Prioritas",
-    pendek: "Pemetaan",
-    keterangan: "Ringkasan siswa, pemetaan per dimensi, siswa prioritas",
-    icon: IconChartBar,
-  },
-  {
-    kode: "layanan",
-    label: "Layanan Hari Ini",
-    pendek: "Layanan",
-    keterangan: "Jadwal konseling & pengaduan anonim",
-    icon: IconCalendarEvent,
-  },
-  {
-    kode: "tindak-lanjut",
-    label: "Tindak Lanjut & Kelas",
-    pendek: "Tindak lanjut",
-    keterangan: "Tindak lanjut penanganan & kelas binaan",
-    icon: IconChecklist,
-  },
+  { kode: "pemetaan", label: "Pemetaan & Prioritas" },
+  { kode: "layanan", label: "Layanan Hari Ini" },
+  { kode: "tindak-lanjut", label: "Tindak Lanjut & Kelas" },
 ];
-// Jarak antar kartu: 20px desktop, 16px di bawah 900px.
-const JARAK = { xs: 2, md: 2.5 };
-// Lingkup Kelas Saya / Semua Kelas hanya memengaruhi data pemetaan, tindak lanjut, dan kelas.
+// Lingkup Kelas Saya / Semua Kelas hanya memengaruhi pemetaan, tindak lanjut, dan kelas.
 const BAGIAN_BERLINGKUP = ["pemetaan", "tindak-lanjut"];
+const MAKS_TINDAK_LANJUT = 5;
+const MAKS_PENGADUAN = 4;
+
+/** "11.30" di zona waktu sekolah. */
+const jamDi = (timeZone) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date());
 
 const DashboardGuruBk = () => {
   const user = useSelector((state) => state.user);
   const navigate = useNavigate();
+  const t = useToken();
   const [searchParams, setSearchParams] = useSearchParams();
   const bagian = BAGIAN.some((b) => b.kode === searchParams.get("bagian"))
     ? searchParams.get("bagian")
@@ -75,16 +68,20 @@ const DashboardGuruBk = () => {
       replace: true,
     });
   const [lingkup, setLingkup] = useState(LINGKUP.SAYA);
-  const [siswaDetail, setSiswaDetail] = useState(null);
   const [penanganan, setPenanganan] = useState(null);
-  // Dimensi yang sedang disorot di kartu "Pemetaan per Dimensi" (menonjolkan siswa prioritas terkait).
   const [dimensiSorot, setDimensiSorot] = useState("");
   const timezone = useSchoolTimezone();
+  const hariIni = hariIniDi(timezone);
+  const jamSekarang = jamDi(timezone);
+
+  // Open Sans + Poppins hanya dimuat saat dasbor BK dibuka (lihat tokenBk.js).
+  useEffect(muatFontBk, []);
 
   // Bukan anggota / nonaktif sudah ditangani GerbangKonteksBk di level rute.
   const { data: konteks } = useKonteksBk();
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
+  const aktif = Boolean(konteks?.aktif);
   const {
     data: ringkasan,
     isLoading,
@@ -92,7 +89,58 @@ const DashboardGuruBk = () => {
     error,
   } = useRingkasanPemetaan({ lingkup: lingkupEfektif });
 
-  // Tautan ke Pemetaan Siswa membawa lingkup yang sedang dilihat.
+  // Jadwal hari ini: dipakai angka "Konseling hari ini" di strip dan linimasa bagian Layanan.
+  const paramJadwal = {
+    lingkup: LINGKUP.SAYA,
+    tanggal_mulai: hariIni,
+    tanggal_selesai: hariIni,
+  };
+  const { data: jadwal = [], isLoading: jadwalLoading } = useQuery({
+    queryKey: ["bk-jadwal", paramJadwal],
+    queryFn: async () =>
+      (await axiosInstance.get(`${BK_API}/jadwal`, { params: paramJadwal })).data?.data || [],
+    enabled: aktif,
+  });
+
+  // Pengaduan aktif: angka darurat menempel di tab, jadi diambil dari bagian mana pun.
+  const paramPengaduan = { kelompok: "aktif", limit: MAKS_PENGADUAN };
+  const { data: pengaduan, isLoading: pengaduanLoading } = useQuery({
+    queryKey: ["bk-pengaduan", paramPengaduan],
+    queryFn: async () => {
+      const res = await axiosInstance.get(`${BK_API}/pengaduan`, { params: paramPengaduan });
+      return { list: res.data?.data || [], ringkasan: res.data?.meta?.ringkasan || {} };
+    },
+    refetchInterval: 60_000,
+    enabled: aktif,
+  });
+
+  // Tindak lanjut: jumlahnya ditampilkan di tab, jadi ikut diambil lebih awal.
+  const paramTindak = {
+    status: STATUS_PENANGANAN.TINDAK_LANJUT,
+    sort: "tindak_lanjut",
+    lingkup: lingkupEfektif,
+    limit: MAKS_TINDAK_LANJUT,
+  };
+  const { data: tindakLanjut, isLoading: tindakLoading } = useQuery({
+    queryKey: ["bk-jurnal", paramTindak],
+    queryFn: async () => {
+      const res = await axiosInstance.get(`${BK_API}/jurnal`, { params: paramTindak });
+      return { list: res.data?.data || [], total: res.data?.meta?.total ?? 0 };
+    },
+    enabled: aktif,
+  });
+
+  // Pengingat jurnal hari ini (prototipe: bilah "Jurnal belum diisi"). Hanya di bagian Layanan.
+  const paramJurnalHariIni = { tanggal_mulai: hariIni, tanggal_selesai: hariIni, limit: 1 };
+  const { data: jurnalHariIni } = useQuery({
+    queryKey: ["bk-jurnal", paramJurnalHariIni],
+    queryFn: async () =>
+      (await axiosInstance.get(`${BK_API}/jurnal`, { params: paramJurnalHariIni })).data?.meta
+        ?.total ?? 0,
+    enabled: aktif && bagian === "layanan",
+  });
+
+  // Tautan ke Pemetaan Murid membawa lingkup yang sedang dilihat.
   const bukaPemetaan = (params = {}) => {
     const query = new URLSearchParams({
       ...(lingkupEfektif === LINGKUP.SEMUA ? { lingkup: LINGKUP.SEMUA } : {}),
@@ -101,111 +149,108 @@ const DashboardGuruBk = () => {
     navigate(`${URL_PEMETAAN}${query.toString() ? `?${query}` : ""}`);
   };
 
-  // Pengaduan darurat ditandai di tombol "Layanan Hari Ini" supaya terlihat dari bagian mana pun.
-  const { data: ringkasanPengaduan } = useQuery({
-    queryKey: ["bk-pengaduan", { kelompok: "aktif", limit: 1, ringkas: true }],
-    queryFn: async () =>
-      (
-        await axiosInstance.get(`${BK_API}/pengaduan`, {
-          params: { kelompok: "aktif", limit: 1 },
-        })
-      ).data?.meta?.ringkasan || {},
-    refetchInterval: 60_000,
-    enabled: Boolean(konteks?.aktif),
-  });
-  const penanda = ringkasanPengaduan?.darurat_aktif
-    ? { layanan: ringkasanPengaduan.darurat_aktif }
-    : {};
-  const semuaKelas =
-    lingkupEfektif === LINGKUP.SEMUA && BAGIAN_BERLINGKUP.includes(bagian);
+  const total = ringkasan?.total_siswa ?? 0;
+  const jumlahKelas = ringkasan?.per_kelas?.length ?? 0;
+  const perlu = ringkasan?.total_perhatian ?? 0;
+  const prioritas = ringkasan?.total_prioritas ?? 0;
+  const sesiSelesai = jadwal.filter((j) => j.status?.kode === "selesai").length;
+  const belumDipetakan = !isLoading && total > 0 && !ringkasan?.dimensi?.length;
+
+  const metrik = [
+    {
+      label: "Murid binaan",
+      nilai: total,
+      satuan: "murid",
+      keterangan: jumlahKelas ? `${jumlahKelas} kelas binaan` : "Belum ada kelas binaan",
+      kosong: jumlahKelas === 0 && total === 0,
+    },
+    {
+      label: "Perlu perhatian",
+      nilai: perlu,
+      satuan: total ? `murid · ${persen(perlu, total)}%` : "murid",
+      keterangan: belumDipetakan ? "Muncul setelah pemetaan murid" : "≥ 1 faktor perhatian",
+      kosong: belumDipetakan,
+    },
+    {
+      label: "Prioritas pendampingan",
+      nilai: prioritas,
+      satuan: total ? `murid · ${persen(prioritas, total)}%` : "murid",
+      keterangan: belumDipetakan ? "Muncul setelah pemetaan murid" : "≥ 2 faktor perhatian",
+      kosong: belumDipetakan,
+    },
+    {
+      label: "Konseling hari ini",
+      nilai: jadwal.length,
+      satuan: "sesi",
+      keterangan: jadwal.length
+        ? `${sesiSelesai} selesai, ${jadwal.length - sesiSelesai} menyusul`
+        : "Belum ada sesi hari ini",
+      kosong: jadwal.length === 0,
+    },
+  ];
+
+  const lingkupTeks =
+    lingkupEfektif === LINGKUP.SEMUA
+      ? `Lingkup: semua kelas${jumlahKelas ? ` (${jumlahKelas})` : ""}`
+      : konteks?.kelas?.length
+        ? `Kelas tanggung jawab: ${konteks.kelas.map((k) => k.nama).join(", ")}`
+        : "Belum ada kelas tanggung jawab";
 
   return (
     <PageContainer
       title="Dashboard Guru BK"
       description="Dashboard Bimbingan dan Konseling"
     >
-      {/* Panggung kaca + jarak bawah disediakan GerbangKonteksBk untuk seluruh halaman BK. */}
-      <>
-        {/* PageHeader: sapaan, peran, dan lingkup data (tanpa panel, seperti referensi dashboard) */}
+      <Box
+        sx={{
+          pb: 5,
+          display: "flex",
+          flexDirection: "column",
+          gap: `${JARAK}px`,
+          fontFamily: FONT_ISI,
+          color: t.t9,
+        }}
+      >
+        <PermintaanAksesBanner timezone={timezone} onLihatCatatan={setPenanganan} />
+
+        {/* Sapaan, peran, lingkup data, dan penegasan kerahasiaan halaman. */}
         <Box
           sx={{
             display: "flex",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 2,
-            mb: 3,
-            px: { xs: 0.5, md: 1 },
-            ...masukBertahap(0),
+            alignItems: { xs: "stretch", sm: "flex-end" },
+            justifyContent: "space-between",
+            flexDirection: { xs: "column", sm: "row" },
+            gap: "16px",
           }}
         >
-          <Box sx={{ flex: 1, minWidth: 240 }}>
-            <Typography
+          <Box sx={{ minWidth: 0 }}>
+            <Box
               component="h1"
-              sx={{
-                fontSize: { xs: "1.5rem", md: "1.875rem" },
-                fontWeight: 600,
-                letterSpacing: "-0.02em",
-              }}
+              sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}
             >
-              {salam(timezone)}, {user?.name || "Guru BK"}!
-            </Typography>
+              {salam(timezone)}, {user?.name || "Guru BK"}
+            </Box>
+            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
+              {isKoordinator ? "Koordinator BK" : "Guru BK"} · {lingkupTeks} · Diperbarui{" "}
+              {jamSekarang.replace(":", ".")} {TZ_LABEL[timezone] || "WIB"}
+            </Box>
             <Box
               sx={{
                 display: "flex",
                 alignItems: "center",
-                flexWrap: "wrap",
-                gap: 0.75,
-                mt: 0.75,
+                gap: "6px",
+                mt: "4px",
+                fontSize: 14,
+                color: t.t5,
+                "& svg": { color: t.m600, flex: "0 0 14px" },
               }}
             >
-              <Typography
-                variant="body1"
-                color="text.secondary"
-                sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}
-              >
-                <IconShieldCheck size={18} aria-hidden />
-                {isKoordinator ? "Koordinator BK" : "Guru BK"} ·
-              </Typography>
-              {semuaKelas ? (
-                <Typography variant="body1" color="text.secondary">
-                  Lingkup: semua kelas
-                  {ringkasan?.per_kelas
-                    ? ` (${ringkasan.per_kelas.length})`
-                    : ""}
-                </Typography>
-              ) : (
-                <>
-                  <Typography variant="body1" color="text.secondary">
-                    Kelas tanggung jawab:
-                  </Typography>
-                  {konteks?.kelas?.length ? (
-                    konteks.kelas.map((k) => (
-                      <Chip
-                        key={k.id}
-                        size="small"
-                        label={k.nama}
-                        sx={{
-                          fontWeight: 500,
-                          bgcolor: "background.paper",
-                          border: "1px solid",
-                          borderColor: "divider",
-                          color: "text.primary",
-                        }}
-                      />
-                    ))
-                  ) : (
-                    <Chip
-                      size="small"
-                      color="warning"
-                      label="Belum ada kelas"
-                    />
-                  )}
-                </>
-              )}
+              <IconLock size={14} />
+              Data rahasia: hanya guru BK yang dapat melihat halaman ini
             </Box>
           </Box>
           {isKoordinator && BAGIAN_BERLINGKUP.includes(bagian) && (
-            <PemilihLingkup value={lingkupEfektif} onChange={setLingkup} />
+            <PemilihLingkupBk value={lingkupEfektif} onChange={setLingkup} />
           )}
         </Box>
 
@@ -214,110 +259,145 @@ const DashboardGuruBk = () => {
             {error?.response?.data?.msg || "Data pemetaan gagal dimuat."}
           </Alert>
         ) : (
-          <Box>
-            <PermintaanAksesBanner
-              timezone={timezone}
-              onLihatCatatan={setPenanganan}
-            />
-            <PemilihBagianDashboard
+          <>
+            <TabBagian
               bagianList={BAGIAN}
               value={bagian}
               onChange={pilihBagian}
-              penanda={penanda}
+              darurat={pengaduan?.ringkasan?.darurat_aktif || 0}
+              jumlah={{ "tindak-lanjut": tindakLanjut?.total || 0 }}
             />
 
             {bagian === "pemetaan" && (
-              <Grid container spacing={JARAK} key="pemetaan">
-                {/* Kiri: KPI + grafik per dimensi. Kanan: siswa prioritas (seperti tata letak referensi). */}
-                <Grid size={{ xs: 12, lg: 8 }}>
-                  <Box sx={{ display: "flex", flexDirection: "column", gap: JARAK }}>
-                    <KpiPemetaanRow
-                      ringkasan={ringkasan}
-                      isLoading={isLoading}
-                      onPerhatian={() => bukaPemetaan({ perhatian: "semua" })}
-                      onPrioritas={() =>
-                        bukaPemetaan({ perhatian: "semua", sort: "perhatian" })
-                      }
-                    />
-                    <Box sx={masukBertahap(360)}>
-                      <RingkasanDimensiCard
-                        ringkasan={ringkasan}
-                        isLoading={isLoading}
-                        onPilihDimensi={(kode) =>
-                          bukaPemetaan({ dimensi: kode, perhatian: kode })
-                        }
-                        onSorot={setDimensiSorot}
-                      />
-                    </Box>
-                  </Box>
-                </Grid>
-                <Grid size={{ xs: 12, lg: 4 }} sx={masukBertahap(300)}>
-                  <SiswaPrioritasCard
-                    dimensiSorot={dimensiSorot}
+              <>
+                <StripRingkasan metrik={metrik} isLoading={isLoading} />
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: {
+                      xs: "minmax(0, 1fr)",
+                      lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
+                    },
+                    gap: `${JARAK}px`,
+                    alignItems: "start",
+                  }}
+                >
+                  <GrafikDimensi
+                    ringkasan={ringkasan}
+                    isLoading={isLoading}
+                    sorot={dimensiSorot}
+                    onSorot={setDimensiSorot}
+                    onPilihDimensi={(kode) => bukaPemetaan({ dimensi: kode, perhatian: kode })}
+                    onLihatDaftar={() => bukaPemetaan({ perhatian: "semua" })}
+                  />
+                  <DaftarPrioritas
                     siswaList={ringkasan?.siswa_prioritas || []}
                     isLoading={isLoading}
-                    onDetail={setSiswaDetail}
+                    dimensiSorot={dimensiSorot}
+                    adaPemetaan={!belumDipetakan}
+                    onProfil={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
+                    onJadwalkan={() => navigate(URL_JADWAL)}
                     onLihatSemua={() =>
                       bukaPemetaan({ perhatian: "semua", sort: "perhatian" })
                     }
                   />
-                </Grid>
-              </Grid>
+                </Box>
+              </>
             )}
 
             {bagian === "layanan" && (
-              <Grid container spacing={JARAK} key="layanan">
-                <Grid size={{ xs: 12, md: 6 }} sx={masukBertahap(60)}>
-                  <JadwalHariIniCard
-                    hariIni={hariIniDi(timezone)}
-                    onLihatSemua={() => navigate("/dashboard/guru-bk/jadwal")}
+              <>
+                {jurnalHariIni === 0 && (
+                  <Box
+                    role="note"
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "12px",
+                      p: "12px 8px 12px 16px",
+                      borderRadius: `${RADIUS}px`,
+                      bgcolor: t.m50,
+                      fontSize: 15,
+                      lineHeight: 1.5,
+                      color: t.t7,
+                    }}
+                  >
+                    <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
+                      <IconFileText size={18} />
+                    </Box>
+                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                      <Box component="b" sx={{ color: t.t9 }}>
+                        Jurnal hari ini belum diisi.
+                      </Box>{" "}
+                      Jurnal harian dibutuhkan untuk laporan bulanan.
+                    </Box>
+                    <TautanKartu onClick={() => navigate(URL_JURNAL)}>Isi jurnal</TautanKartu>
+                  </Box>
+                )}
+                <Box
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns: {
+                      xs: "minmax(0, 1fr)",
+                      lg: "minmax(0, 1.55fr) minmax(0, 1fr)",
+                    },
+                    gap: `${JARAK}px`,
+                    alignItems: "start",
+                  }}
+                >
+                  <LinimasaJadwal
+                    data={jadwal}
+                    isLoading={jadwalLoading}
+                    jamSekarang={jamSekarang}
+                    onKalender={() => navigate(URL_JADWAL)}
                   />
-                </Grid>
-                <Grid size={{ xs: 12, md: 6 }} sx={masukBertahap(140)}>
-                  <PengaduanRingkasCard
-                    onBuka={(p) =>
-                      navigate(`/dashboard/guru-bk/pengaduan/${p.id}`)
-                    }
-                    onLihatSemua={() =>
-                      navigate("/dashboard/guru-bk/pengaduan")
-                    }
+                  <DaftarPengaduan
+                    list={pengaduan?.list || []}
+                    ringkasan={pengaduan?.ringkasan}
+                    isLoading={pengaduanLoading}
+                    onBuka={(p) => navigate(`${URL_PENGADUAN}/${p.id}`)}
+                    onLihatSemua={() => navigate(URL_PENGADUAN)}
                   />
-                </Grid>
-              </Grid>
+                </Box>
+              </>
             )}
 
             {bagian === "tindak-lanjut" && (
-              <Grid container spacing={JARAK} key="tindak-lanjut">
-                <Grid size={{ xs: 12, md: 5 }} sx={masukBertahap(60)}>
-                  <TindakLanjutCard
-                    lingkup={lingkupEfektif}
-                    hariIni={hariIniDi(timezone)}
-                    onDetail={setPenanganan}
-                    onLihatSemua={() =>
-                      navigate(
-                        `/dashboard/guru-bk/jurnal?status=tindak_lanjut&dari=${hariIniDi(timezone, -29)}&sampai=${hariIniDi(timezone)}`,
-                      )
-                    }
-                  />
-                </Grid>
-                <Grid size={{ xs: 12, md: 7 }} sx={masukBertahap(140)}>
-                  <KelasBinaanCard
-                    perKelas={ringkasan?.per_kelas || []}
-                    isLoading={isLoading}
-                    tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
-                    onPilihKelas={(kelasId) => bukaPemetaan({ kelas: kelasId })}
-                  />
-                </Grid>
-              </Grid>
+              <Box
+                sx={{
+                  display: "grid",
+                  gridTemplateColumns: {
+                    xs: "minmax(0, 1fr)",
+                    lg: "minmax(0, 1fr) minmax(0, 1.25fr)",
+                  },
+                  gap: `${JARAK}px`,
+                  alignItems: "start",
+                }}
+              >
+                <DaftarTindakLanjut
+                  list={tindakLanjut?.list || []}
+                  total={tindakLanjut?.total || 0}
+                  isLoading={tindakLoading}
+                  hariIni={hariIni}
+                  onDetail={setPenanganan}
+                  onLihatSemua={() =>
+                    navigate(
+                      `${URL_JURNAL}?status=tindak_lanjut&dari=${hariIniDi(timezone, -29)}&sampai=${hariIni}`,
+                    )
+                  }
+                />
+                <TabelKelasBinaan
+                  perKelas={ringkasan?.per_kelas || []}
+                  isLoading={isLoading}
+                  tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
+                  onPilihKelas={(kelasId) => bukaPemetaan({ kelas: kelasId })}
+                />
+              </Box>
             )}
-          </Box>
+          </>
         )}
-      </>
+      </Box>
 
-      <DetailSiswaDrawer
-        siswa={siswaDetail}
-        onClose={() => setSiswaDetail(null)}
-      />
       <PenangananDetailDialog
         entri={penanganan}
         timezone={timezone}
