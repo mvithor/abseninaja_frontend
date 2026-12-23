@@ -51,6 +51,12 @@ describe('isi berkas', () => {
     ]);
   });
 
+  it('hari ini yang sudah "Tanpa keterangan" tidak disebut masih berjalan', () => {
+    const daftar = [{ tanggal: ARG.hariIni, status: 'BELUM_PRESENSI', tanpa_keterangan: true }];
+    const [baris] = susunBerkas({ ...ARG, daftar }).baris;
+    assert.deepEqual(baris.slice(4), ['Tanpa keterangan', '']);
+  });
+
   it('rekap sama dengan cacah kalender: hari ini yang belum tercatat tidak dihitung', () => {
     assert.deepEqual(isi.rekap, [
       ['Hadir tepat waktu', '1'], ['Terlambat', '1'], ['Izin', '1'], ['Sakit', '1'], ['Belum presensi', '1'],
