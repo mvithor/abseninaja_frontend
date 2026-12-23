@@ -15,6 +15,8 @@ const Kolom = ({ q, ukuran, dipilih, arsip, onPilih }) => {
   const { atas, bawah, unit } = ukuran;
   const segmen = (kode) => (q.x[kode] ? <i key={kode} className={kelasSegmen[kode]} style={{ height: tinggiSegmen(q.x[kode], unit) }} /> : null);
   const lewat = Boolean(q.x.belum_unggah && q.tenggat?.lewat && !arsip);
+  // Ponsel: hanya kata pertama ("Modul", seperti rancangan); nama penuh ada di nama tombol dan kartu rincian.
+  const [kata, ...sisaKata] = q.singkat.split(' ');
   return (
     <li>
       <button
@@ -29,10 +31,10 @@ const Kolom = ({ q, ukuran, dipilih, arsip, onPilih }) => {
         {bawah > 0 && <span className="wdn" style={{ minHeight: bawah * unit }}>{segmen('belum_unggah')}</span>}
       </button>
       <span className="wlb">
-        <b>{q.singkat}</b>
+        <b>{kata}{sisaKata.length > 0 && <span className="wlx"> {sisaKata.join(' ')}</span>}</b>
         <span>
           {lewat && <em title="Tenggat lewat"><IkonWaka nama="alert" s={13} w={2} /></em>}
-          {terunggah(q.x)}/{q.x.total}
+          <span>{terunggah(q.x)}/<wbr />{q.x.total}</span>
         </span>
       </span>
       <span className="wtip" aria-hidden="true">

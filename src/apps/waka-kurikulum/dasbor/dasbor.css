@@ -92,6 +92,10 @@
  .wk .wcol{width:38px}
  .wk .wup,.wk .wdn,.wk .wbase{width:26px;max-width:100%}
  .wk .wlb b,.wk .wlb>span{font-size:11px}
+ /* kolom sekitar 40px: angka di atas ikon tenggat, angka panjang patah di garis miring */
+ .wk .wlb{max-width:100%;text-align:center}
+ .wk .wlb>span{flex-direction:column-reverse;gap:2px}
+ .wk .wlx{display:none}
  .wk .wtip{display:none!important}
 }
 @media (max-width:420px){
