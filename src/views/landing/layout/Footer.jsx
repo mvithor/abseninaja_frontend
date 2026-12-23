@@ -85,7 +85,7 @@ export default function Footer({ tampilkanAfiliator = false }) {
           }}
         >
           <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' } }}>
-            <LogoMerek putih alt="Absenin Aja" sx={{ height: 26 }} />
+            <LogoMerek putih alt="Abseninaja" sx={{ height: 26 }} />
             <Box component="p" sx={{ m: '16px 0 0', fontSize: '14px', lineHeight: 1.8, maxWidth: 300 }}>
               <Teks web={FOOTER.tagline.web} seluler={FOOTER.tagline.mobile} />
             </Box>

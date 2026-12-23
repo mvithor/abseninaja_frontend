@@ -28,8 +28,8 @@ import { IconChartLine, IconCheck, IconFileText, IconLock, IconShieldCheck, Icon
 // Teks meta tidak ada di desain: judul memakai nama program (eyebrow hero),
 // deskripsi = subjudul hero desain.
 export const META = {
-  title: 'Program Afiliator | Absenin Aja',
-  description: 'Perkenalkan Absenin Aja ke sekolah yang membutuhkannya.',
+  title: 'Program Afiliator | Abseninaja',
+  description: 'Perkenalkan Abseninaja ke sekolah yang membutuhkannya.',
 };
 
 // Id jangkar tautan dalam halaman.
@@ -41,8 +41,8 @@ export const HERO = {
   eyebrow: 'Program Afiliator',
   judul: 'Ajak sekolah bergabung, *dapatkan imbalan.*',
   sub: {
-    web: 'Perkenalkan Absenin Aja ke sekolah yang membutuhkannya.',
-    mobile: 'Kenalkan Absenin Aja, dapat imbalan.',
+    web: 'Perkenalkan Abseninaja ke sekolah yang membutuhkannya.',
+    mobile: 'Kenalkan Abseninaja, dapat imbalan.',
   },
   // Tautan dalam halaman (jangkar ke formulir dan ke tiga langkah).
   aksiUtama: { label: 'Daftar Jadi Afiliator', href: `#${ID_DAFTAR}` },
@@ -145,7 +145,7 @@ export const DAFTAR = {
     judul: 'Formulir afiliator',
     teksKirim: 'Kirim Pendaftaran',
     // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
-    pesanWa: 'Halo Absenin Aja, saya ingin mendaftar sebagai afiliator.',
+    pesanWa: 'Halo Abseninaja, saya ingin mendaftar sebagai afiliator.',
     // Keadaan terkirim tidak punya kalimat di desain dan tidak ditulis di sini:
     // panel hanya menampilkan judul bersama formulir. Perlu teks dari copywriter.
     terkirim: {},

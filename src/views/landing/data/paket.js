@@ -35,7 +35,7 @@ import {
 } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Paket dan Harga | Absenin Aja',
+  title: 'Paket dan Harga | Abseninaja',
   description: 'Semua paket sudah termasuk pelatihan dan pendampingan.',
 };
 

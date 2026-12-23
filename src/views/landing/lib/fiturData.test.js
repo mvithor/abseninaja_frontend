@@ -162,10 +162,10 @@ describe('struktur data halaman Fitur', () => {
   });
 
   it('meta sesuai naskah E4', () => {
-    assert.equal(META.title, 'Fitur Lengkap per Peran | Absenin Aja');
+    assert.equal(META.title, 'Fitur Lengkap per Peran | Abseninaja');
     assert.equal(
       META.description,
-      'Fitur Absenin Aja untuk admin, guru, wali, murid, Waka, Guru BK, dan kepala sekolah. Fitur yang belum berjalan diberi label uji terbatas atau segera.',
+      'Fitur Abseninaja untuk admin, guru, wali, murid, Waka, Guru BK, dan kepala sekolah. Fitur yang belum berjalan diberi label uji terbatas atau segera.',
     );
   });
 });
@@ -231,7 +231,7 @@ describe('teks halaman persis naskah (literal)', () => {
       eyebrow: 'Khusus SMK dan MAK',
       judul: 'Jurusan, kompetensi, dan PKL ada di Prakersa',
       sub: {
-        web: 'Profil kesiapan kerja murid dari kelas 10 sampai PKL, dengan data yang tersambung ke Absenin Aja.',
+        web: 'Profil kesiapan kerja murid dari kelas 10 sampai PKL, dengan data yang tersambung ke Abseninaja.',
         mobile: 'Kesiapan kerja murid, kelas 10 sampai PKL.',
       },
       verifikasi: 'Verifikasi H-17',
@@ -600,7 +600,7 @@ describe('koreksi klaim G4: Beranda', () => {
     assert.deepEqual(beranda.KOMUNIKASI.kanal, ['Aplikasi wali', 'Notifikasi aplikasi']);
     const faq = beranda.FAQ.kelompok.flatMap((k) => k.butir);
     const jawab = (q) => faq.find((b) => b.q === q);
-    assert.equal(jawab('Apa itu Absenin Aja?').a, 'Sistem sekolah untuk absensi QR, jadwal, jurnal guru, dan kabar kehadiran wali murid.');
+    assert.equal(jawab('Apa itu Abseninaja?').a, 'Sistem sekolah untuk absensi QR, jadwal, jurnal guru, dan kabar kehadiran wali murid.');
     assert.equal(jawab('Bisakah dipilih per modul?').a, 'Fitur inti ada di setiap paket. Jurusan, PKL, dan analitik pembelajaran ditambahkan sesuai kebutuhan.');
     assert.equal(jawab('Bisakah dipilih per modul?').verifikasi, 'Verifikasi H-24');
     assert.equal(jawab('Bisakah guru memakai tanpa sekolah berlangganan?').a, 'Bisa. LAKSANA, analitik pembelajaran untuk guru, segera dipakai guru, juga lewat akun guru mandiri.');
@@ -767,7 +767,7 @@ describe('keputusan pemilik 28 Nov 2026', () => {
 
   it('B3: penghubungan ke sekolah dijawab masih rencana, tanpa "Anda" dan tanpa janji waktu', () => {
     const butir = guruMandiri.FAQ.butir.find((b) => b.q === 'Bisakah nanti dihubungkan ke sekolah?');
-    assert.equal(butir.a, 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Absenin Aja.');
+    assert.equal(butir.a, 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Abseninaja.');
     assert.doesNotMatch(butir.a, /\banda\b|\bbisa\b|segera|bulan|tahun|\d/i);
     teksTampil().forEach((t) => assert.doesNotMatch(t, /kelak memakai|akun dan data[^.]*dapat dihubungkan/i, t));
   });

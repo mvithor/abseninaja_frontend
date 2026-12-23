@@ -18,7 +18,7 @@ const evaluasiKontak = (env) => {
 };
 
 describe('kontak resmi dan gerbang alamat (data/kontak.js)', () => {
-  it('memakai kontak resmi WhatsApp dan email Absenin Aja', () => {
+  it('memakai kontak resmi WhatsApp dan email Abseninaja', () => {
     const prod = evaluasiKontak({ DEV: false });
     assert.equal(prod.KONTAK_RESMI, true);
     assert.equal(prod.KONTAK_TAMPIL, true);

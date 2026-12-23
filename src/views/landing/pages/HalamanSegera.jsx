@@ -8,7 +8,7 @@ import TombolLanding from '../components/TombolLanding';
 // produksi. Teksnya teks pengembangan, bukan copy produk.
 export default function HalamanSegera() {
   return (
-    <PageContainer title="Segera hadir | Absenin Aja" description="Halaman ini belum dibangun.">
+    <PageContainer title="Segera hadir | Abseninaja" description="Halaman ini belum dibangun.">
       <Seksi varian="hero" padAtas={{ xs: '64px', md: '120px' }} padBawah={{ xs: '64px', md: '120px' }}>
         <JudulSeksi
           tingkat="h1"

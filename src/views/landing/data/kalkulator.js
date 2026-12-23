@@ -63,7 +63,7 @@ export const TINGKAT = {
 };
 
 export const META = {
-  title: 'Kalkulator Digitalisasi | Absenin Aja',
+  title: 'Kalkulator Digitalisasi | Abseninaja',
   description: `Jawab ${terbilang(JUMLAH_SOAL)} pertanyaan singkat untuk mendapatkan skor dan saran.`,
 };
 

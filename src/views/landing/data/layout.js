@@ -29,7 +29,7 @@ export const PROMO_ANALITIK = {
 
 const AFILIATOR_FOOTER = {
   judul: 'Kenal sekolah lain yang butuh ini?',
-  deskripsi: 'Perkenalkan Absenin Aja ke jaringan Anda lewat program afiliator.',
+  deskripsi: 'Perkenalkan Abseninaja ke jaringan Anda lewat program afiliator.',
   aksi: { label: 'Daftar Afiliator', ...R.afiliator },
 };
 
@@ -81,5 +81,5 @@ export const FOOTER = {
       ].filter(Boolean),
     },
   ],
-  hakCipta: '© 2026 Absenin Aja. Hak cipta dilindungi.',
+  hakCipta: '© 2026 Abseninaja. Hak cipta dilindungi.',
 };

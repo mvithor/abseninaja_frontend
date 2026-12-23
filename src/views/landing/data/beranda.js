@@ -25,7 +25,7 @@ import { URL_MODUL_SMK } from './urlModul.js';
 
 export const META = {
   // Sama dengan Landing.jsx lama.
-  title: 'Absenin Aja | Tata Kelola & Absensi Sekolah',
+  title: 'Abseninaja | Tata Kelola & Absensi Sekolah',
   description: 'Absensi QR, jadwal, jurnal guru, dan kabar kehadiran untuk wali murid dalam satu sistem sekolah.',
 };
 
@@ -67,7 +67,7 @@ export const SEBELUM_SESUDAH = {
   },
   sesudah: {
     tag: 'Sesudah',
-    judul: 'Dengan Absenin Aja',
+    judul: 'Dengan Abseninaja',
     butir: [
       'Absensi QR langsung masuk rekap',
       'Jurnal mengajar dicatat di aplikasi ponsel',
@@ -177,7 +177,7 @@ export const FAQ = {
       nama: 'Tentang',
       butir: [
         {
-          q: 'Apa itu Absenin Aja?',
+          q: 'Apa itu Abseninaja?',
           a: 'Sistem sekolah untuk absensi QR, jadwal, jurnal guru, dan kabar kehadiran wali murid.',
         },
         {
@@ -250,7 +250,7 @@ export const MOCK_DASBOR = {
 };
 
 export const MOCK_PONSEL = {
-  judul: 'Absenin Aja',
+  judul: 'Abseninaja',
   pesan: [
     { waktu: '06.52', teks: 'Ananda Rizky tercatat hadir pukul 06.52.' },
     { waktu: '15.30', teks: 'Ananda Rizky tercatat pulang pukul 15.30.' },

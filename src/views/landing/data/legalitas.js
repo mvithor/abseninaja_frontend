@@ -15,8 +15,8 @@
 import { IconFileCheck, IconFileText, IconLock, IconShieldCheck } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Legalitas | Absenin Aja',
-  description: 'Badan hukum, izin usaha, dan pendaftaran sistem elektronik Absenin Aja.',
+  title: 'Legalitas | Abseninaja',
+  description: 'Badan hukum, izin usaha, dan pendaftaran sistem elektronik Abseninaja.',
 };
 
 // DUMMY wajib diganti sebelum main (daftar dokumen yang diklaim ada dan dapat diperiksa).
@@ -24,7 +24,7 @@ export const HERO = {
   eyebrow: 'Bukti · Legalitas',
   judul: 'Dokumen resmi *yang dapat Anda periksa.*',
   sub: {
-    web: 'Badan hukum, izin usaha, dan pendaftaran sistem elektronik Absenin Aja.',
+    web: 'Badan hukum, izin usaha, dan pendaftaran sistem elektronik Abseninaja.',
     mobile: 'Badan hukum, izin usaha, dan PSE.',
   },
   verifikasi: 'Verifikasi klaim legalitas di subjudul',
@@ -78,8 +78,8 @@ export const KEBIJAKAN = {
       ikon: IconFileText,
       judul: 'Syarat layanan',
       deskripsi: {
-        web: 'Ketentuan penggunaan Absenin Aja oleh sekolah dan pengguna.',
-        mobile: 'Ketentuan memakai Absenin Aja.',
+        web: 'Ketentuan penggunaan Abseninaja oleh sekolah dan pengguna.',
+        mobile: 'Ketentuan memakai Abseninaja.',
       },
       verifikasi: 'Verifikasi syarat layanan (belum ada dokumennya)',
     },

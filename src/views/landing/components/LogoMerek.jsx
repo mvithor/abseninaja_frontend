@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { styled } from '@mui/material/styles';
 import logoDark from 'src/assets/images/logos/dark-logo.svg';
 
-// Logo Absenin Aja (src/assets/images/logos/dark-logo.svg, 181x34). Memakai
+// Logo Abseninaja (src/assets/images/logos/dark-logo.svg, 181x34). Memakai
 // styled('img') supaya atribut width dan height tetap ada di DOM (Box
 // menelan keduanya sebagai prop sistem), sehingga rasio gambar diketahui
 // sebelum dimuat dan tidak ada CLS. Tinggi diatur lewat sx.

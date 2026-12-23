@@ -40,7 +40,7 @@ import {
 } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Analitik Pembelajaran | Absenin Aja',
+  title: 'Analitik Pembelajaran | Abseninaja',
   description:
     'Nilai TP, proyek, dan kehadiran satu kelas terbaca dalam satu layar. Setiap penanda disertai alasan dan buktinya, dan keputusan tetap di guru.',
 };

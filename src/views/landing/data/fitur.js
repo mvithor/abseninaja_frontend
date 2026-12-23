@@ -39,9 +39,9 @@ import { IconBuilding, IconDeviceMobile, IconUsers } from '@tabler/icons-react';
 export { PERAN } from './fiturPeran/index.js';
 
 export const META = {
-  title: 'Fitur Lengkap per Peran | Absenin Aja',
+  title: 'Fitur Lengkap per Peran | Abseninaja',
   description:
-    'Fitur Absenin Aja untuk admin, guru, wali, murid, Waka, Guru BK, dan kepala sekolah. Fitur yang belum berjalan diberi label uji terbatas atau segera.',
+    'Fitur Abseninaja untuk admin, guru, wali, murid, Waka, Guru BK, dan kepala sekolah. Fitur yang belum berjalan diberi label uji terbatas atau segera.',
 };
 
 export const HERO = {
@@ -108,7 +108,7 @@ export const PRAKERSA = {
   eyebrow: 'Khusus SMK dan MAK',
   judul: 'Jurusan, kompetensi, dan PKL ada di Prakersa',
   sub: {
-    web: 'Profil kesiapan kerja murid dari kelas 10 sampai PKL, dengan data yang tersambung ke Absenin Aja.',
+    web: 'Profil kesiapan kerja murid dari kelas 10 sampai PKL, dengan data yang tersambung ke Abseninaja.',
     mobile: 'Kesiapan kerja murid, kelas 10 sampai PKL.',
   },
   verifikasi: 'Verifikasi H-17',

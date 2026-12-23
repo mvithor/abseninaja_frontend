@@ -24,15 +24,15 @@ import { IconHeadphones, IconMapPin, IconSchool, IconShieldCheck, IconUsers } fr
 // Teks meta (judul dan deskripsi) tidak ada di desain: judul memakai pola halaman
 // lain, deskripsi = subjudul hero desain.
 export const META = {
-  title: 'Tentang Kami | Absenin Aja',
-  description: 'Kami membangun Absenin Aja bersama guru dan sekolah yang sehari-hari memakainya.',
+  title: 'Tentang Kami | Abseninaja',
+  description: 'Kami membangun Abseninaja bersama guru dan sekolah yang sehari-hari memakainya.',
 };
 
 export const HERO = {
   eyebrow: 'Perusahaan · Tentang Kami',
   judul: 'Dibangun untuk *sekolah yang ingin lebih rapi.*',
   sub: {
-    web: 'Kami membangun Absenin Aja bersama guru dan sekolah yang sehari-hari memakainya.',
+    web: 'Kami membangun Abseninaja bersama guru dan sekolah yang sehari-hari memakainya.',
     mobile: 'Dibangun bersama guru dan sekolah.',
   },
   fakta: [
@@ -47,13 +47,13 @@ export const PENDIRI = {
   id: 'judul-pendiri',
   // DUMMY wajib diganti sebelum main: kotak inisial pengganti foto pendiri (foto belum ada).
   inisial: 'NP',
-  peran: 'Pendiri Absenin Aja',
+  peran: 'Pendiri Abseninaja',
   eyebrow: 'Cerita pembuat',
-  judul: 'Siapa di balik *Absenin Aja*',
+  judul: 'Siapa di balik *Abseninaja*',
   // DUMMY wajib diganti sebelum main: cerita pendiri (klaim asal-usul produk).
   paragraf: [
     {
-      web: 'Absenin Aja lahir dari pengalaman melihat langsung betapa banyak waktu guru habis untuk rekap manual.',
+      web: 'Abseninaja lahir dari pengalaman melihat langsung betapa banyak waktu guru habis untuk rekap manual.',
       mobile: 'Lahir dari waktu guru yang habis untuk rekap.',
     },
     {
@@ -104,7 +104,7 @@ export const PERJALANAN = {
       tahun: 'Jan 2026',
       judul: 'Mulai dipakai sekolah',
       deskripsi: {
-        web: 'Sekolah mitra pertama memakai Absenin Aja setiap hari.',
+        web: 'Sekolah mitra pertama memakai Abseninaja setiap hari.',
         mobile: 'Sekolah mitra pertama memakainya.',
       },
       verifikasi: 'Verifikasi sekolah mitra pertama dan tanggalnya',
