@@ -19,6 +19,10 @@ const gayaTingkat = (tingkat) => (t) => ({
   fontWeight: tingkat === 4 ? 600 : 400,
 });
 
+/** Peta kartu yang meregang: kepala tabel dan jarak baris paling renggang (sel 56 + jeda 32). */
+const KEPALA_REGANG = 48;
+const BARIS_REGANG = 88;
+
 const sembunyi = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' };
 
 /** `diKaki`: legenda di kaki dialog (.hl tanpa jarak atas, tidak dipusatkan). */
@@ -110,7 +114,8 @@ const sorotSel = (jumlahKolom) => (t) => ({
   ])),
 });
 
-const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
+/** `regang`: peta kartu mengisi tinggi yang tersedia; baris berbagi sisanya sama rata dan sel ikut tinggi sampai batasnya. */
+const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false, regang = false }) => {
   const [aktif, setAktif] = useState({ baris: 0, kolom: 0 });
   const [buka, setBuka] = useState(null);
   const simpulRef = useRef(new Map());
@@ -138,7 +143,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
   };
 
   return (
-    <Box sx={{ overflowX: besar ? 'visible' : 'auto', borderRadius: 0 }}>
+    <Box sx={{ overflowX: besar ? 'visible' : 'auto', borderRadius: 0, ...(regang && { flexGrow: 1, maxHeight: KEPALA_REGANG + kelas.length * BARIS_REGANG }) }}>
       <Box
         component="table"
         role="grid"
@@ -146,6 +151,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
         sx={[
           besar ? petaBesar : { width: '100%', borderCollapse: 'separate', borderSpacing: '4px', m: '0 -4px' },
           sorotSel(hari.length),
+          regang && { height: '100%', borderSpacing: '4px 6px' },
         ]}
       >
         <Box component="caption" sx={sembunyi}>{judul}</Box>
@@ -199,6 +205,7 @@ const PetaPanas = ({ hari, kelas, hariIni, judul, besar = false }) => {
                             width: '100%', height: 28, borderRadius: '6px', fontVariantNumeric: 'tabular-nums',
                             ...huruf('14px', { lineHeight: 1 }),
                             ...(!besar && { maxWidth: 31, minWidth: 22, fontSize: '0.8125rem' }),
+                            ...(regang && { height: '100%', minHeight: 28, maxHeight: 56 }),
                           },
                           tingkat === null
                             // Sel kosong bertanda (bukan 0): tidak wajib hadir atau belum ada data.
@@ -238,6 +245,7 @@ PetaPanas.propTypes = {
   hariIni: PropTypes.string.isRequired,
   judul: PropTypes.string.isRequired,
   besar: PropTypes.bool,
+  regang: PropTypes.bool,
 };
 
 export default PetaPanas;
