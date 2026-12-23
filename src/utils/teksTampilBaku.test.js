@@ -17,6 +17,14 @@ const tanpaKomentar = (sumber) => sumber
 
 const LAYAR = [
   'views/apps/guru-bk/pengaduan/PengaduanList.jsx',
+  'views/apps/guru-bk/pengaduan/PengaduanHalaman.jsx',
+  'views/apps/guru-bk/pengaduan/PengaduanDetail.jsx',
+  'apps/guru-bk/pengaduan/PapanPengaduan.jsx',
+  'apps/guru-bk/pengaduan/pengaduanUtil.js',
+  'apps/guru-bk/pengaduan/Detail/IsiPengaduan.jsx',
+  'apps/guru-bk/pengaduan/Detail/KelolaPengaduanPanel.jsx',
+  'apps/guru-bk/pengaduan/Detail/PercakapanPelapor.jsx',
+  'apps/guru-bk/pengaduan/Detail/CatatanInternal.jsx',
   'views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx',
   'views/apps/admin-kantin/DompetSiswaPage.jsx',
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx',
@@ -26,6 +34,8 @@ const LAYAR = [
   'components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx',
   'views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail.jsx',
   'apps/guru-bk/jurnal/JurnalForm.jsx',
+  'apps/guru-bk/jurnal/bagianFormulirLaci.jsx',
+  'apps/guru-bk/pengaduan/Detail/CatatPenanganan.jsx',
   'layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx',
   'views/authentication/authForms/FormAktivasi.jsx',
 ];
@@ -41,8 +51,9 @@ describe('teks tampil baku', () => {
 
   it('istilah "siswa" pada teks tampil diganti "murid" (kalimat dan judul, bukan nama variabel)', () => {
     const ADA = [
-      ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Pengaduan Anonim Murid', 'Pengaduan anonim murid', 'dikirim murid secara anonim']],
-      ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['title="Pemetaan Murid"', 'Akun ini belum memiliki kelas tanggung jawab', 'Tidak ada murid yang cocok']],
+      ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Pengaduan Anonim Murid', 'Murid mengirim pengaduan tanpa nama']],
+      ['views/apps/guru-bk/pengaduan/PengaduanHalaman.jsx', ['Pengaduan anonim murid']],
+      ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['judulPeramban="Pemetaan Murid"', 'Akun ini belum memiliki kelas tanggung jawab', 'Tidak ada murid yang cocok']],
       ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.', '                      Murid\n']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['>Nama Murid</Typography>', "headerName: 'Nama Murid'", 'absensi murid berdasarkan kelas']],
       ['views/apps/admin-sekolah/guru-mapel/GuruMapelList.jsx', ['Offering (Mapel dan Kelas)']],

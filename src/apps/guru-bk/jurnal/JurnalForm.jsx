@@ -1,7 +1,10 @@
-import Grid from '@mui/material/Grid';
 import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, FormControlLabel, MenuItem, Switch, Typography } from '@mui/material';
+import { Alert, Box } from '@mui/material';
+import { useQueryClient } from '@tanstack/react-query';
+import { useTolakanMurid } from 'src/components/jurnal-bk/muridDitolak';
+import { useMuridKeluar } from 'src/components/jurnal-bk/useMuridKeluar';
+import PersetujuanKeluar from 'src/components/jurnal-bk/PersetujuanKeluar';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
@@ -9,8 +12,8 @@ import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
 import { hmKeTanggal, jamKeHM } from 'src/components/forms/pemilih/formatPemilih';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
-import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import SiswaBinaanAutocomplete from 'src/components/jurnal-bk/SiswaBinaanAutocomplete';
+import { useSiswaTujuan } from 'src/components/jurnal-bk/useMuridTujuan';
 import {
   hariIniDi,
   JENIS_LAYANAN,
@@ -22,8 +25,26 @@ import {
 import { formatTanggalYMD, parseTanggalYMD } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { PESAN_TANGGAL_TIDAK_SAH, periksaTanggalJurnal, tanggalAwalJurnal } from './tanggalJurnal';
+import DaftarMuridBerubah from './DaftarMuridBerubah';
+import {
+  Bagian,
+  DaftarTerpilih,
+  Isian,
+  KakiFormulir,
+  Opsional,
+  Pilih,
+  PilihStatus,
+  SakelarRahasia,
+} from './bagianFormulir';
+import { ChipMurid, IsianLaci, RahasiaLaci } from './bagianFormulirLaci';
+import { gayaIsian, gayaIsianLaci, gayaLabel, gayaLabelLaci } from './gayaFormulir';
+import { TombolGaris, TombolUtama } from '../tampilan/potonganBk';
+import { GAYA_DROPDOWN_LACI, GAYA_TOMBOL_LACI } from '../pengaduan/Detail/gayaLaci';
+import { PONSEL_BK, useToken } from '../tampilan/tokenBk';
 
 const MIN_JUDUL = 5;
+const MAKS_JUDUL = 150;
+const MAKS_JUDUL_LACI = 120;
 
 // `hariIniYMD`: hari ini di zona sekolah. Catatan baru dimulai dari hari sekolah, bukan jam peramban; tanggal eksplisit
 // dari sumber lain (`awal.tanggal`, mis. jadwal konseling) menimpanya.
@@ -48,11 +69,40 @@ const dariEntri = (entri, siswaAwal, awal = {}, hariIniYMD) => ({
 
 // Form catatan penanganan, dipakai halaman Tambah dan Ubah. Validasi dasar di FE; validasi akhir
 // (siswa di lingkup BK, hak ubah) di server.
-const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitting }) => {
+// `tahan`: akses murid atau sumber isian belum terbukti; identitas murid disembunyikan dan simpan ditahan, isian lain tetap.
+// `galatKirim`: penolakan server atas kiriman terakhir, ditampilkan di dekat tombol Simpan.
+// `kunciSimpan`: sumber catatan tidak bisa dicatat lagi; simpan ditahan, isian tetap terbaca.
+// `bentrokMurid`: daftar murid terbaru di server bila berbeda dari saat formulir dibuka; simpan ditahan sampai pengguna
+// memilih daftar mana yang dipakai, lalu `onBentrokSelesai(daftar)` menerima daftar server yang sudah diketahui itu.
+// `varian="laci"`: susunan formulir di dalam laci pengaduan (satu kolom, uraian wajib); isian dan kirimannya sama.
+const JurnalForm = ({
+  entri, siswaAwal, nilaiAwal, keteranganUraian, tahan = false, galatKirim, kunciSimpan = false, bentrokMurid = null,
+  onBentrokSelesai, onSubmit, onCancel, isSubmitting, varian,
+}) => {
+  const t = useToken();
+  const laci = varian === 'laci';
+  const Bidang = laci ? IsianLaci : Isian;
+  const label = laci ? gayaLabelLaci : gayaLabel;
+  const maksJudul = laci ? MAKS_JUDUL_LACI : MAKS_JUDUL;
   // "Hari ini" menurut zona waktu sekolah (server menolak tanggal masa depan dengan acuan yang sama).
   const zonaSekolah = useSchoolTimezone();
   const hariIniYMD = hariIniDi(zonaSekolah);
   const [form, setForm] = useState(() => dariEntri(entri, siswaAwal, nilaiAwal, hariIniYMD));
+  useSiswaTujuan(siswaAwal, setForm);
+  // Murid yang sudah ditolak server tidak tampil sebagai pilihan dan tidak ikut terkirim.
+  const { ids: muridDitolak } = useTolakanMurid(useQueryClient());
+  const siswa = form.siswa.filter((s) => !muridDitolak.has(s.id));
+  // Mode Ubah: murid lama yang ditolak perlu persetujuan dan tetap tersimpan (tersembunyi) di isian, supaya kembali bila
+  // aksesnya terbukti lagi.
+  const [muridLama, setMuridLama] = useState(null);
+  const keluar = useMuridKeluar(muridLama ?? entri?.siswa, muridDitolak);
+  const pilihDaftar = (muat) => {
+    if (muat) setForm((p) => ({ ...p, siswa: bentrokMurid }));
+    setMuridLama(bentrokMurid);
+    onBentrokSelesai(bentrokMurid);
+  };
+  const dikeluarkan = form.siswa.filter((s) => muridDitolak.has(s.id) && !keluar.idLama.has(s.id)).length;
+  const ubahMurid = (v) => set('siswa', [...v, ...form.siswa.filter((s) => muridDitolak.has(s.id) && keluar.idLama.has(s.id))]);
   const [error, setError] = useState('');
   const [dicoba, setDicoba] = useState(false);
   const hariIniSekolah = useMemo(() => parseTanggalYMD(hariIniYMD), [hariIniYMD]);
@@ -65,18 +115,28 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
 
   const butuhTindakLanjut = form.status !== STATUS_PENANGANAN.SELESAI;
   const salah = {
-    siswa: form.siswa.length === 0,
+    siswa: siswa.length === 0,
     kategori: !form.kategori,
     judul: form.judul.trim().length < MIN_JUDUL,
     jam_mulai: !form.jam_mulai,
     rencana: form.status === STATUS_PENANGANAN.TINDAK_LANJUT && !form.rencana.trim(),
+    // Di laci setiap galat tampil di bawah isiannya.
+    ...(laci && {
+      tanggal: !form.tanggal,
+      jam_selesai: Boolean(form.jam_selesai) && Boolean(form.jam_mulai) && form.jam_selesai <= form.jam_mulai,
+      uraian: !form.uraian.trim(),
+    }),
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isSubmitting || tahan || kunciSimpan || bentrokMurid || keluar.perluSetuju) return;
     setDicoba(true);
     if (Object.values(salah).some(Boolean) || !form.tanggal) {
-      setError('Lengkapi isian yang ditandai merah.');
+      setError(laci ? '' : 'Lengkapi isian yang ditandai merah.');
+      // Laci panjang: fokus ke isian pertama yang salah, sesudah pesannya terpasang.
+      const bingkai = laci ? e.currentTarget : null;
+      if (bingkai) setTimeout(() => bingkai.querySelector('[data-galat] :is(input, textarea, [role="combobox"])')?.focus(), 0);
       return;
     }
     // Validasi ulang terhadap hari sekolah SAAT KIRIM (formulir dapat terbuka melewati tengah malam atau memuat tanggal awal
@@ -101,7 +161,7 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
       tanggal: tanggalYMD,
       jam_mulai: form.jam_mulai,
       jam_selesai: form.jam_selesai || null,
-      siswa_ids: form.siswa.map((s) => s.id),
+      siswa_ids: siswa.map((s) => s.id),
       jenis_layanan: form.jenis_layanan,
       kategori: form.kategori,
       judul: form.judul.trim(),
@@ -115,132 +175,285 @@ const JurnalForm = ({ entri, siswaAwal, nilaiAwal, onSubmit, onCancel, isSubmitt
   };
 
   const tandai = (kunci) => dicoba && salah[kunci];
+  const pesan = (kunci, teks) => (tandai(kunci) ? teks : null);
+  const teksArea = (name, judulIsian, lain, galat) => (
+    <Bidang galat={galat}>
+      <CustomFormLabel htmlFor={name} sx={label}>{judulIsian}</CustomFormLabel>
+      <CustomOutlinedInput
+        id={name}
+        name={name}
+        value={form[name]}
+        onChange={handleChange}
+        multiline
+        minRows={3}
+        fullWidth
+        error={Boolean(galat)}
+        inputProps={{ maxLength: 5000 }}
+        {...lain}
+      />
+    </Bidang>
+  );
+
+  const isianTanggal = (
+    <Bidang galat={pesan('tanggal', 'Tanggal wajib diisi.')}>
+      <CustomFormLabel htmlFor="tanggal" sx={label}>Tanggal</CustomFormLabel>
+      <PemilihTanggal id="tanggal" name="tanggal" value={form.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
+    </Bidang>
+  );
+  const isianJamMulai = (
+    <Bidang galat={pesan('jam_mulai', 'Jam mulai wajib diisi.')}>
+      <CustomFormLabel htmlFor="jam_mulai" sx={label}>Jam mulai</CustomFormLabel>
+      <PemilihJam
+        id="jam_mulai"
+        name="jam_mulai"
+        value={jamMulai}
+        onChange={(jam) => set('jam_mulai', jamKeHM(jam) ?? '')}
+        error={tandai('jam_mulai')}
+      />
+    </Bidang>
+  );
+  const isianJamSelesai = (
+    <Bidang galat={pesan('jam_selesai', 'Jam selesai harus setelah jam mulai.')}>
+      <CustomFormLabel htmlFor="jam_selesai" sx={label}>Jam selesai{laci ? ' (opsional)' : <Opsional />}</CustomFormLabel>
+      <PemilihJam
+        id="jam_selesai"
+        name="jam_selesai"
+        value={jamSelesai}
+        onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
+        error={tandai('jam_selesai')}
+      />
+    </Bidang>
+  );
+  const Terpilih = laci ? ChipMurid : DaftarTerpilih;
+  const isianMurid = (
+    <Bidang galat={tahan ? null : pesan('siswa', 'Pilih sedikitnya satu murid.')}>
+      {laci ? (
+        <CustomFormLabel sx={label}>Murid terlibat (bila sudah teridentifikasi)</CustomFormLabel>
+      ) : (
+        <CustomFormLabel sx={label}>Murid</CustomFormLabel>
+      )}
+      {tahan ? (
+        <Alert severity="info">Murid disembunyikan sampai akses berhasil diperiksa.</Alert>
+      ) : (
+        <>
+          <SiswaBinaanAutocomplete
+            value={siswa}
+            onChange={ubahMurid}
+            error={tandai('siswa')}
+            daftarTerpisah
+            placeholder={laci ? 'Cari nama murid' : undefined}
+          />
+          <Terpilih siswa={siswa} onKeluarkan={(id) => ubahMurid(siswa.filter((s) => s.id !== id))} />
+        </>
+      )}
+      {!tahan && dikeluarkan > 0 && (
+        <Alert severity="warning" sx={{ mt: 1 }}>{dikeluarkan} murid dikeluarkan dari isian karena tidak lagi dapat dibuka.</Alert>
+      )}
+      {!tahan && siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
+        <Box sx={{ mt: '8px', fontSize: 14, color: t.t7 }}>
+          Lebih dari satu murid: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
+        </Box>
+      )}
+    </Bidang>
+  );
+  const isianLayanan = (
+    <Bidang>
+      <CustomFormLabel htmlFor="jr-f-jenis_layanan" sx={label}>Jenis layanan</CustomFormLabel>
+      <Pilih
+        name="jenis_layanan"
+        label="Jenis layanan"
+        value={form.jenis_layanan}
+        opsi={JENIS_LAYANAN}
+        onChange={handleChange}
+        sxTombol={laci ? GAYA_DROPDOWN_LACI : undefined}
+      />
+    </Bidang>
+  );
+  const isianKategori = (
+    <Bidang galat={pesan('kategori', 'Pilih kategori masalah.')}>
+      <CustomFormLabel htmlFor="jr-f-kategori" sx={label}>Kategori masalah</CustomFormLabel>
+      <Pilih
+        name="kategori"
+        label="Kategori masalah"
+        value={form.kategori}
+        kosong="Pilih kategori"
+        opsi={KATEGORI_MASALAH}
+        galat={tandai('kategori')}
+        onChange={handleChange}
+        sxTombol={laci ? GAYA_DROPDOWN_LACI : undefined}
+      />
+    </Bidang>
+  );
+  const isianRencana = butuhTindakLanjut && (
+    <Bidang galat={pesan('rencana', 'Rencana tindak lanjut wajib diisi.')}>
+      <CustomFormLabel htmlFor="rencana" sx={label}>
+        {form.status === STATUS_PENANGANAN.DIRUJUK ? 'Dirujuk ke' : 'Rencana tindak lanjut'}
+      </CustomFormLabel>
+      <CustomOutlinedInput
+        id="rencana"
+        name="rencana"
+        value={form.rencana}
+        onChange={handleChange}
+        error={tandai('rencana')}
+        placeholder={form.status === STATUS_PENANGANAN.DIRUJUK ? 'Mis. psikolog puskesmas' : 'Mis. sesi konseling lanjutan'}
+        fullWidth
+        inputProps={{ maxLength: 5000 }}
+      />
+    </Bidang>
+  );
+  const isianTanggalTl = butuhTindakLanjut && (
+    <Bidang>
+      <CustomFormLabel htmlFor="tanggal_tl" sx={label}>Tanggal{laci ? ' tindak lanjut (opsional)' : <Opsional />}</CustomFormLabel>
+      <PemilihTanggal id="tanggal_tl" name="tanggal_tl" value={form.tanggal_tl} onChange={(d) => set('tanggal_tl', d)} />
+    </Bidang>
+  );
+  const isianJudul = (
+    <Bidang
+      galat={pesan('judul', form.judul.trim() ? `Ringkasan masalah minimal ${MIN_JUDUL} karakter.` : laci ? 'Ringkasan wajib diisi.' : 'Ringkasan masalah wajib diisi.')}
+    >
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', borderRadius: '0px' }}>
+        <CustomFormLabel htmlFor="judul" sx={label}>Ringkasan masalah</CustomFormLabel>
+        {!laci && <Box component="span" sx={{ fontSize: 14, color: t.t5 }}>{`${form.judul.length}/${MAKS_JUDUL}`}</Box>}
+      </Box>
+      <CustomOutlinedInput
+        id="judul"
+        name="judul"
+        value={form.judul}
+        onChange={handleChange}
+        placeholder="Mis. Alpa tiga kali dalam dua pekan"
+        error={tandai('judul')}
+        inputProps={{ maxLength: maksJudul }}
+        fullWidth
+      />
+    </Bidang>
+  );
+  const isianUraian = (
+    <>
+      {teksArea(
+        'uraian',
+        'Uraian dan kronologi',
+        { placeholder: keteranganUraian ? 'Tulis dengan kata-kata sendiri.' : 'Apa yang terjadi, sejak kapan, dan siapa saja yang terlibat' },
+        pesan('uraian', 'Uraian wajib diisi.'),
+      )}
+      {keteranganUraian && (
+        <Box sx={laci ? { mt: '-12px', mb: '20px', fontSize: 13, lineHeight: 1.6, color: t.t5 } : { mt: '-8px', mb: '16px', fontSize: 14, lineHeight: 1.6, color: t.t5 }}>
+          {keteranganUraian}
+        </Box>
+      )}
+    </>
+  );
+
+  const galatKaki = (error || galatKirim || (!tahan && bentrokMurid)) ? (
+    <>
+      {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+      {galatKirim && <Alert severity="error" sx={{ mt: 1 }}>{galatKirim}</Alert>}
+      {!tahan && bentrokMurid && (
+        <DaftarMuridBerubah
+          terbaru={bentrokMurid.filter((s) => !muridDitolak.has(s.id))}
+          dipilih={siswa}
+          onMuat={() => pilihDaftar(true)}
+          onPertahankan={() => pilihDaftar(false)}
+        />
+      )}
+    </>
+  ) : null;
+  const tidakBisaSimpan = tahan || kunciSimpan || Boolean(bentrokMurid) || keluar.perluSetuju;
+
+  if (laci) {
+    return (
+      <Box component="form" onSubmit={handleSubmit} noValidate sx={[{ borderRadius: '0px' }, gayaIsianLaci(t)]}>
+        {isianTanggal}
+        {isianJamMulai}
+        {isianJamSelesai}
+        {isianMurid}
+        {isianLayanan}
+        {isianKategori}
+        {isianJudul}
+        {isianUraian}
+        {teksArea('tindakan', 'Tindakan atau layanan yang diberikan')}
+        {teksArea('hasil', 'Hasil')}
+        <Bidang>
+          <CustomFormLabel htmlFor="jr-f-status" sx={label}>Status</CustomFormLabel>
+          <Pilih
+            name="status"
+            label="Status"
+            value={form.status}
+            opsi={STATUS_PENANGANAN_OPTIONS}
+            onChange={handleChange}
+            sxTombol={GAYA_DROPDOWN_LACI}
+          />
+        </Bidang>
+        {isianRencana}
+        {isianTanggalTl}
+        <RahasiaLaci
+          aktif={form.rahasia}
+          onUbah={(v) => set('rahasia', v)}
+          keterangan="Isi catatan rahasia hanya dapat dibaca oleh penulisnya. BK lain hanya melihat ringkasan, kategori, dan status."
+        />
+        {galatKaki && <Box sx={{ mb: '12px', borderRadius: '0px' }}>{galatKaki}</Box>}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '12px', mt: '8px', borderRadius: '0px' }}>
+          <TombolUtama type="submit" disabled={tidakBisaSimpan || isSubmitting} sx={GAYA_TOMBOL_LACI}>
+            {isSubmitting ? 'Menyimpan...' : 'Simpan'}
+          </TombolUtama>
+          <TombolGaris onClick={onCancel} disabled={isSubmitting} sx={GAYA_TOMBOL_LACI}>Batal</TombolGaris>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
-    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: -4 }}>
-      <Grid container spacing={2} rowSpacing={1}>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <CustomFormLabel htmlFor="tanggal" sx={{ mt: 1.85 }}>Tanggal</CustomFormLabel>
-          <PemilihTanggal id="tanggal" name="tanggal" value={form.tanggal} onChange={(d) => set('tanggal', d)} maxDate={hariIniSekolah} />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4 }}>
-          <CustomFormLabel htmlFor="jam_mulai" sx={{ mt: 1.85 }}>Jam mulai</CustomFormLabel>
-          <PemilihJam
-            id="jam_mulai"
-            name="jam_mulai"
-            value={jamMulai}
-            onChange={(jam) => set('jam_mulai', jamKeHM(jam) ?? '')}
-            error={tandai('jam_mulai')}
-          />
-        </Grid>
-        <Grid size={{ xs: 6, md: 4 }}>
-          <CustomFormLabel htmlFor="jam_selesai" sx={{ mt: 1.85 }}>Jam selesai (opsional)</CustomFormLabel>
-          <PemilihJam
-            id="jam_selesai"
-            name="jam_selesai"
-            value={jamSelesai}
-            onChange={(jam) => set('jam_selesai', jamKeHM(jam) ?? '')}
-          />
-        </Grid>
+    <Box component="form" onSubmit={handleSubmit} noValidate sx={[{ borderRadius: '0px' }, gayaIsian(t)]}>
+      <Bagian judul="Waktu dan murid" keterangan="Kapan penanganan berlangsung dan siapa yang ditemui.">
+        <Box sx={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 1fr', gap: '0 16px', borderRadius: '0px', [PONSEL_BK]: { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
+          {isianTanggal}
+          {isianJamMulai}
+          {isianJamSelesai}
+        </Box>
+        {isianMurid}
+      </Bagian>
 
-        <Grid size={{ xs: 12 }}>
-          <CustomFormLabel sx={{ mt: 1.85 }}>Murid</CustomFormLabel>
-          <SiswaBinaanAutocomplete value={form.siswa} onChange={(v) => set('siswa', v)} error={tandai('siswa')} />
-          {form.siswa.length > 1 && !LAYANAN_KELOMPOK.includes(form.jenis_layanan) && (
-            <Typography variant="caption" color="text.primary">
-              Lebih dari satu murid: pertimbangkan jenis layanan Konseling Kelompok atau Mediasi.
-            </Typography>
-          )}
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="jenis_layanan" sx={{ mt: 1.85 }}>Jenis layanan</CustomFormLabel>
-          <CustomSelect id="jenis_layanan" name="jenis_layanan" value={form.jenis_layanan} onChange={handleChange} fullWidth>
-            {JENIS_LAYANAN.map((j) => <MenuItem key={j.kode} value={j.kode}>{j.label}</MenuItem>)}
-          </CustomSelect>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="kategori" sx={{ mt: 1.85 }}>Kategori masalah</CustomFormLabel>
-          <CustomSelect id="kategori" name="kategori" value={form.kategori} onChange={handleChange} fullWidth displayEmpty error={tandai('kategori')}>
-            <MenuItem value="" disabled>Pilih kategori</MenuItem>
-            {KATEGORI_MASALAH.map((k) => <MenuItem key={k.kode} value={k.kode}>{k.label}</MenuItem>)}
-          </CustomSelect>
-        </Grid>
-
-        <Grid size={{ xs: 12 }}>
-          <CustomFormLabel htmlFor="judul" sx={{ mt: 1.85 }}>Ringkasan masalah</CustomFormLabel>
-          <CustomOutlinedInput
-            id="judul"
-            name="judul"
-            value={form.judul}
-            onChange={handleChange}
-            placeholder="Mis. Sering terlambat masuk kelas"
-            error={tandai('judul')}
-            inputProps={{ maxLength: 150 }}
-            fullWidth
-          />
-        </Grid>
-        <Grid size={{ xs: 12 }}>
-          <CustomFormLabel htmlFor="uraian" sx={{ mt: 1.85 }}>Uraian / kronologi</CustomFormLabel>
-          <CustomOutlinedInput id="uraian" name="uraian" value={form.uraian} onChange={handleChange} multiline minRows={3} fullWidth inputProps={{ maxLength: 5000 }} />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="tindakan" sx={{ mt: 1.85 }}>Tindakan / layanan yang diberikan</CustomFormLabel>
-          <CustomOutlinedInput id="tindakan" name="tindakan" value={form.tindakan} onChange={handleChange} multiline minRows={3} fullWidth inputProps={{ maxLength: 5000 }} />
-        </Grid>
-        <Grid size={{ xs: 12, md: 6 }}>
-          <CustomFormLabel htmlFor="hasil" sx={{ mt: 1.85 }}>Hasil</CustomFormLabel>
-          <CustomOutlinedInput id="hasil" name="hasil" value={form.hasil} onChange={handleChange} multiline minRows={3} fullWidth inputProps={{ maxLength: 5000 }} />
-        </Grid>
-
-        <Grid size={{ xs: 12, md: 4 }}>
-          <CustomFormLabel htmlFor="status" sx={{ mt: 1.85 }}>Status</CustomFormLabel>
-          <CustomSelect id="status" name="status" value={form.status} onChange={handleChange} fullWidth>
-            {STATUS_PENANGANAN_OPTIONS.map((s) => <MenuItem key={s.kode} value={s.kode}>{s.label}</MenuItem>)}
-          </CustomSelect>
-        </Grid>
+      <Bagian judul="Jenis penanganan" keterangan="Pilih layanan dan kategori masalah yang paling dekat.">
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0 16px', borderRadius: '0px', [PONSEL_BK]: { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
+          {isianLayanan}
+          {isianKategori}
+        </Box>
+        <Isian>
+          <Box sx={gayaLabel}>Status</Box>
+          <PilihStatus value={form.status} opsi={STATUS_PENANGANAN_OPTIONS} onChange={handleChange} />
+        </Isian>
         {butuhTindakLanjut && (
-          <>
-            <Grid size={{ xs: 12, md: 5 }}>
-              <CustomFormLabel htmlFor="rencana" sx={{ mt: 1.85 }}>
-                {form.status === STATUS_PENANGANAN.DIRUJUK ? 'Dirujuk ke' : 'Rencana tindak lanjut'}
-              </CustomFormLabel>
-              <CustomOutlinedInput
-                id="rencana"
-                name="rencana"
-                value={form.rencana}
-                onChange={handleChange}
-                error={tandai('rencana')}
-                placeholder={form.status === STATUS_PENANGANAN.DIRUJUK ? 'Mis. psikolog puskesmas' : 'Mis. sesi konseling lanjutan'}
-                fullWidth
-                inputProps={{ maxLength: 5000 }}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 3 }}>
-              <CustomFormLabel htmlFor="tanggal_tl" sx={{ mt: 1.85 }}>Tanggal (opsional)</CustomFormLabel>
-              <PemilihTanggal id="tanggal_tl" name="tanggal_tl" value={form.tanggal_tl} onChange={(d) => set('tanggal_tl', d)} />
-            </Grid>
-          </>
+          <Box sx={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '0 16px', borderRadius: '0px', [PONSEL_BK]: { gridTemplateColumns: 'minmax(0, 1fr)' } }}>
+            {isianRencana}
+            {isianTanggalTl}
+          </Box>
         )}
+      </Bagian>
 
-        <Grid size={{ xs: 12 }}>
-          <FormControlLabel
-            sx={{ mt: 2 }}
-            control={<Switch checked={form.rahasia} onChange={(e) => set('rahasia', e.target.checked)} />}
-            label="Catatan rahasia"
-          />
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-            Isi catatan rahasia hanya dapat dibaca oleh penulisnya. BK lain hanya melihat ringkasan, kategori, dan status.
-          </Typography>
-        </Grid>
-      </Grid>
+      <Bagian judul="Isi catatan" keterangan="Tulis seperlunya, cukup untuk guru BK lain memahami keadaan bila perlu melanjutkan.">
+        {isianJudul}
+        {isianUraian}
+        {teksArea('tindakan', 'Tindakan dan layanan yang diberikan')}
+        {teksArea('hasil', <>Hasil<Opsional /></>)}
+      </Bagian>
 
-      {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+      <Bagian judul="Privasi">
+        <SakelarRahasia
+          aktif={form.rahasia}
+          onUbah={(v) => set('rahasia', v)}
+          keterangan="Isi catatan rahasia hanya dapat dibaca oleh penulisnya. Guru BK lain hanya melihat ringkasan, kategori, dan status."
+        />
+      </Bagian>
 
-      <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={isSubmitting}>Simpan</SubmitButton>
-        <CancelButton onClick={onCancel}>Batal</CancelButton>
-      </Box>
+      {!tahan && keluar.jumlah > 0 && (
+        <PersetujuanKeluar jumlah={keluar.jumlah} objek="catatan" disetujui={keluar.disetujui} onSetuju={keluar.setSetuju} />
+      )}
+
+      <KakiFormulir galat={galatKaki}>
+        <SubmitButton isLoading={isSubmitting} disabled={tidakBisaSimpan}>
+          Simpan
+        </SubmitButton>
+        <CancelButton onClick={onCancel} disabled={isSubmitting}>Batal</CancelButton>
+      </KakiFormulir>
     </Box>
   );
 };
@@ -249,9 +462,16 @@ JurnalForm.propTypes = {
   entri: PropTypes.object,
   siswaAwal: PropTypes.array,
   nilaiAwal: PropTypes.object,
+  keteranganUraian: PropTypes.string,
+  tahan: PropTypes.bool,
+  galatKirim: PropTypes.string,
+  kunciSimpan: PropTypes.bool,
+  bentrokMurid: PropTypes.array,
+  onBentrokSelesai: PropTypes.func,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,
   isSubmitting: PropTypes.bool,
+  varian: PropTypes.oneOf(['laci']),
 };
 
 export default JurnalForm;

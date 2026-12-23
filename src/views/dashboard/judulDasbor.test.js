@@ -36,6 +36,8 @@ describe('judul tab dasbor', () => {
           ? /<HalamanKepsek\s+judul="([^"]+)"/
           : nama === 'WakaKurikulum.jsx'
             ? /<HalamanWaka\s+judul="([^"]+)"/
+          : nama === 'GuruBk.jsx'
+            ? /<HalamanBk\s+judulPeramban="([^"]+)"/
             : /<PageContainer\s+title="([^"]+)"/;
       const judul = s.match(pola);
       assert.ok(judul, `${nama} tanpa PageContainer berjudul`);
@@ -45,5 +47,9 @@ describe('judul tab dasbor', () => {
 
   it('HalamanWaka meneruskan judulnya ke PageContainer', () => {
     assert.match(baca('../../apps/waka-kurikulum/tampilan/HalamanWaka.jsx'), /<PageContainer title=\{judul\}/);
+  });
+
+  it('HalamanBk (dasbor Guru BK) meneruskan judulPeramban ke judul PageContainer', () => {
+    assert.match(baca('../../apps/guru-bk/tampilan/HalamanBk.jsx'), /<PageContainer\s+title=\{judulPeramban\}/);
   });
 });

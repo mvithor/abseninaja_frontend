@@ -160,6 +160,7 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
       .map(([n, isi]) => [n, (isi.match(/gradient\(/g) || []).length])
       .filter(([, jumlah]) => jumlah > 0));
     assert.deepEqual(nyata, {
+      'apps/guru-bk/dasbor/TabBagian.jsx': 1, // maskImage: ujung deret tab ponsel memudar (rancangan BK), bukan gradasi hias
       'components/dashboard-guru-bk/MeterBk.jsx': 1, // isian meter
       'components/glass/gayaDasbor.js': 4, // isian bergaris batang data
     });

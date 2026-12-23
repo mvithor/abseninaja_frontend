@@ -132,6 +132,29 @@ export const pakaiIsiDesainWaka = (jalur) => {
 };
 
 /**
+ * Portal Guru BK memakai kerangka yang sama, hanya di portalnya sendiri. `bolehBk`: akun ini punya portal Guru BK (registri
+ * portal, sama dengan penjaga rutenya).
+ */
+export const AKAR_BK = '/dashboard/guru-bk';
+export const pakaiKerangkaBk = (jalur, bolehBk) => Boolean(bolehBk) && diBawah(rapikanJalur(jalur), AKAR_BK);
+/**
+ * Halaman BK yang ISINYA berdesain baru: semua halaman menu, formulir jurnal, rincian riwayat, profil murid, dan rincian
+ * pengaduan (laci).
+ */
+const RUTE_DESAIN_BK_PERSIS = Object.freeze([
+  AKAR_BK, `${AKAR_BK}/pemetaan-siswa`, `${AKAR_BK}/pengaduan`, `${AKAR_BK}/jadwal`, `${AKAR_BK}/jurnal`,
+  `${AKAR_BK}/jurnal/tambah`, `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`,
+]);
+const AWALAN_RINCIAN_BK = Object.freeze([
+  `${AKAR_BK}/murid/`, `${AKAR_BK}/riwayat-siswa/`, `${AKAR_BK}/pengaduan/`, `${AKAR_BK}/jurnal/edit/`,
+]);
+export const pakaiIsiDesainBk = (jalur) => {
+  const rapi = rapikanJalur(jalur);
+  if (RUTE_DESAIN_BK_PERSIS.includes(rapi)) return true;
+  return AWALAN_RINCIAN_BK.some((awalan) => rapi.startsWith(awalan) && !rapi.slice(awalan.length).includes('/'));
+};
+
+/**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit
  * menyimpan isian di state lokal, jadi tanpa pasang ulang isian A sempat tampil di alamat B. Halaman lain berkunci
  * sama ('') sehingga perilakunya tidak berubah.

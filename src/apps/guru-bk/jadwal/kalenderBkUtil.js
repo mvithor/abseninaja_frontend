@@ -1,45 +1,62 @@
 // Hitungan murni kalender jadwal konseling BK, dipisah dari komponen supaya bisa diuji node --test.
+// Periode yang tampil selalu satu rentang tanggal { dari, sampai } (teks "YYYY-MM-DD", tanggal sekolah) dan satu tampilan.
+import {
+  akhirBulan, awalBulan, awalMinggu, jumlahHari, labelTanggal, tambahHari,
+} from '../tampilan/hariBk.js';
 
 export const JAM_AWAL = 7;
 export const JAM_AKHIR = 17;
-export const TINGGI_JAM = 80; // tinggi satu jam di grid waktu (prototipe: garis bantu tiap 80px)
+export const TINGGI_JAM = 80; // tinggi satu jam di grid waktu (rancangan: garis bantu tiap 80px)
+export const TINGGI_SESI_MIN = 30;
 
-const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-const BULAN = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-];
-
-/** "YYYY-MM-DD" dari Date lokal (tanpa geser zona waktu). */
-export const keYMD = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-/** "YYYY-MM-DD" → Date lokal tengah hari, aman dari pergeseran zona waktu. */
-export const dariYMD = (ymd) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : null;
+/** Rentang bawaan satu tampilan yang memuat `ymd`: satu hari, satu pekan (Senin sampai Minggu), atau satu bulan. */
+export const periodeDari = (tampilan, ymd) => {
+  if (tampilan === 'hari') return { dari: ymd, sampai: ymd, tampilan };
+  if (tampilan === 'bulan') return { dari: awalBulan(ymd), sampai: akhirBulan(ymd), tampilan };
+  const senin = awalMinggu(ymd);
+  return { dari: senin, sampai: tambahHari(senin, 6), tampilan };
 };
 
-export const geserHari = (d, n) => {
-  const x = new Date(d);
-  x.setDate(x.getDate() + n);
-  return x;
+/** Tanggal acuan periode: hari ini bila ada di dalamnya, selain itu awal rentang. */
+export const jangkarPeriode = ({ dari, sampai }, hariIni) => (dari <= hariIni && hariIni <= sampai ? hariIni : dari);
+
+/** Pindah tampilan lewat tombol Minggu, Hari, Bulan, Agenda. Agenda mempertahankan rentang, kecuali rentang satu hari. */
+export const gantiTampilan = (periode, tampilan, hariIni) => {
+  const jangkar = jangkarPeriode(periode, hariIni);
+  if (tampilan !== 'agenda') return periodeDari(tampilan, jangkar);
+  const dasar = periode.dari === periode.sampai ? periodeDari('minggu', jangkar) : periode;
+  return { ...dasar, tampilan };
 };
 
-/** Senin pada minggu tanggal ini (pekan dimulai Senin, seperti kalender sekolah). */
-export const awalMinggu = (d) => {
-  const x = new Date(d);
-  x.setHours(12, 0, 0, 0);
-  const geser = (x.getDay() + 6) % 7;
-  return geserHari(x, -geser);
+/** Rentang dari pemilih tanggal: tampilan mengikuti panjangnya, kecuali sedang di Agenda. */
+export const pilihRentang = (periode, dari, sampai) => {
+  const hari = jumlahHari(dari, sampai);
+  let tampilan = hari === 1 ? 'hari' : hari <= 7 ? 'minggu' : 'bulan';
+  if (periode.tampilan === 'agenda') tampilan = 'agenda';
+  return { dari, sampai, tampilan };
 };
 
-export const awalBulan = (d) => new Date(d.getFullYear(), d.getMonth(), 1, 12);
+/** Sesudah menyimpan: rentang dipindah hanya bila tanggal jadwalnya ada di luar rentang yang tampil. */
+export const fokusTanggal = (periode, ymd) => {
+  if (periode.dari <= ymd && ymd <= periode.sampai) return periode;
+  const dasar = periode.tampilan === 'agenda' ? 'minggu' : periode.tampilan;
+  return { ...periodeDari(dasar, ymd), tampilan: periode.tampilan };
+};
+
+/** Semua tanggal dari `dari` sampai `sampai`. */
+export const deretHari = (dari, sampai) => Array.from({ length: jumlahHari(dari, sampai) }, (_, i) => tambahHari(dari, i));
+
+/** Petak tampilan bulan: pekan penuh mulai Senin yang menutup seluruh rentang. */
+export const petakRentang = (dari, sampai) => deretHari(awalMinggu(dari), tambahHari(awalMinggu(sampai), 6));
 
 /** "HH:mm" → menit sejak tengah malam, null bila tidak terbaca. */
 export const keMenit = (jam) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(jam || ''));
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 };
+
+/** "09:00" → "09.00". */
+export const jamTitik = (jam) => String(jam || '').replace(':', '.');
 
 /** Posisi dan tinggi satu sesi di grid waktu, dipotong pada batas jam tampilan. */
 export const posisiSesi = (jamMulai, jamSelesai) => {
@@ -53,55 +70,42 @@ export const posisiSesi = (jamMulai, jamSelesai) => {
   if (b <= batasAtas || a >= batasBawah) return null;
   return {
     atas: ((a - batasAtas) / 60) * TINGGI_JAM,
-    tinggi: Math.max(22, ((b - a) / 60) * TINGGI_JAM),
+    tinggi: Math.max(TINGGI_SESI_MIN, ((b - a) / 60) * TINGGI_JAM),
   };
 };
 
-/** Daftar tanggal yang ditampilkan untuk satu tampilan kalender. */
-export const hariTampilan = (tanggal, tampilan) => {
-  if (tampilan === 'hari') return [new Date(tanggal)];
-  if (tampilan === 'bulan') {
-    const mulai = awalMinggu(awalBulan(tanggal));
-    return Array.from({ length: 42 }, (_, i) => geserHari(mulai, i));
-  }
-  const senin = awalMinggu(tanggal);
-  return Array.from({ length: 7 }, (_, i) => geserHari(senin, i));
+/**
+ * Lajur untuk sesi satu hari yang kotaknya bertumpang tindih: tiap sesi menempati lajur pertama yang
+ * sudah kosong, dan semua sesi dalam satu rangkaian tumpang tindih berbagi jumlah lajur yang sama.
+ * @returns {Map<any, { lajur: number, jumlahLajur: number }>} menurut id sesi
+ */
+export const lajurSesi = (daftar) => {
+  const SELISIH = 0.01; // galat pembulatan: sesi yang berurutan tepat tidak dihitung bertumpang tindih
+  const kotak = daftar
+    .map((j) => ({ id: j.id, ...posisiSesi(j.jam_mulai, j.jam_selesai) }))
+    .filter((k) => k.atas !== undefined)
+    .sort((a, b) => a.atas - b.atas || b.tinggi - a.tinggi);
+  const hasil = new Map();
+  let rangkaian = [];
+  let akhirLajur = [];
+  let akhirRangkaian = 0;
+  const tutup = () => {
+    rangkaian.forEach(([id, lajur]) => hasil.set(id, { lajur, jumlahLajur: akhirLajur.length }));
+    rangkaian = [];
+    akhirLajur = [];
+    akhirRangkaian = 0;
+  };
+  kotak.forEach((k) => {
+    if (k.atas >= akhirRangkaian - SELISIH) tutup();
+    let lajur = akhirLajur.findIndex((akhir) => akhir <= k.atas + SELISIH);
+    if (lajur < 0) lajur = akhirLajur.length;
+    akhirLajur[lajur] = k.atas + k.tinggi;
+    akhirRangkaian = Math.max(akhirRangkaian, k.atas + k.tinggi);
+    rangkaian.push([k.id, lajur]);
+  });
+  tutup();
+  return hasil;
 };
-
-/** Rentang tanggal yang perlu diambil dari server untuk satu tampilan. */
-export const rentangTampilan = (tanggal, tampilan) => {
-  if (tampilan === 'agenda') return [keYMD(tanggal), keYMD(geserHari(tanggal, 30))];
-  const hari = hariTampilan(tanggal, tampilan);
-  return [keYMD(hari[0]), keYMD(hari[hari.length - 1])];
-};
-
-/** Label periode pada tombol rentang, mis. "14 – 20 Des 2026" atau "Desember 2026". */
-export const labelPeriode = (tanggal, tampilan) => {
-  if (tampilan === 'bulan') {
-    return `${['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][tanggal.getMonth()]} ${tanggal.getFullYear()}`;
-  }
-  if (tampilan === 'hari') {
-    return `${HARI[tanggal.getDay()]}, ${tanggal.getDate()} ${BULAN[tanggal.getMonth()]} ${tanggal.getFullYear()}`;
-  }
-  const [a, b] =
-    tampilan === 'agenda'
-      ? [new Date(tanggal), geserHari(tanggal, 30)]
-      : [awalMinggu(tanggal), geserHari(awalMinggu(tanggal), 6)];
-  const bulanSama = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
-  const kiri = bulanSama ? `${a.getDate()}` : `${a.getDate()} ${BULAN[a.getMonth()]}`;
-  return `${kiri} – ${b.getDate()} ${BULAN[b.getMonth()]} ${b.getFullYear()}`;
-};
-
-/** Langkah navigasi maju/mundur satu periode. */
-export const geserPeriode = (tanggal, tampilan, arah) => {
-  if (tampilan === 'bulan') return new Date(tanggal.getFullYear(), tanggal.getMonth() + arah, 1, 12);
-  if (tampilan === 'hari') return geserHari(tanggal, arah);
-  if (tampilan === 'agenda') return geserHari(tanggal, arah * 30);
-  return geserHari(tanggal, arah * 7);
-};
-
-export const labelHariPendek = (d) => HARI[d.getDay()];
-export const labelBulanPendek = (d) => BULAN[d.getMonth()];
 
 /**
  * Sesi berstatus "terjadwal" yang jam selesainya sudah lewat: perlu diberi hasil.
@@ -115,3 +119,30 @@ export const sudahLewat = (jadwal, hariIni, sekarangMenit) => {
   const selesai = keMenit(jadwal.jam_selesai) ?? keMenit(jadwal.jam_mulai);
   return selesai != null && sekarangMenit != null && selesai <= sekarangMenit;
 };
+
+export const urutWaktu = (a, b) => `${a.tanggal}${a.jam_mulai}`.localeCompare(`${b.tanggal}${b.jam_mulai}`);
+
+/** Semua nama murid sesi. */
+export const namaMurid = (jadwal) => (jadwal.siswa || []).map((s) => s.nama).join(', ') || 'Tanpa murid';
+
+/** Nama ringkas untuk kotak sesi: satu nama, sisanya dihitung. */
+export const namaRingkas = (jadwal) => {
+  const daftar = jadwal.siswa || [];
+  if (!daftar.length) return 'Tanpa murid';
+  return daftar.length > 1 ? `${daftar[0].nama} +${daftar.length - 1}` : daftar[0].nama;
+};
+
+/** Judul kabar sesudah status jadwal diubah. */
+export const JUDUL_HASIL = {
+  selesai: 'Ditandai selesai',
+  tidak_hadir: 'Ditandai tidak hadir',
+  dibatalkan: 'Jadwal dibatalkan',
+  terjadwal: 'Dikembalikan ke Terjadwal',
+};
+
+/** "Dimas Prakoso +1, 15 Des 2026 09.00" untuk kabar sesudah jadwal berubah. */
+export const ringkasanJadwal = (j) => `${namaRingkas(j)}, ${labelTanggal(j.tanggal, { tanpaHari: true })} ${jamTitik(j.jam_mulai)}`;
+
+/** Nama tombol sesi untuk pembaca layar (rancangan jdLab). */
+export const labelSesi = (jadwal, telat) =>
+  `${namaMurid(jadwal)}, ${labelTanggal(jadwal.tanggal, { tanpaHari: true })} ${jamTitik(jadwal.jam_mulai)} sampai ${jamTitik(jadwal.jam_selesai)}, ${jadwal.status?.label || 'Terjadwal'}${telat ? ', belum diberi hasil' : ''}`;

@@ -1,14 +1,15 @@
 import PropTypes from 'prop-types';
 import { Box, ButtonBase, Skeleton } from '@mui/material';
-import { FONT_ISI, FONT_JUDUL, gayaKartu, useToken } from '../tampilan/tokenBk';
+import { FONT_ISI, FONT_JUDUL, LACI_BK, PONSEL_BK, gayaKartu, useToken } from '../tampilan/tokenBk';
 
 /**
- * Ringkasan angka di halaman Pemetaan Murid (prototipe .pmt-sm). Berbeda dari strip dasbor:
+ * Ringkasan angka di halaman Pemetaan Murid (rancangan .pmt-sm). Berbeda dari strip dasbor:
  * tiap sel adalah TOMBOL yang menyaring tabel di bawah, dan sel yang sedang aktif diberi latar
  * lembut plus keterangan "Disaring".
  */
 const StripSaring = ({ metrik, isLoading, nilaiAktif, onPilih }) => {
   const t = useToken();
+  const garis = `1px solid ${t.garis}`;
   return (
     <Box
       component="section"
@@ -16,8 +17,9 @@ const StripSaring = ({ metrik, isLoading, nilaiAktif, onPilih }) => {
       sx={{
         ...gayaKartu(t),
         display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' },
+        gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
         overflow: 'hidden',
+        [LACI_BK]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
       }}
     >
       {metrik.map((m, i) => {
@@ -33,34 +35,42 @@ const StripSaring = ({ metrik, isLoading, nilaiAktif, onPilih }) => {
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'flex-start',
+              justifyContent: 'flex-start',
               gap: '2px',
-              p: { xs: '14px', sm: '18px 22px' },
-              minHeight: { xs: 96, sm: 112 },
+              p: '18px 22px',
+              minHeight: 112,
               textAlign: 'left',
               borderRadius: 0,
               bgcolor: aktif ? t.m50 : 'transparent',
               '&:hover': { bgcolor: aktif ? t.m50 : t.kabut },
-              borderLeft: {
-                xs: i % 2 === 1 ? `1px solid ${t.garis}` : 0,
-                lg: i === 0 ? 0 : `1px solid ${t.garis}`,
-              },
-              borderTop: { xs: i >= 2 ? `1px solid ${t.garis}` : 0, lg: 0 },
+              '&.Mui-focusVisible': { boxShadow: `inset 0 0 0 2px ${t.m500}` },
+              borderLeft: i === 0 ? 0 : garis,
+              [LACI_BK]: { borderLeft: i % 2 === 1 ? garis : 0, borderTop: i >= 2 ? garis : 0 },
+              [PONSEL_BK]: { p: '14px', minHeight: 96 },
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', width: '100%', font: `600 13px/1.4 ${FONT_ISI}`, color: t.t7 }}>
               {m.label}
               {aktif && (
-                <Box component="span" sx={{ ml: 'auto', fontSize: 14, fontWeight: 400, color: t.m700, display: { xs: 'none', sm: 'block' } }}>
+                <Box component="span" sx={{ ml: 'auto', fontSize: 14, color: t.m700, [PONSEL_BK]: { display: 'none' } }}>
                   Disaring
                 </Box>
               )}
             </Box>
-            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: '8px', mt: '6px' }}>
+            <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: '8px', mt: '6px' }}>
               {isLoading ? (
                 <Skeleton width={70} height={36} />
               ) : (
                 <>
-                  <Box component="b" sx={{ font: `600 30px/1.2 ${FONT_JUDUL}`, color: t.t9, fontVariantNumeric: 'tabular-nums' }}>
+                  <Box
+                    component="b"
+                    sx={{
+                      font: `600 30px/1.2 ${FONT_JUDUL}`,
+                      color: t.t9,
+                      fontVariantNumeric: 'tabular-nums',
+                      [PONSEL_BK]: { fontSize: 24 },
+                    }}
+                  >
                     {m.nilai}
                   </Box>
                   {m.satuan && (

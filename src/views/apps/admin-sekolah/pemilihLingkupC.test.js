@@ -142,7 +142,6 @@ const BERKAS_MIGRASI = {
   'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx': { tanggal: 1, jam: 1 },
   'apps/guru-bk/jadwal/JadwalFormDialog.jsx': { tanggal: 1, jam: 2 },
   'apps/guru-bk/jurnal/JurnalForm.jsx': { tanggal: 2, jam: 2 },
-  'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx': { tanggal: 2, jam: 0 },
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
   'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
@@ -171,11 +170,11 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     });
   }
 
-  it('JurnalHarianPage: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari ini', () => {
+  it('JurnalHarianPage: satu pemilih rentang rancangan yang tidak melewati hari ini', () => {
     const isi = baca('views/apps/guru-bk/jurnal/JurnalHarianPage.jsx');
-    assert.match(isi, /const sxTanggal = \{ textField: \{ size: "small", sx: \{ width: 160 \} \} \}/);
-    assert.equal(hitung(isi, /maxDate=\{batasHariIni\}/g), 2);
-    assert.equal(hitung(isi, /fullWidth=\{false\}/g), 2);
+    assert.equal(hitung(isi, /<PemilihRentangBk\b/g), 1);
+    assert.match(isi, /<PemilihRentangBk[\s\S]*?maks=\{hariIni\}/);
+    assert.deepEqual(cariPemilihLama(isi), []);
   });
 
   it('BukaKunciDialog tetap melarang tanggal lampau dan JurnalForm tetap membatasi hari ini', () => {
@@ -526,7 +525,6 @@ describe('Temuan 3 dan 4: referensi Date stabil dan penutupan modal rekap', () =
     'apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm.jsx',
     'apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm.jsx',
     'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx',
-    'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx',
   ];
   // Panggilan konversi di dalam JSX membuat Date baru di tiap render.
   const POLA_DATE_BARU_DI_JSX = /value=\{(?:hmKeTanggal|ymdKeTanggal|parseTanggalYMD)\(/;

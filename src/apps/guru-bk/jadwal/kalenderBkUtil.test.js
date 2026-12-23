@@ -4,64 +4,76 @@ import {
   JAM_AKHIR,
   JAM_AWAL,
   TINGGI_JAM,
-  awalMinggu,
-  geserPeriode,
-  hariTampilan,
+  TINGGI_SESI_MIN,
+  deretHari,
+  fokusTanggal,
+  gantiTampilan,
+  jamTitik,
+  jangkarPeriode,
   keMenit,
-  keYMD,
-  labelPeriode,
+  labelSesi,
+  lajurSesi,
+  namaRingkas,
+  periodeDari,
+  petakRentang,
+  pilihRentang,
   posisiSesi,
-  rentangTampilan,
   sudahLewat,
 } from './kalenderBkUtil.js';
 
 // 15 Desember 2026 jatuh pada hari Selasa; minggunya Senin 14 sampai Minggu 20 Desember.
-const SELASA = new Date(2026, 11, 15, 12);
+const SELASA = '2026-12-15';
+const PEKAN = { dari: '2026-12-14', sampai: '2026-12-20', tampilan: 'minggu' };
 
-test('minggu dimulai hari Senin', () => {
-  assert.equal(keYMD(awalMinggu(SELASA)), '2026-12-14');
-  assert.equal(keYMD(awalMinggu(new Date(2026, 11, 14, 12))), '2026-12-14');
-  // Minggu 20 Desember masih masuk minggu yang sama.
-  assert.equal(keYMD(awalMinggu(new Date(2026, 11, 20, 12))), '2026-12-14');
+test('rentang bawaan tiap tampilan: satu hari, Senin sampai Minggu, atau satu bulan', () => {
+  assert.deepEqual(periodeDari('hari', SELASA), { dari: SELASA, sampai: SELASA, tampilan: 'hari' });
+  assert.deepEqual(periodeDari('minggu', SELASA), PEKAN);
+  // Minggu 20 Desember masih masuk pekan yang sama.
+  assert.deepEqual(periodeDari('minggu', '2026-12-20'), PEKAN);
+  assert.deepEqual(periodeDari('bulan', SELASA), { dari: '2026-12-01', sampai: '2026-12-31', tampilan: 'bulan' });
+  assert.deepEqual(deretHari('2026-12-30', '2027-01-02'), ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02']);
 });
 
-test('hari tampilan: 1 untuk hari, 7 untuk minggu, 42 untuk bulan', () => {
-  assert.equal(hariTampilan(SELASA, 'hari').length, 1);
-  assert.equal(hariTampilan(SELASA, 'minggu').length, 7);
-  assert.equal(hariTampilan(SELASA, 'bulan').length, 42);
-  assert.equal(keYMD(hariTampilan(SELASA, 'minggu')[0]), '2026-12-14');
-  assert.equal(keYMD(hariTampilan(SELASA, 'minggu')[6]), '2026-12-20');
+test('petak bulan memuat pekan penuh yang menutup rentang', () => {
+  const petak = petakRentang('2026-12-01', '2026-12-31');
+  assert.equal(petak[0], '2026-11-30');
+  assert.equal(petak.at(-1), '2027-01-03');
+  assert.equal(petak.length, 35);
 });
 
-test('rentang yang diambil dari server mengikuti tampilan', () => {
-  assert.deepEqual(rentangTampilan(SELASA, 'minggu'), ['2026-12-14', '2026-12-20']);
-  assert.deepEqual(rentangTampilan(SELASA, 'hari'), ['2026-12-15', '2026-12-15']);
-  assert.deepEqual(rentangTampilan(SELASA, 'agenda'), ['2026-12-15', '2027-01-14']);
-  // Tampilan bulan melebar ke minggu penuh supaya tanggal di luar bulan ikut terisi.
-  assert.deepEqual(rentangTampilan(SELASA, 'bulan'), ['2026-11-30', '2027-01-10']);
+test('pindah tampilan memakai hari ini bila ada di rentang, selain itu awal rentang', () => {
+  assert.equal(jangkarPeriode(PEKAN, SELASA), SELASA);
+  assert.equal(jangkarPeriode(PEKAN, '2027-01-05'), '2026-12-14');
+  assert.deepEqual(gantiTampilan(PEKAN, 'hari', SELASA), { dari: SELASA, sampai: SELASA, tampilan: 'hari' });
+  assert.deepEqual(gantiTampilan(PEKAN, 'bulan', SELASA), { dari: '2026-12-01', sampai: '2026-12-31', tampilan: 'bulan' });
+  // Agenda mempertahankan rentang, kecuali rentang satu hari yang dilebarkan menjadi sepekan.
+  assert.deepEqual(gantiTampilan(PEKAN, 'agenda', SELASA), { ...PEKAN, tampilan: 'agenda' });
+  assert.deepEqual(gantiTampilan(periodeDari('hari', SELASA), 'agenda', SELASA), { ...PEKAN, tampilan: 'agenda' });
 });
 
-test('label periode memakai bahasa Indonesia dan menghemat nama bulan yang sama', () => {
-  assert.equal(labelPeriode(SELASA, 'minggu'), '14 – 20 Des 2026');
-  assert.equal(labelPeriode(SELASA, 'bulan'), 'Desember 2026');
-  assert.equal(labelPeriode(SELASA, 'hari'), 'Sel, 15 Des 2026');
-  // Minggu yang melintasi bulan menampilkan kedua nama bulan.
-  assert.equal(labelPeriode(new Date(2026, 11, 29, 12), 'minggu'), '28 Des – 3 Jan 2027');
+test('rentang dari pemilih menentukan tampilan menurut panjangnya', () => {
+  assert.equal(pilihRentang(PEKAN, SELASA, SELASA).tampilan, 'hari');
+  assert.equal(pilihRentang(PEKAN, '2026-12-14', '2026-12-20').tampilan, 'minggu');
+  assert.equal(pilihRentang(PEKAN, '2026-12-14', '2026-12-21').tampilan, 'bulan');
+  assert.deepEqual(pilihRentang({ ...PEKAN, tampilan: 'agenda' }, SELASA, SELASA), { dari: SELASA, sampai: SELASA, tampilan: 'agenda' });
 });
 
-test('navigasi periode sesuai tampilan', () => {
-  assert.equal(keYMD(geserPeriode(SELASA, 'minggu', 1)), '2026-12-22');
-  assert.equal(keYMD(geserPeriode(SELASA, 'minggu', -1)), '2026-12-08');
-  assert.equal(keYMD(geserPeriode(SELASA, 'hari', 1)), '2026-12-16');
-  assert.equal(keYMD(geserPeriode(SELASA, 'bulan', 1)), '2027-01-01');
-  assert.equal(keYMD(geserPeriode(SELASA, 'bulan', -1)), '2026-11-01');
+test('sesudah menyimpan, rentang hanya dipindah bila tanggalnya di luar tampilan', () => {
+  assert.equal(fokusTanggal(PEKAN, '2026-12-18'), PEKAN);
+  assert.deepEqual(fokusTanggal(PEKAN, '2027-01-05'), { dari: '2027-01-04', sampai: '2027-01-10', tampilan: 'minggu' });
+  assert.deepEqual(fokusTanggal(periodeDari('hari', SELASA), '2026-12-18'), { dari: '2026-12-18', sampai: '2026-12-18', tampilan: 'hari' });
+  assert.deepEqual(
+    fokusTanggal({ ...PEKAN, tampilan: 'agenda' }, '2027-01-05'),
+    { dari: '2027-01-04', sampai: '2027-01-10', tampilan: 'agenda' },
+  );
 });
 
 test('posisi sesi dihitung dari jam awal grid', () => {
   assert.deepEqual(posisiSesi('07:00', '08:00'), { atas: 0, tinggi: TINGGI_JAM });
   assert.deepEqual(posisiSesi('09:00', '09:45'), { atas: 2 * TINGGI_JAM, tinggi: 0.75 * TINGGI_JAM });
   // Sesi sangat pendek tetap bisa dibaca.
-  assert.equal(posisiSesi('09:00', '09:05').tinggi, 22);
+  assert.equal(posisiSesi('09:00', '09:05').tinggi, TINGGI_SESI_MIN);
+  assert.equal(TINGGI_SESI_MIN, 30);
   // Sesi di luar jam tampilan tidak digambar.
   assert.equal(posisiSesi('05:00', '06:00'), null);
   assert.equal(posisiSesi('19:00', '20:00'), null);
@@ -74,10 +86,11 @@ test('sesi yang melewati batas bawah dipotong di jam akhir', () => {
   assert.equal(p.tinggi, TINGGI_JAM);
 });
 
-test('keMenit membaca jam dinding', () => {
+test('keMenit membaca jam dinding, jamTitik menulisnya', () => {
   assert.equal(keMenit('07:30'), 450);
   assert.equal(keMenit('7:05'), 425);
   assert.equal(keMenit('abc'), null);
+  assert.equal(jamTitik('09:00'), '09.00');
 });
 
 test('sesi terlambat: masih terjadwal dan waktunya sudah lewat', () => {
@@ -98,4 +111,26 @@ test('sesi terlambat: masih terjadwal dan waktunya sudah lewat', () => {
   // Sudah selesai atau dibatalkan tidak dihitung terlambat.
   assert.equal(sudahLewat(sesi('2026-12-14', '10:45', 'selesai'), '2026-12-15', 600), false);
   assert.equal(sudahLewat(sesi('2026-12-14', '10:45', 'dibatalkan'), '2026-12-15', 600), false);
+});
+
+test('nama sesi: ringkas di kotak, lengkap untuk pembaca layar', () => {
+  const jadwal = {
+    tanggal: '2026-12-10', jam_mulai: '09:00', jam_selesai: '09:45', status: { kode: 'terjadwal', label: 'Terjadwal' },
+    siswa: [{ nama: 'Ani' }, { nama: 'Budi' }],
+  };
+  assert.equal(namaRingkas(jadwal), 'Ani +1');
+  assert.equal(labelSesi(jadwal, false), 'Ani, Budi, 10 Des 2026 09.00 sampai 09.45, Terjadwal');
+  assert.equal(labelSesi(jadwal, true), 'Ani, Budi, 10 Des 2026 09.00 sampai 09.45, Terjadwal, belum diberi hasil');
+});
+
+test('lajur sesi: jam sama atau tumpang tindih sebagian dibagi lajur, sesi berurutan tidak', () => {
+  const s = (id, jam_mulai, jam_selesai) => ({ id, jam_mulai, jam_selesai });
+  const lajur = (daftar) => daftar.map((j) => Object.values(lajurSesi(daftar).get(j.id)).join('/'));
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:00', '09:45')]), ['0/2', '1/2']);
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:30', '10:15')]), ['0/2', '1/2']);
+  assert.deepEqual(lajur([s(1, '09:00', '09:10'), s(2, '09:10', '09:55'), s(3, '09:55', '10:40')]), ['0/2', '1/2', '0/1'], 'kotak minimum 30px ikut dihitung');
+  assert.deepEqual(lajur([s(1, '09:00', '09:45'), s(2, '09:45', '10:30')]), ['0/1', '0/1']);
+  // Lajur yang sudah kosong dipakai lagi; satu rangkaian berbagi jumlah lajur yang sama.
+  assert.deepEqual(lajur([s(1, '09:00', '11:00'), s(2, '09:00', '09:45'), s(3, '10:00', '10:45')]), ['0/2', '1/2', '1/2']);
+  assert.equal(lajurSesi([s(1, '19:00', '20:00')]).size, 0);
 });

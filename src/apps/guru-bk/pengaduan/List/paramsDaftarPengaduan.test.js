@@ -2,7 +2,7 @@
 // `limit` kosong atau di atas 1000. Uji ini menjaga parameter yang terbentuk dan pemberitahuan pemotongannya.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
+import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 import {
   daftarPengaduanTerpotong,
   jumlahPaginasiPengaduan,
@@ -121,26 +121,38 @@ describe('PengaduanList', () => {
   const baris = (n) => Array.from({ length: n }, (_, i) => ({ id: `id-${i}` }));
 
   // Merender halaman dengan jawaban server tiruan; mengembalikan pohon, permintaan terkirim, dan opsi kueri.
-  // Halaman kini berupa papan per status tanpa kontrol baris per halaman: ia selalu meminta "Semua".
-  const render = async ({ respons, placeholder = false, galat = false }) => {
+  // Papan bawaannya meminta "Semua"; `rowsPerPage` dan `halaman` dipilih lewat paginasi di bawah papan, yang baru
+  // tampil bila total melebihi satu permintaan (1.000).
+  const render = async ({ respons, placeholder = false, galat = false, query = '', rowsPerPage, halaman }) => {
     const permintaan = [];
     let opsi;
     uji.__uji = {
-      query: '',
+      query,
       get: async (url, { params }) => { permintaan.push({ url, params }); return { data: respons }; },
       useQuery: (o) => {
         opsi = o;
+        // `respons` boleh fungsi parameter permintaan, untuk jawaban yang berbeda per halaman.
+        const jawab = typeof respons === 'function' ? respons(o.queryKey[1]) : respons;
         return {
-          data: respons ? { list: respons.data, total: respons.meta.total, ringkasan: null } : undefined,
+          data: jawab ? { list: jawab.data, total: jawab.meta.total, ringkasan: null } : undefined,
           isLoading: false, isError: galat, isPlaceholderData: placeholder, error: null,
         };
       },
       useMutation: () => ({ mutate: () => {}, isPending: false }),
     };
     const { render: gambar } = renderDangkal(m.daftar.default);
-    const pohon = gambar();
+    let pohon = gambar();
+    const paginasi = () => cariNama(pohon, 'TablePagination');
+    if (rowsPerPage !== undefined) {
+      paginasi().props.onRowsPerPageChange({ target: { value: String(rowsPerPage) } });
+      pohon = gambar();
+    }
+    if (halaman !== undefined) {
+      paginasi().props.onPageChange(null, halaman);
+      pohon = gambar();
+    }
     await opsi.queryFn();
-    return { pohon, permintaan, opsi };
+    return { pohon, permintaan, opsi, paginasi: paginasi() };
   };
 
   // Pemberitahuan pemotongan kini satu kalimat pada teks bantu di bawah papan, bukan Alert.
@@ -161,6 +173,57 @@ describe('PengaduanList', () => {
     assert.equal(permintaan[0].params.kategori, undefined);
   });
 
+  it('saringan alamat yang terisi diteruskan ke permintaan', async () => {
+    const { permintaan } = await render({ query: 'kelompok=arsip&ditugaskan=belum', respons: { data: baris(3), meta: { total: 3 } } });
+    assert.equal(permintaan[0].params.kelompok, 'arsip');
+    assert.equal(permintaan[0].params.ditugaskan, 'belum');
+  });
+
+  it('paginasi disembunyikan bila satu permintaan memuat semuanya', async () => {
+    const satu = await render({ respons: { data: baris(40), meta: { total: 1000 } } });
+    assert.equal(satu.paginasi, null);
+    const lebih = await render({ respons: { data: baris(1000), meta: { total: 1001 } } });
+    assert.ok(lebih.paginasi);
+  });
+
+  it('pilihan 25 mengirim limit 25 dan halaman 1', async () => {
+    const { permintaan } = await render({ rowsPerPage: 25, respons: { data: baris(3), meta: { total: 1234 } } });
+    assert.equal(permintaan[0].params.limit, 25);
+    assert.equal(permintaan[0].params.page, 1);
+  });
+
+  it('"Semua" dengan total di atas 1000 menahan tombol halaman berikutnya', async () => {
+    const { paginasi } = await render({ rowsPerPage: -1, respons: { data: baris(1000), meta: { total: 1234 } } });
+    assert.equal(paginasi.props.count, 1000);
+  });
+
+  it('pengaduan di luar 1.000 terjangkau lewat halaman berikutnya', async () => {
+    const { permintaan, paginasi, pohon } = await render({ rowsPerPage: 50, halaman: 20, respons: { data: baris(50), meta: { total: 1234 } } });
+    assert.equal(permintaan[0].params.limit, 50);
+    assert.equal(permintaan[0].params.page, 21);
+    assert.equal(paginasi.props.count, 1234);
+    assert.ok(!teksPohon(pohon).includes('Persempit dengan saringan di atas.'), 'halaman bukan pemotongan');
+  });
+
+  it('halaman yang menjadi kosong karena total menyusut mundur ke halaman terakhir', async () => {
+    const { permintaan } = await render({
+      rowsPerPage: 25,
+      halaman: 1,
+      // Saat halaman 2 diminta, totalnya sudah menyusut menjadi 20: halaman itu kosong.
+      respons: (p) => (p.page > 1 ? { data: [], meta: { total: 20 } } : { data: baris(20), meta: { total: p.limit === 25 ? 40 : 1234 } }),
+    });
+    assert.equal(permintaan[0].params.page, 1);
+  });
+
+  it('gagal dimuat: bukan papan kosong, ada coba lagi', async () => {
+    const { pohon } = await render({ respons: undefined, galat: true });
+    const galat = cariNama(pohon, 'BilahGalatBk');
+    assert.equal(galat.props.judul, 'Pengaduan belum bisa dimuat');
+    assert.equal(typeof galat.props.onCobaLagi, 'function');
+    assert.equal(cariNama(pohon, 'PapanPengaduan'), null);
+    assert.equal(cariNama(pohon, 'KeadaanKosongBk'), null);
+  });
+
   it('total di atas 1000 memunculkan pemberitahuan pemotongan di teks bantu papan', async () => {
     const { pohon } = await render({ respons: { data: baris(1000), meta: { total: 1234 } } });
     assert.ok(adaPemberitahuan(pohon, 'Menampilkan 1.000 dari 1.234 pengaduan. Persempit dengan saringan di atas.'));
@@ -169,6 +232,8 @@ describe('PengaduanList', () => {
   it('tanpa pemotongan atau pada data lama (placeholder) pemberitahuan tidak muncul', async () => {
     const lengkap = await render({ respons: { data: baris(40), meta: { total: 40 } } });
     assert.ok(!adaPemberitahuan(lengkap.pohon, 'Persempit dengan saringan di atas.'));
+    const sepuluh = await render({ rowsPerPage: 10, respons: { data: baris(10), meta: { total: 1234 } } });
+    assert.ok(!adaPemberitahuan(sepuluh.pohon, 'Persempit dengan saringan di atas.'));
     const lama = await render({ placeholder: true, respons: { data: baris(10), meta: { total: 1234 } } });
     assert.ok(!adaPemberitahuan(lama.pohon, 'Persempit dengan saringan di atas.'));
   });

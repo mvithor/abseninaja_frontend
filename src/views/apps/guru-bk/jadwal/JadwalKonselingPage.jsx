@@ -1,34 +1,51 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Box } from "@mui/material";
-import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { Box, Skeleton } from "@mui/material";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { validate as isUUID } from "uuid";
-import { IconLock, IconPlus } from "@tabler/icons-react";
-import Alerts from "src/components/alerts/Alerts";
-import PageContainer from "src/components/container/PageContainer";
+import { IconCalendar, IconPlus, IconUsers } from "@tabler/icons-react";
 import JadwalFormDialog from "src/apps/guru-bk/jadwal/JadwalFormDialog";
 import JadwalDetailDialog from "src/apps/guru-bk/jadwal/JadwalDetailDialog";
 import KalenderBk from "src/apps/guru-bk/jadwal/KalenderBk";
 import BilahJadwal from "src/apps/guru-bk/jadwal/BilahJadwal";
 import RelJadwal from "src/apps/guru-bk/jadwal/RelJadwal";
+import KosongJadwal from "src/apps/guru-bk/jadwal/KosongJadwal";
+import KabarToast from "src/apps/guru-bk/jadwal/KabarToast";
+import KeadaanRincian from "src/apps/guru-bk/jadwal/KeadaanRincian";
+import { ambilJadwal } from "src/apps/guru-bk/jadwal/ambilJadwal";
 import {
-  geserPeriode,
+  JUDUL_HASIL,
+  fokusTanggal,
+  gantiTampilan,
+  jangkarPeriode,
   keMenit,
-  keYMD,
-  rentangTampilan,
+  periodeDari,
+  pilihRentang,
+  ringkasanJadwal,
 } from "src/apps/guru-bk/jadwal/kalenderBkUtil";
 import PenangananDetailDialog from "src/components/jurnal-bk/PenangananDetailDialog";
+import PeringatanMurid from "src/components/jurnal-bk/PeringatanMurid";
+import { aksesDitolak } from "src/components/jurnal-bk/aksesBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
+import { alamatTanpaSisaLama } from "src/components/jurnal-bk/alamatLama";
+import { labelLibur } from "src/components/pemetaan-siswa/labelLibur";
+import { useMuridTujuan } from "src/components/jurnal-bk/useMuridTujuan";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
 import { BK_API, LINGKUP } from "src/components/pemetaan-siswa/pemetaanConfig";
-import { formatTanggalPanjang, hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
-import { parseTanggalYMD } from "src/components/perangkat-ajar/perangkatAjarConfig";
+import { hariIniDi } from "src/components/jurnal-bk/jurnalConfig";
+import { metaStatusJadwal } from "src/components/jadwal-bk/jadwalConfig";
+import { isKonflik, parseTanggalYMD, pesanGalat } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
-import { FONT_ISI, FONT_JUDUL, JARAK, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
+import {
+  KASAR_BK, LACI_BK, LEBAR_BK, PONSEL_BK, gayaKartu, useToken,
+} from "src/apps/guru-bk/tampilan/tokenBk";
+import HalamanBk from "src/apps/guru-bk/tampilan/HalamanBk";
+import KepalaHalamanBk from "src/apps/guru-bk/tampilan/KepalaHalamanBk";
+import BilahGalatBk from "src/apps/guru-bk/tampilan/BilahGalatBk";
 import { TombolUtama } from "src/apps/guru-bk/tampilan/potonganBk";
+import { hariKe, labelRentang, labelTanggal } from "src/apps/guru-bk/tampilan/hariBk";
 import axiosInstance from "src/utils/axiosInstance";
-
-const fetchJadwal = async (params) =>
-  (await axiosInstance.get(`${BK_API}/jadwal`, { params })).data?.data || [];
+import { jagaMutasiSesi } from "src/utils/cacheSesi";
 
 /** "HH:mm" sekarang di zona waktu sekolah. */
 const jamSekolah = (timeZone) =>
@@ -36,244 +53,344 @@ const jamSekolah = (timeZone) =>
     new Date(),
   );
 
-// ?siswa=<id>&buat=1 membuka form jadwal baru dengan murid terisi (dari Riwayat Murid).
+// state.muridTerpilih ({ id }) membuka form jadwal baru untuk murid itu (dari profil, riwayat, dasbor).
+// Nama dan kelasnya baru diisikan sesudah server membuktikan akses (useMuridTujuan).
 const JadwalKonselingPage = () => {
   const t = useToken();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const timezone = useSchoolTimezone();
   const hariIni = hariIniDi(timezone);
   const sekarangMenit = keMenit(jamSekolah(timezone));
-  const [searchParams, setSearchParams] = useSearchParams();
-  // Kalender dibuka di hari ini menurut zona sekolah, bukan jam peramban.
-  const [tanggal, setTanggal] = useState(() => parseTanggalYMD(hariIni));
-  const [tampilan, setTampilan] = useState("minggu");
+  // Kalender dibuka di pekan hari ini menurut zona sekolah, bukan jam peramban.
+  const [periode, setPeriode] = useState(() => periodeDari("minggu", hariIni));
   const [lingkup, setLingkup] = useState(LINGKUP.SAYA);
   const [statusAktif, setStatusAktif] = useState("");
-  const [form, setForm] = useState(null); // { jadwal?, awal? }
+  const [form, setForm] = useState(null); // { jadwal?, awal?, muridId? }
   const [detail, setDetail] = useState(null);
   const [catatan, setCatatan] = useState(null);
-  const [pesan, setPesan] = useState("");
-  const [galat, setGalat] = useState("");
-
-  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
-  useEffect(muatFontBk, []);
+  const [kabar, setKabar] = useState(null);
 
   const { data: konteks } = useKonteksBk();
+  const libur = labelLibur(konteks, hariIni);
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
 
-  const [awal, akhir] = rentangTampilan(tanggal, tampilan);
-  const params = { lingkup: lingkupEfektif, tanggal_mulai: awal, tanggal_selesai: akhir };
-  const { data: jadwalList = [], isError, error } = useQuery({
-    queryKey: ["bk-jadwal", params],
-    queryFn: () => fetchJadwal(params),
-    placeholderData: keepPreviousData,
-  });
+  const { dari, sampai, tampilan } = periode;
+  const params = { lingkup: lingkupEfektif, tanggal_mulai: dari, tanggal_selesai: sampai };
+  // Sesi memuat nama murid, topik, dan catatan: hanya jawaban sukses pada pembukaan dan rentang ini (useKueriPrivat).
+  const {
+    data: jadwalData,
+    gagal,
+    error,
+    isPlaceholderData,
+    refetch: muatUlangJadwal,
+  } = useKueriPrivat({ kunci: ["bk-jadwal", params], saringan: params, queryFn: () => ambilJadwal(params) });
+  const jadwalList = jadwalData || [];
 
-  const paramsHariIni = { lingkup: LINGKUP.SAYA, tanggal_mulai: hariIni, tanggal_selesai: hariIni };
-  const { data: agendaHariIni = [] } = useQuery({
-    queryKey: ["bk-jadwal", paramsHariIni],
-    queryFn: () => fetchJadwal(paramsHariIni),
-  });
+  const paramsHariIni = { lingkup: lingkupEfektif, tanggal_mulai: hariIni, tanggal_selesai: hariIni };
+  const {
+    data: agendaData,
+    memuat: agendaMemuat,
+    gagal: agendaGagal,
+    refetch: muatUlangAgenda,
+  } = useKueriPrivat({ kunci: ["bk-jadwal", paramsHariIni], saringan: paramsHariIni, queryFn: () => ambilJadwal(paramsHariIni) });
+  const agendaHariIni = agendaData || [];
 
-  // Buka form dari tautan Riwayat Murid.
-  const siswaParam = searchParams.get("buat") ? searchParams.get("siswa") : null;
-  const { data: siswaAwal } = useQuery({
-    queryKey: ["bk-pemetaan-siswa-detail", siswaParam],
-    queryFn: async () => (await axiosInstance.get(`${BK_API}/pemetaan/siswa/${siswaParam}`)).data?.data,
-    enabled: isUUID(siswaParam || ""),
+  // Sesi Terjadwal sampai hari ini, lintas tanggal: yang waktunya sudah lewat perlu diberi hasil.
+  const paramsPerlu = { lingkup: lingkupEfektif, status: "terjadwal", tanggal_selesai: hariIni };
+  const {
+    data: perluData,
+    gagal: perluGagal,
+    refetch: muatUlangPerlu,
+  } = useKueriPrivat({ kunci: ["bk-jadwal", paramsPerlu], saringan: paramsPerlu, queryFn: () => ambilJadwal(paramsPerlu) });
+
+  const dalamRentang = jadwalList.filter((j) => j.tanggal >= dari && j.tanggal <= sampai);
+  const terlihat = statusAktif ? dalamRentang.filter((j) => j.status?.kode === statusAktif) : dalamRentang;
+  // Salinan rentang sebelumnya tidak boleh terbaca sebagai "tidak ada jadwal".
+  const siap = Boolean(jadwalData) && !(isPlaceholderData && !terlihat.length);
+
+  // Hanya koordinator yang bisa melihat jadwal guru BK lain, dan itu ditanyakan hanya saat jadwal sendiri kosong.
+  const sendiriKosong = lingkupEfektif === LINGKUP.SAYA && siap && !dalamRentang.length;
+  const paramsSemua = { lingkup: LINGKUP.SEMUA, tanggal_mulai: dari, tanggal_selesai: sampai };
+  const { data: semuaData } = useKueriPrivat({
+    kunci: ["bk-jadwal", paramsSemua],
+    saringan: paramsSemua,
+    queryFn: () => ambilJadwal(paramsSemua),
+    enabled: isKoordinator && sendiriKosong,
   });
+  const jumlahBkLain = sendiriKosong
+    ? (semuaData || []).filter((j) => j.bisa_ubah === false && j.tanggal >= dari && j.tanggal <= sampai).length
+    : 0;
+
+  // Murid dari state router dibaca sekali lalu dibuang, supaya muat ulang atau kembali tidak membukanya lagi.
+  const muridTerpilih = location.state?.muridTerpilih;
   useEffect(() => {
-    if (!siswaAwal) return;
-    setForm({
-      awal: { siswa: [{ id: siswaAwal.id, nama: siswaAwal.nama, nis: siswaAwal.nis, kelas: siswaAwal.kelas }] },
-    });
-    setSearchParams({}, { replace: true });
-  }, [siswaAwal, setSearchParams]);
+    const bersih = alamatTanpaSisaLama(location.pathname, location.search);
+    if (!muridTerpilih && bersih === `${location.pathname}${location.search}`) return;
+    const muridId = String(muridTerpilih?.id || "");
+    if (isUUID(muridId)) setForm({ awal: {}, muridId });
+    navigate(bersih, { replace: true, state: null });
+  }, [muridTerpilih, location.pathname, location.search, navigate]);
+  const tujuan = useMuridTujuan(form?.muridId || null);
 
-  const tampilPesan = (msg) => {
-    setPesan(msg);
-    setTimeout(() => setPesan(""), 4000);
+  const kabari = (isi) => setKabar((lama) => ({ ...isi, n: (lama?.n || 0) + 1 }));
+
+  // Server menolak hasil untuk jadwal yang sudah berubah (409), jadi daftar dimuat ulang.
+  const beriHasil = useMutation(
+    jagaMutasiSesi({
+      mutationFn: async ({ jadwal, status }) =>
+        (await axiosInstance.patch(`${BK_API}/jadwal/${jadwal.id}`, { status })).data,
+      onSuccess: (_res, { jadwal, status }) => {
+        queryClient.invalidateQueries({ queryKey: ["bk-jadwal"] });
+        queryClient.invalidateQueries({ queryKey: ["bk-jadwal-detail"] });
+        kabari({ judul: JUDUL_HASIL[status], teks: ringkasanJadwal(jadwal) });
+      },
+      onError: (err) => {
+        if (isKonflik(err)) queryClient.invalidateQueries({ queryKey: ["bk-jadwal"] });
+        kabari({ judul: "Jadwal belum bisa diperbarui", teks: pesanGalat(err, "Gagal memperbarui jadwal"), jenis: "galat" });
+      },
+    }),
+  );
+  const onHasil = (jadwal, status) => beriHasil.mutate({ jadwal, status });
+
+  // Hanya id yang diteruskan: dialog catatan mengambil rincian jurnalnya sendiri (satu GET, satu catatan audit).
+  const lihatCatatan = (jurnalId) => {
+    setDetail(null);
+    setCatatan({ id: jurnalId });
   };
 
-  const tandaiTidakHadir = useMutation({
-    mutationFn: async (id) =>
-      (await axiosInstance.patch(`${BK_API}/jadwal/${id}`, { status: "tidak_hadir" })).data,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: ["bk-jadwal"] });
-      tampilPesan(res?.msg || "Sesi ditandai tidak hadir");
-    },
-    onError: (err) => {
-      setGalat(err?.response?.data?.msg || "Gagal memperbarui jadwal");
-      setTimeout(() => setGalat(""), 4000);
-    },
+  const hitungStatus = {};
+  dalamRentang.forEach((j) => {
+    hitungStatus[j.status?.kode] = (hitungStatus[j.status?.kode] || 0) + 1;
   });
 
-  // Catatan hasil sesi diambil utuh dulu, karena dialog detail catatan butuh objek Catatan lengkap.
-  const lihatCatatan = async (jurnalId) => {
-    try {
-      const res = await axiosInstance.get(`${BK_API}/jurnal/${jurnalId}`);
-      setDetail(null);
-      setCatatan(res.data?.data || null);
-    } catch (err) {
-      setGalat(err?.response?.data?.msg || "Catatan penanganan gagal dimuat");
-      setTimeout(() => setGalat(""), 4000);
-    }
+  // Rincian dan formulir ubah tidak memakai baris daftar: satu GET per jadwal yang dibuka, dan isinya hanya dari jawaban
+  // sukses itu. Pindah dari rincian ke formulir ubah memakai jawaban yang sama.
+  const rincianId = detail?.id || form?.jadwal?.id || null;
+  const rincian = useKueriPrivat({
+    kunci: ["bk-jadwal-detail", rincianId],
+    saringan: rincianId,
+    queryFn: async () => (await axiosInstance.get(`${BK_API}/jadwal/${rincianId}`)).data?.data,
+    enabled: Boolean(rincianId),
+    refetchOnWindowFocus: "always",
+  });
+  const rincianDitolak = aksesDitolak(rincian.error);
+  useEffect(() => {
+    if (rincianDitolak) queryClient.invalidateQueries({ queryKey: ["bk-jadwal"] });
+  }, [rincianDitolak, queryClient]);
+  const keadaanRincian = {
+    ditolak: rincianDitolak,
+    gagal: rincian.gagal,
+    onCobaLagi: () => rincian.refetch(),
   };
 
-  const hitungStatus = useMemo(() => {
-    const hitung = {};
-    jadwalList.forEach((j) => {
-      hitung[j.status?.kode] = (hitung[j.status?.kode] || 0) + 1;
-    });
-    return hitung;
-  }, [jadwalList]);
+  const buat = () => {
+    const jangkar = jangkarPeriode(periode, hariIni);
+    setForm({ awal: jangkar > hariIni ? { tanggal: parseTanggalYMD(jangkar) } : {} });
+  };
 
-  const terlihat = statusAktif ? jadwalList.filter((j) => j.status?.kode === statusAktif) : jadwalList;
-
-  const buatDiSlot = (hari, jam) => {
-    if (keYMD(hari) < hariIni) return;
+  const buatDiSlot = (ymd, jam) => {
+    if (ymd < hariIni) return;
     const [jj, mm] = jam.split(":").map(Number);
     const selesai = `${String(jj).padStart(2, "0")}:${String(mm + 45).padStart(2, "0")}`;
-    setForm({ awal: { tanggal: hari, jam_mulai: jam, jam_selesai: mm + 45 < 60 ? selesai : `${String(jj + 1).padStart(2, "0")}:00` } });
+    setForm({
+      awal: {
+        tanggal: parseTanggalYMD(ymd),
+        jam_mulai: jam,
+        jam_selesai: mm + 45 < 60 ? selesai : `${String(jj + 1).padStart(2, "0")}:00`,
+      },
+    });
   };
 
+  /** Isi kartu kosong menurut sebabnya: saringan status, akhir pekan, hanya guru BK lain, atau rentang tanpa sesi. */
+  const kosong = () => {
+    const rentang = labelRentang(dari, sampai);
+    const aksiBuat = { label: "Buat Jadwal", onClick: buat, utama: true };
+    if (statusAktif) {
+      const pemilik = lingkupEfektif === LINGKUP.SAYA ? "belum ada jadwal sendiri" : "semua guru BK belum punya jadwal";
+      return {
+        icon: IconCalendar,
+        judul: `Tidak ada jadwal berstatus ${metaStatusJadwal(statusAktif).label}`,
+        deskripsi: `Pada ${rentang}, ${pemilik} dengan status ini. Hapus saringan untuk melihat semua jadwal pada rentang ini.`,
+        aksi: [{ label: "Hapus saringan", onClick: () => setStatusAktif("") }],
+      };
+    }
+    if (dari === sampai && hariKe(dari) >= 5) {
+      return {
+        icon: IconCalendar,
+        judul: "Akhir pekan, tidak ada jadwal",
+        deskripsi: `${labelTanggal(dari)} jatuh di akhir pekan. Jadwal konseling biasanya dibuat pada hari sekolah.`,
+        aksi: [{ label: "Kembali ke hari ini", onClick: () => setPeriode((p) => pilihRentang(p, hariIni, hariIni)) }, aksiBuat],
+      };
+    }
+    if (jumlahBkLain) {
+      return {
+        icon: IconUsers,
+        judul: "Belum ada jadwal sendiri pada rentang ini",
+        deskripsi: `Guru BK lain punya ${jumlahBkLain} jadwal pada ${rentang}. Lihat Semua BK, atau buat jadwal untuk murid yang didampingi.`,
+        aksi: [{ label: "Lihat Semua BK", onClick: () => setLingkup(LINGKUP.SEMUA) }, aksiBuat],
+      };
+    }
+    return {
+      icon: IconCalendar,
+      judul: "Belum ada jadwal konseling",
+      deskripsi: `Tidak ada sesi konseling pada ${rentang}. Buat jadwal untuk murid yang perlu ditemui, atau pilih rentang tanggal lain.`,
+      aksi: [aksiBuat],
+    };
+  };
+
+  let isiKalender = null;
+  if (siap) {
+    isiKalender = terlihat.length ? (
+      <KalenderBk
+        jadwalList={terlihat}
+        tampilan={tampilan}
+        dari={dari}
+        sampai={sampai}
+        hariIni={hariIni}
+        sekarangMenit={sekarangMenit}
+        pilihId={detail?.id}
+        tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
+        onPilihSesi={setDetail}
+        onPilihSlot={buatDiSlot}
+        onPilihHari={(ymd) => setPeriode(periodeDari("hari", ymd))}
+        onHasil={onHasil}
+        sedangKirim={beriHasil.isPending}
+      />
+    ) : (
+      <KosongJadwal {...kosong()} />
+    );
+  } else if (!gagal) {
+    isiKalender = (
+      <Box aria-busy aria-label="Memuat jadwal" sx={{ ...gayaKartu(t), display: "flex", flexDirection: "column", gap: "12px", p: "20px" }}>
+        <Skeleton variant="rounded" animation="wave" width="40%" height={32} sx={{ borderRadius: "8px" }} />
+        <Skeleton variant="rounded" animation="wave" height={48} sx={{ borderRadius: "8px" }} />
+        <Skeleton variant="rounded" animation="wave" height={48} sx={{ borderRadius: "8px" }} />
+      </Box>
+    );
+  }
+
   return (
-    <PageContainer title="Jadwal Konseling" description="Jadwal konseling Guru BK">
-      <Box
-        sx={{
-          pb: 5,
-          display: "flex",
-          flexDirection: "column",
-          gap: `${JARAK}px`,
-          fontFamily: FONT_ISI,
-          color: t.t9,
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: { xs: "stretch", sm: "flex-end" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: "16px",
-          }}
-        >
-          <Box sx={{ minWidth: 0 }}>
-            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
-              Jadwal Konseling
-            </Box>
-            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
-              Sesi konseling murid, hari ini {formatTanggalPanjang(hariIni)}
-            </Box>
-            <Box
+    <HalamanBk judulPeramban="Jadwal Konseling" keterangan="Jadwal konseling Guru BK">
+      <Box sx={{ pb: 5, minWidth: 0, borderRadius: "0px" }}>
+        <Box sx={{ mb: "24px", borderRadius: "0px" }}>
+          <KepalaHalamanBk
+            judul="Jadwal Konseling"
+            sub={
+              <span>
+                Sesi konseling murid, hari ini {labelTanggal(hariIni)}
+                {libur && ` · ${libur}`}
+              </span>
+            }
+          >
+            <TombolUtama
+              icon={IconPlus}
+              onClick={buat}
               sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                mt: "4px",
-                fontSize: 14,
-                color: t.t5,
-                "& svg": { color: t.m600, flex: "0 0 14px" },
+                minHeight: 40,
+                fontSize: "15px",
+                [PONSEL_BK]: { width: "100%" },
+                [KASAR_BK]: { minHeight: 44 },
               }}
             >
-              <IconLock size={14} />
-              Data rahasia: hanya guru BK yang dapat melihat halaman ini
-            </Box>
-          </Box>
-          <TombolUtama icon={IconPlus} onClick={() => setForm({ awal: {} })}>
-            Buat Jadwal
-          </TombolUtama>
+              Buat Jadwal
+            </TombolUtama>
+          </KepalaHalamanBk>
         </Box>
-
-        <Alerts error={galat || (isError && (error?.response?.data?.msg || error?.message))} success={pesan} />
 
         <BilahJadwal
           isKoordinator={isKoordinator}
           lingkup={lingkupEfektif}
           onLingkup={setLingkup}
-          hitungStatus={hitungStatus}
+          hitungStatus={jadwalData ? hitungStatus : null}
           statusAktif={statusAktif}
           onStatus={setStatusAktif}
-          tanggal={tanggal}
+          dari={dari}
+          sampai={sampai}
+          hariIni={hariIni}
+          onRentang={(a, b) => setPeriode((p) => pilihRentang(p, a, b))}
           tampilan={tampilan}
-          onTampilan={setTampilan}
-          onGeser={(arah) => setTanggal((d) => geserPeriode(d, tampilan, arah))}
-          onHariIni={(t2) => {
-            setTampilan(t2);
-            setTanggal(new Date());
-          }}
+          onTampilan={(v) => setPeriode((p) => gantiTampilan(p, v, hariIni))}
         />
 
         <Box
           sx={{
             display: "grid",
-            gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "minmax(0, 1fr) 320px" },
+            gridTemplateColumns: "minmax(0, 1fr) 320px",
             gap: "24px",
             alignItems: "start",
+            borderRadius: "0px",
+            [LEBAR_BK]: { gridTemplateColumns: "minmax(0, 1fr) 288px" },
+            [LACI_BK]: { gridTemplateColumns: "minmax(0, 1fr)" },
           }}
         >
-          <Box sx={{ minWidth: 0 }}>
-            <KalenderBk
-              jadwalList={terlihat}
-              tampilan={tampilan}
-              tanggal={tanggal}
-              hariIni={hariIni}
-              sekarangMenit={sekarangMenit}
-              onPilihSesi={setDetail}
-              onPilihSlot={buatDiSlot}
-              onPilihHari={(d) => {
-                setTanggal(d);
-                setTampilan("hari");
-              }}
-            />
-            <Box sx={{ mt: "10px", fontSize: 13, lineHeight: 1.7, color: t.t5 }}>
-              Tekan kolom jam untuk membuat jadwal pada jam itu. Garis putus-putus amber menandai sesi
-              yang waktunya sudah lewat tetapi belum diberi hasil.
-            </Box>
+          <Box sx={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "16px", borderRadius: "0px" }}>
+            {gagal && (
+              <BilahGalatBk judul="Jadwal belum bisa dimuat" onCobaLagi={() => muatUlangJadwal()}>
+                {error?.response?.data?.msg || "Sambungan ke data terputus. Jadwal yang sudah dibuat tetap aman."}
+              </BilahGalatBk>
+            )}
+            {isiKalender}
           </Box>
 
           <RelJadwal
             agendaHariIni={agendaHariIni}
-            labelHariIni={formatTanggalPanjang(hariIni)}
+            perluHasil={perluData || null}
             hariIni={hariIni}
             sekarangMenit={sekarangMenit}
-            sedangKirim={tandaiTidakHadir.isPending}
+            tampilkanBk={lingkupEfektif === LINGKUP.SEMUA}
+            sedangKirim={beriHasil.isPending}
+            memuat={agendaMemuat}
+            galat={agendaGagal}
+            galatPerlu={perluGagal}
+            onMuatUlang={() => {
+              muatUlangAgenda();
+              muatUlangPerlu();
+            }}
             onPilihSesi={setDetail}
-            onCatatHasil={(j) => navigate(`/dashboard/guru-bk/jurnal/tambah?jadwal=${j.id}`)}
-            onTidakHadir={(j) => tandaiTidakHadir.mutate(j.id)}
+            onHasil={onHasil}
           />
         </Box>
       </Box>
+
+      <KabarToast kabar={kabar} />
 
       {form && (
         <JadwalFormDialog
           key={form.jadwal?.id || "baru"}
           jadwal={form.jadwal}
-          awal={form.awal}
+          tahan={form.jadwal && !rincian.data ? <KeadaanRincian {...keadaanRincian} /> : null}
+          awal={form.muridId ? { ...form.awal, siswa: tujuan.murid ? [tujuan.murid] : [] } : form.awal}
+          peringatan={form.muridId ? <PeringatanMurid {...tujuan} /> : null}
+          tahanMurid={Boolean(form.muridId && tujuan.tertahan)}
+          bisaLihatSemua={isKoordinator}
           onClose={() => setForm(null)}
-          onSuccess={(msg) => {
+          onSuccess={({ judul, teks, tanggal }) => {
             setForm(null);
-            tampilPesan(msg);
+            setPeriode((p) => fokusTanggal(p, tanggal));
+            kabari({ judul, teks });
           }}
         />
       )}
       {detail && (
         <JadwalDetailDialog
           key={detail.id}
-          jadwal={detail}
+          jadwal={rincian.data}
+          {...keadaanRincian}
+          sekarangMenit={sekarangMenit}
           onClose={() => setDetail(null)}
           onUbah={(j) => {
             setDetail(null);
             setForm({ jadwal: j });
           }}
-          onPesan={tampilPesan}
+          onPesan={kabari}
           onLihatCatatan={lihatCatatan}
         />
       )}
       <PenangananDetailDialog entri={catatan} timezone={timezone} onClose={() => setCatatan(null)} />
-    </PageContainer>
+    </HalamanBk>
   );
 };
 

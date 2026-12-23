@@ -83,6 +83,8 @@ describe('setiap pemakai Dropdown sudah diputuskan', () => {
   const AMAN = {
     'DialogSemuaKelas.jsx': 1, 'DialogUnduh.jsx': 1, 'DialogTambahPiket.jsx': 2, 'PilihKandidat.jsx': 1,
     'DialogBuatPengumuman.jsx': 1, 'KartuTren.jsx': 1, 'KehadiranPegawai.jsx': 2,
+    // Tanpa butir terpasang: templat balasan BK selalu diterapkan, dan penambah kelas Tim BK selalu menambah.
+    'PercakapanPelapor.jsx': 1, 'TimBkFormDialog.jsx': 1,
   };
   const src = fileURLToPath(new URL('../../../', import.meta.url));
   const berkas = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.jsx'));

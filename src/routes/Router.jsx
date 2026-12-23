@@ -422,8 +422,7 @@ const JurnalAdd = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/Jurna
 const JurnalEdit = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalEdit')));
 const RiwayatSiswaList = Loadable(lazy(() => import('../views/apps/guru-bk/riwayat/RiwayatSiswaList')));
 const RiwayatSiswaDetail = Loadable(lazy(() => import('../views/apps/guru-bk/riwayat/RiwayatSiswaDetail')));
-const PengaduanList = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanList')));
-const PengaduanDetail = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanDetail')));
+const PengaduanHalaman = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanHalaman')));
 const JadwalKonselingPage = Loadable(lazy(() => import('../views/apps/guru-bk/jadwal/JadwalKonselingPage')));
 const HalamanMurid = Loadable(lazy(() => import('../views/apps/guru-bk/murid/HalamanMurid')));
 const DashboardAdminKantin = Loadable(lazy(() => import('../views/dashboard/AdminKantin')));
@@ -1043,8 +1042,8 @@ const Router = [
                     { path: 'riwayat-siswa', element: <RiwayatSiswaList/> },
                     { path: 'riwayat-siswa/:siswaId', element: <RiwayatSiswaDetail/> },
                     // Pengaduan Anonim
-                    { path: 'pengaduan', element: <PengaduanList/> },
-                    { path: 'pengaduan/:id', element: <PengaduanDetail/> },
+                    { path: 'pengaduan', element: <PengaduanHalaman/> },
+                    { path: 'pengaduan/:id', element: <PengaduanHalaman/> },
                     // Jadwal Konseling
                     { path: 'jadwal', element: <JadwalKonselingPage/> },
                     ],

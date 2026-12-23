@@ -19,11 +19,15 @@ export const keMenit = (jam) => {
   return Number(cocok[1]) * 60 + Number(cocok[2]);
 };
 
+/** "07:30" → "07.30", penulisan jam pada rancangan. */
+export const jamTitik = (jam) => String(jam || '').slice(0, 5).replace(':', '.');
+
 /** Sisa waktu menuju sesi berikutnya dalam bahasa manusia. */
 export const selisihTeks = (menit) => {
   if (menit <= 0) return 'sekarang';
   if (menit < 60) return `${menit} menit lagi`;
-  return `${Math.round(menit / 60)} jam lagi`;
+  const sisa = menit % 60;
+  return `${Math.floor(menit / 60)} jam ${sisa ? `${sisa} menit ` : ''}lagi`;
 };
 
 /**
@@ -36,3 +40,46 @@ export const telatHari = (tanggal, hariIni) => {
   if (Number.isNaN(a) || Number.isNaN(b)) return 0;
   return Math.round((b - a) / 86_400_000);
 };
+
+/**
+ * Belum ada satu pun isian pemetaan pada lingkup ini. Server selalu mengirim kelima dimensi, jadi yang diperiksa isi
+ * kategorinya. Ekskul dikecualikan: tanpa isian pun muridnya dihitung "tidak ikut", bukan "belum diisi".
+ */
+export const belumDipetakanDari = (ringkasan) => {
+  if (!(ringkasan?.total_siswa > 0)) return false;
+  if (!ringkasan.dimensi?.length) return true;
+  const isian = ringkasan.dimensi.filter((d) => d.kode !== 'ekskul' && d.kategori);
+  return isian.length > 0 && isian.every((d) => d.kategori.every((k) => k.kode === 'belum_diisi' || !k.jumlah));
+};
+
+/**
+ * Keadaan satu kueri untuk panel pemiliknya: angka nol dan daftar kosong hanya sah setelah respons sukses.
+ * `galat` berarti tidak ada data untuk ditampilkan; `usang` berarti data lama masih tampil karena pembaruannya
+ * gagal. Penolakan akses (403/404) membuang data lama, bukan menampilkannya.
+ */
+export const keadaanKueri = ({ data, isError, error }, pesanBawaan) => {
+  const ditolak = isError && [403, 404].includes(error?.response?.status);
+  const isi = ditolak ? undefined : data;
+  return {
+    data: isi,
+    memuat: !isError && isi === undefined,
+    galat: isError && isi === undefined ? error?.response?.data?.msg || pesanBawaan : null,
+    usang: Boolean(isError) && isi !== undefined,
+  };
+};
+
+/**
+ * Baris jurnal tanpa isi rahasia, supaya cache dasbor hanya memegang metadata; isinya diambil dialog rincian
+ * lewat GET /jurnal/:id. Aturannya sama dengan `tanpaIsiRahasia` portal jurnal (components/jurnal-bk/aksesBk.js).
+ */
+export const tanpaIsiRahasia = (entri) =>
+  entri.isi_di_detail || (entri.rahasia && !entri.terbatas)
+    ? {
+        ...entri,
+        uraian: null,
+        tindakan: null,
+        hasil: null,
+        tindak_lanjut: entri.tindak_lanjut ? { ...entri.tindak_lanjut, rencana: null } : entri.tindak_lanjut,
+        isi_di_detail: true,
+      }
+    : entri;

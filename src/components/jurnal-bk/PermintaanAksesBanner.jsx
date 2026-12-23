@@ -25,7 +25,7 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
   const glass = useGlass();
   const [buka, setBuka] = useState(false);
   const [pesan, setPesan] = useState(null);
-  const { data } = useDaftarAksesRahasia();
+  const { data, gagal, refetch } = useDaftarAksesRahasia();
   const { putuskan, isPending } = useAksesRahasiaMutations({
     onSuccess: (msg) => setPesan({ tipe: 'success', teks: msg }),
     onError: (msg) => setPesan({ tipe: 'error', teks: msg }),
@@ -62,7 +62,7 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
             </Button>
           }
         >
-          Koordinator BK meminta izin membaca <b>{masuk.length} catatan rahasia</b> Anda.
+          Koordinator BK meminta izin membaca <b>{masuk.length} catatan rahasia</b>.
         </Alert>
       )}
 
@@ -70,12 +70,16 @@ const PermintaanAksesBanner = ({ timezone, onLihatCatatan }) => {
         <DialogTitle>
           Permintaan Izin Baca Catatan Rahasia
           <Typography variant="body2" color="text.secondary">
-            Koordinator hanya dapat membaca catatan yang Anda setujui. Izin bisa dicabut kapan saja dari detail catatan.
+            Koordinator hanya dapat membaca catatan yang disetujui penulisnya. Izin bisa dicabut kapan saja dari detail catatan.
           </Typography>
         </DialogTitle>
         <DialogContent dividers>
           {pesan && <Alert severity={pesan.tipe} sx={{ mb: 2 }}>{pesan.teks}</Alert>}
-          {masuk.length === 0 ? (
+          {gagal ? (
+            <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => refetch()}>Coba lagi</Button>}>
+              Daftar permintaan izin belum bisa diperiksa.
+            </Alert>
+          ) : masuk.length === 0 ? (
             <Typography color="text.secondary" align="center" sx={{ py: 3 }}>Semua permintaan sudah diputuskan.</Typography>
           ) : (
             <Stack divider={<Divider flexItem />} spacing={2}>

@@ -1,7 +1,23 @@
 // Alat uji komponen: `useReducer` tiruan harus berperilaku seperti React.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderDangkal } from './ujiKomponen.js';
+import { muatModulUji, renderDangkal } from './ujiKomponen.js';
+
+describe('tiruan useMutation', () => {
+  const muat = async () => (await muatModulUji({ query: '@tanstack/react-query' })).query;
+
+  it('melempar galat bila uji tidak menyediakan tiruannya, bukan diam-diam kosong', async () => {
+    const query = await muat();
+    globalThis.__uji = {};
+    assert.throws(() => query.useMutation({ mutationFn: async () => {} }), /__uji\.useMutation/);
+  });
+
+  it('memakai tiruan yang disediakan uji', async () => {
+    const query = await muat();
+    globalThis.__uji = { useMutation: (opsi) => ({ mutate: opsi.mutationFn }) };
+    assert.equal(query.useMutation({ mutationFn: () => 'terkirim' }).mutate(), 'terkirim');
+  });
+});
 
 describe('renderDangkal useReducer', () => {
   it('argumen ketiga init membentuk keadaan awal, satu kali', () => {

@@ -1,147 +1,129 @@
 import PropTypes from 'prop-types';
 import { Box, ButtonBase } from '@mui/material';
 import { IconClock } from '@tabler/icons-react';
-import { FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, campurWarna, useToken } from '../tampilan/tokenBk';
+import {
+  FONT_ISI, FONT_JUDUL, RADIUS, RADIUS_TAG, campurWarna, useToken,
+} from '../tampilan/tokenBk';
+import { BULAN_PENDEK, HARI_PANJANG, HARI_PENDEK, hariKe, labelTanggal } from '../tampilan/hariBk';
+import BarisSesi from './BarisSesi';
 import {
   JAM_AKHIR,
   JAM_AWAL,
   TINGGI_JAM,
-  hariTampilan,
-  keYMD,
-  labelBulanPendek,
-  labelHariPendek,
+  deretHari,
+  jamTitik,
+  labelSesi,
+  lajurSesi,
+  namaRingkas,
+  petakRentang,
   posisiSesi,
   sudahLewat,
+  urutWaktu,
 } from './kalenderBkUtil';
 
 const LEBAR_SUMBU = 56;
+const LEBAR_HARI = 96;
+const LEBAR_LAJUR = 56; // hari yang padat dilebarkan supaya tiap lajur masih bisa ditekan
 const MAKS_ITEM_BULAN = 3;
 
-/** Nama murid ringkas untuk kotak sesi: satu nama, sisanya dihitung. */
-const namaSesi = (j) => {
-  const daftar = j.siswa || [];
-  if (!daftar.length) return 'Tanpa murid';
-  return daftar.length > 1 ? `${daftar[0].nama} +${daftar.length - 1}` : daftar[0].nama;
-};
+const tanggalKe = (ymd) => Number(ymd.slice(8));
+const bulanPendek = (ymd) => BULAN_PENDEK[Number(ymd.slice(5, 7)) - 1];
 
 /**
- * Warna kotak sesi menurut status dan kepemilikan (prototipe .jd-ev):
- * milik sendiri berlatar merek, milik BK lain berlatar kabut, selesai hijau lembut,
- * tidak hadir merah lembut, dibatalkan abu bercoret, dan yang terlambat diberi garis putus amber.
+ * Warna kotak sesi menurut status dan kepemilikan (rancangan .jd-ev): milik sendiri berlatar merek, milik BK lain
+ * berlatar kabut, selesai hijau lembut, tidak hadir merah lembut, dibatalkan bercoret; yang terlambat bergaris putus.
  */
 const gayaSesi = (t, j, telat) => {
   const kode = j.status?.kode || 'terjadwal';
-  const dasar =
-    kode === 'selesai'
-      ? { bg: campurWarna(t.sukses, t.kertas, 12), garis: campurWarna(t.sukses, t.garis, 35), teks: t.t9 }
-      : kode === 'tidak_hadir'
-        ? { bg: campurWarna(t.darurat, t.kertas, 8), garis: campurWarna(t.darurat, t.garis, 30), teks: t.t9 }
-        : kode === 'dibatalkan'
-          ? { bg: t.kertas, garis: t.garis, teks: t.t5 }
-          : j.bisa_ubah === false
-            ? { bg: t.kabut, garis: t.garis, teks: t.t7 }
-            : { bg: t.m100, garis: t.m300, teks: t.m800 };
+  let dasar = j.bisa_ubah === false
+    ? { bg: t.kabut, garis: t.garis, teks: t.t7 }
+    : { bg: t.m100, garis: t.m300, teks: t.m800 };
+  if (kode === 'selesai') dasar = { bg: campurWarna(t.sukses, t.kertas, 12), garis: campurWarna(t.sukses, t.garis, 35), teks: t.t9 };
+  if (kode === 'tidak_hadir') dasar = { bg: campurWarna(t.darurat, t.kertas, 8), garis: campurWarna(t.darurat, t.garis, 30), teks: t.t9 };
+  if (kode === 'dibatalkan') dasar = { bg: t.kertas, garis: t.garis, teks: t.t5 };
   return {
     bgcolor: dasar.bg,
     color: dasar.teks,
-    border: `1px solid ${telat ? t.telat : dasar.garis}`,
-    borderStyle: telat ? 'dashed' : 'solid',
-    coret: kode === 'dibatalkan',
+    border: telat ? `1px dashed ${t.telat}` : `1px solid ${dasar.garis}`,
   };
 };
 
+const coret = (j) => (j.status?.kode === 'dibatalkan' ? 'line-through' : 'none');
+
 /**
- * Kalender jadwal konseling (prototipe .jd-sc / .jd-mo / .jd-ag). Empat tampilan: minggu, hari,
- * bulan, dan agenda. Menekan kotak sesi membuka rinciannya; menekan kolom kosong membuat jadwal
- * baru pada jam itu.
+ * Kalender jadwal konseling (rancangan .jd-sc, .jd-mo, .jd-ag) untuk rentang `dari` sampai `sampai`. Menekan sesi
+ * membuka rinciannya; menekan kolom kosong membuat jadwal pada jam itu.
  */
 const KalenderBk = ({
   jadwalList,
   tampilan,
-  tanggal,
+  dari,
+  sampai,
   hariIni,
   sekarangMenit,
+  pilihId = null,
+  tampilkanBk = false,
   onPilihSesi,
   onPilihSlot,
   onPilihHari,
+  onHasil,
+  sedangKirim = false,
 }) => {
   const t = useToken();
-  const hari = hariTampilan(tanggal, tampilan);
-  const perHari = (ymd) =>
-    jadwalList
-      .filter((j) => j.tanggal === ymd)
-      .sort((a, b) => String(a.jam_mulai).localeCompare(String(b.jam_mulai)));
+  const perHari = new Map();
+  jadwalList
+    .filter((j) => j.tanggal >= dari && j.tanggal <= sampai)
+    .sort(urutWaktu)
+    .forEach((j) => {
+      if (!perHari.has(j.tanggal)) perHari.set(j.tanggal, []);
+      perHari.get(j.tanggal).push(j);
+    });
+  const sesiHari = (ymd) => perHari.get(ymd) || [];
+  const telatkah = (j) => sudahLewat(j, hariIni, sekarangMenit);
+  const wadah = { border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas };
 
-  // Topik hanya muat bila kotaknya cukup tinggi; sesi pendek cukup jam dan nama murid.
-  const kotakSesi = (j, gaya, telat, tinggi) => (
-    <>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap' }}>
-        <span>
-          {j.jam_mulai}
-          {j.jam_selesai ? `–${j.jam_selesai}` : ''}
-        </span>
-        {telat && <IconClock size={13} />}
-      </Box>
-      <Box
-        component="b"
-        sx={{
-          font: `600 12px/1.35 ${FONT_ISI}`,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          textDecoration: gaya.coret ? 'line-through' : 'none',
-        }}
-      >
-        {namaSesi(j)}
-      </Box>
-      {j.topik && tinggi >= 76 && (
-        <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {j.topik}
-        </Box>
-      )}
-    </>
-  );
-
-  // ─── Tampilan minggu dan hari: grid waktu ────────────────────────────────────
+  // ─── Grid waktu, satu sampai tujuh hari ──────────────────────────────────────
   if (tampilan === 'minggu' || tampilan === 'hari') {
-    const n = hari.length;
+    const hari = deretHari(dari, sampai);
+    const rinci = hari.length <= 2;
     const tinggiBadan = (JAM_AKHIR - JAM_AWAL) * TINGGI_JAM;
     const jamList = Array.from({ length: JAM_AKHIR - JAM_AWAL }, (_, i) => JAM_AWAL + i);
+    const isiHari = hari.map((ymd) => {
+      const sesi = sesiHari(ymd);
+      const lajur = lajurSesi(sesi);
+      const terbanyak = Math.max(1, ...[...lajur.values()].map((l) => l.jumlahLajur));
+      return { sesi, lajur, lebar: Math.max(LEBAR_HARI, terbanyak * LEBAR_LAJUR) };
+    });
+    const kolomGrid = `${LEBAR_SUMBU}px ${isiHari.map((h) => `minmax(${h.lebar}px, 1fr)`).join(' ')}`;
+    const lebarMin = isiHari.reduce((jumlah, h) => jumlah + h.lebar, LEBAR_SUMBU);
 
     return (
-      <Box sx={{ position: 'relative', overflowX: 'auto', border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas }}>
-        <Box sx={{ minWidth: `calc(${LEBAR_SUMBU}px + ${n} * 96px)` }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: `${LEBAR_SUMBU}px repeat(${n}, minmax(0, 1fr))`, borderBottom: `1px solid ${t.garis}`, bgcolor: t.kabut }}>
-            <Box />
-            {hari.map((d) => {
-              const ymd = keYMD(d);
+      <Box sx={{ position: 'relative', overflowX: 'auto', ...wadah }}>
+        <Box sx={{ minWidth: `${lebarMin}px`, borderRadius: '0px' }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: kolomGrid, borderBottom: `1px solid ${t.garis}`, bgcolor: t.kabut, borderRadius: '0px' }}>
+            <span />
+            {hari.map((ymd) => {
               const iniHariIni = ymd === hariIni;
-              return (
-                <ButtonBase
-                  key={ymd}
-                  onClick={() => onPilihHari(d)}
-                  aria-label={`Buka tampilan hari ${d.getDate()} ${labelBulanPendek(d)}`}
-                  sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '4px',
-                    p: '12px 4px',
-                    borderLeft: `1px solid ${t.garis}`,
-                    borderRadius: 0,
-                    color: t.t7,
-                    '&:hover': { bgcolor: t.m50 },
-                  }}
-                >
-                  <Box component="small" sx={{ font: `600 12px/1.2 ${FONT_ISI}` }}>
-                    {labelHariPendek(d)}
-                  </Box>
+              const namaHari = hari.length === 1 ? HARI_PANJANG[hariKe(ymd)] : HARI_PENDEK[hariKe(ymd)];
+              const gaya = {
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '4px',
+                p: '12px 4px',
+                borderLeft: `1px solid ${t.garis}`,
+                borderRadius: '0px',
+                color: t.t7,
+                fontFamily: FONT_ISI,
+              };
+              const isi = (
+                <>
+                  <Box component="small" sx={{ font: `600 12px/1.2 ${FONT_ISI}` }}>{namaHari}</Box>
                   <Box
                     component="b"
                     sx={{
                       minWidth: 32,
-                      px: '8px',
-                      py: '3px',
+                      p: '3px 8px',
                       borderRadius: '8px',
                       font: `600 16px/1.3 ${FONT_JUDUL}`,
                       textAlign: 'center',
@@ -149,15 +131,27 @@ const KalenderBk = ({
                       bgcolor: iniHariIni ? t.m600 : 'transparent',
                     }}
                   >
-                    {d.getDate()}
+                    {tanggalKe(ymd)}
                   </Box>
+                </>
+              );
+              return hari.length === 1 ? (
+                <Box key={ymd} sx={gaya}>{isi}</Box>
+              ) : (
+                <ButtonBase
+                  key={ymd}
+                  onClick={() => onPilihHari(ymd)}
+                  aria-label={`Buka ${labelTanggal(ymd)}`}
+                  sx={{ ...gaya, '&:hover': { bgcolor: t.m50 } }}
+                >
+                  {isi}
                 </ButtonBase>
               );
             })}
           </Box>
 
-          <Box sx={{ display: 'grid', gridTemplateColumns: `${LEBAR_SUMBU}px repeat(${n}, minmax(0, 1fr))` }}>
-            <Box sx={{ position: 'relative', height: tinggiBadan }}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: kolomGrid, borderRadius: '0px' }}>
+            <Box aria-hidden sx={{ position: 'relative', height: tinggiBadan, borderRadius: '0px' }}>
               {jamList.map((jam, i) => (
                 <Box
                   key={jam}
@@ -168,43 +162,34 @@ const KalenderBk = ({
                 </Box>
               ))}
             </Box>
-            {hari.map((d) => {
-              const ymd = keYMD(d);
+            {hari.map((ymd, indeks) => {
               const iniHariIni = ymd === hariIni;
+              const { sesi, lajur } = isiHari[indeks];
               return (
                 <Box
                   key={ymd}
                   onClick={(e) => {
                     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-                    const jam = Math.min(JAM_AKHIR - 1, JAM_AWAL + Math.floor(y / TINGGI_JAM));
-                    onPilihSlot(d, `${String(jam).padStart(2, '0')}:00`);
+                    const jam = Math.max(JAM_AWAL, Math.min(JAM_AKHIR - 1, JAM_AWAL + Math.floor(y / TINGGI_JAM)));
+                    onPilihSlot(ymd, `${String(jam).padStart(2, '0')}:00`);
                   }}
                   sx={{
                     position: 'relative',
                     height: tinggiBadan,
                     borderLeft: `1px solid ${t.garis}`,
+                    borderRadius: '0px',
                     cursor: 'cell',
                     bgcolor: iniHariIni ? t.m50 : 'transparent',
                   }}
                 >
                   {/* Garis jam digambar sebagai elemen garis; portal di repo ini tanpa gradasi. */}
-                  {jamList.map((jam, i) =>
-                    i === 0 ? null : (
-                      <Box
-                        key={`garis-${jam}`}
-                        aria-hidden
-                        sx={{
-                          position: 'absolute',
-                          left: 0,
-                          right: 0,
-                          top: i * TINGGI_JAM,
-                          height: '1px',
-                          bgcolor: t.garis,
-                          pointerEvents: 'none',
-                        }}
-                      />
-                    ),
-                  )}
+                  {jamList.map((jam, i) => (i === 0 ? null : (
+                    <Box
+                      key={`garis-${jam}`}
+                      aria-hidden
+                      sx={{ position: 'absolute', left: 0, right: 0, top: i * TINGGI_JAM, height: '1px', borderRadius: '0px', bgcolor: t.garis, pointerEvents: 'none' }}
+                    />
+                  )))}
                   {iniHariIni && sekarangMenit != null && sekarangMenit >= JAM_AWAL * 60 && sekarangMenit <= JAM_AKHIR * 60 && (
                     <Box
                       aria-hidden
@@ -214,6 +199,7 @@ const KalenderBk = ({
                         right: 0,
                         top: ((sekarangMenit - JAM_AWAL * 60) / 60) * TINGGI_JAM,
                         height: 2,
+                        borderRadius: '0px',
                         bgcolor: t.darurat,
                         pointerEvents: 'none',
                         zIndex: 3,
@@ -230,11 +216,16 @@ const KalenderBk = ({
                       }}
                     />
                   )}
-                  {perHari(ymd).map((j) => {
+                  {sesi.map((j) => {
                     const pos = posisiSesi(j.jam_mulai, j.jam_selesai);
                     if (!pos) return null;
-                    const telat = sudahLewat(j, hariIni, sekarangMenit);
-                    const gaya = gayaSesi(t, j, telat);
+                    const { lajur: ke, jumlahLajur } = lajur.get(j.id);
+                    const lebar = 100 / jumlahLajur;
+                    const telat = telatkah(j);
+                    const bukanTerjadwal = j.status?.kode !== 'terjadwal';
+                    const kecil = rinci
+                      ? [j.jenis_layanan?.label, j.lokasi].filter(Boolean).join(' · ')
+                      : bukanTerjadwal && j.status?.label;
                     return (
                       <ButtonBase
                         key={j.id}
@@ -242,11 +233,11 @@ const KalenderBk = ({
                           e.stopPropagation();
                           onPilihSesi(j);
                         }}
-                        aria-label={`${j.jam_mulai} sampai ${j.jam_selesai}, ${namaSesi(j)}, ${j.status?.label || ''}. Buka rincian`}
+                        aria-label={labelSesi(j, telat)}
                         sx={{
                           position: 'absolute',
-                          left: 4,
-                          right: 4,
+                          left: `calc(${ke * lebar}% + 2px)`,
+                          width: `calc(${lebar}% - 4px)`,
                           top: pos.atas,
                           height: pos.tinggi,
                           display: 'flex',
@@ -258,12 +249,27 @@ const KalenderBk = ({
                           borderRadius: '8px',
                           overflow: 'hidden',
                           textAlign: 'left',
+                          fontFamily: FONT_ISI,
                           zIndex: 1,
-                          ...gaya,
+                          ...gayaSesi(t, j, telat),
+                          boxShadow: pilihId === j.id ? `0 0 0 2px ${t.m600}` : 'none',
                           '&:hover': { filter: 'brightness(0.97)' },
+                          '&.Mui-focusVisible': { outline: `3px solid ${t.m300}`, outlineOffset: '1px' },
                         }}
                       >
-                        {kotakSesi(j, gaya, telat, pos.tinggi)}
+                        <Box component="span" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px', fontSize: 13, lineHeight: 1.3, whiteSpace: 'nowrap', borderRadius: '0px', '& > svg': { flex: '0 0 auto' } }}>
+                          {jamTitik(j.jam_mulai)}{rinci ? ' – ' : '–'}{jamTitik(j.jam_selesai)}
+                          {rinci && bukanTerjadwal ? ` · ${j.status?.label}` : ''}
+                          {telat && <IconClock size={12} stroke={2.2} />}
+                        </Box>
+                        <Box component="b" sx={{ font: `600 12px/1.35 ${FONT_ISI}`, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textDecoration: coret(j) }}>
+                          {namaRingkas(j)}
+                        </Box>
+                        {kecil && (
+                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.35, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {kecil}
+                          </Box>
+                        )}
                       </ButtonBase>
                     );
                   })}
@@ -278,220 +284,161 @@ const KalenderBk = ({
 
   // ─── Tampilan bulan ──────────────────────────────────────────────────────────
   if (tampilan === 'bulan') {
-    const bulanAktif = tanggal.getMonth();
+    const kolom = { display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', minWidth: 680, borderRadius: '0px' };
     return (
-      <Box sx={{ overflowX: 'auto', border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas }}>
-        <Box sx={{ minWidth: 680 }}>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', bgcolor: t.kabut }}>
-            {hari.slice(0, 7).map((d) => (
-              <Box key={keYMD(d)} component="span" sx={{ p: '12px', font: `600 12px/1.2 ${FONT_ISI}`, color: t.t7 }}>
-                {labelHariPendek(d)}
-              </Box>
-            ))}
-          </Box>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))' }}>
-            {hari.map((d, i) => {
-              const ymd = keYMD(d);
-              const luar = d.getMonth() !== bulanAktif;
-              const iniHariIni = ymd === hariIni;
-              const isi = perHari(ymd);
-              return (
-                <Box
-                  key={ymd}
+      <Box sx={{ overflowX: 'auto', ...wadah }}>
+        <Box sx={{ ...kolom, bgcolor: t.kabut }}>
+          {HARI_PENDEK.map((h) => (
+            <Box key={h} component="span" sx={{ p: '12px', font: `600 12px/1.2 ${FONT_ISI}`, color: t.t7 }}>{h}</Box>
+          ))}
+        </Box>
+        <Box sx={kolom}>
+          {petakRentang(dari, sampai).map((ymd, i) => {
+            const luar = ymd < dari || ymd > sampai;
+            const iniHariIni = ymd === hariIni;
+            const isi = sesiHari(ymd);
+            return (
+              <Box
+                key={ymd}
+                sx={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                  minHeight: 120,
+                  minWidth: 0,
+                  p: '8px',
+                  borderTop: `1px solid ${t.garis}`,
+                  borderLeft: i % 7 === 0 ? 0 : `1px solid ${t.garis}`,
+                  borderRadius: '0px',
+                  bgcolor: iniHariIni ? t.m50 : luar ? t.kabut : 'transparent',
+                }}
+              >
+                <ButtonBase
+                  onClick={() => onPilihHari(ymd)}
+                  aria-label={`Buka ${labelTanggal(ymd)}`}
                   sx={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                    minHeight: 120,
-                    p: '8px',
-                    borderTop: `1px solid ${t.garis}`,
-                    borderLeft: i % 7 === 0 ? 0 : `1px solid ${t.garis}`,
-                    bgcolor: luar ? t.kabut : iniHariIni ? t.m50 : 'transparent',
+                    alignSelf: 'flex-start',
+                    flex: '0 0 auto',
+                    minWidth: 28,
+                    height: 28,
+                    px: '6px',
+                    borderRadius: '8px',
+                    font: `600 13px/1 ${FONT_ISI}`,
+                    color: iniHariIni ? '#fff' : luar ? t.t5 : t.t9,
+                    bgcolor: iniHariIni ? t.m600 : 'transparent',
                   }}
                 >
-                  <ButtonBase
-                    onClick={() => onPilihHari(d)}
-                    aria-label={`Buka ${d.getDate()} ${labelBulanPendek(d)}`}
-                    sx={{
-                      alignSelf: 'flex-start',
-                      minWidth: 28,
-                      height: 28,
-                      px: '6px',
-                      borderRadius: '8px',
-                      font: `600 13px/1 ${FONT_ISI}`,
-                      color: iniHariIni ? '#fff' : luar ? t.t5 : t.t9,
-                      bgcolor: iniHariIni ? t.m600 : 'transparent',
-                    }}
-                  >
-                    {d.getDate()}
-                  </ButtonBase>
-                  {isi.slice(0, MAKS_ITEM_BULAN).map((j) => {
-                    const telat = sudahLewat(j, hariIni, sekarangMenit);
-                    const gaya = gayaSesi(t, j, telat);
-                    return (
-                      <ButtonBase
-                        key={j.id}
-                        onClick={() => onPilihSesi(j)}
-                        aria-label={`${j.jam_mulai} ${namaSesi(j)}. Buka rincian`}
-                        sx={{
-                          display: 'flex',
-                          gap: '6px',
-                          alignItems: 'baseline',
-                          justifyContent: 'flex-start',
-                          width: '100%',
-                          p: '3px 6px',
-                          borderRadius: `${RADIUS_TAG}px`,
-                          font: `600 12px/1.4 ${FONT_ISI}`,
-                          textAlign: 'left',
-                          overflow: 'hidden',
-                          whiteSpace: 'nowrap',
-                          bgcolor: gaya.bgcolor,
-                          color: gaya.color,
-                          textDecoration: gaya.coret ? 'line-through' : 'none',
-                        }}
-                      >
-                        {j.jam_mulai}
-                        <Box component="span" sx={{ fontWeight: 400, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {namaSesi(j)}
-                        </Box>
-                      </ButtonBase>
-                    );
-                  })}
-                  {isi.length > MAKS_ITEM_BULAN && (
+                  {tanggalKe(ymd)}{tanggalKe(ymd) === 1 ? ` ${bulanPendek(ymd)}` : ''}
+                </ButtonBase>
+                {isi.slice(0, MAKS_ITEM_BULAN).map((j) => {
+                  const telat = telatkah(j);
+                  const { bgcolor, color } = gayaSesi(t, j, telat);
+                  return (
                     <ButtonBase
-                      onClick={() => onPilihHari(d)}
-                      sx={{ alignSelf: 'flex-start', minHeight: 28, px: '6px', color: t.m600, font: `600 12px/1 ${FONT_ISI}` }}
+                      key={j.id}
+                      onClick={() => onPilihSesi(j)}
+                      aria-label={labelSesi(j, telat)}
+                      sx={{
+                        display: 'flex',
+                        flex: '0 0 auto',
+                        gap: '6px',
+                        alignItems: 'baseline',
+                        justifyContent: 'flex-start',
+                        width: '100%',
+                        p: '3px 6px',
+                        borderRadius: `${RADIUS_TAG}px`,
+                        font: `600 12px/1.4 ${FONT_ISI}`,
+                        textAlign: 'left',
+                        overflow: 'hidden',
+                        whiteSpace: 'nowrap',
+                        bgcolor: j.status?.kode === 'dibatalkan' ? t.kabut : bgcolor,
+                        color,
+                        textDecoration: coret(j),
+                      }}
                     >
-                      +{isi.length - MAKS_ITEM_BULAN} lainnya
+                      <Box component="span" sx={{ fontWeight: 400, fontSize: 13 }}>{jamTitik(j.jam_mulai)}</Box>
+                      <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', borderRadius: '0px' }}>
+                        {namaRingkas(j)}
+                      </Box>
                     </ButtonBase>
-                  )}
-                </Box>
-              );
-            })}
-          </Box>
+                  );
+                })}
+                {isi.length > MAKS_ITEM_BULAN && (
+                  <ButtonBase
+                    onClick={() => onPilihHari(ymd)}
+                    sx={{ alignSelf: 'flex-start', minHeight: 28, px: '6px', color: t.m600, font: `600 12px/1 ${FONT_ISI}` }}
+                  >
+                    +{isi.length - MAKS_ITEM_BULAN} lagi
+                  </ButtonBase>
+                )}
+              </Box>
+            );
+          })}
         </Box>
       </Box>
     );
   }
 
   // ─── Tampilan agenda ─────────────────────────────────────────────────────────
-  const kelompok = [...jadwalList]
-    .sort((a, b) => `${a.tanggal}${a.jam_mulai}`.localeCompare(`${b.tanggal}${b.jam_mulai}`))
-    .reduce((acc, j) => {
-      (acc[j.tanggal] = acc[j.tanggal] || []).push(j);
-      return acc;
-    }, {});
-  const tanggalAgenda = Object.keys(kelompok);
-
-  if (!tanggalAgenda.length) {
-    return (
-      <Box sx={{ p: '40px 20px', textAlign: 'center', border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, bgcolor: t.kertas, color: t.t5, fontSize: 15 }}>
-        Tidak ada sesi pada rentang ini.
-      </Box>
-    );
-  }
+  // Rentang satu hari tetap menampilkan harinya walau kosong.
+  const tanggalAgenda = dari === sampai ? [dari] : [...perHari.keys()];
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: '24px', borderRadius: '0px' }}>
       {tanggalAgenda.map((ymd) => {
-        const d = new Date(`${ymd}T12:00:00`);
+        const isi = sesiHari(ymd);
         return (
-          <Box key={ymd}>
+          <Box component="section" key={ymd}>
             <Box component="h3" sx={{ display: 'flex', alignItems: 'center', gap: '12px', m: '0 0 12px', font: `600 14px/1.5 ${FONT_JUDUL}`, color: t.t9 }}>
-              {labelHariPendek(d)}, {d.getDate()} {labelBulanPendek(d)} {d.getFullYear()}
+              <span>{HARI_PANJANG[hariKe(ymd)]}, {tanggalKe(ymd)} {bulanPendek(ymd)}</span>
               {ymd === hariIni && (
-                <Box component="span" sx={{ px: '8px', py: '2px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.m100, color: t.m800, font: `600 12px/1.4 ${FONT_ISI}` }}>
+                <Box component="em" sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 20, px: '6px', borderRadius: `${RADIUS_TAG}px`, bgcolor: t.kabut, color: t.t7, font: `600 11px/1 ${FONT_ISI}`, fontStyle: 'normal' }}>
                   Hari ini
                 </Box>
               )}
               <Box component="small" sx={{ ml: 'auto', font: `400 13px/1.4 ${FONT_ISI}`, color: t.t5 }}>
-                {kelompok[ymd].length} sesi
+                {isi.length ? `${isi.length} sesi` : 'Tidak ada jadwal'}
               </Box>
             </Box>
-            <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, border: `1px solid ${t.garis}`, borderRadius: `${RADIUS}px`, overflow: 'hidden', bgcolor: t.kertas }}>
-              {kelompok[ymd].map((j, i) => {
-                const telat = sudahLewat(j, hariIni, sekarangMenit);
-                return (
-                  <Box component="li" key={j.id} sx={{ borderTop: i === 0 ? 0 : `1px solid ${t.garis}` }}>
-                    <ButtonBase
-                      onClick={() => onPilihSesi(j)}
-                      aria-label={`${j.jam_mulai} ${namaSesi(j)}. Buka rincian`}
-                      sx={{
-                        display: 'grid',
-                        gridTemplateColumns: { xs: '64px minmax(0, 1fr)', sm: '64px minmax(0, 1fr) auto' },
-                        gap: '16px',
-                        width: '100%',
-                        p: '16px 20px',
-                        textAlign: 'left',
-                        alignItems: 'start',
-                        borderRadius: 0,
-                        '&:hover': { bgcolor: t.kabut },
-                      }}
-                    >
-                      <Box sx={{ font: `600 14px/1.5 ${FONT_JUDUL}`, color: t.t9, fontVariantNumeric: 'tabular-nums' }}>
-                        {j.jam_mulai}
-                        <Box component="small" sx={{ display: 'block', mt: '2px', font: `400 13px/1.5 ${FONT_ISI}`, color: t.t5 }}>
-                          {j.jam_selesai}
-                        </Box>
-                      </Box>
-                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                        <Box component="b" sx={{ font: `600 14px/1.5 ${FONT_ISI}` }}>
-                          {(j.siswa || []).map((s) => s.nama).join(', ') || 'Tanpa murid'}
-                        </Box>
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: '0 8px', fontSize: 14, lineHeight: 1.65, color: t.t7 }}>
-                          <span>{j.jenis_layanan?.label}</span>
-                          {j.lokasi && <span>· {j.lokasi}</span>}
-                        </Box>
-                        {j.topik && (
-                          <Box component="small" sx={{ fontSize: 13, lineHeight: 1.65, color: t.t5 }}>
-                            {j.topik}
-                          </Box>
-                        )}
-                      </Box>
-                      <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: { xs: 'flex-start', sm: 'flex-end' }, gap: '8px', gridColumn: { xs: '2', sm: 'auto' } }}>
-                        <TandaStatus kode={j.status?.kode} label={j.status?.label} />
-                        {telat && (
-                          <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: t.telat, font: `600 13px/1.4 ${FONT_ISI}` }}>
-                            <IconClock size={14} /> Belum diberi hasil
-                          </Box>
-                        )}
-                      </Box>
-                    </ButtonBase>
-                  </Box>
-                );
-              })}
-            </Box>
+            {isi.length > 0 && (
+              <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, overflow: 'hidden', ...wadah }}>
+                {isi.map((j) => (
+                  <BarisSesi
+                    key={j.id}
+                    jadwal={j}
+                    telat={telatkah(j)}
+                    tampilkanBk={tampilkanBk}
+                    onPilih={onPilihSesi}
+                    onHasil={onHasil}
+                    sedangKirim={sedangKirim}
+                  />
+                ))}
+              </Box>
+            )}
           </Box>
         );
       })}
+      {tanggalAgenda.length === 0 && (
+        <Box component="p" sx={{ m: 0, fontSize: 14, color: t.t7 }}>Tidak ada jadwal pada rentang ini.</Box>
+      )}
     </Box>
   );
 };
-
-/** Titik warna + nama status (prototipe .jd-s). Warna tidak pernah jadi satu-satunya penanda. */
-export const TandaStatus = ({ kode, label }) => {
-  const t = useToken();
-  const warna =
-    kode === 'selesai' ? t.sukses : kode === 'tidak_hadir' ? t.darurat : kode === 'dibatalkan' ? t.t5 : t.m500;
-  return (
-    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '8px', font: `600 13px/1.4 ${FONT_ISI}`, color: t.t9, whiteSpace: 'nowrap' }}>
-      <Box aria-hidden sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: warna }} />
-      {label || 'Terjadwal'}
-    </Box>
-  );
-};
-
-TandaStatus.propTypes = { kode: PropTypes.string, label: PropTypes.string };
 
 KalenderBk.propTypes = {
   jadwalList: PropTypes.array.isRequired,
   tampilan: PropTypes.oneOf(['minggu', 'hari', 'bulan', 'agenda']).isRequired,
-  tanggal: PropTypes.instanceOf(Date).isRequired,
+  dari: PropTypes.string.isRequired,
+  sampai: PropTypes.string.isRequired,
   hariIni: PropTypes.string.isRequired,
   sekarangMenit: PropTypes.number,
+  pilihId: PropTypes.string,
+  tampilkanBk: PropTypes.bool,
   onPilihSesi: PropTypes.func.isRequired,
   onPilihSlot: PropTypes.func.isRequired,
   onPilihHari: PropTypes.func.isRequired,
+  onHasil: PropTypes.func,
+  sedangKirim: PropTypes.bool,
 };
 
 export default KalenderBk;

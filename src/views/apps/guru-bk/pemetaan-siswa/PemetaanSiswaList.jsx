@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Box } from "@mui/material";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { IconInfoCircle, IconLock } from "@tabler/icons-react";
-import PageContainer from "src/components/container/PageContainer";
+import { IconInfoCircle } from "@tabler/icons-react";
 import StripSaring from "src/apps/guru-bk/pemetaan/StripSaring";
 import SebaranDimensi from "src/apps/guru-bk/pemetaan/SebaranDimensi";
 import TabelPemetaan from "src/apps/guru-bk/pemetaan/TabelPemetaan";
+import { GalatPemetaan, KosongPemetaan, RangkaPemetaan } from "src/apps/guru-bk/pemetaan/KeadaanPemetaan";
 import PemilihLingkupBk from "src/apps/guru-bk/dasbor/PemilihLingkupBk";
-import { FONT_ISI, FONT_JUDUL, JARAK, RADIUS, muatFontBk, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
+import GalatPanel from "src/apps/guru-bk/dasbor/GalatPanel";
+import { keadaanKueri } from "src/apps/guru-bk/dasbor/hitungBk";
+import HalamanBk from "src/apps/guru-bk/tampilan/HalamanBk";
+import KepalaHalamanBk from "src/apps/guru-bk/tampilan/KepalaHalamanBk";
+import { RADIUS, gayaKartu, useToken } from "src/apps/guru-bk/tampilan/tokenBk";
 import { useKonteksBk } from "src/components/pemetaan-siswa/useKonteksBk";
+import { useKueriPrivat } from "src/components/jurnal-bk/useKueriPrivat";
 import { useRingkasanPemetaan } from "src/components/pemetaan-siswa/useRingkasanPemetaan";
 import {
   BELUM_DIISI,
@@ -24,13 +28,40 @@ import axiosInstance from "src/utils/axiosInstance";
 const PERHATIAN_SEMUA = "semua";
 const BATAS_AWAL = 12;
 const LANGKAH_MUAT = 12;
+const BATAS_API = 1000; // server menolak limit di atas ini
+const PESAN_TERPUTUS = "Sambungan ke data murid terputus. Data tidak berubah. Coba lagi beberapa saat.";
+// Dimensi yang diisi lewat pemetaan; ekstrakurikuler berasal dari data ekskul sekolah.
+const DIMENSI_ISIAN = ["ekonomi", "geografis", "kesehatan", "kendaraan"];
 
-const fetchSiswa = async (params) => {
+/** True bila belum ada satu pun data pada lima dimensi untuk seluruh murid di lingkup ini. */
+const belumAdaIsian = (ringkasan) => {
+  const total = ringkasan.total_siswa;
+  if (!total) return total === 0;
+  const dimensi = (kode) => ringkasan.dimensi?.find((d) => d.kode === kode);
+  const jumlah = (kode, kategori) => dimensi(kode)?.kategori?.find((k) => k.kode === kategori)?.jumlah ?? 0;
+  return (
+    DIMENSI_ISIAN.every((d) => jumlah(d, BELUM_DIISI) === total && !dimensi(d)?.jumlah_perhatian) &&
+    jumlah("ekskul", "tidak_ikut") === total
+  );
+};
+
+const fetchHalaman = async (params) => {
   const res = await axiosInstance.get(`${BK_API}/pemetaan/siswa`, { params });
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
     total: res.data?.meta?.total ?? 0,
   };
+};
+
+// Sampai 1000 baris cukup satu permintaan. Di atas itu daftar disusun dari halaman berukuran tetap 1000.
+const fetchSiswa = async (params) => {
+  if (params.limit <= BATAS_API) return fetchHalaman(params);
+  const halaman = await Promise.all(
+    Array.from({ length: Math.ceil(params.limit / BATAS_API) }, (_, i) =>
+      fetchHalaman({ ...params, page: i + 1, limit: BATAS_API }),
+    ),
+  );
+  return { list: halaman.flatMap((h) => h.list).slice(0, params.limit), total: halaman[0].total };
 };
 
 // Saringan disimpan di URL (?lingkup, kelas, dimensi, kategori, perhatian, sort) supaya tautan dari
@@ -55,17 +86,22 @@ const PemetaanSiswaList = () => {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
-  // Open Sans + Poppins hanya dimuat saat halaman BK bergaya baru dibuka (lihat tokenBk.js).
-  useEffect(muatFontBk, []);
-
   const { data: konteks } = useKonteksBk();
   const isKoordinator = Boolean(konteks?.is_koordinator);
   const lingkupEfektif = isKoordinator ? lingkup : LINGKUP.SAYA;
 
-  const { data: ringkasan, isLoading: isRingkasanLoading } = useRingkasanPemetaan({
+  const kueriRingkasan = useRingkasanPemetaan({
     lingkup: lingkupEfektif,
     kelasId,
   });
+  const statusRingkasan = keadaanKueri(kueriRingkasan, "Data pemetaan gagal dimuat.");
+  const ringkasan = statusRingkasan.data;
+  // Ringkasan tersaring hanya memuat kelas terpilih; pilihan kelas butuh seluruh lingkup. Tanpa saringan kelas
+  // kuncinya sama dengan ringkasan di atas, jadi tidak menambah permintaan.
+  const kueriKelas = useRingkasanPemetaan({ lingkup: lingkupEfektif, kelasId: "" });
+  const daftarKelas = (keadaanKueri(kueriKelas, "").data?.per_kelas || ringkasan?.per_kelas || []).map(
+    (p) => ({ id: p.kelas.id, nama: p.kelas.nama, jumlah: p.jumlah_siswa }),
+  );
 
   const setFilter = useCallback(
     (perubahan) => {
@@ -108,11 +144,20 @@ const PemetaanSiswaList = () => {
     limit: batas,
   };
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["bk-pemetaan-siswa", queryParams],
+  // Daftar berisi nama murid: hanya jawaban sukses pada pembukaan dan saringan ini. "Muat lagi" (limit) di luar saringan.
+  const { page: _halaman, limit: _jumlah, ...saringanDaftar } = queryParams;
+  const {
+    data,
+    memuat: isLoading,
+    gagal: isError,
+    isPlaceholderData,
+    refetch,
+    error: queryError,
+  } = useKueriPrivat({
+    kunci: ["bk-pemetaan-siswa", queryParams],
+    saringan: saringanDaftar,
     queryFn: () => fetchSiswa(queryParams),
     enabled: Boolean(konteks?.aktif),
-    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 
@@ -184,111 +229,91 @@ const PemetaanSiswaList = () => {
       label: `${dimensiMeta(dimensi)?.label}: ${kategoriLabel || kategori}`,
     });
   } else if (perhatian === PERHATIAN_SEMUA) {
-    saringan.push({ kode: "perhatian", label: "Punya faktor perlu perhatian" });
+    saringan.push({ kode: "perhatian", label: "Perlu perhatian" });
   } else if (perhatian) {
     saringan.push({
       kode: "perhatian",
       label: `Perlu perhatian: ${dimensiMeta(perhatian)?.label}`,
     });
   }
+  if (kelasId) {
+    saringan.push({
+      kode: "kelas",
+      label: daftarKelas.find((k) => String(k.id) === kelasId)?.nama || "Kelas terpilih",
+    });
+  }
+  if (searchInput.trim()) saringan.push({ kode: "cari", label: `Cari: ${searchInput.trim()}` });
 
-  const adaSaringan = Boolean(kategori || perhatian || search);
+  // "Prioritas" memasang urutan faktor terbanyak sendiri, jadi urutan itu ikut dilepas.
+  const lepasUrut = stripAktif === "prioritas" ? { sort: "" } : {};
+  const kosongkanCari = () => {
+    setSearchInput("");
+    setSearch("");
+    setBatas(BATAS_AWAL);
+  };
+  const hapusSaringan = (kode) => {
+    if (kode === "cari") return kosongkanCari();
+    if (kode === "kelas") return setFilter({ kelas: "" });
+    return setFilter({ kategori: "", perhatian: "", ...lepasUrut });
+  };
+  const aturUlang = () => {
+    kosongkanCari();
+    setFilter({ kategori: "", perhatian: "", kelas: "", ...lepasUrut });
+  };
+
+  const adaSaringan = Boolean(kategori || perhatian || search || kelasId);
   const tanpaKelas = konteks && konteks.kelas?.length === 0 && lingkupEfektif === LINGKUP.SAYA;
 
-  return (
-    <PageContainer title="Pemetaan Murid" description="Pemetaan murid binaan Guru BK">
-      <Box
-        sx={{
-          pb: 5,
-          display: "flex",
-          flexDirection: "column",
-          gap: `${JARAK}px`,
-          fontFamily: FONT_ISI,
-          color: t.t9,
-        }}
-      >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: { xs: "stretch", sm: "flex-end" },
-            justifyContent: "space-between",
-            flexDirection: { xs: "column", sm: "row" },
-            gap: "16px",
+  const isiHalaman = () => {
+    if (statusRingkasan.memuat && isLoading) return <RangkaPemetaan />;
+    if (statusRingkasan.galat && isError) {
+      return (
+        <GalatPemetaan
+          pesan={queryError?.response?.data?.msg || PESAN_TERPUTUS}
+          onCobaLagi={() => {
+            kueriRingkasan.refetch();
+            refetch();
           }}
-        >
-          <Box sx={{ minWidth: 0 }}>
-            <Box component="h1" sx={{ m: 0, font: `600 26px/1.25 ${FONT_JUDUL}`, color: t.t9 }}>
-              Pemetaan Murid
-            </Box>
-            <Box sx={{ mt: "2px", fontSize: 15, color: t.t5 }}>
-              Profil ekonomi, geografis, kesehatan, kendaraan, dan ekstrakurikuler murid binaan
-            </Box>
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: "6px",
-                mt: "4px",
-                fontSize: 14,
-                color: t.t5,
-                "& svg": { color: t.m600, flex: "0 0 14px" },
-              }}
-            >
-              <IconLock size={14} />
-              Data rahasia: hanya guru BK yang dapat melihat halaman ini
-            </Box>
-          </Box>
-          {isKoordinator && (
-            <PemilihLingkupBk
-              value={lingkupEfektif}
-              onChange={(v) => setFilter({ lingkup: v === LINGKUP.SAYA ? "" : v, kelas: "" })}
+        />
+      );
+    }
+    if (ringkasan && !adaSaringan && belumAdaIsian(ringkasan)) return <KosongPemetaan />;
+
+    return (
+      <>
+        {statusRingkasan.galat ? (
+          <Box sx={{ ...gayaKartu(t), px: "20px" }}>
+            <GalatPanel
+              judul="Ringkasan pemetaan gagal dimuat"
+              pesan={statusRingkasan.galat}
+              onCobaLagi={() => kueriRingkasan.refetch()}
             />
-          )}
-        </Box>
-
-        {tanpaKelas && (
-          <Box
-            role="note"
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              p: "12px 16px",
-              borderRadius: `${RADIUS}px`,
-              bgcolor: t.m50,
-              fontSize: 15,
-              lineHeight: 1.5,
-              color: t.t7,
-            }}
-          >
-            <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
-              <IconInfoCircle size={18} />
-            </Box>
-            Akun ini belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di
-            menu Tim BK.
           </Box>
+        ) : (
+          <>
+            <StripSaring
+              metrik={metrik}
+              isLoading={statusRingkasan.memuat}
+              nilaiAktif={stripAktif}
+              onPilih={pilihStrip}
+            />
+
+            <SebaranDimensi
+              ringkasan={ringkasan}
+              isLoading={statusRingkasan.memuat}
+              dimensi={dimensi}
+              kategori={kategori}
+              onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
+              onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
+            />
+          </>
         )}
-
-        <StripSaring
-          metrik={metrik}
-          isLoading={isRingkasanLoading}
-          nilaiAktif={stripAktif}
-          onPilih={pilihStrip}
-        />
-
-        <SebaranDimensi
-          ringkasan={ringkasan}
-          isLoading={isRingkasanLoading}
-          dimensi={dimensi}
-          kategori={kategori}
-          onPilihDimensi={(kode) => setFilter({ dimensi: kode, kategori: "" })}
-          onPilihKategori={(kode) => setFilter({ kategori: kode, perhatian: "" })}
-        />
 
         <TabelPemetaan
           siswaList={data?.list || []}
           total={data?.total || 0}
           tampil={data?.list?.length || 0}
+          totalLingkup={total}
           isLoading={isLoading}
           isError={isError}
           pesanGalat={
@@ -297,20 +322,66 @@ const PemetaanSiswaList = () => {
           cari={searchInput}
           onCari={setSearchInput}
           kelasId={kelasId}
-          daftarKelas={(ringkasan?.per_kelas || []).map((p) => p.kelas)}
+          daftarKelas={daftarKelas}
           onKelas={(v) => setFilter({ kelas: v })}
           urut={sort}
           onUrut={(v) => setFilter({ sort: v === "kelas" ? "" : v })}
           saringan={saringan}
-          onHapusSaringan={() => setFilter({ kategori: "", perhatian: "" })}
+          onHapusSaringan={hapusSaringan}
+          onAturUlang={aturUlang}
           judulKosong={adaSaringan ? "Tidak ada murid yang cocok" : "Belum ada murid yang dipetakan"}
-          onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`)}
-          onMuatLagi={() => setBatas((b) => b + LANGKAH_MUAT)}
-          lingkupSaya={lingkupEfektif === LINGKUP.SAYA}
+          onDetail={(s) => navigate(`/dashboard/guru-bk/murid/${s.id}`, { state: { dari: "pemetaan" } })}
+          memuatLagi={isPlaceholderData}
+          onMuatLagi={() => {
+            // Selagi hasil sebelumnya belum tiba, klik ulang tidak menumpuk permintaan baru.
+            if (!isPlaceholderData) setBatas((b) => b + LANGKAH_MUAT);
+          }}
+          onCobaLagi={() => refetch()}
         />
-      </Box>
+      </>
+    );
+  };
 
-    </PageContainer>
+  return (
+    <HalamanBk judulPeramban="Pemetaan Murid" keterangan="Pemetaan murid binaan Guru BK">
+      <KepalaHalamanBk
+        judul="Pemetaan Murid"
+        sub="Profil ekonomi, geografis, kesehatan, kendaraan, dan ekstrakurikuler murid binaan"
+        rahasia
+      >
+        {isKoordinator && (
+          <PemilihLingkupBk
+            value={lingkupEfektif}
+            onChange={(v) => setFilter({ lingkup: v === LINGKUP.SAYA ? "" : v, kelas: "" })}
+          />
+        )}
+      </KepalaHalamanBk>
+
+      {tanpaKelas && (
+        <Box
+          role="note"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            p: "12px 16px",
+            borderRadius: `${RADIUS}px`,
+            bgcolor: t.m50,
+            fontSize: 15,
+            lineHeight: 1.5,
+            color: t.t7,
+          }}
+        >
+          <Box sx={{ flex: "0 0 18px", display: "flex", color: t.m600 }}>
+            <IconInfoCircle size={18} />
+          </Box>
+          Akun ini belum memiliki kelas tanggung jawab. Minta koordinator BK menugaskan kelas di
+          menu Tim BK.
+        </Box>
+      )}
+
+      {isiHalaman()}
+    </HalamanBk>
   );
 };
 

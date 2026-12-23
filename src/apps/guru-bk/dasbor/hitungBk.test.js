@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keMenit, selisihTeks, skalaSumbu, telatHari } from './hitungBk.js';
+import { belumDipetakanDari, jamTitik, keMenit, selisihTeks, skalaSumbu, telatHari } from './hitungBk.js';
 
 test('skala sumbu memakai langkah bulat dan memuat nilai terbesar', () => {
   assert.deepEqual(skalaSumbu(10), { langkah: 5, puncak: 15 });
@@ -27,7 +27,24 @@ test('selisih waktu sesi berikutnya dibaca sebagai menit atau jam', () => {
   assert.equal(selisihTeks(-5), 'sekarang');
   assert.equal(selisihTeks(45), '45 menit lagi');
   assert.equal(selisihTeks(60), '1 jam lagi');
-  assert.equal(selisihTeks(150), '3 jam lagi');
+  assert.equal(selisihTeks(150), '2 jam 30 menit lagi');
+});
+
+test('jam dinding ditulis dengan titik', () => {
+  assert.equal(jamTitik('07:30'), '07.30');
+  assert.equal(jamTitik(null), '');
+});
+
+test('belum dipetakan dinilai dari isian kategori, bukan jumlah dimensi', () => {
+  const dimensi = (jumlahTerisi) => [
+    { kode: 'ekonomi', kategori: [{ kode: 'belum_diisi', jumlah: 3 }, { kode: 'lt1', jumlah: jumlahTerisi }] },
+    { kode: 'ekskul', kategori: [{ kode: 'tidak_ikut', jumlah: 3 }] },
+  ];
+  assert.equal(belumDipetakanDari({ total_siswa: 3, dimensi: dimensi(0) }), true);
+  assert.equal(belumDipetakanDari({ total_siswa: 3, dimensi: dimensi(1) }), false);
+  assert.equal(belumDipetakanDari({ total_siswa: 0, dimensi: dimensi(0) }), false);
+  assert.equal(belumDipetakanDari({ total_siswa: 3 }), true);
+  assert.equal(belumDipetakanDari(undefined), false);
 });
 
 test('telat hari dihitung dari tanggal sekolah, bukan zona waktu peramban', () => {

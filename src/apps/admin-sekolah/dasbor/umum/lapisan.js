@@ -1,7 +1,8 @@
 // Apakah ada lapisan modal terbuka (dialog, lembar, menu, popover; semuanya `Modal` MUI yang dipasang di body).
 import { useLayoutEffect, useState } from 'react';
 
-export const PEMILIH_LAPISAN = '.MuiModal-root:not(.MuiModal-hidden)';
+// Laci bertanda `data-toast-tetap` (rincian pengaduan BK) dikecualikan: toast aksinya tampil di atas laci.
+export const PEMILIH_LAPISAN = '.MuiModal-root:not(.MuiModal-hidden):not([data-toast-tetap])';
 
 /** `aktif`: hanya diamati selama ada yang perlu tahu. */
 export function useAdaLapisan(aktif) {

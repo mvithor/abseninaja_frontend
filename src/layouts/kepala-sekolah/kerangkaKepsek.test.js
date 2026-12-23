@@ -92,6 +92,7 @@ describe('penentuan kerangka', () => {
           'KerangkaGuru$': kosong('KerangkaGuru'),
           'KerangkaPresensi$': kosong('KerangkaPresensi'),
           'KerangkaWaka$': kosong('KerangkaWaka'),
+          'KerangkaBk$': kosong('KerangkaBk'),
         },
       });
       FullLayout = mod.tata.default;
@@ -129,7 +130,7 @@ describe('penentuan kerangka', () => {
 
     const terpasang = (user, jalur) => {
       const hasil = pohon(user, jalur);
-      return ['KerangkaAdmin', 'KerangkaKepsek', 'KerangkaGuru', 'KerangkaPresensi', 'SidebarLama'].filter((n) => cariNama(hasil, n));
+      return ['KerangkaAdmin', 'KerangkaKepsek', 'KerangkaGuru', 'KerangkaPresensi', 'KerangkaBk', 'SidebarLama'].filter((n) => cariNama(hasil, n));
     };
 
     it('kepala sekolah bukan guru di Presensi dan Unduh memakai KerangkaKepsek, juga bila merangkap Waka, BK, atau kepala jurusan', () => {
