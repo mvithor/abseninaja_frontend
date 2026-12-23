@@ -1,0 +1,192 @@
+/* Isi Data Anak. Disalin dari rancangan (ortu.html, bagian "Isi Data Anak"), dibatasi ke .da. Warna lewat variabel
+   (desain/variabel.js). Judul halaman dan pemilih anak memakai komponen bersama portal wali. */
+@keyframes da-shm{to{background-position:-200% 0}}
+.da{display:flex;flex-direction:column;gap:20px;min-width:0;font:400 14px/1.65 'Open Sans',sans-serif}
+.da *{box-sizing:border-box}
+.da button,.da input,.da select,.da textarea{font-family:'Open Sans',sans-serif}
+.da button{cursor:pointer}
+.da button:disabled{cursor:not-allowed}
+.da h2,.da p,.da ol,.da dl,.da dd{margin:0}
+.da :focus-visible{outline:2px solid var(--m500);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.da *{animation:none!important;transition:none!important}}
+
+.da .kidone{display:flex;align-items:center;gap:12px;min-width:0}
+.da .kidone b{display:block;font:600 15px/1.4 'Poppins',sans-serif;overflow-wrap:anywhere}
+.da .kidone small{display:block;font-size:14px;opacity:.75}
+.da .avt{flex:0 0 40px;height:40px;border-radius:20px;background:var(--m100);color:var(--m800);display:flex;align-items:center;justify-content:center;font:600 13px/1 'Open Sans',sans-serif}
+
+.da .kt{background:var(--kp);color:var(--t9);border:1px solid var(--gr);border-radius:16px;padding:28px 32px;min-width:0}
+.da .tg{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 8px;border-radius:var(--r-tag);font:600 12px/1 'Open Sans',sans-serif;white-space:nowrap;background:var(--kb);color:var(--t7)}
+.da .tg svg{flex:0 0 auto}
+.da .tg.hadir{background:var(--hadir-l);color:var(--hadir-t)}
+.da .tg.telat{background:var(--terlambat-l);color:var(--terlambat-t)}
+
+.da .btn-p{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:var(--r-btn);background:var(--m500);color:#fff;font:600 14px/1 'Open Sans',sans-serif;text-transform:none;white-space:nowrap;box-shadow:none}
+.da .btn-p:hover{background:var(--m600);box-shadow:none}
+.da .btn-p:disabled{background:var(--m500);color:#fff;opacity:.6}
+.da .btn-s{min-height:44px;padding:0 16px;border:1px solid var(--m500);border-radius:var(--r-btn);background:var(--kp);color:var(--m600);font:600 13px/1 'Open Sans',sans-serif;text-transform:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.da .btn-s:hover{background:var(--m50)}
+.da .btn-s:disabled{opacity:.55;border-color:var(--gr);color:var(--t5)}
+.da .btn-t{min-height:44px;padding:0 12px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7);font:600 13px/1 'Open Sans',sans-serif;text-transform:none;white-space:nowrap}
+.da .btn-t:hover{background:var(--kb)}
+
+.da .datop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:24px;border:1px solid var(--gr);border-radius:16px;background:var(--kp);color:var(--t9)}
+.da .datop-t{flex:1 1 240px;min-width:0}
+.da .datop h2{font:600 18px/1.55 'Poppins',sans-serif}
+.da .datop p{margin-top:2px;font-size:13px;line-height:1.75;color:var(--t5)}
+.da .dasg{display:flex;gap:6px;flex:1 1 100%}
+.da .dasg i{flex:1;height:8px;border-radius:4px;background:var(--m100)}
+.da .dasg i.s-ok{background:var(--m700)}
+.da .dasg i.s-usang{background:var(--terlambat-t)}
+
+.da .dagr{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:20px;align-items:start}
+.da .dainfo{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.da .dain{display:flex;gap:14px;padding:20px;border:1px solid var(--gr);border-radius:16px;background:var(--kp);color:var(--t9)}
+.da .dain b{display:block;font:600 14px/1.65 'Poppins',sans-serif}
+.da .dain p{margin-top:2px;font-size:13px;line-height:1.75;color:var(--t5);overflow-wrap:anywhere}
+.da .daik{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:44px;height:44px;border-radius:14px;background:var(--m100);color:var(--m800)}
+.da .daik.c{background:var(--izin-l);color:var(--izin-t)}
+
+.da .dals{list-style:none;padding:0;display:grid;gap:12px}
+.da .dax{border:1px solid var(--gr);border-radius:16px;background:var(--kp);color:var(--t9);overflow:hidden}
+.da .dax.buka{border-color:var(--m400)}
+.da .dax-h{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:14px 16px;border:0;background:transparent;color:var(--t9);text-align:left}
+.da .dax-h:hover{background:var(--kb)}
+.da .dax-h:focus-visible{outline-offset:-2px}
+.da .dax-n{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--m100);color:var(--m800);font:600 13px/1 'Poppins',sans-serif}
+.da .dax-n.s-ok{background:var(--hadir-t);color:#fff}
+.da .dax-n.s-usang{background:var(--terlambat-l);color:var(--terlambat-t)}
+.da .dax-t2{flex:1;min-width:0}
+.da .dax-t2 b{display:block;font:600 14px/1.65 'Poppins',sans-serif}
+.da .dax-t2 small{display:block;font-size:13px;line-height:1.65;color:var(--t5);overflow-wrap:anywhere}
+.da .dax-t2 small.draf{color:var(--t9);font-weight:600}
+.da .dax-c{display:flex;flex:0 0 auto;color:var(--t5);transition:transform 160ms}
+.da .dax.buka .dax-c{transform:rotate(180deg)}
+.da .dax-b{padding:4px 20px 20px 64px}
+.da .dax-k{font-size:13px;line-height:1.75;color:var(--t7)}
+.da .dax-k+.dadl{margin-top:12px}
+.da .dax-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px}
+.da .dax-t{margin-right:auto;font-size:12px;line-height:1.7;color:var(--t5)}
+.da .dabt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:148px;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-btn);font:600 13px/1.4 'Open Sans',sans-serif;white-space:nowrap}
+.da .dabt.utama{background:var(--m500);color:#fff}
+.da .dabt.utama:hover{background:var(--m600)}
+.da .dabt.lunak{background:var(--m100);color:var(--m800)}
+.da .dabt.lunak:hover{background:var(--m200)}
+.da .dadl{display:grid;gap:10px}
+.da .dadl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+.da .dadl dt{font-size:13px;line-height:1.7;color:var(--t5)}
+.da .dadl dd{font-weight:600;font-size:14px;line-height:1.7;text-align:right;overflow-wrap:anywhere;min-width:0}
+.da .dadl .kurang dd{color:var(--terlambat-t)}
+
+/* Halaman formulir */
+.da .daind{display:none}
+.da .daind small{display:block;margin-top:6px;font-size:13px;opacity:.75}
+.da .dafm .kt{border-radius:16px}
+.da .dant{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin-bottom:20px;padding:10px 12px 10px 16px;border-radius:var(--r-btn);background:var(--m50);color:var(--t9);font-size:13px;line-height:1.7}
+.da .dant.warn{background:var(--terlambat-l);color:var(--terlambat-t)}
+.da .dant .MuiAlert-icon{color:inherit;margin-right:10px;padding:0;align-items:center}
+.da .dant .MuiAlert-message{flex:1 1 200px;min-width:0;padding:0;overflow:visible}
+.da .dant .MuiAlert-action{margin:0;padding:0;align-items:center}
+.da .dant-a{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.da .dakl+.dakl{margin-top:32px}
+.da .dakl h2{margin:0 0 16px;font:600 16px/1.6 'Poppins',sans-serif}
+.da .dafg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 16px;align-items:start}
+.da .daf{min-width:0;scroll-margin-top:96px}
+.da .daf.penuh{grid-column:1/-1}
+.da .daf-l{display:block;margin-bottom:8px;font:600 13px/1.6 'Open Sans',sans-serif}
+.da .dah{margin-top:6px;font-size:12px;line-height:1.7;color:var(--t5)}
+.da .daer{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;line-height:1.7;color:var(--alpa-t)}
+.da .daer svg{flex:0 0 auto}
+.da .inp,.da .txa{width:100%;min-width:0;height:48px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 15px/1.5 'Open Sans',sans-serif}
+.da .txa{height:auto;min-height:96px;padding:10px 12px;resize:vertical}
+.da .inp:focus,.da .txa:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
+.da .daf.bad .inp,.da .daf.bad .txa,.da .daf.bad .daang{border-color:var(--alpa-t)}
+.da .daf.bad .dalagi .inp{border-color:var(--t4)}
+.da .dasel{position:relative;display:block}
+.da .dasel select{appearance:none;-webkit-appearance:none;padding-right:40px;text-overflow:ellipsis;cursor:pointer}
+.da .dasel>svg{position:absolute;right:12px;top:15px;pointer-events:none;color:var(--t5)}
+.da .dalain{margin-top:8px}
+.da .dalagi{display:flex;gap:8px;margin-top:8px}
+.da .dalagi .btn-s{min-height:48px}
+.da .daang{display:flex;align-items:stretch;height:48px;border:1px solid var(--t4);border-radius:var(--r-btn);overflow:hidden}
+.da .daang:focus-within{outline:2px solid var(--m500);outline-offset:1px}
+.da .daang button{display:inline-flex;flex:0 0 48px;align-items:center;justify-content:center;padding:0;border:0;background:var(--kb);color:var(--m800)}
+.da .daang button:hover{background:var(--m100)}
+.da .daang button:disabled{color:var(--t4);background:var(--kb)}
+.da .daang label{display:flex;flex:1;min-width:0;align-items:center;justify-content:center;gap:6px}
+.da .daang input{width:5ch;min-width:0;height:44px;padding:0;border:0;outline:0;background:transparent;color:var(--t9);font:600 16px/1 'Poppins',sans-serif;text-align:right}
+.da .daang label span{font-size:13px;color:var(--t5)}
+.da .daop{display:grid;gap:8px}
+.da .daop.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.da .daop.n3,.da .daop.n6{grid-template-columns:repeat(3,minmax(0,1fr))}
+.da .daopt{display:flex;align-items:center;gap:10px;min-width:0;min-height:48px;padding:10px 12px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 13px/1.6 'Open Sans',sans-serif;text-align:left}
+.da .daopt:hover{background:var(--kb)}
+.da .daopt>span{min-width:0;overflow-wrap:anywhere}
+.da .daopt b{display:block;font-weight:600}
+.da .daopt small{display:block;font-size:12px;color:var(--t5)}
+.da .daopt i{display:flex;flex:0 0 auto;align-items:center;justify-content:center;width:20px;height:20px;border:1.5px solid var(--t4);color:transparent}
+.da .daopt i.r{border-radius:50%}
+.da .daopt i.c{border-radius:6px}
+.da .daopt[aria-checked=true]{border-color:var(--m700);background:var(--m50)}
+.da .daopt[aria-checked=true] i.r{border:6px solid var(--m700)}
+.da .daopt[aria-checked=true] i.c{border-color:var(--m700);background:var(--m700);color:#fff}
+.da .dasm{display:grid;gap:4px;padding:4px;border-radius:var(--r-btn);background:var(--kb)}
+.da .dasm.s5{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.8fr)}
+.da .dasm.s2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:320px}
+.da .dasm button{min-height:44px;padding:0 4px;border:0;border-radius:8px;background:transparent;color:var(--t7);font:600 13px/1.4 'Open Sans',sans-serif}
+.da .dasm button:hover{background:var(--m50)}
+.da .dasm button[aria-checked=true]{background:var(--m700);color:#fff}
+
+.da .dast{position:sticky;top:96px;display:grid;gap:16px}
+.da .dast-l,.da .daaksi{padding:20px;border:1px solid var(--gr);border-radius:16px;background:var(--kp);color:var(--t9)}
+.da .dast h2{font:600 15px/1.6 'Poppins',sans-serif}
+.da .dast-l>p{margin:0 0 10px;font-size:13px;color:var(--t5)}
+.da .dast ol{list-style:none;padding:0;display:grid;gap:4px}
+.da .dast li button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 10px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t9);text-align:left}
+.da .dast li button:hover{background:var(--kb)}
+.da .dast li button[aria-current=step]{background:var(--m100)}
+.da .dast li b{display:block;font-weight:600;font-size:14px;line-height:1.5}
+.da .dast li small{display:block;font-size:12px;line-height:1.5;color:var(--t5)}
+.da .daaksi .btn-p{width:100%}
+.da .daaksi p{margin-top:10px;font-size:12px;line-height:1.7;color:var(--t5);text-align:center}
+
+/* Memuat dan gagal */
+.da .sk{display:block;border-radius:16px;background:linear-gradient(90deg,var(--kb) 0%,var(--m50) 50%,var(--kb) 100%);background-size:200% 100%;animation:da-shm 1.4s ease-in-out infinite}
+.da .err{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 24px;border-radius:var(--r-btn);background:var(--alpa-l);color:var(--t9)}
+.da .err>svg{flex:0 0 auto;color:var(--alpa-t)}
+.da .err .tx{flex:1 1 240px;min-width:0}
+
+@media (max-width:900px){
+.da .dagr{grid-template-columns:minmax(0,1fr)}
+.da .dafm{display:block}
+.da .dast{display:contents}
+.da .daaksi{margin-top:16px}
+.da .dast-l{display:none}
+.da .daind{display:block}
+}
+@media (max-width:720px){
+.da .kt{padding:22px 18px}
+.da .datop{padding:18px}
+.da .datop .btn-p{flex:1 1 100%}
+.da .dax-h{flex-wrap:wrap;gap:8px 12px;padding:14px}
+.da .dax-t2{flex:1 1 calc(100% - 90px)}
+.da .dax-h .tg{order:3;margin-left:46px}
+.da .dax-b{padding:4px 16px 18px}
+.da .dafg{grid-template-columns:minmax(0,1fr);gap:18px}
+.da .daop.n3{grid-template-columns:minmax(0,1fr)}
+.da .daop.n6{grid-template-columns:repeat(2,minmax(0,1fr))}
+.da .dasm.s2{max-width:none}
+/* 16px mencegah iOS memperbesar layar saat isian difokus. */
+.da .inp,.da .txa{font-size:16px}
+.da .daaksi{position:sticky;bottom:0;z-index:2;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px)}
+.da .daaksi p{display:none}
+.da .dant .MuiAlert-action{width:100%}
+.da .dant .MuiAlert-action>button{width:100%}
+/* Kerangka memberi ruang bawah untuk bilah Simpan lama; bilah yang menempel tidak memerlukannya. */
+.da.isian{margin-bottom:calc(-88px - env(safe-area-inset-bottom))}
+}
+@media (max-width:420px){
+.da .daop.n2{grid-template-columns:minmax(0,1fr)}
+.da .dasm.s5{grid-template-columns:repeat(4,minmax(0,1fr))}
+.da .dasm.s5 button:last-child{grid-column:1/-1}
+}
