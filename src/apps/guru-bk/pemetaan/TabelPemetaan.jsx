@@ -1,60 +1,166 @@
 import PropTypes from 'prop-types';
-import { Box, ButtonBase, InputBase, MenuItem, Skeleton, useMediaQuery, useTheme } from '@mui/material';
-import {
-  IconAlertTriangle,
-  IconChevronRight,
-  IconSearch,
-  IconUsers,
-  IconX,
-} from '@tabler/icons-react';
-import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import { dimensiMeta, teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
+import { Box, ButtonBase, Skeleton } from '@mui/material';
+import { IconAlertTriangle, IconChevronRight, IconFilter, IconUsers, IconX } from '@tabler/icons-react';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import { BELUM_DIISI, dimensiMeta, teksNis } from 'src/components/pemetaan-siswa/pemetaanConfig';
 import { inisial } from 'src/components/dashboard-guru-bk/bkUi';
-import { FONT_ISI, RADIUS, RADIUS_TAG, gayaKartu, useToken } from '../tampilan/tokenBk';
-import { KeadaanKosongBk } from '../tampilan/potonganBk';
+import InputCariBk from '../tampilan/InputCariBk';
+import { AvatarInisialBk, KeadaanKosongBk } from '../tampilan/potonganBk';
+import { FONT_ISI, KASAR_BK, PONSEL_BK, RADIUS, RADIUS_TAG, gayaKartu, useToken } from '../tampilan/tokenBk';
+import { BarisRangka } from './KeadaanPemetaan';
+import { SX_KOSONG_KARTU, sxAksiUtama } from './sxPemetaan';
 
 // Jarak ditulis dengan koma desimal: "16,5 km", bukan "16.5 km".
 const angka = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
-const KOLOM = [
-  { kunci: 'murid', label: 'Murid' },
+const LANGKAH_TAMPIL = 12;
+
+const DIMENSI_KOLOM = [
   { kunci: 'ekonomi', label: 'Ekonomi' },
   { kunci: 'geografis', label: 'Geografis' },
   { kunci: 'kesehatan', label: 'Kesehatan' },
   { kunci: 'kendaraan', label: 'Kendaraan' },
   { kunci: 'ekskul', label: 'Ekstrakurikuler' },
-  { kunci: 'faktor', label: 'Faktor perlu perhatian' },
+];
+
+// Server baru menyediakan dua urutan; "Urut: nama" pada rancangan menunggu dukungan backend.
+const URUTAN = [
+  { nilai: 'kelas', teks: 'Urut: kelas dan nama' },
+  { nilai: 'perhatian', teks: 'Urut: faktor terbanyak' },
 ];
 
 /** Isi satu sel dimensi: nilai utama (tebal bila jadi faktor perhatian) dan baris keterangan. */
 const isiDimensi = (s, kunci) => {
+  const d = s[kunci];
+  const gabung = (daftar) => (daftar?.length ? daftar.join(', ') : null);
   switch (kunci) {
     case 'ekonomi':
-      return { utama: s.ekonomi?.label, bawah: s.ekonomi?.bantuan?.length ? s.ekonomi.bantuan.join(', ') : null };
+      // Rancangan hanya menampilkan rentang; bantuan sosial tersedia lewat keterangan sel.
+      return { utama: d?.label, bawah: null, keterangan: gabung(d?.bantuan) };
     case 'geografis':
-      return {
-        utama:
-          s.geografis?.jarak_km != null
-            ? `${angka.format(s.geografis.jarak_km)} km`
-            : s.geografis?.label,
-        bawah: s.geografis?.kecamatan,
-      };
+      return { utama: d?.jarak_km != null ? `${angka.format(d.jarak_km)} km` : d?.label, bawah: d?.kecamatan };
     case 'kesehatan':
-      return { utama: s.kesehatan?.label, bawah: s.kesehatan?.kondisi?.length ? s.kesehatan.kondisi.join(', ') : null };
-    case 'kendaraan':
-      return { utama: s.kendaraan?.label, bawah: null };
+      return { utama: d?.label, bawah: gabung(d?.kondisi) };
     case 'ekskul':
-      return {
-        utama: s.ekskul?.daftar?.length ? s.ekskul.daftar.join(', ') : 'Tidak ikut',
-        bawah: null,
-      };
+      return { utama: gabung(d?.daftar) || 'Tidak ikut', bawah: null };
     default:
-      return { utama: null, bawah: null };
+      return { utama: d?.label, bawah: null };
   }
 };
 
+const isiSel = (s, kunci) => {
+  const faktor = s.perhatian?.find((p) => p.dimensi === kunci);
+  const { utama, bawah, keterangan } = isiDimensi(s, kunci);
+  const bantuan = keterangan ? `Bantuan sosial: ${keterangan}` : undefined;
+  if (!faktor && !bawah && (s[kunci]?.kategori === BELUM_DIISI || !utama)) {
+    return (
+      <span className="na" title={bantuan}>
+        Belum diisi
+      </span>
+    );
+  }
+  return (
+    <>
+      {faktor && (
+        <span className="tanda" title={faktor.alasan}>
+          <IconAlertTriangle size={14} stroke={2} aria-label="Faktor perlu perhatian" />
+        </span>
+      )}
+      <span className={faktor ? 'isi faktor' : 'isi'} title={bantuan}>
+        <b>{utama || 'Belum diisi'}</b>
+        {bawah && <small>{bawah}</small>}
+      </span>
+    </>
+  );
+};
+
+const isiFaktor = (perhatian) => {
+  if (!perhatian?.length) return <span className="na">Tidak ada</span>;
+  const alasan = perhatian.map((p) => p.alasan).join(', ');
+  return (
+    <span className="ikon-faktor" role="img" aria-label={`${perhatian.length} faktor perlu perhatian: ${alasan}`}>
+      {perhatian.map((p) => {
+        const Icon = dimensiMeta(p.dimensi)?.icon;
+        return (
+          <span key={p.dimensi} title={p.alasan}>
+            {Icon ? <Icon size={16} stroke={1.8} /> : '!'}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
+
+/** Tabel rancangan .pmt-t: tabel lebar di atas 720px, kartu dua kolom di ponsel. */
+const gayaTabel = (t) => ({
+  width: '100%',
+  minWidth: 900,
+  borderCollapse: 'collapse',
+  borderRadius: '0px',
+  '& thead th': {
+    height: 48,
+    padding: '0 14px',
+    background: t.kabut,
+    textAlign: 'center',
+    font: `600 14px/1.4 ${FONT_ISI}`,
+    color: t.t7,
+    whiteSpace: 'nowrap',
+  },
+  '& tbody tr': { cursor: 'pointer' },
+  '& tbody td': {
+    padding: '12px 14px',
+    borderTop: `1px solid ${t.garis}`,
+    verticalAlign: 'middle',
+    fontSize: 14,
+    lineHeight: 1.4,
+    color: t.t9,
+  },
+  '& tbody tr:hover td': { background: t.kabut },
+  '& td[data-kolom="murid"]': { minWidth: 210 },
+  '& td[data-kolom="buka"]': { width: 36, color: t.t5 },
+  '& .isi': { display: 'block' },
+  '& .isi b': { display: 'block', fontWeight: 400 },
+  '& .isi.faktor b': { fontWeight: 600 },
+  '& .isi small': { display: 'block', fontSize: 15, color: t.t5 },
+  '& .tanda': { display: 'inline-flex', verticalAlign: 'top', margin: '2px 6px 0 0', color: t.telat },
+  '& .tanda + .isi': { display: 'inline-block', verticalAlign: 'top', maxWidth: 'calc(100% - 26px)', textAlign: 'left' },
+  '& .na': { fontSize: 15, color: t.t5 },
+  '& .ikon-faktor': { display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' },
+  '& .ikon-faktor > span': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 28,
+    height: 28,
+    borderRadius: `${RADIUS_TAG}px`,
+    background: t.penanda,
+    color: t.telat,
+  },
+  '& .vh': { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' },
+  '@media (min-width:721px)': { '& tbody td:not(:first-of-type)': { textAlign: 'center' } },
+  [PONSEL_BK]: {
+    display: 'block',
+    minWidth: 0,
+    '& thead': { display: 'none' },
+    '& tbody': { display: 'block' },
+    '& tbody tr': {
+      display: 'grid',
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+      gap: '6px 12px',
+      padding: '14px',
+      borderTop: `1px solid ${t.garis}`,
+    },
+    '& tbody td': { display: 'block', padding: 0, border: 0 },
+    '& tbody td[data-kolom="murid"]': { gridColumn: '1 / -1', minWidth: 0 },
+    '& tbody td[data-l]::before': { content: 'attr(data-l)', display: 'block', fontSize: 14, color: t.t5 },
+    '& tbody td[data-kolom="faktor"]': { gridColumn: '1 / -1' },
+    '& tbody td[data-kolom="buka"]': { display: 'none' },
+    '& tbody tr:hover td': { background: 'transparent' },
+  },
+});
+
 /**
- * Daftar murid beserta profil lima dimensinya (prototipe .pmt-card): bilah alat penyaring,
+ * Daftar murid beserta profil lima dimensinya (rancangan .pmt-card): bilah alat penyaring,
  * tabel lebar di layar besar, kartu dua kolom di ponsel, dan tombol "Tampilkan ... lagi"
  * sebagai pengganti penomoran halaman.
  */
@@ -62,6 +168,7 @@ const TabelPemetaan = ({
   siswaList,
   total,
   tampil,
+  totalLingkup,
   isLoading,
   isError,
   pesanGalat,
@@ -74,309 +181,181 @@ const TabelPemetaan = ({
   onUrut,
   saringan,
   onHapusSaringan,
+  onAturUlang,
   onDetail,
   onMuatLagi,
-  lingkupSaya,
   judulKosong,
   memuatLagi,
   onCobaLagi,
 }) => {
   const t = useToken();
-  const ponsel = useMediaQuery(useTheme().breakpoints.down('md'));
-
-  const gayaKontrol = {
-    minHeight: 44,
-    borderRadius: `${RADIUS}px`,
-    border: `1px solid ${t.garis}`,
-    bgcolor: t.kertas,
-    color: t.t9,
-    fontFamily: FONT_ISI,
-    fontSize: 14,
-    px: '14px',
-  };
-
-  const Faktor = ({ perhatian }) =>
-    perhatian?.length ? (
-      <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-        {perhatian.map((p) => {
-          const Icon = dimensiMeta(p.dimensi)?.icon;
-          return (
-            <Box
-              key={p.dimensi}
-              title={p.alasan}
-              aria-label={p.alasan}
-              sx={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: 28,
-                height: 28,
-                borderRadius: `${RADIUS_TAG}px`,
-                bgcolor: t.penanda,
-                '& svg': { color: t.telat },
-              }}
-            >
-              {Icon ? <Icon size={16} /> : '!'}
-            </Box>
-          );
-        })}
-      </Box>
-    ) : (
-      <Box component="span" sx={{ fontSize: 15, color: t.t5 }}>
-        Tidak ada
-      </Box>
-    );
-  Faktor.propTypes = { perhatian: PropTypes.array };
-
-  const nilaiSel = (s, kunci, faktor) => {
-    const { utama, bawah } = isiDimensi(s, kunci);
-    const fl = faktor.has(kunci);
-    return (
-      <>
-        {fl && (
-          <Box component="span" sx={{ display: 'inline-flex', verticalAlign: 'top', mt: '2px', mr: '6px', color: t.telat }}>
-            <IconAlertTriangle size={14} stroke={2} />
-          </Box>
-        )}
-        <Box
-          component="span"
-          sx={{
-            display: fl ? 'inline-block' : 'block',
-            verticalAlign: 'top',
-            maxWidth: fl ? 'calc(100% - 26px)' : undefined,
-          }}
-        >
-          <Box component="b" sx={{ display: 'block', fontWeight: fl ? 600 : 400 }}>
-            {utama || '-'}
-          </Box>
-          {bawah && (
-            <Box component="small" sx={{ display: 'block', fontSize: 15, color: t.t5 }}>
-              {bawah}
-            </Box>
-          )}
-        </Box>
-      </>
-    );
-  };
+  const adaSaringan = saringan.length > 0 || Boolean(cari);
+  const sxDropdown = { minHeight: 44, [PONSEL_BK]: { minHeight: 44 } };
 
   const isiUtama = () => {
-    if (isLoading) {
-      return (
-        <Box sx={{ p: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} variant="rounded" height={44} sx={{ borderRadius: `${RADIUS_TAG}px` }} />
-          ))}
-        </Box>
-      );
-    }
+    if (isLoading) return <BarisRangka />;
     if (isError) {
       return (
-        <KeadaanKosongBk
-          icon={IconAlertTriangle}
-          judul="Data murid gagal dimuat"
-          aksiLabel={onCobaLagi ? 'Coba lagi' : undefined}
-          onAksi={onCobaLagi}
-        >
-          {pesanGalat}
-        </KeadaanKosongBk>
+        <Box sx={{ ...sxAksiUtama(t), pb: '16px' }}>
+          <KeadaanKosongBk
+            icon={IconAlertTriangle}
+            judul="Data murid gagal dimuat"
+            aksiLabel={onCobaLagi ? 'Coba lagi' : undefined}
+            onAksi={onCobaLagi}
+          >
+            {pesanGalat}
+          </KeadaanKosongBk>
+        </Box>
       );
     }
     if (!siswaList.length) {
       return (
-        <KeadaanKosongBk
-          icon={IconUsers}
-          judul={judulKosong || (saringan.length || cari ? 'Tidak ada murid yang cocok' : 'Belum ada murid yang dipetakan')}
-        >
-          {saringan.length || cari
-            ? 'Ubah kata kunci atau lepas saringan di atas untuk melihat murid lain.'
-            : 'Profil murid muncul di sini setelah data pemetaan terisi.'}
-        </KeadaanKosongBk>
-      );
-    }
-
-    if (ponsel) {
-      return (
-        <Box>
-          {siswaList.map((s) => {
-            const faktor = new Set((s.perhatian || []).map((p) => p.dimensi));
-            return (
+        <>
+          <Box sx={SX_KOSONG_KARTU}>
+            <KeadaanKosongBk
+              icon={adaSaringan ? IconFilter : IconUsers}
+              judul={judulKosong || (adaSaringan ? 'Tidak ada murid yang cocok' : 'Belum ada murid yang dipetakan')}
+              ringkas
+            >
+              {adaSaringan
+                ? 'Tidak ada murid dengan saringan ini. Longgarkan atau atur ulang saringan.'
+                : 'Profil murid muncul di sini setelah data pemetaan terisi.'}
+            </KeadaanKosongBk>
+          </Box>
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: '0 20px 40px', borderRadius: '0px' }}>
+            {adaSaringan && (
               <ButtonBase
-                key={s.id}
-                onClick={() => onDetail(s)}
+                onClick={onAturUlang}
                 sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  gap: '6px 12px',
-                  width: '100%',
-                  p: '14px',
-                  borderTop: `1px solid ${t.garis}`,
-                  textAlign: 'left',
-                  alignItems: 'start',
-                  borderRadius: 0,
+                  minHeight: 44,
+                  px: '16px',
+                  border: `1px solid ${t.garis}`,
+                  borderRadius: `${RADIUS}px`,
+                  bgcolor: t.kertas,
+                  color: t.t9,
+                  font: `600 13px/1 ${FONT_ISI}`,
+                  '&:hover': { bgcolor: t.kabut, borderColor: t.t4 },
                 }}
               >
-                <Box sx={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '12px', minHeight: 44 }}>
-                  <Box
-                    aria-hidden
-                    sx={{ flex: '0 0 48px', height: 48, borderRadius: '24px', bgcolor: t.m100, color: t.m800, display: 'flex', alignItems: 'center', justifyContent: 'center', font: `600 15px/1 ${FONT_ISI}` }}
-                  >
-                    {inisial(s.nama)}
-                  </Box>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Box component="b" sx={{ display: 'block', fontWeight: 600 }}>{s.nama}</Box>
-                    <Box sx={{ fontSize: 14, color: t.t5 }}>
-                      {s.kelas?.nama || '-'} · {teksNis(s.nis)}
-                    </Box>
-                  </Box>
-                </Box>
-                {KOLOM.slice(1, 6).map((k) => (
-                  <Box key={k.kunci} sx={{ minWidth: 0, fontSize: 14 }}>
-                    <Box sx={{ fontSize: 14, color: t.t5 }}>{k.label}</Box>
-                    {nilaiSel(s, k.kunci, faktor)}
-                  </Box>
-                ))}
-                <Box sx={{ gridColumn: '1 / -1', mt: '2px' }}>
-                  <Faktor perhatian={s.perhatian} />
-                </Box>
+                Atur ulang saringan
               </ButtonBase>
-            );
-          })}
-        </Box>
+            )}
+          </Box>
+        </>
       );
     }
 
     return (
-      <Box sx={{ overflowX: 'auto' }}>
-        <Box component="table" sx={{ width: '100%', minWidth: 900, borderCollapse: 'collapse' }}>
-          <Box component="thead">
-            <Box component="tr">
-              {KOLOM.map((k) => (
-                <Box
-                  key={k.kunci}
-                  component="th"
-                  scope="col"
-                  sx={{
-                    height: 48,
-                    px: '14px',
-                    bgcolor: t.kabut,
-                    textAlign: 'left',
-                    font: `600 14px/1.4 ${FONT_ISI}`,
-                    color: t.t7,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
+      <Box sx={{ position: 'relative', overflowX: 'auto', borderRadius: '0px' }}>
+        <Box component="table" sx={gayaTabel(t)}>
+          <thead>
+            <tr>
+              <th scope="col">Murid</th>
+              {DIMENSI_KOLOM.map((k) => (
+                <th key={k.kunci} scope="col">
                   {k.label}
-                </Box>
+                </th>
               ))}
-              <Box component="th" sx={{ width: 36, bgcolor: t.kabut }} />
-            </Box>
-          </Box>
-          <Box component="tbody">
+              <th scope="col">Faktor perlu perhatian</th>
+              <th scope="col">
+                <span className="vh">Buka</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
             {siswaList.map((s) => {
-              const faktor = new Set((s.perhatian || []).map((p) => p.dimensi));
+              // Rancangan hanya menampilkan nama; kelas dan NIS tetap tersedia lewat keterangan tombol.
+              const identitas = `${s.kelas?.nama || '-'} · ${teksNis(s.nis)}`;
               return (
-                <Box
-                  component="tr"
-                  key={s.id}
-                  onClick={() => onDetail(s)}
-                  sx={{
-                    cursor: 'pointer',
-                    '& td': {
-                      p: '12px 14px',
-                      borderTop: `1px solid ${t.garis}`,
-                      verticalAlign: 'middle',
-                      fontSize: 14,
-                      lineHeight: 1.4,
-                      color: t.t9,
-                    },
-                    '&:hover td': { bgcolor: t.kabut },
-                  }}
-                >
-                  <Box component="td" sx={{ minWidth: 210 }}>
+                <tr key={s.id} onClick={() => onDetail(s)}>
+                  <td data-kolom="murid">
                     <ButtonBase
                       onClick={(e) => {
                         e.stopPropagation();
                         onDetail(s);
                       }}
-                      aria-label={`Buka profil pemetaan ${s.nama}`}
-                      sx={{ display: 'flex', alignItems: 'center', gap: '12px', width: '100%', minHeight: 44, textAlign: 'left', borderRadius: `${RADIUS_TAG}px` }}
+                      aria-label={`Buka profil pemetaan ${s.nama}, ${identitas}`}
+                      title={identitas}
+                      sx={{ display: 'flex', justifyContent: 'flex-start', alignItems: 'center', gap: '12px', width: '100%', minHeight: 44, textAlign: 'left', font: 'inherit', borderRadius: `${RADIUS_TAG}px`, '&.Mui-focusVisible': { boxShadow: `0 0 0 2px ${t.m500}` } }}
                     >
-                      <Box
-                        aria-hidden
-                        sx={{ flex: '0 0 48px', height: 48, borderRadius: '24px', bgcolor: t.m100, color: t.m800, display: 'flex', alignItems: 'center', justifyContent: 'center', font: `600 15px/1 ${FONT_ISI}` }}
-                      >
-                        {inisial(s.nama)}
-                      </Box>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Box component="b" sx={{ display: 'block', fontWeight: 600 }}>{s.nama}</Box>
-                        <Box sx={{ fontSize: 14, color: t.t5 }}>
-                          {s.kelas?.nama || '-'} · {teksNis(s.nis)}
-                        </Box>
+                      <AvatarInisialBk inisial={inisial(s.nama)} />
+                      <Box component="b" sx={{ minWidth: 0, fontWeight: 600, overflowWrap: 'anywhere' }}>
+                        {s.nama}
                       </Box>
                     </ButtonBase>
-                  </Box>
-                  {KOLOM.slice(1, 6).map((k) => (
-                    <Box key={k.kunci} component="td" sx={{ position: 'relative', whiteSpace: 'normal' }}>
-                      {nilaiSel(s, k.kunci, faktor)}
-                    </Box>
+                  </td>
+                  {DIMENSI_KOLOM.map((k) => (
+                    <td key={k.kunci} data-kolom={k.kunci} data-l={k.label}>
+                      {isiSel(s, k.kunci)}
+                    </td>
                   ))}
-                  <Box component="td">
-                    <Faktor perhatian={s.perhatian} />
-                  </Box>
-                  <Box component="td" sx={{ width: 36, color: t.t5 }}>
-                    <IconChevronRight size={16} />
-                  </Box>
-                </Box>
+                  <td data-kolom="faktor">{isiFaktor(s.perhatian)}</td>
+                  <td data-kolom="buka">
+                    <IconChevronRight size={16} stroke={1.8} aria-hidden="true" />
+                  </td>
+                </tr>
               );
             })}
-          </Box>
+          </tbody>
         </Box>
       </Box>
     );
   };
 
   return (
-    <Box component="section" sx={{ ...gayaKartu(t), p: 0, overflow: 'hidden' }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', p: { xs: '12px', sm: '16px 20px' } }}>
-        <Box sx={{ position: 'relative', flex: '1 1 280px', maxWidth: { sm: 360 }, minWidth: 0 }}>
-          <Box aria-hidden sx={{ position: 'absolute', left: 12, top: 13, color: t.t5, display: 'flex' }}>
-            <IconSearch size={18} />
-          </Box>
-          <InputBase
-            value={cari}
-            onChange={(e) => onCari(e.target.value)}
-            placeholder="Cari nama atau NIS"
-            inputProps={{ 'aria-label': 'Cari nama atau NIS' }}
-            sx={{ ...gayaKontrol, width: '100%', pl: '38px' }}
+    <Box component="section" aria-label="Daftar murid" sx={{ ...gayaKartu(t), p: 0, overflow: 'hidden' }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', p: '16px 20px', borderRadius: '0px', [PONSEL_BK]: { p: '12px' } }}>
+        <InputCariBk
+          value={cari}
+          onChange={onCari}
+          placeholder="Cari nama murid"
+          sx={{
+            maxWidth: 360,
+            '& input': { minHeight: 44, paddingLeft: '38px', fontSize: 14 },
+            '& input + div': { left: 12 },
+            '& input + div svg': { width: 18, height: 18 },
+            [PONSEL_BK]: {
+              flex: '1 1 100%',
+              maxWidth: 'none',
+              '& input': { minHeight: 40, fontSize: 16 },
+            },
+            [KASAR_BK]: { '& input': { minHeight: 44 } },
+          }}
+        />
+        <Box sx={{ flex: '0 0 200px', minWidth: 0, [PONSEL_BK]: { flex: '1 1 calc(50% - 5px)' } }}>
+          <Dropdown
+            id="bk-pemetaan-kelas"
+            label="Kelas"
+            teks={kelasId ? daftarKelas.find((k) => String(k.id) === kelasId)?.nama || 'Kelas terpilih' : 'Semua kelas'}
+            opsi={[
+              { nilai: '', teks: 'Semua kelas', dipilih: !kelasId },
+              ...daftarKelas.map((k) => ({
+                nilai: String(k.id),
+                teks: k.nama,
+                kecil: k.jumlah === undefined ? undefined : `${k.jumlah} murid`,
+                dipilih: String(k.id) === kelasId,
+              })),
+            ]}
+            onPilih={onKelas}
+            abaikanPilihUlang
+            sxTombol={sxDropdown}
           />
         </Box>
-        <CustomSelect variant="standard"
-          value={kelasId}
-          onChange={(e) => onKelas(e.target.value)}
-          displayEmpty
-          input={<InputBase sx={{ ...gayaKontrol, flex: '0 0 200px' }} />}
-          inputProps={{ 'aria-label': 'Saring kelas' }}
-        >
-          <MenuItem value="">Semua kelas{lingkupSaya ? ' saya' : ''}</MenuItem>
-          {daftarKelas.map((k) => (
-            <MenuItem key={k.id} value={String(k.id)}>
-              {k.nama}
-            </MenuItem>
-          ))}
-        </CustomSelect>
-        <CustomSelect variant="standard"
-          value={urut}
-          onChange={(e) => onUrut(e.target.value)}
-          input={<InputBase sx={{ ...gayaKontrol, flex: '0 0 240px' }} />}
-          inputProps={{ 'aria-label': 'Urutan daftar' }}
-        >
-          <MenuItem value="kelas">Urut: kelas dan nama</MenuItem>
-          <MenuItem value="perhatian">Urut: faktor terbanyak</MenuItem>
-        </CustomSelect>
+        <Box sx={{ flex: '0 0 240px', minWidth: 0, [PONSEL_BK]: { flex: '1 1 calc(50% - 5px)' } }}>
+          <Dropdown
+            id="bk-pemetaan-urut"
+            label="Urutkan"
+            teks={(URUTAN.find((u) => u.nilai === urut) || URUTAN[0]).teks}
+            opsi={URUTAN.map((u) => ({ ...u, dipilih: u.nilai === urut }))}
+            onPilih={onUrut}
+            abaikanPilihUlang
+            sxTombol={sxDropdown}
+          />
+        </Box>
       </Box>
 
       {saringan.length > 0 && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', px: { xs: '12px', sm: '20px' } }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', px: '20px', borderRadius: '0px', [PONSEL_BK]: { px: '12px' } }}>
           {saringan.map((s) => (
             <ButtonBase
               key={s.kode}
@@ -397,13 +376,19 @@ const TabelPemetaan = ({
               }}
             >
               {s.label}
-              <IconX size={14} />
+              <IconX size={14} stroke={2} />
             </ButtonBase>
           ))}
+          <ButtonBase
+            onClick={onAturUlang}
+            sx={{ minHeight: 44, px: '4px', borderRadius: `${RADIUS_TAG}px`, color: t.m600, font: `600 13px/1 ${FONT_ISI}`, '&:hover': { textDecoration: 'underline' } }}
+          >
+            Atur ulang
+          </ButtonBase>
         </Box>
       )}
 
-      <Box sx={{ p: { xs: '10px 12px', sm: '12px 20px' }, fontSize: 15, color: t.t5 }}>
+      <Box aria-live="polite" sx={{ p: '12px 20px', fontSize: 15, color: t.t5, borderRadius: '0px', [PONSEL_BK]: { p: '10px 12px' } }}>
         {isLoading ? (
           <Skeleton width={180} />
         ) : isError ? null : (
@@ -412,7 +397,7 @@ const TabelPemetaan = ({
             <Box component="b" sx={{ color: t.t9, fontWeight: 600 }}>
               {tampil}
             </Box>{' '}
-            dari {total} murid
+            dari {total} murid{totalLingkup > 0 && totalLingkup !== total ? ` (${totalLingkup} di lingkup ini)` : ''}
           </>
         )}
       </Box>
@@ -420,13 +405,13 @@ const TabelPemetaan = ({
       {isiUtama()}
 
       {!isLoading && !isError && tampil < total && (
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: '12px 20px 16px', borderTop: `1px solid ${t.garis}` }}>
+        <Box sx={{ display: 'flex', justifyContent: 'center', p: '12px 20px 16px', borderTop: `1px solid ${t.garis}`, borderRadius: '0px' }}>
           <ButtonBase
             onClick={onMuatLagi}
             disabled={memuatLagi}
-            sx={{ minHeight: 44, px: '14px', borderRadius: `${RADIUS_TAG}px`, color: t.m600, font: `600 13px/1 ${FONT_ISI}` }}
+            sx={{ minHeight: 44, px: '4px', borderRadius: `${RADIUS_TAG}px`, color: t.m600, font: `600 13px/1 ${FONT_ISI}`, '&:hover': { textDecoration: 'underline' } }}
           >
-            {memuatLagi ? 'Memuat murid...' : `Tampilkan ${Math.min(12, total - tampil)} murid lagi`}
+            {memuatLagi ? 'Memuat murid...' : `Tampilkan ${Math.min(LANGKAH_TAMPIL, total - tampil)} murid lagi`}
           </ButtonBase>
         </Box>
       )}
@@ -438,21 +423,24 @@ TabelPemetaan.propTypes = {
   siswaList: PropTypes.array.isRequired,
   total: PropTypes.number,
   tampil: PropTypes.number,
+  totalLingkup: PropTypes.number,
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
   pesanGalat: PropTypes.string,
   cari: PropTypes.string,
   onCari: PropTypes.func.isRequired,
   kelasId: PropTypes.string,
-  daftarKelas: PropTypes.array,
+  daftarKelas: PropTypes.arrayOf(
+    PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), nama: PropTypes.string, jumlah: PropTypes.number }),
+  ),
   onKelas: PropTypes.func.isRequired,
   urut: PropTypes.string,
   onUrut: PropTypes.func.isRequired,
   saringan: PropTypes.array,
   onHapusSaringan: PropTypes.func.isRequired,
+  onAturUlang: PropTypes.func,
   onDetail: PropTypes.func.isRequired,
   onMuatLagi: PropTypes.func.isRequired,
-  lingkupSaya: PropTypes.bool,
   judulKosong: PropTypes.string,
   memuatLagi: PropTypes.bool,
   onCobaLagi: PropTypes.func,
