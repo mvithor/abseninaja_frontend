@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   LABEL_FASE, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
   hariDariNama, hariIso, keteranganKandidat, label, labelAlasan, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
-  teksKosongPerlu, urutkanPiket,
+  teksKosongPerlu, urutkanPenggantian, urutkanPiket,
   validasiPiket, validasiTunjuk,
 } from './aturan.js';
 import { denganTitik } from './aturan.js';
@@ -184,6 +184,38 @@ describe('jadwal piket', () => {
     assert.equal(teksJadwalPiket(urut[0]), 'Setiap Senin');
     assert.equal(teksJadwalPiket(urut[3]), 'Selasa, 22 Des 2026');
     assert.equal(teksJadwalPiket({}), '-');
+  });
+});
+
+describe('urutan penggantian', () => {
+  const urutKelas = (...kelas) => urutkanPenggantian(
+    kelas.map((k) => ({ tanggal: HARI_INI, jam_mulai: '07:15:00', kelas: k })),
+  ).map((p) => p.kelas);
+
+  it('pada jam yang sama, kelas urut menurut tingkat Romawi lalu rombel', () => {
+    assert.deepEqual(urutKelas('IX A', 'IX B', 'VII A', 'VIII A'), ['VII A', 'VIII A', 'IX A', 'IX B']);
+    assert.deepEqual(
+      urutKelas('XII', 'XI', 'X', 'IX', 'VIII', 'VII', 'VI', 'V', 'IV', 'III', 'II', 'I'),
+      ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'],
+    );
+  });
+
+  it('tingkat berupa angka, pemisah apa pun, dan rombel bernomor', () => {
+    assert.deepEqual(urutKelas('10 A', '9B', '1 C', '12.1', '2-A'), ['1 C', '2-A', '9B', '10 A', '12.1']);
+    assert.deepEqual(urutKelas('X TKJ 10', 'X TKJ 2', 'VII-B', 'VII. A', 'VIIC'), ['VII. A', 'VII-B', 'VIIC', 'X TKJ 2', 'X TKJ 10']);
+  });
+
+  it('nama tanpa tingkat di belakang, menurut abjad', () => {
+    assert.deepEqual(urutKelas('Ibnu Sina', 'XII A', 'Abu Bakar', 'I A'), ['I A', 'XII A', 'Abu Bakar', 'Ibnu Sina']);
+  });
+
+  it('tanggal dan jam tetap didahulukan dari kelas', () => {
+    const urut = urutkanPenggantian([
+      { tanggal: '2026-12-29', jam_mulai: '07:15:00', kelas: 'VII A' },
+      { tanggal: '2026-12-28', jam_mulai: '10:15:00', kelas: 'VII B' },
+      { tanggal: '2026-12-28', jam_mulai: '07:15:00', kelas: 'IX A' },
+    ]);
+    assert.deepEqual(urut.map((p) => p.kelas), ['IX A', 'VII B', 'VII A']);
   });
 });
 

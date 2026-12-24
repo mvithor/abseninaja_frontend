@@ -1,6 +1,7 @@
 // Aturan murni layar guru piket dan guru pengganti admin sekolah. Tanpa React dan tanpa jaringan.
 // Tanggal berupa 'YYYY-MM-DD' (hari kalender sekolah), jam 'HH:mm:ss' dari server.
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
+import { nilaiTingkat } from '../../agenda-akademik/aturanCakupan.js';
 
 export const RENTANG_MAKS_HARI = 31;
 export const MAKS_HARI_TUNJUK = 14;
@@ -205,8 +206,24 @@ export const urutkanPiket = (daftar) => [...daftar].sort((a, b) => (
   || bandingkanTeks(a.nama, b.nama)
 ));
 
+// Tingkat di awal nama kelas ("VII A", "7-B", "IXC", "X TKJ 2"), lalu sisanya sebagai rombel.
+const NAMA_KELAS = /^\s*(1[0-2]|[1-9]|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)(?=$|[\s._/-]|[A-Z]$)[\s._/-]*(.*)$/i;
+const TANPA_TINGKAT = 99;
+
+const uraiKelas = (nama) => {
+  const cocok = NAMA_KELAS.exec(String(nama ?? ''));
+  return cocok ? [nilaiTingkat(cocok[1]), cocok[2]] : [TANPA_TINGKAT, String(nama ?? '')];
+};
+
+/** Menurut tingkat (I sampai XII atau 1 sampai 12), lalu rombel; nama tanpa tingkat di belakang. */
+function bandingkanKelas(a, b) {
+  const [tingkatA, rombelA] = uraiKelas(a);
+  const [tingkatB, rombelB] = uraiKelas(b);
+  return tingkatA - tingkatB || rombelA.localeCompare(rombelB, 'id', { numeric: true });
+}
+
 export const urutkanPenggantian = (daftar) => [...daftar].sort((a, b) => (
-  bandingkanTeks(a.tanggal, b.tanggal) || bandingkanTeks(a.jam_mulai, b.jam_mulai) || bandingkanTeks(a.kelas, b.kelas)
+  bandingkanTeks(a.tanggal, b.tanggal) || bandingkanTeks(a.jam_mulai, b.jam_mulai) || bandingkanKelas(a.kelas, b.kelas)
 ));
 
 export const jam = (nilai) => (typeof nilai === 'string' && nilai.length >= 5 ? nilai.slice(0, 5) : '-');
