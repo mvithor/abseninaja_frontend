@@ -2,9 +2,10 @@
 import PropTypes from 'prop-types';
 import Kartu, { TautanKartu } from '../tampilan/Kartu.jsx';
 import { Rangka } from '../tampilan/Keadaan.jsx';
+import TombolIngatkan from '../pengingat/TombolIngatkan.jsx';
 import { tanggalPendek, tenggatTerdekat, terunggah } from './aturanDasborWaka.js';
 
-const IsiTenggat = ({ daftar, kueri, arsip }) => {
+const IsiTenggat = ({ daftar, kueri, arsip, pengingat }) => {
   if (!kueri.data) {
     if (kueri.isError || kueri.fetchStatus === 'paused') {
       return (
@@ -30,28 +31,45 @@ const IsiTenggat = ({ daftar, kueri, arsip }) => {
         <b>{q.label}</b><br />
         {tanggalPendek(q.tenggat.tanggal)}, {q.tenggat.jam}. {terunggah(q.x)} dari {q.x.total} sudah masuk.
       </p>
+      {/* 0 = tidak ada sasaran atau pengingat dimatikan: tombol tidak ditawarkan, kecuali sesudah baru dikirim. */}
+      {pengingat && q.tenggat.belumDiingatkan !== undefined
+        && (q.tenggat.belumDiingatkan > 0 || pengingat.sudah(`jenis:${q.kode}`)) && (
+        <TombolIngatkan
+          kelas="dabt utama"
+          ikon=""
+          teks={`Ingatkan ${q.tenggat.belumDiingatkan} guru`}
+          teksTerkirim="Pengingat terkirim"
+          terkirim={pengingat.sudah(`jenis:${q.kode}`)}
+          sibuk={Boolean(pengingat.sedang)}
+          onKirim={() => pengingat.kirim({ tanda: `jenis:${q.kode}`, jenis: q.kode })}
+        />
+      )}
     </>
   );
 };
-IsiTenggat.propTypes = { daftar: PropTypes.array.isRequired, kueri: PropTypes.object.isRequired, arsip: PropTypes.bool };
+IsiTenggat.propTypes = {
+  daftar: PropTypes.array.isRequired, kueri: PropTypes.object.isRequired, arsip: PropTypes.bool, pengingat: PropTypes.object,
+};
 
-export const KartuTenggat = ({ daftar, kueri, arsip, diperbarui, onSemua }) => (
+export const KartuTenggat = ({ daftar, kueri, arsip, diperbarui, pengingat, onSemua }) => (
   <Kartu
     judul="Tenggat terdekat"
     aksi={<TautanKartu onClick={onSemua}>Semua</TautanKartu>}
     kelas="wnext"
     info={{
-      teks: 'Batas unggah paling dekat yang dokumennya belum lengkap.',
+      teks: daftar.some((q) => q.tenggat?.belumDiingatkan !== undefined)
+        ? 'Batas unggah paling dekat yang dokumennya belum lengkap. Pengingat hanya dikirim ke guru yang belum mengunggah.'
+        : 'Batas unggah paling dekat yang dokumennya belum lengkap.',
       sumber: 'Pengaturan tenggat perangkat ajar',
       diperbarui,
     }}
   >
-    <IsiTenggat daftar={daftar} kueri={kueri} arsip={arsip} />
+    <IsiTenggat daftar={daftar} kueri={kueri} arsip={arsip} pengingat={pengingat} />
   </Kartu>
 );
 KartuTenggat.propTypes = {
   daftar: PropTypes.array.isRequired, kueri: PropTypes.object.isRequired, arsip: PropTypes.bool,
-  diperbarui: PropTypes.string, onSemua: PropTypes.func.isRequired,
+  diperbarui: PropTypes.string, pengingat: PropTypes.object, onSemua: PropTypes.func.isRequired,
 };
 
 const KELILING = 2 * Math.PI * 52;

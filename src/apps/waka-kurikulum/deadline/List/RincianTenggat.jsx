@@ -3,10 +3,34 @@ import { forwardRef } from 'react';
 import PropTypes from 'prop-types';
 import IkonWaka from '../../tampilan/IkonWaka.jsx';
 import { jamTitik, namaHari, tglTampil } from '../aturanTenggat.js';
+import TombolIngatkan from '../../pengingat/TombolIngatkan.jsx';
 import BlokJenis from '../BlokJenis.jsx';
 import LabelTenggat from './LabelTenggat.jsx';
 
-const Rincian = ({ baris, unggahan, minta, bacaSaja, onUbah, onHapus, onBukaKunci }) => (
+/** Hanya untuk tenggat yang belum lewat, masih ada guru yang belum mengunggah, dan servernya mengenal pengingat. */
+const Ingatkan = ({ baris, pengingat }) => {
+  const d = baris.deadline;
+  if (!pengingat || !['J', 'S'].includes(baris.status) || d.guru_belum_diingatkan === undefined || !(d.guru_belum_unggah > 0)) {
+    return null;
+  }
+  const jumlah = d.guru_belum_diingatkan;
+  const terkirim = pengingat.sudah(`jenis:${baris.kode}`);
+  // 0 = tidak ada sasaran atau pengingat dimatikan: tombol tidak ditawarkan, kecuali sesudah baru dikirim.
+  if (!jumlah && !terkirim) return null;
+  return (
+    <TombolIngatkan
+      kelas="dabt utama tg-ig"
+      teks={`Ingatkan ${jumlah} guru`}
+      label={`Ingatkan ${jumlah} guru yang belum mengunggah ${baris.label}`}
+      terkirim={terkirim}
+      sibuk={Boolean(pengingat.sedang)}
+      onKirim={() => pengingat.kirim({ tanda: `jenis:${baris.kode}`, jenis: baris.kode })}
+    />
+  );
+};
+Ingatkan.propTypes = { baris: PropTypes.object.isRequired, pengingat: PropTypes.object };
+
+const Rincian = ({ baris, unggahan, minta, bacaSaja, pengingat, onUbah, onHapus, onBukaKunci }) => (
   <article className="tg-d">
     <BlokJenis judul={baris.label} />
     <dl className="tg-dl">
@@ -29,6 +53,7 @@ const Rincian = ({ baris, unggahan, minta, bacaSaja, onUbah, onHapus, onBukaKunc
     )}
     {!bacaSaja && (
       <div className="tg-ak">
+        <Ingatkan baris={baris} pengingat={pengingat} />
         <button type="button" className="dabt lunak" onClick={() => onUbah(baris.deadline)} aria-label={`Ubah tenggat ${baris.label}`}>
           <IkonWaka nama="revisi" s={16} w={2} />
           Ubah
@@ -46,13 +71,14 @@ Rincian.propTypes = {
   unggahan: PropTypes.object,
   minta: PropTypes.number,
   bacaSaja: PropTypes.bool.isRequired,
+  pengingat: PropTypes.object,
   onUbah: PropTypes.func.isRequired,
   onHapus: PropTypes.func.isRequired,
   onBukaKunci: PropTypes.func.isRequired,
 };
 
 const SampingTenggat = forwardRef(function SampingTenggat({
-  baris, tanggal, kode, hariIni, unggahan, minta, bacaSaja, onPilihJenis, onTambah, onUbah, onHapus, onBukaKunci,
+  baris, tanggal, kode, hariIni, unggahan, minta, bacaSaja, pengingat, onPilihJenis, onTambah, onUbah, onHapus, onBukaKunci,
 }, ref) {
   const isi = baris.filter((b) => b.tanggal === tanggal);
   const dipilih = isi.find((b) => b.kode === kode) ?? isi[0];
@@ -77,6 +103,7 @@ const SampingTenggat = forwardRef(function SampingTenggat({
       {dipilih ? (
         <Rincian
           baris={dipilih} unggahan={unggahan.get(dipilih.kode)} minta={minta.get(dipilih.kode)} bacaSaja={bacaSaja}
+          pengingat={pengingat}
           onUbah={onUbah} onHapus={onHapus} onBukaKunci={onBukaKunci}
         />
       ) : (
@@ -103,6 +130,7 @@ SampingTenggat.propTypes = {
   unggahan: PropTypes.instanceOf(Map).isRequired,
   minta: PropTypes.instanceOf(Map).isRequired,
   bacaSaja: PropTypes.bool.isRequired,
+  pengingat: PropTypes.object,
   onPilihJenis: PropTypes.func.isRequired,
   onTambah: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
