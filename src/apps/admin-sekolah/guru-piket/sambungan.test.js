@@ -633,7 +633,7 @@ describe('hasil tidak pasti', () => {
 });
 
 describe('teks daftar', () => {
-  it('jumlah tanpa izin hanya pada baris aktif tanpa izin dan menyebut "aktif"', async () => {
+  it('jumlah pengganti mendadak hanya pada baris aktif tanpa izin dan menyebut "aktif"', async () => {
     const berhalangan = { alasan_jenis: 'BERHALANGAN', jumlah_berhalangan_guru_asal: 2 };
     daftar = [
       entri(berhalangan),
@@ -642,7 +642,7 @@ describe('teks daftar', () => {
     ];
     await pasang(m.HalamanPenggantian);
     // Tabel dan daftar ponsel sama-sama digambar: satu baris = dua kali.
-    assert.equal(teks().split('Guru ini tanpa izin (mendadak) pada 2 penggantian aktif di rentang ini').length - 1, 2);
+    assert.equal(teks().split('Pengganti ditunjuk mendadak untuk guru ini pada 2 penggantian aktif di rentang ini').length - 1, 2);
   });
 
   it('label alasan mengikuti jenis izin pegawai', async () => {
@@ -659,11 +659,11 @@ describe('teks daftar', () => {
     assert.doesNotMatch(teks(), /[Bb]erhalangan/);
   });
 
-  it('izin yang terisi mengalahkan BERHALANGAN, dan hitungan tanpa izin tidak ikut pada baris itu', async () => {
+  it('izin yang terisi mengalahkan BERHALANGAN, dan hitungan pengganti mendadak tidak ikut pada baris itu', async () => {
     daftar = [entri({ alasan_jenis: 'BERHALANGAN', jenis_izin: 'Sakit', alasan: 'Demam tinggi', jumlah_berhalangan_guru_asal: 2 })];
     await pasang(m.HalamanPenggantian);
     assert.ok(badan().querySelectorAll('td').map((el) => el.textContent).includes('RahmaSakit: Demam tinggi'));
-    assert.doesNotMatch(teks(), /tanpa izin|Tanpa izin/);
+    assert.doesNotMatch(teks(), /tanpa izin|Tanpa izin|ditunjuk mendadak/);
   });
 
   it('dipilih_oleh null tanpa "-", dan aksi kosong tidak digambar di daftar sempit', async () => {

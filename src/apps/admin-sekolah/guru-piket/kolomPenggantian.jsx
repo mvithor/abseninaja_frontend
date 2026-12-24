@@ -59,7 +59,7 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
         <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography>
         <Keterangan>{[labelAlasan(p.alasan_jenis, p.jenis_izin), p.alasan].filter(Boolean).join(': ')}</Keterangan>
         {p.status === 'DIKONFIRMASI' && p.alasan_jenis === 'BERHALANGAN' && !p.jenis_izin && p.jumlah_berhalangan_guru_asal > 1 && (
-          <Keterangan>{`Guru ini tanpa izin (mendadak) pada ${p.jumlah_berhalangan_guru_asal} penggantian aktif di rentang ini`}</Keterangan>
+          <Keterangan>{`Pengganti ditunjuk mendadak untuk guru ini pada ${p.jumlah_berhalangan_guru_asal} penggantian aktif di rentang ini`}</Keterangan>
         )}
       </>
     ),
