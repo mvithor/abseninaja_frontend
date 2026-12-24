@@ -408,3 +408,53 @@ describe('server menolak akses saat memakai berkas', () => {
     r.bongkar();
   });
 });
+
+describe('hasil Bandingkan mengikuti pilihan dan data yang dipakai', () => {
+  const LAPORAN = { berkas: [{ jenis: 'SUMATIF' }], sama: 32, sesuai: true };
+  const DASAR = ['rapor'];
+  const PILIH = [{ kunci: 'k1', siswa_id: 881 }];
+
+  const pasangBanding = async (balas) => {
+    globalThis.__server = balas;
+    const props = {
+      kelasId: '12', konfirmasi: [], dasar: DASAR, petaMurid: new Map(), onDitolak: () => {},
+    };
+    const r = renderDangkal(m.banding.default, props);
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
+    await giliran();
+    const lihat = (ubah = {}) => {
+      const pohon = r.render({ ...props, ...ubah });
+      return {
+        ada: Boolean(cariNama(pohon, 'HasilBanding')),
+        usang: teksPohon(cariSemua(pohon, (e) => e.props.severity === 'warning')).includes('tidak berlaku'),
+      };
+    };
+    return { r, props, lihat };
+  };
+
+  it('pasangan murid atau nilai yang berubah menggugurkan laporan "sama"', async () => {
+    const p = await pasangBanding(async () => ({ data: LAPORAN }));
+    assert.deepEqual(p.lihat(), { ada: true, usang: false });
+    assert.deepEqual(p.lihat({ konfirmasi: PILIH }), { ada: false, usang: true });
+    assert.deepEqual(p.lihat({ dasar: ['nilai baru'] }), { ada: false, usang: true });
+    assert.deepEqual(p.lihat(), { ada: true, usang: false }, 'kembali ke keadaan yang dibandingkan');
+    p.r.bongkar();
+  });
+
+  it('jawaban yang tiba sesudah pilihan berubah tidak tampil sebagai hasil sekarang', async () => {
+    let selesai;
+    const p = await pasangBanding(() => new Promise((s) => { selesai = s; }));
+    p.r.render({ ...p.props, konfirmasi: PILIH });
+    selesai({ data: LAPORAN });
+    await giliran();
+    assert.deepEqual(p.lihat({ konfirmasi: PILIH }), { ada: false, usang: true });
+    p.r.bongkar();
+  });
+
+  it('langkah 5 menerima versi data yang sama dengan pratinjau', async () => {
+    const p = pasang(() => ({ data: pratinjau() }));
+    assert.equal(cariNama(p.r.render(), 'Bandingkan').props.dasar, p.props.dasar);
+    p.r.bongkar();
+  });
+});

@@ -325,7 +325,7 @@ export default function AlurBerkas({
         </Bagian>
       )}
 
-      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} petaMurid={peta} onDitolak={onUsang} />
+      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} dasar={dasar} petaMurid={peta} onDitolak={onUsang} />
     </>
   );
 }
