@@ -1,8 +1,8 @@
-// Kolom daftar penggantian. Isian yang tidak dikirim server tampil "-" atau tidak digambar.
+// Kolom daftar penggantian dan daftar "Perlu pengganti". Isian yang tidak dikirim server tampil "-" atau tidak digambar.
 import { Typography } from '@mui/material';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import {
-  LABEL_ALASAN, LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, label, rentangJam,
+  LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, label, labelAlasan, rentangJam,
 } from './aturan.js';
 import { Keterangan, Penanda, Utama } from './Teks.jsx';
 
@@ -12,37 +12,54 @@ const teksPemilih = (p) => {
   return LABEL_PERAN[p.peran_pemilih] ? `Dipilih oleh ${LABEL_PERAN[p.peran_pemilih].toLowerCase()}` : '';
 };
 
+const WAKTU = {
+  judul: 'Waktu',
+  isi: (p) => (
+    <>
+      <Utama>{formatTanggal(p.tanggal)}</Utama>
+      <Typography variant="body2">{rentangJam(p)}</Typography>
+      {p.jumlah_jam > 0 && <Keterangan>{`${p.jumlah_jam} jam pelajaran`}</Keterangan>}
+    </>
+  ),
+};
+
+const KELAS = {
+  judul: 'Kelas',
+  isi: (p) => (
+    <>
+      <Typography variant="body2">{p.kelas || '-'}</Typography>
+      <Keterangan>{p.mata_pelajaran || '-'}</Keterangan>
+    </>
+  ),
+};
+
+export const KOLOM_PERLU = Object.freeze([
+  { ...WAKTU, lebar: '26%' },
+  {
+    judul: 'Guru yang digantikan',
+    lebar: '30%',
+    isi: (p) => (
+      <>
+        <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography>
+        <Typography variant="body2" component="p" sx={{ fontWeight: 600 }}>{labelAlasan('IZIN', p.jenis_izin)}</Typography>
+      </>
+    ),
+  },
+  { ...KELAS, lebar: '24%' },
+]);
+
 export const KOLOM_PENGGANTIAN = Object.freeze([
-  {
-    judul: 'Waktu',
-    lebar: '16%',
-    isi: (p) => (
-      <>
-        <Utama>{formatTanggal(p.tanggal)}</Utama>
-        <Typography variant="body2">{rentangJam(p)}</Typography>
-        {p.jumlah_jam > 0 && <Keterangan>{`${p.jumlah_jam} jam pelajaran`}</Keterangan>}
-      </>
-    ),
-  },
-  {
-    judul: 'Kelas',
-    lebar: '14%',
-    isi: (p) => (
-      <>
-        <Typography variant="body2">{p.kelas || '-'}</Typography>
-        <Keterangan>{p.mata_pelajaran || '-'}</Keterangan>
-      </>
-    ),
-  },
+  { ...WAKTU, lebar: '16%' },
+  { ...KELAS, lebar: '14%' },
   {
     judul: 'Guru yang digantikan',
     lebar: '22%',
     isi: (p) => (
       <>
         <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography>
-        <Keterangan>{p.alasan ? `${label(LABEL_ALASAN, p.alasan_jenis)}: ${p.alasan}` : label(LABEL_ALASAN, p.alasan_jenis)}</Keterangan>
-        {p.status === 'DIKONFIRMASI' && p.alasan_jenis === 'BERHALANGAN' && p.jumlah_berhalangan_guru_asal > 1 && (
-          <Keterangan>{`Guru ini berhalangan pada ${p.jumlah_berhalangan_guru_asal} penggantian aktif di rentang ini`}</Keterangan>
+        <Keterangan>{[labelAlasan(p.alasan_jenis, p.jenis_izin), p.alasan].filter(Boolean).join(': ')}</Keterangan>
+        {p.status === 'DIKONFIRMASI' && p.alasan_jenis === 'BERHALANGAN' && !p.jenis_izin && p.jumlah_berhalangan_guru_asal > 1 && (
+          <Keterangan>{`Guru ini tanpa izin (mendadak) pada ${p.jumlah_berhalangan_guru_asal} penggantian aktif di rentang ini`}</Keterangan>
         )}
       </>
     ),

@@ -2,7 +2,7 @@
 // Badan permintaan ketat di server, jadi hanya kunci kontrak yang dikirim. Satu permintaan per sumber: tidak ada
 // permintaan per baris dan tidak ada polling.
 import { PESAN_BENTUK_ASING, bacaGalat } from '../../presensi-pegawai/apiPresensiPegawai.js';
-import { galatBentuk, hormati429, ulangiMuat } from '../dasbor/sumber/muat.js';
+import { ambilAtauBelumTersedia, galatBentuk, hormati429, ulangiMuat } from '../dasbor/sumber/muat.js';
 
 export const JALUR = Object.freeze({
   piket: '/api/v1/admin-sekolah/guru-piket',
@@ -17,6 +17,8 @@ export const kunciPiket = (userId) => [AKAR, userId, 'jadwal'];
 /** Awalan semua rentang: satu invalidasi menyegarkan daftar yang tampil dan penanda sesi di dialog. */
 export const kunciPenggantianSemua = (userId) => [AKAR, userId, 'penggantian'];
 export const kunciPenggantian = (userId, dari, sampai) => [...kunciPenggantianSemua(userId), dari, sampai];
+export const kunciPerluSemua = (userId) => [AKAR, userId, 'perlu'];
+export const kunciPerlu = (userId, sekolahId) => [...kunciPerluSemua(userId), sekolahId];
 export const kunciKandidatSemua = (userId) => [AKAR, userId, 'kandidat'];
 export const kunciKandidat = (userId, tanggal, ids) => [...kunciKandidatSemua(userId), tanggal, ids];
 export const kunciGuru = (userId) => [AKAR, userId, 'guru'];
@@ -45,9 +47,20 @@ export const opsiPenggantian = (klien, userId, dari, sampai) => (
   opsiBaca(kunciPenggantian(userId, dari, sampai), () => ambilDaftar(klien, JALUR.penggantian, { dari, sampai }))
 );
 
-export const opsiKandidat = (klien, userId, tanggal, ids) => (
-  opsiBaca(kunciKandidat(userId, tanggal, ids), () => ambilDaftar(klien, `${JALUR.penggantian}/kandidat`, { jadwal_ids: ids, tanggal }))
-);
+/** `guru_asal` (keadaan izin guru yang digantikan) tidak dikirim server lama: null. */
+export const opsiKandidat = (klien, userId, tanggal, ids) => opsiBaca(kunciKandidat(userId, tanggal, ids), async () => {
+  const isi = (await klien.get(`${JALUR.penggantian}/kandidat`, { params: { jadwal_ids: ids, tanggal } }))?.data;
+  if (!Array.isArray(isi?.data)) throw galatBentuk();
+  return { daftar: isi.data, guruAsal: isi.guru_asal ?? null };
+});
+
+/** Jam yang perlu pengganti, rentang bawaan server (hari ini sampai +14). Server lama menjawab 404: belum tersedia. */
+export const opsiPerlu = (klien, userId, sekolahId) => opsiBaca(kunciPerlu(userId, sekolahId), () => (
+  ambilAtauBelumTersedia(klien, `${JALUR.penggantian}/perlu`, (isi) => {
+    if (!Array.isArray(isi?.data)) throw galatBentuk();
+    return { baris: isi.data, alasanKosong: isi.meta?.alasan_kosong ?? null };
+  })
+));
 
 export const opsiGuru = (klien, userId) => opsiBaca(kunciGuru(userId), () => ambilDaftar(klien, JALUR.guru));
 

@@ -27,10 +27,37 @@ export const LABEL_FASE = Object.freeze({
   TIDAK_TERISI: 'Tidak diisi',
 });
 export const LABEL_PERAN = Object.freeze({ PIKET: 'Guru piket', ADMIN: 'Admin sekolah' });
-export const LABEL_ALASAN = Object.freeze({ IZIN: 'Izin', BERHALANGAN: 'Berhalangan' });
 
 /** Label enum; nilai yang tidak dikenal tidak diterjemahkan sendiri. */
 export const label = (peta, nilai) => (Object.hasOwn(peta, nilai ?? '') ? peta[nilai] : '-');
+
+/**
+ * Keadaan guru yang digantikan. `jenis_izin` pegawai yang terisi ("Izin" atau "Sakit") menang atas `alasan_jenis`;
+ * tanpa itu BERHALANGAN berarti tanpa izin, dan IZIN berarti "Izin". Urutan ini sama di semua layar.
+ */
+export const labelAlasan = (alasanJenis, jenisIzin) => {
+  if (jenisIzin) return jenisIzin === 'Sakit' ? 'Sakit' : 'Izin';
+  if (alasanJenis === 'BERHALANGAN') return 'Tanpa izin (mendadak)';
+  return alasanJenis === 'IZIN' ? 'Izin' : '-';
+};
+
+const TIDAK_PERLU = Object.freeze({
+  judul: 'Tidak ada yang perlu pengganti',
+  keterangan: 'Sampai 14 hari ke depan tidak ada jam guru yang izin atau sakit yang masih perlu pengganti.',
+});
+const KOSONG_PERLU = Object.freeze({
+  TIDAK_ADA_SEMESTER: Object.freeze({
+    judul: 'Belum ada semester aktif',
+    keterangan: 'Daftar ini terisi sesudah sekolah punya semester aktif.',
+  }),
+  LIBUR: Object.freeze({
+    judul: 'Sekolah libur',
+    keterangan: 'Semua tanggal dari hari ini sampai 14 hari ke depan libur.',
+  }),
+  TIDAK_PERLU,
+});
+/** Teks daftar "Perlu pengganti" yang kosong menurut `meta.alasan_kosong`; nilai lain memakai teks TIDAK_PERLU. */
+export const teksKosongPerlu = (alasan) => (Object.hasOwn(KOSONG_PERLU, alasan ?? '') ? KOSONG_PERLU[alasan] : TIDAK_PERLU);
 
 const POLA_YMD = /^\d{4}-\d{2}-\d{2}$/;
 const SEHARI_MS = 86_400_000;
@@ -73,12 +100,15 @@ export function galatTanggalTunjuk(tanggal, hariIni) {
 
 const bandingkanTeks = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'id');
 
-/** Jam pelajaran KBM pada hari dari tanggal itu, urut jam. `baris` = jawaban jadwal mata pelajaran satu guru. */
-export function sesiPadaTanggal(baris, tanggal) {
+/**
+ * Jam pelajaran KBM pada hari dari tanggal itu, urut jam. `baris` = jawaban jadwal mata pelajaran satu guru. `pasti` = id
+ * jam yang sudah dinyatakan server berlaku pada tanggal itu (kalender sekolah dapat memakai jadwal hari lain).
+ */
+export function sesiPadaTanggal(baris, tanggal, pasti = []) {
   if (!adalahYMD(tanggal)) return [];
   const hari = hariIso(tanggal);
   return (baris ?? [])
-    .filter((b) => b?.id && b.kategori === 'KBM' && hariDariNama(b.hari) === hari)
+    .filter((b) => b?.id && (pasti.includes(b.id) || (b.kategori === 'KBM' && hariDariNama(b.hari) === hari)))
     .sort((a, b) => bandingkanTeks(a.waktu, b.waktu));
 }
 
@@ -106,13 +136,16 @@ export function penggantiPerSesi(daftar, tanggal) {
   return peta;
 }
 
-export function galatAlasan(jenis, alasan) {
+/**
+ * `berizin` dari server; wajib diisi hanya bila `false`. Belum diketahui (server lama): server yang memutuskan. Teks yang
+ * diisi tetap harus memenuhi batas bawah, berizin atau tidak (server menolaknya).
+ */
+export function galatAlasan(berizin, alasan) {
   const teks = String(alasan ?? '').trim();
   if (teks.length > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
-  if (jenis === 'BERHALANGAN' && teks.length < MIN_ALASAN) {
-    return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
-  }
-  return '';
+  if (teks.length >= MIN_ALASAN) return '';
+  if (berizin === false) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
+  return teks ? `Alasan paling sedikit ${MIN_ALASAN} karakter, atau dikosongkan.` : '';
 }
 
 const hanyaGalat = (galat) => Object.fromEntries(Object.entries(galat).filter(([, pesan]) => pesan));
@@ -123,18 +156,16 @@ export const validasiTunjuk = (isian, hariIni) => hanyaGalat({
   sesi: (isian.sesi.length === 0 && 'Pilih minimal satu jam pelajaran.')
     || (isian.sesi.length > MAKS_SESI && `Paling banyak ${MAKS_SESI} jam pelajaran.`) || '',
   pengganti: isian.penggantiId ? '' : 'Pilih guru pengganti.',
-  jenis: isian.jenis ? '' : 'Pilih jenis alasan.',
-  alasan: galatAlasan(isian.jenis, isian.alasan),
+  alasan: galatAlasan(isian.berizin, isian.alasan),
 });
 
-/** Badan POST penggantian. Server menolak kunci tak dikenal, jadi `alasan` kosong tidak ikut. */
+/** Badan POST penggantian; jenis alasan ditentukan server. Server menolak kunci tak dikenal, jadi `alasan` kosong tidak ikut. */
 export function badanTunjuk(isian) {
   const alasan = isian.alasan.trim();
   return {
     tanggal: isian.tanggal,
     jadwal_pelajaran_ids: [...isian.sesi],
     pengganti_pegawai_id: Number(isian.penggantiId),
-    alasan_jenis: isian.jenis,
     ...(alasan && { alasan }),
   };
 }

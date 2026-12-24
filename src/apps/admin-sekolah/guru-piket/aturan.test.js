@@ -2,8 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LABEL_FASE, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
-  hariDariNama, hariIso, keteranganKandidat, label, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
-  urutkanPiket, validasiPiket, validasiTunjuk,
+  hariDariNama, hariIso, keteranganKandidat, label, labelAlasan, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
+  teksKosongPerlu, urutkanPiket,
+  validasiPiket, validasiTunjuk,
 } from './aturan.js';
 import { denganTitik } from './aturan.js';
 
@@ -86,28 +87,66 @@ describe('jam pelajaran dan penggantian', () => {
 
 describe('isian tunjuk pengganti', () => {
   const isian = {
-    tanggal: HARI_INI, guruId: '7', sesi: ['a'], penggantiId: '9', jenis: 'IZIN', alasan: '',
+    tanggal: HARI_INI, guruId: '7', sesi: ['a'], penggantiId: '9', berizin: true, alasan: '',
   };
 
-  it('izin boleh tanpa alasan; badan hanya berisi kunci kontrak', () => {
+  it('guru berizin boleh tanpa alasan; badan hanya berisi kunci kontrak, tanpa jenis alasan', () => {
     assert.deepEqual(validasiTunjuk(isian, HARI_INI), {});
-    assert.deepEqual(badanTunjuk(isian), {
-      tanggal: HARI_INI, jadwal_pelajaran_ids: ['a'], pengganti_pegawai_id: 9, alasan_jenis: 'IZIN',
-    });
+    assert.deepEqual(badanTunjuk(isian), { tanggal: HARI_INI, jadwal_pelajaran_ids: ['a'], pengganti_pegawai_id: 9 });
+    assert.match(galatAlasan(true, 'a'.repeat(301)), /paling banyak 300/);
   });
 
-  it('berhalangan wajib beralasan 5 sampai 300 karakter', () => {
-    assert.match(galatAlasan('BERHALANGAN', '  abcd  '), /wajib/);
-    assert.equal(galatAlasan('BERHALANGAN', 'abcde'), '');
-    assert.match(galatAlasan('BERHALANGAN', 'a'.repeat(301)), /300/);
-    assert.equal(badanTunjuk({ ...isian, jenis: 'BERHALANGAN', alasan: '  Rapat dinas  ' }).alasan, 'Rapat dinas');
+  it('alasan yang diisi tetap paling sedikit 5 karakter, berizin atau belum diketahui', () => {
+    for (const berizin of [true, undefined]) {
+      assert.equal(galatAlasan(berizin, ' abcd '), 'Alasan paling sedikit 5 karakter, atau dikosongkan.');
+      assert.equal(galatAlasan(berizin, 'abcde'), '');
+      assert.equal(galatAlasan(berizin, '   '), '');
+    }
+  });
+
+  it('guru tidak berizin wajib beralasan 5 sampai 300 karakter', () => {
+    assert.match(galatAlasan(false, '  abcd  '), /wajib/);
+    assert.equal(galatAlasan(false, 'abcde'), '');
+    assert.match(galatAlasan(false, 'a'.repeat(301)), /300/);
+    assert.match(validasiTunjuk({ ...isian, berizin: false }, HARI_INI).alasan, /wajib/);
+    assert.equal(badanTunjuk({ ...isian, berizin: false, alasan: '  Rapat dinas  ' }).alasan, 'Rapat dinas');
+  });
+
+  it('keadaan guru belum diketahui (server lama): web tidak mewajibkan alasan', () => {
+    assert.equal(galatAlasan(undefined, ''), '');
+    assert.deepEqual(validasiTunjuk({ ...isian, berizin: undefined }, HARI_INI), {});
   });
 
   it('isian kosong menyebut tiap bidang; jam lebih dari 12 ditolak', () => {
-    const galat = validasiTunjuk({ tanggal: '', guruId: '', sesi: [], penggantiId: '', jenis: '', alasan: '' }, HARI_INI);
-    assert.deepEqual(Object.keys(galat), ['tanggal', 'guru', 'sesi', 'pengganti', 'jenis']);
+    const galat = validasiTunjuk({ tanggal: '', guruId: '', sesi: [], penggantiId: '', alasan: '' }, HARI_INI);
+    assert.deepEqual(Object.keys(galat), ['tanggal', 'guru', 'sesi', 'pengganti']);
     const banyak = Array.from({ length: 13 }, (_, i) => `s${i}`);
     assert.match(validasiTunjuk({ ...isian, sesi: banyak }, HARI_INI).sesi, /12/);
+  });
+});
+
+describe('label izin dan teks kosong', () => {
+  it('jenis izin yang terisi menang; tanpa itu menurut alasan_jenis', () => {
+    assert.equal(labelAlasan('IZIN', 'Sakit'), 'Sakit');
+    assert.equal(labelAlasan('IZIN', 'Izin'), 'Izin');
+    assert.equal(labelAlasan('IZIN', null), 'Izin');
+    assert.equal(labelAlasan('IZIN', undefined), 'Izin');
+    assert.equal(labelAlasan('BERHALANGAN', null), 'Tanpa izin (mendadak)');
+    assert.equal(labelAlasan('BERHALANGAN', 'Sakit'), 'Sakit');
+    assert.equal(labelAlasan('BERHALANGAN', 'Izin'), 'Izin');
+    assert.equal(labelAlasan(undefined, 'Sakit'), 'Sakit');
+    assert.equal(labelAlasan(undefined, null), '-');
+    assert.equal(labelAlasan('BARU', null), '-');
+  });
+
+  it('tiap alasan kosong punya teksnya; yang tidak dikenal memakai teks TIDAK_PERLU', () => {
+    const baku = teksKosongPerlu('TIDAK_PERLU');
+    assert.match(teksKosongPerlu('TIDAK_ADA_SEMESTER').judul, /semester aktif/);
+    assert.match(teksKosongPerlu('LIBUR').judul, /libur/i);
+    assert.match(baku.judul, /Tidak ada yang perlu pengganti/);
+    assert.deepEqual(teksKosongPerlu('LAINNYA'), baku);
+    assert.deepEqual(teksKosongPerlu(null), baku);
+    assert.deepEqual(teksKosongPerlu('toString'), baku);
   });
 });
 

@@ -41,7 +41,7 @@ IsiDaftar.propTypes = {
   children: PropTypes.func.isRequired,
 };
 
-const BingkaiDaftar = ({ judul, keterangan, tombol, onTombol, judulKartu, idJudul, aksiKartu, children }) => (
+const BingkaiDaftar = ({ judul, keterangan, tombol, onTombol, judulKartu, idJudul, aksiKartu, sebelum, children }) => (
   <Box sx={{ display: 'flex', flexDirection: 'column', gap: '28px', [PONSEL]: { gap: '18px' } }}>
     <Box component="header" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 2 }}>
       <Box sx={{ minWidth: 0, flex: '1 1 280px' }}>
@@ -57,6 +57,8 @@ const BingkaiDaftar = ({ judul, keterangan, tombol, onTombol, judulKartu, idJudu
       )}
     </Box>
 
+    {sebelum}
+
     <Kartu judul={judulKartu} idJudul={idJudul} aksi={aksiKartu}>{children}</Kartu>
   </Box>
 );
@@ -69,6 +71,8 @@ BingkaiDaftar.propTypes = {
   judulKartu: PropTypes.string.isRequired,
   idJudul: PropTypes.string.isRequired,
   aksiKartu: PropTypes.node,
+  /** Isi di antara judul halaman dan kartu daftar. */
+  sebelum: PropTypes.node,
   children: PropTypes.node.isRequired,
 };
 

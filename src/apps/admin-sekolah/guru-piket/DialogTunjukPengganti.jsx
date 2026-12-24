@@ -1,6 +1,6 @@
 // Tunjuk guru pengganti: tanggal (hari ini sampai 14 hari ke depan), guru yang digantikan, jam pelajarannya, pengganti,
-// dan alasan. Jam dipilih dari jadwal satu guru, jadi selalu satu guru asal. Layar ini tidak tahu apakah guru asal
-// berizin: jenis alasan dipilih pengguna, dan server yang menolak bila tidak cocok.
+// dan alasan. Jam dipilih dari jadwal satu guru, jadi selalu satu guru asal. Jenis alasan ditentukan server dari izin
+// guru asal; jawaban kandidat memberi tahu apakah alasan wajib. `awal` = isian dari baris "Perlu pengganti".
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
@@ -12,11 +12,11 @@ import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
 import Dropdown from '../dasbor/umum/Dropdown.jsx';
-import { Bidang, DuaKolom, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
+import { Bidang, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
 import { kunciJadwalGuru, opsiGuruAsal, opsiJadwalGuru, opsiPenggantian, pesanMuat, tunjukPengganti } from './api.js';
 import {
-  HARI, LABEL_ALASAN, MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, denganTitik, hariIso, penggantiPerSesi,
+  HARI, MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, denganTitik, hariIso, penggantiPerSesi,
   guruBerId, sesiPadaTanggal, validasiTunjuk, waktuJadwal,
 } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
@@ -40,11 +40,13 @@ const GalatMuatan = ({ kueri }) => (
 );
 GalatMuatan.propTypes = { kueri: PropTypes.object.isRequired };
 
-const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
+const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   const userId = useSelector((state) => state.user?.userId);
   const hariIni = hariIniSekolah(useSchoolTimezone());
   const queryClient = useQueryClient();
-  const [isian, setIsian] = useState(() => ({ tanggal: hariIni, guruId: '', sesi: [], jenis: '', alasan: '' }));
+  const [isian, setIsian] = useState(() => ({
+    tanggal: awal?.tanggal ?? hariIni, guruId: awal?.guruId ?? '', sesi: awal?.sesi ?? [], alasan: '',
+  }));
   const [sudahCoba, setSudahCoba] = useState(false);
   const { min, max } = batasTunjuk(hariIni);
   const tanggalSah = adalahYMD(isian.tanggal) && isian.tanggal >= min && isian.tanggal <= max;
@@ -56,11 +58,17 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
 
   const daftarGuru = guruBerId(guru.data);
   const guruTerpilih = daftarGuru.find((g) => String(g.id) === isian.guruId);
-  const jamHariItu = tanggalSah ? sesiPadaTanggal(jadwal.data, isian.tanggal) : [];
+  // Guru dari baris "Perlu pengganti" tetap bernama walau daftar guru belum atau tidak memuatnya.
+  let namaAsal = '';
+  if (guruTerpilih) namaAsal = namaGuru(guruTerpilih);
+  else if (awal && isian.guruId === awal.guruId) namaAsal = awal.guruNama;
+  const dariBaris = awal && isian.tanggal === awal.tanggal && isian.guruId === awal.guruId ? awal.sesi : [];
+  const jamHariItu = tanggalSah ? sesiPadaTanggal(jadwal.data, isian.tanggal, dariBaris) : [];
   const terganti = penggantiPerSesi(harian.data, isian.tanggal);
   const sesi = isian.sesi.filter((id) => !terganti.has(id) && jamHariItu.some((j) => j.id === id));
   const kandidat = useKandidat({ tanggal: isian.tanggal, jadwalIds: sesi });
-  const lengkap = { ...isian, sesi, penggantiId: kandidat.idSah };
+  const berizin = kandidat.guruAsal?.berizin;
+  const lengkap = { ...isian, sesi, penggantiId: kandidat.idSah, berizin };
 
   const kirim = useKirim({
     kirim: (badan) => tunjukPengganti(axiosInstance, badan),
@@ -70,7 +78,7 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
     },
     berhasil: (hasil, badan) => {
       const pengganti = hasil?.pengganti?.nama || kandidat.terpilih?.nama || '-';
-      const asal = hasil?.guru_asal?.nama || namaGuru(guruTerpilih);
+      const asal = hasil?.guru_asal?.nama || namaAsal || '-';
       const dilewati = hasil?.dilewati_terisi?.length ?? 0;
       const teks = denganTitik(`${pengganti} menggantikan ${asal}`);
       onBerhasil(badan.tanggal, dilewati ? `${teks} ${dilewati} jam pelajaran dilewati karena sudah diisi.` : teks);
@@ -88,7 +96,10 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
     if (Object.keys(validasiTunjuk(lengkap, hariIni)).length === 0) kirim.kirim(badanTunjuk(lengkap));
   };
   const centang = (id, dipilih) => ubah({ sesi: dipilih ? [...sesi, id] : sesi.filter((s) => s !== id) });
-  const wajibAlasan = isian.jenis === 'BERHALANGAN';
+  const wajibAlasan = berizin === false;
+  let labelIsianAlasan = 'Alasan';
+  if (wajibAlasan) labelIsianAlasan = 'Alasan (wajib)';
+  else if (berizin === true) labelIsianAlasan = 'Alasan (opsional)';
 
   let daftarJam;
   if (!isian.guruId) daftarJam = <Catatan>Pilih guru yang digantikan untuk melihat jam pelajarannya.</Catatan>;
@@ -149,7 +160,7 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
           <Dropdown
             id="piket-guru-asal"
             label="Guru yang digantikan"
-            teks={guruTerpilih ? namaGuru(guruTerpilih) : (guru.isPending ? 'Memuat daftar guru' : 'Pilih guru')}
+            teks={namaAsal || (guru.isPending ? 'Memuat daftar guru' : 'Pilih guru')}
             opsi={daftarGuru.map((g) => ({ nilai: String(g.id), teks: namaGuru(g), dipilih: String(g.id) === isian.guruId }))}
             onPilih={(guruId) => ubah({ guruId, sesi: [] })}
             abaikanPilihUlang
@@ -173,19 +184,11 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
           galat={galat.pengganti}
         />
 
-        <Bidang label="Jenis alasan" kelompok>
-          <DuaKolom>
-            {Object.entries(LABEL_ALASAN).map(([nilai, teks]) => (
-              <KartuPilih key={nilai} nama="piket-jenis-alasan" nilai={nilai} dipilih={isian.jenis === nilai} onUbah={() => ubah({ jenis: nilai })}>
-                {teks}
-              </KartuPilih>
-            ))}
-          </DuaKolom>
-          <Catatan>Pilih Izin bila guru yang digantikan punya izin pada tanggal itu, Berhalangan bila tidak.</Catatan>
-          <Galat>{galat.jenis}</Galat>
-        </Bidang>
-
-        <Bidang label={wajibAlasan ? 'Alasan (wajib)' : 'Alasan (opsional)'} untuk="piket-alasan" penghitung={`${isian.alasan.length}/${MAKS_ALASAN}`}>
+        <Bidang label={labelIsianAlasan} untuk="piket-alasan" penghitung={`${isian.alasan.length}/${MAKS_ALASAN}`}>
+          {wajibAlasan && <Catatan>Guru ini tidak punya izin pada tanggal itu, jadi alasan wajib diisi.</Catatan>}
+          {berizin === true && (
+            <Catatan>{`Guru ini tercatat ${kandidat.guruAsal.jenis_izin === 'Sakit' ? 'sakit' : 'izin'} pada tanggal itu.`}</Catatan>
+          )}
           <Box
             component="textarea"
             id="piket-alasan"
@@ -203,6 +206,12 @@ const DialogTunjukPengganti = ({ onTutup, onBerhasil }) => {
   );
 };
 
-DialogTunjukPengganti.propTypes = { onTutup: PropTypes.func.isRequired, onBerhasil: PropTypes.func.isRequired };
+DialogTunjukPengganti.propTypes = {
+  awal: PropTypes.shape({
+    tanggal: PropTypes.string.isRequired, guruId: PropTypes.string.isRequired, guruNama: PropTypes.string, sesi: PropTypes.array.isRequired,
+  }),
+  onTutup: PropTypes.func.isRequired,
+  onBerhasil: PropTypes.func.isRequired,
+};
 
 export default DialogTunjukPengganti;

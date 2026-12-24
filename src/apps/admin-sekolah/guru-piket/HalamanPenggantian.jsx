@@ -16,6 +16,7 @@ import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
 import { pemilihKotak, tombolKecil } from '../dasbor/umum/rancangan.js';
 import { opsiPenggantian } from './api.js';
 import { bisaDiubah, galatRentang, urutkanPenggantian } from './aturan.js';
+import BagianPerlu from './BagianPerlu.jsx';
 import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
 import DaftarResponsif from './DaftarResponsif.jsx';
 import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
@@ -56,7 +57,7 @@ const IsiHalaman = () => {
   const tampil = (data) => (
     layar.disembunyikan('alasan') ? data.map((p) => ({ ...p, alasan: TEKS_DISEMBUNYIKAN })) : data
   );
-  // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran? }
+  // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran?, awal? }
   const [dialog, setDialog] = useState(null);
   const tutup = () => setDialog(null);
   // Daftar diambil ulang SESUDAH dialog lepas dan rentang pindah: tidak ada GET untuk tampilan yang segera dibuang.
@@ -80,6 +81,12 @@ const IsiHalaman = () => {
     sesudahTulis({ judul: 'Pengganti ditunjuk', teks });
   };
 
+  // Baris "Perlu pengganti" membuka dialog tunjuk dengan tanggal, guru, dan jamnya sudah terisi.
+  const pilihPengganti = (p) => setDialog({
+    jenis: 'tunjuk',
+    awal: { tanggal: p.tanggal, guruId: String(p.guru_asal?.pegawai_id ?? ''), guruNama: p.guru_asal?.nama ?? '', sesi: p.jadwal_ids ?? [] },
+  });
+
   const aksi = (p) => {
     if (!bisaDiubah(p, hariIni)) return null;
     const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
@@ -101,6 +108,7 @@ const IsiHalaman = () => {
       keterangan="Penggantian jam pelajaran yang dipilih guru piket atau admin sekolah."
       tombol="Tunjuk pengganti"
       onTombol={() => setDialog({ jenis: 'tunjuk' })}
+      sebelum={<BagianPerlu onPilih={pilihPengganti} />}
       judulKartu="Daftar penggantian"
       idJudul="piket-judul-penggantian"
       aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}
@@ -125,7 +133,7 @@ const IsiHalaman = () => {
         </IsiDaftar>
       )}
 
-      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
+      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti awal={dialog.awal} onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
       {dialog?.jenis === 'ganti' && (
         <DialogGantiPengganti
           sasaran={dialog.sasaran}
@@ -144,10 +152,15 @@ const IsiHalaman = () => {
   );
 };
 
-const HalamanPenggantian = () => (
-  <PenyediaToast>
-    <IsiHalaman />
-  </PenyediaToast>
-);
+// Akun atau sekolah berganti: halaman dipasang ulang, sehingga dialog, rentang, dan pemberitahuan lama ikut hilang.
+const HalamanPenggantian = () => {
+  const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
+  return (
+    <PenyediaToast key={`${userId}:${sekolahId}`}>
+      <IsiHalaman />
+    </PenyediaToast>
+  );
+};
 
 export default HalamanPenggantian;
