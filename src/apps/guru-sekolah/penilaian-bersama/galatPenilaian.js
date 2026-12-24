@@ -1,5 +1,6 @@
 // Galat rute Tugas, Penilaian, dan Nilai menjadi satu bentuk untuk layar (kontrak bagian 9). Pesan server ditampilkan
-// apa adanya (`msg` lalu `message`, kata "siswa" disamakan menjadi "murid"); layar bercabang menurut `kode`.
+// apa adanya (`msg` lalu `message`, kata "siswa" disamakan menjadi "murid"); layar bercabang menurut `kode`. Pesan yang
+// memakai kata ganti orang kedua (pesan 403 aplikasi ponsel) diganti teks web.
 import { adalahEndpointBelumAda, teksServerAman } from '../../../utils/hasilTidakPasti.js';
 
 const DETIK_BAWAAN = 5;
@@ -22,7 +23,8 @@ export function uraiGalatNilai(galat) {
   const { status } = respons;
   const data = respons.data && typeof respons.data === 'object' ? respons.data : {};
   const kode = data.kode ?? null;
-  const dariServer = teksServerAman(data.msg ?? data.message)?.replace(/\bsiswa\b/gi, 'murid');
+  const teks = teksServerAman(data.msg ?? data.message)?.replace(/\bsiswa\b/gi, 'murid');
+  const dariServer = teks && !/\banda\b/i.test(teks) ? teks : undefined;
   const hasil = (jenis, pesan = dariServer ?? PESAN_GALAT.umum, lain = {}) => ({ jenis, kode, pesan, ...lain });
 
   if (status >= 500) return hasil('server', PESAN_GALAT.server);

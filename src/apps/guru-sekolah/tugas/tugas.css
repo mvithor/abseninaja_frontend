@@ -1,0 +1,57 @@
+/* Menu Tugas guru: saringan daftar, formulir, berkas, dan pengumpulan. Memakai variabel desain guru, dibatasi ke .kp. */
+.kp .tg-saring{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px) minmax(0,1.2fr) auto;gap:12px;align-items:center}
+.kp .tg-halaman{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:var(--t5)}
+
+/* formulir */
+.kp .tg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+.kp .tg-penuh{grid-column:1/-1;min-width:0}
+.kp .tg-bidang{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kp .tg-bidang>span,.kp .tg-kelas legend{font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t9);padding:0}
+.kp .tg-bidang small{font-size:13px;color:var(--t5)}
+.kp .tg-bidang small.tg-galat,.kp .tg-galat{font-size:13px;color:var(--alpa-t);margin:0}
+.kp .tg-kelas{margin:0;padding:0;border:0;min-width:0}
+.kp .tg-kelas>div{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+.kp .tg-kelas label,.kp .tg-centang,.kp .tg-murid label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.kp .tg-kelas input,.kp .tg-centang input,.kp .tg-murid input[type=checkbox]{width:20px;height:20px;flex:0 0 auto;accent-color:var(--m500)}
+
+.kp .tg-murid{display:flex;flex-direction:column;gap:10px}
+.kp .tg-murid-atas{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:34px;font-size:14px;color:var(--t5)}
+.kp .tg-murid ul{list-style:none;margin:0;padding:0 12px;max-height:320px;overflow:auto;border:1px solid var(--gr);border-radius:var(--r-btn);display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));column-gap:16px}
+
+/* berkas */
+.kp .tg-berkas{list-style:none;margin:0 0 12px;padding:0}
+.kp .tg-berkas li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px;padding:10px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .tg-berkas li:first-child{border-top:0}
+.kp .tg-nama{display:flex;flex-direction:column;min-width:0;flex:1 1 200px}
+.kp .tg-nama b{font:600 14px/1.4 'Open Sans',sans-serif;overflow-wrap:anywhere}
+.kp .tg-nama small{font-size:13px;color:var(--t5)}
+.kp .tg-tombol{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.kp .tg-taut{display:inline-flex;align-items:center;text-decoration:none}
+.kp .tg-pilih{align-self:flex-start;position:relative;cursor:pointer}
+.kp .tg-pilih input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.kp .tg-pilih:focus-within{box-shadow:0 0 0 3px var(--m100)}
+.kp .tg-pratinjau{display:block;width:100%;max-height:70vh;object-fit:contain}
+.kp iframe.tg-pdf{height:70vh;border:0}
+
+/* rincian */
+.kp .tg-fakta{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:16px 20px;margin:0 0 16px}
+.kp .tg-fakta dt{font-size:13px;color:var(--t5)}
+.kp .tg-fakta dd{margin:2px 0 0;font:600 14px/1.45 'Open Sans',sans-serif;color:var(--t9)}
+.kp .tg-instruksi,.kp .tg-jawab p{margin:0 0 12px;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.kp .tg-seg{align-self:flex-start;flex-wrap:wrap;margin-bottom:8px}
+.kp .tg-kumpul{list-style:none;margin:0;padding:0}
+.kp .tg-kumpul li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 16px;padding:14px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .tg-kumpul li:first-child{border-top:0}
+.kp .tg-kumpul li>div{display:flex;flex-direction:column;min-width:0}
+.kp .tg-kumpul b{font:600 14px/1.4 'Open Sans',sans-serif;overflow-wrap:anywhere}
+.kp .tg-kumpul small{font-size:13px;color:var(--t5)}
+.kp .tg-tanda{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.kp .tg-jawab{grid-column:1/-1;min-width:0}
+.kp .tg-jawab summary{cursor:pointer;min-height:34px;display:flex;align-items:center;font:600 13px/1 'Open Sans',sans-serif;color:var(--m600)}
+
+@media (max-width:720px){
+  .kp .tg-saring{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .kp .tg-saring .kq{grid-column:1/-1}
+  .kp .tg-saring>button{grid-column:1/-1}
+  .kp .tg-grid{grid-template-columns:minmax(0,1fr)}
+}

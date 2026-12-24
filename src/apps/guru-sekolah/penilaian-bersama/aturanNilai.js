@@ -101,11 +101,15 @@ export const buangDraf = (draf, ids) => {
   return Object.fromEntries(Object.entries(draf).filter(([id]) => !buang.has(id)));
 };
 
-/** Murid yang tidak tersimpan walau jawaban 200 (`summary.invalid`, kode SEBAGIAN_NILAI_DILEWATI). */
+/**
+ * Murid yang tidak tersimpan walau jawaban 200. Dua bentuk di server: rute penilaian menjawab `summary.invalid` dan
+ * `results`; `POST nilai/submit` menjawab larik id `dilewati` (kode SEBAGIAN_NILAI_DILEWATI).
+ */
 export function dilewati(jawaban) {
-  const jumlah = Number(jawaban?.summary?.invalid) || 0;
-  const ids = (jawaban?.results ?? []).filter((r) => r?.status === 'invalid' && r.siswa_id).map((r) => String(r.siswa_id));
-  return { jumlah: Math.max(jumlah, ids.length), ids };
+  const larik = Array.isArray(jawaban?.dilewati) ? jawaban.dilewati : [];
+  const hasil = (jawaban?.results ?? []).filter((r) => r?.status === 'invalid' && r.siswa_id).map((r) => r.siswa_id);
+  const ids = [...new Set([...larik, ...hasil].map(String))];
+  return { jumlah: Math.max(Number(jawaban?.summary?.invalid) || 0, ids.length), ids };
 }
 
 /** Nilai yang baru saja diterima server, untuk ditampilkan sampai muatan berikutnya tiba. */

@@ -4,6 +4,7 @@ import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
 } from '@mui/material';
 import { pesanGalat } from '../api';
+import { pesanDitautkan } from '../nilai-aplikasi/aturan';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 
 const NAMA_ISIAN = {
@@ -29,6 +30,8 @@ export default function HapusDialog({
 }) {
   const [isian, setIsian] = useState(null);
   const [galat, setGalat] = useState('');
+  // Galat yang menyebut apa yang harus dikerjakan dulu tidak hilang sendiri.
+  const [galatTetap, setGalatTetap] = useState(false);
   const [sibuk, setSibuk] = useState(false);
 
   const tutup = () => { setIsian(null); setGalat(''); onTutup(); };
@@ -42,7 +45,11 @@ export default function HapusDialog({
     } catch (error) {
       const data = error?.response?.data;
       if (error?.response?.status === 409 && data?.isian_terhapus) setIsian(data.isian_terhapus);
-      else setGalat(pesanGalat(error));
+      else {
+        const ditautkan = error?.response?.status === 409 ? pesanDitautkan(data) : null;
+        setGalatTetap(Boolean(ditautkan));
+        setGalat(ditautkan ?? pesanGalat(error));
+      }
     } finally {
       setSibuk(false);
     }
@@ -59,7 +66,7 @@ export default function HapusDialog({
             Tindakan ini tidak dapat dibatalkan.
           </Alert>
         )}
-        {galat && <AlertOtomatis severity="error" sx={{ mt: 1 }} onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
+        {galat && <AlertOtomatis severity="error" durasi={galatTetap ? 0 : undefined} sx={{ mt: 1 }} onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
       </DialogContent>
       <DialogActions>
         <Button onClick={tutup} disabled={sibuk}>Batal</Button>

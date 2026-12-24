@@ -6,7 +6,7 @@ import { uraiGalatNilai } from './galatPenilaian.js';
 import { MAKS_TP_GABUNGAN, PILIHAN_PEMAKAIAN, ubahTp } from './aturanPemakaian.js';
 
 const PemakaianPenilaian = ({
-  pilihanTp, memuat = false, galat = null, onUlang, nilai, onUbah, mati = false,
+  pilihanTp, memuat = false, galat = null, onUlang, nilai, onUbah, mati = false, tanpaNanti = false,
 }) => {
   const id = useId();
   const u = galat ? uraiGalatNilai(galat) : null;
@@ -28,7 +28,7 @@ const PemakaianPenilaian = ({
     const jumlahTp = nilai.tp.length;
     isi = (
       <>
-        {PILIHAN_PEMAKAIAN.map((p) => (
+        {PILIHAN_PEMAKAIAN.filter((p) => !(tanpaNanti && p.kunci === 'NANTI')).map((p) => (
           <label key={p.kunci} className="pn-opsi">
             <input
               type="radio" name={`${id}-pakai`} checked={nilai.pilihan === p.kunci} disabled={mati}
@@ -92,6 +92,7 @@ PemakaianPenilaian.propTypes = {
   nilai: PropTypes.shape({ pilihan: PropTypes.string, tp: PropTypes.array, cara: PropTypes.string }).isRequired,
   onUbah: PropTypes.func.isRequired,
   mati: PropTypes.bool,
+  tanpaNanti: PropTypes.bool,
 };
 
 export default PemakaianPenilaian;

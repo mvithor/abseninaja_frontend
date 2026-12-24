@@ -3,6 +3,7 @@
 .kp .pn{display:flex;flex-direction:column;gap:20px;max-width:880px;min-width:0}
 .kp .pn.pn-lebar{max-width:1080px}
 .kp .pn-aksi{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.kp .pn-aksi a{text-decoration:none}
 .kp .pn-ket{margin:0;font-size:14px;line-height:1.55;color:var(--t5)}
 .kp .pn-pesan{margin-top:16px}
 
@@ -47,7 +48,7 @@
   .kp .pn-isi .inp.pn-angka{width:110px}
   .kp .pn-galat{text-align:left}
   .kp .pn-aksi{justify-content:stretch}
-  .kp .pn-aksi>button{flex:1}
+  .kp .pn-aksi>button,.kp .pn-aksi>a{flex:1}
   .kp .pn-kaki>button{flex:1}
   .kp .pn-jumlah{flex:1 1 100%}
 }
