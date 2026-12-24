@@ -157,7 +157,7 @@ export default function PanelNilaiAplikasi({
       <Typography sx={{ fontSize: 14, color: w.sekunder, maxWidth: '80ch' }}>
         {lepas
           ? 'Kelas ini terputus dari Abseninaja, jadi nilai dari aplikasi tidak diperbarui. Angka yang sudah ada boleh diubah.'
-          : 'Tugas dan Penilaian yang ditautkan ke TP disalin ke tabel di bawah dan selnya terkunci; ubah angkanya di nilai asalnya. Nilai rapor belum dihitung.'}
+          : 'Tugas dan Penilaian yang ditautkan ke TP disalin ke tabel di bawah, dan yang ditautkan sebagai PAS disalin menjadi nilai SAS. Selnya terkunci; ubah angkanya di nilai asalnya.'}
       </Typography>
       {disegarkanPada && (
         <Typography sx={{ fontSize: 13, color: w.sekunder }}>{`Diperbarui pukul ${jamSekolah(disegarkanPada, zona)}.`}</Typography>

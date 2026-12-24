@@ -114,7 +114,7 @@ export function teksTautan(tautan, { lm = [], proyek = [] } = {}) {
     case 'TIDAK_DIHITUNG':
       return 'Nilai TP diisi sendiri di tabel';
     case 'SAS':
-      return 'Penilaian akhir semester, dicatat; nilai rapor belum dihitung';
+      return 'Penilaian akhir semester, masuk nilai SAS';
     default:
       return 'Ditautkan';
   }

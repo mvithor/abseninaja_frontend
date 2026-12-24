@@ -50,11 +50,12 @@ describe('Sel terkunci', () => {
 describe('Pesan tautan', () => {
   const lm = [{ id: 1, tp: [{ id: 12, kode: 'TP 1.1' }, { id: 13, urutan: 2 }] }];
 
-  it('keterangan tiap peran, tanpa cap lulus, dan SAS menyebut rapor belum dihitung', () => {
+  it('keterangan tiap peran, tanpa cap lulus, dan SAS menyebut nilai SAS', () => {
     assert.equal(teksTautan(null), 'Belum ditautkan');
     assert.equal(teksTautan({ peran: 'SUMATIF_TP', tp: [{ tp_id: 12 }, { tp_id: 13 }] }, { lm }), 'Masuk nilai TP 1.1, TP 2');
     assert.match(teksTautan({ peran: 'FORMATIF', proyek_id: 4, tp: [] }, { proyek: [{ id: 4, nama: 'Poster' }] }), /proyek "Poster"/);
-    assert.match(teksTautan({ peran: 'SAS', tp: [] }), /nilai rapor belum dihitung/);
+    assert.match(teksTautan({ peran: 'SAS', tp: [] }), /masuk nilai SAS/);
+    assert.doesNotMatch(teksTautan({ peran: 'SAS', tp: [] }), /belum dihitung/);
     ['SUMATIF_TP', 'FORMATIF', 'SAS', 'TIDAK_DIHITUNG'].forEach((peran) => assert.doesNotMatch(teksTautan({ peran, tp: [] }), /lulus/i));
   });
 

@@ -111,3 +111,38 @@ describe('Dialog atur tautan', () => {
     assert.deepEqual(dikirim.map(([b, t]) => [b.peran, b.tp, t]), [['SUMATIF_TP', [{ tp_id: 50 }], false], ['SUMATIF_TP', [{ tp_id: 50 }], true]]);
   });
 });
+
+describe('teks SAS', () => {
+  const pasang = (pilihan) => {
+    const gagal = () => Promise.reject(Object.assign(new Error('409'), {
+      response: { status: 409, data: { kode: 'NILAI_MANUAL_ADA', jumlah: 3 } },
+    }));
+    const r = renderDangkal(m.dialog.default, {
+      penilaian: PENILAIAN, lm: LM, proyek: [], onTutup: () => {}, onSimpan: gagal, onLepas: () => {},
+    });
+    cariSemua(r.render(), (e) => e.props.id === 'tautan-pilihan')[0].props.onChange({ target: { value: pilihan } });
+    if (pilihan === 'SATU') cariSemua(r.render(), (e) => e.props.id === 'tautan-tp')[0].props.onChange({ target: { value: 50 } });
+    const simpan = () => cariSemua(r.render(), (e) => e.props.onClick && teksPohon(e) === 'Simpan tautan')[0].props.onClick();
+    const teks = (severity) => teksPohon(cariSemua(r.render(), (e) => e.props.severity === severity));
+    return { simpan, teks };
+  };
+
+  it('peringatan timpa menyebut nilai SAS, bukan sel TP', async () => {
+    const sas = pasang('SAS');
+    sas.simpan();
+    await tunggu();
+    assert.match(sas.teks('warning'), /3 nilai SAS sudah diisi sendiri/);
+    assert.doesNotMatch(sas.teks('warning'), /TP/);
+    const tp = pasang('SATU');
+    tp.simpan();
+    await tunggu();
+    assert.match(tp.teks('warning'), /3 sel pada TP yang dipilih/);
+  });
+
+  it('keterangan SAS tidak lagi menyebut rapor belum dihitung', () => {
+    assert.match(pasang('SAS').teks('info'), /disalin menjadi nilai SAS/);
+    const panel = teksPohon(pasangPanel({ kotor: true }).r.render());
+    assert.match(panel, /PAS disalin menjadi nilai SAS/);
+    assert.doesNotMatch(panel, /belum dihitung/);
+  });
+});

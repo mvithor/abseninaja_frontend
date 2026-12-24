@@ -46,6 +46,10 @@ export default function DialogTautan({
   const tpList = lm.flatMap((m) => m.tp);
   const proyekLama = lama?.peran === 'FORMATIF' && lama.proyek_id ? proyek.find((p) => p.id === lama.proyek_id) : null;
   const pilihBanyak = pilihan === PILIHAN.BANYAK && cara === CARA.GABUNG;
+  // Yang akan tertimpa mengikuti kegunaan yang dipilih: nilai SAS, proyek lama pada latihan, atau nilai TP.
+  let isianTertimpa = 'sel pada TP yang dipilih sudah berisi isian sendiri';
+  if (pilihan === PILIHAN.SAS) isianTertimpa = 'nilai SAS sudah diisi sendiri';
+  else if (pilihan === PILIHAN.LATIHAN && proyekLama) isianTertimpa = `sel pada proyek "${proyekLama.nama}" sudah berisi isian sendiri`;
   // TP yang ditinggalkan tetap menyimpan angkanya (D8), jadi diberitahukan sebelum disimpan.
   const tpDitinggalkan = lama?.peran === 'SUMATIF_TP' && (
     pilihan !== '' && (![PILIHAN.SATU, PILIHAN.BANYAK].includes(pilihan) || (pilihan === PILIHAN.BANYAK && cara === CARA.SENDIRI)
@@ -165,7 +169,7 @@ export default function DialogTautan({
           )}
 
           {pilihan === PILIHAN.SAS && (
-            <Alert severity="info">Nilai ini dicatat sebagai penilaian akhir semester; nilai rapor belum dihitung.</Alert>
+            <Alert severity="info">Angkanya disalin menjadi nilai SAS kelas ini dan terkunci; ubah angkanya di nilai asalnya.</Alert>
           )}
           {pilihan === PILIHAN.LATIHAN && proyekLama && (
             <Alert severity="info">{`Angkanya tetap masuk ke proyek "${proyekLama.nama}".`}</Alert>
@@ -175,7 +179,7 @@ export default function DialogTautan({
           )}
           {timpa > 0 && (
             <Alert severity="warning">
-              {`${timpa} sel pada TP yang dipilih sudah berisi isian sendiri dan akan diganti angka dari aplikasi. Angka lama tidak bisa dikembalikan. Lanjutkan?`}
+              {`${timpa} ${isianTertimpa} dan akan diganti angka dari aplikasi. Angka lama tidak bisa dikembalikan. Lanjutkan?`}
             </Alert>
           )}
           {galat && <AlertOtomatis severity="error" durasi={0} tombolTutup onTutup={() => setGalat('')}>{galat}</AlertOtomatis>}
