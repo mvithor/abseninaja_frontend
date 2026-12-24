@@ -15,6 +15,7 @@ before(async () => {
       halaman: 'src/views/apps/guru-sekolah/NilaiPage.jsx',
       kelas: 'src/apps/guru-sekolah/nilai/KelasNilai.jsx',
       dialog: 'src/apps/guru-sekolah/nilai/DialogTempel.jsx',
+      tabel: 'src/apps/guru-sekolah/nilai/TabelNilai.jsx',
     },
     {
       tiruan: {
@@ -118,5 +119,15 @@ describe('dialog Tempel dari Excel saat daftar dimuat ulang', () => {
     d.muatUlang({ kolom: kolomTempel('a', 'b', 'c'), baris: muridTempel('m1', 'm2') });
     assert.equal(d.masukkan().disabled, false);
     assert.equal(d.peringatan(), '');
+  });
+});
+
+describe('isian tabel Nilai', () => {
+  it('nilai bilangan bulat: papan ketik angka tanpa pecahan', () => {
+    const isian = { sel: () => ({ teks: '80', terkunci: false, berubah: false, salah: false }), ubah: () => {}, mengirim: null };
+    const props = { kolom: kolomTempel('a'), baris: muridTempel('m1'), isian, onBuka: () => {} };
+    const el = cariNama(renderDangkal(m.tabel.default, props).render(), 'Isian');
+    const [masukan] = cariSemua(renderDangkal(el.type, el.props).render(), (e) => e.type === 'input');
+    assert.equal(masukan.props.inputMode, 'numeric');
   });
 });

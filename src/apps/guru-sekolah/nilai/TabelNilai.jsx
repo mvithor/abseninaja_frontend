@@ -15,7 +15,7 @@ const Isian = ({ isian, kolom, murid, baris, semesterTerkunci }) => {
   return (
     <>
       <input
-        className={`inp pn-angka${s.berubah ? ' pn-ubah' : ''}`} type="text" inputMode="decimal" autoComplete="off" maxLength={4}
+        className={`inp pn-angka${s.berubah ? ' pn-ubah' : ''}`} type="text" inputMode="numeric" autoComplete="off" maxLength={4}
         data-kolom={kolom.id} data-baris={baris} aria-label={`Nilai ${kolom.nama} ${murid.nama}`} aria-invalid={s.salah || undefined}
         value={s.teks} disabled={s.terkunci || Boolean(isian.mengirim)} onChange={(e) => isian.ubah(kolom.id, murid.siswa_id, e.target.value)}
       />
