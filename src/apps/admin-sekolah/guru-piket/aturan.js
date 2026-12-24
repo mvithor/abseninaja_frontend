@@ -239,9 +239,9 @@ export const mapelPenggantian = (p) => unik(p, 'mata_pelajaran').join(', ') || p
 
 /**
  * "VII A (07:15 sampai 07:55) dan IX A (08:35 sampai 09:55)": tiap kelas beserta jamnya, jam yang bersambung digabung.
- * `null` bila hanya satu kelas.
+ * `null` bila hanya satu kelas. `rentang`: penulisan jam milik layar pemanggil.
  */
-export function kelasBesertaJam(p) {
+export function kelasBesertaJam(p, rentang = rentangJam) {
   if (unik(p, 'kelas').length < 2) return null;
   const blok = [];
   rincianJam(p).forEach((j) => {
@@ -249,7 +249,7 @@ export function kelasBesertaJam(p) {
     if (lalu && lalu.kelas === j.kelas && lalu.jam_selesai === j.jam_mulai) lalu.jam_selesai = j.jam_selesai;
     else blok.push({ ...j });
   });
-  const teks = blok.map((b) => `${b.kelas || '-'} (${rentangJam(b)})`);
+  const teks = blok.map((b) => `${b.kelas || '-'} (${rentang(b)})`);
   return teks.length > 2 ? `${teks.slice(0, -1).join(', ')}, dan ${teks.at(-1)}` : teks.join(' dan ');
 }
 

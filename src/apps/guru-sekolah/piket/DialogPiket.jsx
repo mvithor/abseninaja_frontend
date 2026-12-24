@@ -8,12 +8,11 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ambilKandidat, batalkanPenggantian, gantiPengganti, kunciPiket, tunjukPengganti } from './apiPiket.js';
 import {
-  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, guruBerizin, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
+  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, guruBerizin, periksaAlasan, pesanDilewati, sesiGantiTeks, ulangiPiket, uraiGalatPiket,
 } from './aturanPiket.js';
 import { hormatiJeda, useSisaJedaPiket } from './jedaPiket.js';
 import { akhiriTitik } from './keteranganGanti.js';
 
-const sesiTeks = (b) => `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
 const angka = (n) => (Number.isFinite(n) ? n : '-');
 
 /** Galat di dasar isi dialog terdorong keluar layar oleh daftar di atasnya: digulirkan ke dalam pandangan tiap kali muncul. */
@@ -61,11 +60,11 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
     const r = await tindakan.jalankan(async (konfig) => {
       if (ganti) {
         await gantiPengganti(axiosInstance, baris.penggantian.kelompok_id, terpilih.pegawai_id, konfig);
-        return { pesan: akhiriTitik(`Guru pengganti sesi ${sesiTeks(baris)} diganti menjadi ${terpilih.nama}`) };
+        return { pesan: akhiriTitik(`Guru pengganti sesi ${sesiGantiTeks(baris)} diganti menjadi ${terpilih.nama}`) };
       }
       const data = await tunjukPengganti(axiosInstance, badanTunjuk(baris, terpilih.pegawai_id, alasan), konfig);
       return {
-        pesan: `${terpilih.nama} ditugaskan sebagai pengganti sesi ${sesiTeks(baris)}.`,
+        pesan: `${terpilih.nama} ditugaskan sebagai pengganti sesi ${sesiGantiTeks(baris)}.`,
         catatan: pesanDilewati(baris, data?.dilewati_terisi),
       };
     });
@@ -80,7 +79,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
   return (
     <DialogLaporan
       buka onTutup={tutup} judul={ganti ? 'Ganti guru pengganti' : 'Pilih guru pengganti'}
-      keterangan={`${sesiTeks(baris)}. Guru: ${baris.guruAsal}`}
+      keterangan={`${sesiGantiTeks(baris)}. Guru: ${baris.guruAsal}`}
       kaki={(
         <>
           <button type="button" className="btn-s" disabled={tindakan.mengirim} onClick={tutup}>Batal</button>
@@ -150,14 +149,14 @@ export const DialogBatal = ({ baris, tindakan, onTutup }) => {
   const batalkan = async () => {
     const r = await tindakan.jalankan(async (konfig) => {
       await batalkanPenggantian(axiosInstance, baris.penggantian.kelompok_id, alasan.trim(), konfig);
-      return { pesan: `Penggantian sesi ${sesiTeks(baris)} dibatalkan.` };
+      return { pesan: `Penggantian sesi ${sesiGantiTeks(baris)} dibatalkan.` };
     });
     if (r?.tutup) onTutup();
   };
 
   return (
     <DialogLaporan
-      buka onTutup={tutup} judul="Batalkan penggantian?" keterangan={`${sesiTeks(baris)}. Pengganti: ${nama}`}
+      buka onTutup={tutup} judul="Batalkan penggantian?" keterangan={`${sesiGantiTeks(baris)}. Pengganti: ${nama}`}
       kaki={(
         <>
           <button type="button" className="btn-s" disabled={tindakan.mengirim} onClick={tutup}>Tidak jadi</button>
