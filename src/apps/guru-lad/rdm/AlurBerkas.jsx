@@ -35,7 +35,7 @@ const petunjukUnggah = (jumlahKolom) => [
  * pilihan murid atau data nilai yang berubah membuat pratinjau usang, lalu templat diperiksa ulang.
  */
 export default function AlurBerkas({
-  kelasId, rdm, dasar, petaMurid, adaDraf, onUsang,
+  kelasId, rdm, dasar, petaMurid, adaDraf, menyegarkan, tahan, onUsang,
 }) {
   const [berkas, setBerkas] = useState([]);
   const [pesanPilih, setPesanPilih] = useState('');
@@ -115,6 +115,8 @@ export default function AlurBerkas({
   };
 
   const periksa = () => {
+    // Selama nilai dari aplikasi diperbarui, pratinjau akan membaca salinan yang belum tentu lengkap.
+    if (menyegarkan) return undefined;
     const dikirim = { tanda, dasar };
     const konfirmasi = susunKonfirmasi(pilihan);
     return kirim(
@@ -140,12 +142,12 @@ export default function AlurBerkas({
 
   // Sesudah pemeriksaan pertama, setiap perubahan pilihan atau nilai memeriksa ulang sendiri. Gagal: menunggu guru.
   useEffect(() => {
-    if (!hasil || !usang || sibuk || galat) return undefined;
+    if (!hasil || !usang || sibuk || galat || menyegarkan) return undefined;
     const t = setTimeout(periksa, JEDA_PERIKSA_MS);
     return () => clearTimeout(t);
     // `periksa` baru tiap render; yang menentukan adalah isi pilihan dan datanya.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasil, usang, sibuk, galat, tanda, dasar]);
+  }, [hasil, usang, sibuk, galat, tanda, dasar, menyegarkan]);
 
   const unduh = (indeks) => {
     const info = pratinjau.berkas.find((b) => b.indeks === indeks);
@@ -196,7 +198,7 @@ export default function AlurBerkas({
     return baru;
   });
 
-  const halangan = halanganUnduh({
+  const halangan = tahan || halanganUnduh({
     pratinjau, usang, adaDraf, centang, gagal: Boolean(galat),
   });
   // Diulang di langkah 3 dan 4: langkah 2 bisa berada beberapa layar di atas tempat guru sedang bekerja.
@@ -231,7 +233,7 @@ export default function AlurBerkas({
         />
         {pesanPilih && <Alert severity="warning">{pesanPilih}</Alert>}
         <Box>
-          <Button variant="contained" disabled={berkas.length === 0 || Boolean(sibuk) || (!usang && !galat && !galatUnduh)} onClick={periksaUlang}>
+          <Button variant="contained" disabled={berkas.length === 0 || Boolean(sibuk) || menyegarkan || (!usang && !galat && !galatUnduh)} onClick={periksaUlang}>
             {hasil ? 'Periksa lagi' : 'Periksa templat'}
           </Button>
         </Box>
@@ -324,5 +326,9 @@ AlurBerkas.propTypes = {
   dasar: PropTypes.any.isRequired,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   adaDraf: PropTypes.bool,
+  /** Penyegaran nilai dari aplikasi sedang berjalan: pratinjau menunggu. */
+  menyegarkan: PropTypes.bool,
+  /** Alasan unduhan ditahan karena nilai aplikasi belum dipastikan terbaru; kosong berarti tidak. */
+  tahan: PropTypes.string,
   onUsang: PropTypes.func.isRequired,
 };

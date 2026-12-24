@@ -3,33 +3,48 @@ import { daftarkanPendengarGenerasi } from '../../../utils/cacheSesi.js';
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
 
 export const JEDA_MS = 15_000;
-/** Waktu kirim terakhir per (akun, kelas), bertahan walau tab ditutup lalu dibuka lagi. */
+/** Kirim terakhir per (akun, kelas): { waktu, tersinkron }, bertahan walau tab ditutup lalu dibuka lagi. */
 const terakhir = new Map();
-daftarkanPendengarGenerasi(() => terakhir.clear());
+/** Permintaan yang sedang berjalan per (akun, kelas). Tab lain menunggu jawaban yang sama. */
+const berjalan = new Map();
+daftarkanPendengarGenerasi(() => { terakhir.clear(); berjalan.clear(); });
 
 /** Sisa jeda dalam detik; 0 berarti boleh mengirim. */
 export function sisaJeda(kunci, sekarang = Date.now()) {
-  const sisa = (terakhir.get(kunci) ?? -Infinity) + JEDA_MS - sekarang;
+  const sisa = (terakhir.get(kunci)?.waktu ?? -Infinity) + JEDA_MS - sekarang;
   return sisa > 0 ? Math.ceil(sisa / 1000) : 0;
 }
 
+export const sedangDisegarkan = (kunci) => berjalan.has(kunci);
+/** true bila kiriman terakhir berhasil menyalin. Jawaban "dilewati" dari server bukan bukti: kirimannya bisa masih berjalan. */
+export const sudahTersinkron = (kunci) => terakhir.get(kunci)?.tersinkron === true;
+
 /**
- * Kirim satu penyegaran bila jedanya sudah lewat. Jeda dicatat sebelum mengirim, sehingga panggilan ganda tidak terkirim;
- * permintaan yang gagal tidak memakan jeda (sama dengan server).
+ * Kirim satu penyegaran bila jedanya sudah lewat. Selama masih berjalan, pemanggil lain menerima janji yang sama, jadi
+ * tidak ada yang menganggapnya selesai. Permintaan yang gagal tidak memakan jeda (sama dengan server).
  */
-export async function segarkanSekali({ kunci, kirim, sekarang = Date.now }) {
+export function segarkanSekali({ kunci, kirim, sekarang = Date.now }) {
+  const sedang = berjalan.get(kunci);
+  if (sedang) return sedang;
   const sisa = sisaJeda(kunci, sekarang());
-  if (sisa > 0) return { dilewati: true, coba_lagi_detik: sisa };
-  terakhir.set(kunci, sekarang());
-  try {
-    const jawaban = await kirim();
-    const detik = Number(jawaban?.coba_lagi_detik);
-    if (jawaban?.dilewati === true && detik > 0) terakhir.set(kunci, sekarang() - JEDA_MS + Math.min(detik * 1000, JEDA_MS));
-    return jawaban;
-  } catch (error) {
-    terakhir.delete(kunci);
-    throw error;
-  }
+  if (sisa > 0) return Promise.resolve({ dilewati: true, coba_lagi_detik: sisa });
+  const catat = { waktu: sekarang(), tersinkron: false };
+  terakhir.set(kunci, catat);
+  const jalankan = async () => {
+    try {
+      const jawaban = await kirim();
+      const detik = Number(jawaban?.coba_lagi_detik);
+      if (jawaban?.dilewati !== true) catat.tersinkron = true;
+      else if (detik > 0) catat.waktu = sekarang() - JEDA_MS + Math.min(detik * 1000, JEDA_MS);
+      return jawaban;
+    } catch (error) {
+      if (terakhir.get(kunci) === catat) terakhir.delete(kunci);
+      throw error;
+    }
+  };
+  const janji = jalankan().finally(() => { if (berjalan.get(kunci) === janji) berjalan.delete(kunci); });
+  berjalan.set(kunci, janji);
+  return janji;
 }
 
 const akhiri = (teks) => (/[.!?]$/.test(teks) ? teks : `${teks}.`);

@@ -17,7 +17,9 @@ import { lepasTautan, segarkanNilaiAplikasi, simpanTautan } from './api';
 import {
   kunciPenilaian, ringkasPenilaian, ringkasSalin, teksTautan,
 } from './aturan';
-import { galatSegarkan, segarkanSekali, sisaJeda } from './segarkan';
+import {
+  galatSegarkan, sedangDisegarkan, segarkanSekali, sisaJeda,
+} from './segarkan';
 import DialogTautan from './DialogTautan';
 
 const TAMPIL_AWAL = 5;
@@ -54,7 +56,8 @@ export default function PanelNilaiAplikasi({
 
   const segarkan = async (diminta) => {
     if (menyegarkan.current) return;
-    const sisa = sisaJeda(kunci);
+    // Kiriman dari tab Rapor (RDM) yang masih berjalan ditunggu, bukan disebut "baru saja diperbarui".
+    const sisa = sedangDisegarkan(kunci) ? 0 : sisaJeda(kunci);
     if (sisa > 0) {
       if (diminta) setCatatan(baruSaja(sisa));
       return;

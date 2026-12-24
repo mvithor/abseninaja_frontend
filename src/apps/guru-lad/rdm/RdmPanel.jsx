@@ -9,12 +9,14 @@ import { IconRefresh } from '@tabler/icons-react';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import JudulTab from '../komponen/JudulTab';
 import { pesanGalat } from '../api';
-import { muatUlangKelas, segarkanNilaiAplikasi } from '../nilai-aplikasi/api';
+import {
+  bacaNilaiAplikasi, kunciNilaiAplikasi, muatUlangKelas, segarkanNilaiAplikasi,
+} from '../nilai-aplikasi/api';
 import { bolehNilaiAplikasi, kelasLepas } from '../nilai-aplikasi/aturan';
 import {
   bacaNilaiSas, bacaRdm, kunciNilaiSas, kunciRdm,
 } from './api';
-import { segarkanDulu } from './segar';
+import { adaNilaiTertaut, segarkanDulu } from './segar';
 import KesiapanRdm from './KesiapanRdm';
 import PengaturanRdm from './PengaturanRdm';
 import NilaiSas from './NilaiSas';
@@ -39,7 +41,9 @@ export default function RdmPanel({
   const segar = useQuery({
     queryKey: ['lad-rdm-segar', userId, kelasId],
     queryFn: async () => {
-      if (!bolehNilaiAplikasi(kelas, kemampuan) || kelasLepas(kelas)) return { catatan: null, berubah: false };
+      if (!bolehNilaiAplikasi(kelas, kemampuan) || kelasLepas(kelas)) {
+        return { status: 'tidak_berlaku', catatan: null, berubah: false };
+      }
       const masihSah = rekamSesi();
       const hasil = await segarkanDulu({ kunci: `${userId}:${kelasId}`, kirim: () => segarkanNilaiAplikasi(kelasId) });
       // Nilai TP di tab lain ikut berubah. Jawaban milik akun sebelumnya tidak menyentuh cache akun yang sekarang.
@@ -58,15 +62,41 @@ export default function RdmPanel({
     queryKey: kunciNilaiSas(kelasId), queryFn: () => bacaNilaiSas(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
   });
 
+  const belumSinkron = segar.data?.status === 'berjalan' || segar.data?.status === 'gagal';
+  // Hanya dibaca bila penyegaran tidak tuntas: menentukan apakah unduhan kelas ini perlu ditahan.
+  const aplikasi = useQuery({
+    queryKey: kunciNilaiAplikasi(kelasId),
+    queryFn: () => bacaNilaiAplikasi(kelasId),
+    enabled: belumSinkron && !segar.isFetching,
+    retry: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
   const petaMurid = useMemo(() => new Map((rdm.data?.murid ?? []).map((m) => [m.siswa_id, m])), [rdm.data?.murid]);
   // Bacaan baru yang isinya berbeda membuat pratinjau templat usang.
-  const dasar = useMemo(() => [rdm.data, sas.data], [rdm.data, sas.data]);
+  // Penyegaran yang diulang ikut dihitung: nilai TP bisa berubah tanpa mengubah jawaban GET /rdm.
+  const dasar = useMemo(() => [rdm.data, sas.data, segar.dataUpdatedAt], [rdm.data, sas.data, segar.dataUpdatedAt]);
   const galat = rdm.error ?? sas.error;
   const status = galat?.response?.status;
   useEffect(() => { if (status === 403) onAksesBerubah(); }, [status, onAksesBerubah]);
   // Selama belum ada bacaan baru sejak tab dibuka, data lama tidak ditampilkan untuk diisi.
   const memuat = !segar.isFetched || !rdm.isFetchedAfterMount || !sas.isFetchedAfterMount;
-  const muatLagi = () => { rdm.refetch(); sas.refetch(); };
+  // Penyegaran sumber diulang dan ditunggu dulu, baru keadaan rapor dibaca.
+  const muatLagi = async () => {
+    await segar.refetch();
+    rdm.refetch();
+    sas.refetch();
+  };
+  const menyegarkan = Boolean(segar.isFetching);
+  // Bacaan tautan yang belum ada atau gagal dianggap tertaut: lebih baik menahan daripada mengekspor salinan lama.
+  const tertaut = belumSinkron
+    && (!aplikasi.isFetchedAfterMount || Boolean(aplikasi.error) || adaNilaiTertaut(aplikasi.data, sas.data));
+  let tahan = '';
+  if (menyegarkan) tahan = 'Tunggu nilai dari aplikasi selesai diperbarui.';
+  else if (tertaut) tahan = 'Nilai dari aplikasi belum dipastikan terbaru, jadi berkas belum dapat diunduh. Tekan Perbarui nilai.';
+  const catatanSegar = segar.data?.catatan ?? (segar.data?.status === 'berjalan'
+    ? { severity: 'info', teks: 'Nilai dari aplikasi masih diperbarui atau baru saja diminta. Tunggu sebentar, lalu tekan Perbarui nilai.' }
+    : null);
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
@@ -74,12 +104,21 @@ export default function RdmPanel({
         judul="Rapor (RDM)"
         keterangan="Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri."
         aksi={(
-          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || menyegarkan || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Periksa ulang
           </Button>
         )}
       />
-      {segar.data?.catatan && <Alert severity={segar.data.catatan.severity}>{segar.data.catatan.teks}</Alert>}
+      {catatanSegar && (
+        <Alert
+          severity={catatanSegar.severity}
+          action={belumSinkron ? (
+            <Button color="inherit" onClick={muatLagi} disabled={menyegarkan}>{menyegarkan ? 'Memperbarui' : 'Perbarui nilai'}</Button>
+          ) : undefined}
+        >
+          {catatanSegar.teks}
+        </Alert>
+      )}
       {memuat && (
         <Box sx={{ py: 4, textAlign: 'center' }} role="status" aria-label="Memuat keadaan rapor">
           <CircularProgress size={28} />
@@ -104,6 +143,8 @@ export default function RdmPanel({
             dasar={dasar}
             petaMurid={petaMurid}
             adaDraf={kotorPengaturan + kotorSas > 0}
+            menyegarkan={menyegarkan}
+            tahan={tahan}
             onUsang={muatLagi}
           />
         </>
