@@ -517,3 +517,59 @@ describe('pesan lama tidak tertinggal', () => {
     p.r.bongkar();
   });
 });
+
+describe('templat yang kuncinya dibuka', () => {
+  const msg = 'Kunci templat ini sudah dibuka, jadi urutan murid tidak bisa dijamin. Unduh templat baru dari RDM, lalu unggah tanpa mengubahnya.';
+  const badan = (indeks) => ({ kode: 'TEMPLAT_KUNCI_DIBUKA', msg, ...(indeks === undefined ? {} : { indeks }) });
+  const SAS = new File(['PK'], 'SAS VII E.xlsx');
+
+  it('pratinjau menampilkan pesan server utuh, dengan nama berkas bila `indeks` ada', async () => {
+    for (const [indeks, teks] of [[1, `SAS VII E.xlsx: ${msg}`], [undefined, msg]]) {
+      const p = pasang(() => { throw tolakan(422, badan(indeks)); });
+      cariNama(p.r.render(), 'PemilihBerkas').props.onTambah([XLSX, SAS]);
+      p.tombol('Periksa templat').props.onClick();
+      await giliran();
+      assert.equal(p.teksDi(2, 'error'), teks);
+      p.r.bongkar();
+    }
+  });
+
+  it('unduhan (galat Blob) menampilkan pesan server utuh dengan nama berkas yang dikirim', async () => {
+    const p = pasang((nama) => {
+      if (nama === 'isi') throw tolakan(422, badan(0), { blob: true });
+      const data = pratinjau({ keadaan: 'COCOK' });
+      return { data: { ...data, berkas: [...data.berkas, { ...data.berkas[0], indeks: 1, jenis: 'SAS' }] } };
+    });
+    cariNama(p.r.render(), 'PemilihBerkas').props.onTambah([XLSX, SAS]);
+    p.tombol('Periksa templat').props.onClick();
+    await giliran();
+    p.tombol('Unduh berkas SAS').props.onClick();
+    await giliran();
+    // Hanya berkas yang diisi yang dikirim, jadi `indeks` 0 menunjuk berkas itu.
+    assert.equal(p.teksDi(4, 'error'), `SAS VII E.xlsx: ${msg}`);
+    assert.deepEqual(globalThis.__unduh, []);
+    p.r.bongkar();
+  });
+
+  it('Bandingkan menampilkan pesan server utuh dengan nama berkas', async () => {
+    globalThis.__server = async () => { throw tolakan(422, badan(0)); };
+    const r = renderDangkal(m.banding.default, { kelasId: '12', konfirmasi: [], petaMurid: new Map() });
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
+    await giliran();
+    assert.equal(teksPohon(cariSemua(r.render(), (e) => e.props.severity === 'error')), `Sumatif VII E.xlsx: ${msg}`);
+    r.bongkar();
+  });
+
+  it('larangan mengubah templat tampil di panel unggah, dan sesudah unduh disarankan Bandingkan', async () => {
+    const p = pasang((nama) => (nama === 'isi' ? { data: new Blob(['isi']) } : { data: pratinjau({ keadaan: 'COCOK' }) }));
+    assert.ok(teksPohon(p.langkah(2)).includes('Jangan membuka kunci, mengurutkan, atau memindah baris templat.'));
+    await p.mulai();
+    const saran = 'periksa hasilnya lewat langkah 5, Bandingkan.';
+    assert.ok(!teksPohon(p.langkah(4)).includes(saran));
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.ok(teksPohon(p.langkah(4)).includes(saran));
+    p.r.bongkar();
+  });
+});
