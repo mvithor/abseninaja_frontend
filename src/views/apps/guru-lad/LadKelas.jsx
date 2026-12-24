@@ -306,7 +306,7 @@ export default function LadKelas() {
             <Tab value="perhatian" label={<LabelPerhatian n={lencanaPerhatian(ringkasan.data)} />} />
             <Tab value="struktur" label={`Struktur (${lm.length})`} />
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
-            {tampilRdm(kelas) && <Tab value="rdm" label="Rapor (RDM)" />}
+            {tampilRdm(kelas) && <Tab value="rdm" label={kelasLepas(kelas) ? 'Nilai SAS' : 'Rapor (RDM)'} />}
           </Tabs>
 
           {/* Satu pasangan per kelas: tombolnya di tab Struktur dan pada kelas kosong, pesan hasilnya bertahan antar tab. */}

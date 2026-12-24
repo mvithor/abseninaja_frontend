@@ -20,6 +20,13 @@ export const simpanNilaiSas = (kelasId, sel, sesiMasihSama) => ambil(
   axiosInstance.put(`${dasar(kelasId)}/nilai-sas`, { sel }, { sesiMasihSama }),
 );
 
+// Salin nilai SAS dari kelas guru sebelumnya. Di luar awalan kunci kelas: muat ulang kelas tidak membacanya lagi.
+export const kunciSalinSas = (userId, kelasId) => ['lad-salin-sas', userId, kelasId];
+export const bacaSalinSas = (kelasId) => ambil(axiosInstance.get(`${dasar(kelasId)}/salin-sas`));
+export const mintaSalinSas = (kelasId, kelasSumberId, sesiMasihSama) => ambil(
+  axiosInstance.post(`${dasar(kelasId)}/salin-sas`, { kelas_sumber_id: kelasSumberId }, { sesiMasihSama }),
+);
+
 // ---- berkas. Templat dan ekspor berisi data murid: hanya ada di memori, tidak disimpan di mana pun.
 
 const formBerkas = (berkas, konfirmasi) => {

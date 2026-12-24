@@ -17,7 +17,7 @@ import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 import useSelTerkunci from '../nilai-aplikasi/useSelTerkunci';
 import { muatUlangKelas } from '../nilai-aplikasi/api';
 import { teksDitolakTerkunci, terkunciAbsenin } from '../nilai-aplikasi/aturan';
-import { kunciNilaiSas, simpanNilaiSas } from './api';
+import { bacaNilaiSas, kunciNilaiSas, simpanNilaiSas } from './api';
 import Bagian from './Bagian';
 import useTahanTutup from './useTahanTutup';
 import {
@@ -26,7 +26,7 @@ import {
 
 /** Nilai SAS per murid. Sel yang disalin dari aplikasi terkunci: tidak bisa diketik dan tidak pernah dikirim. */
 export default function NilaiSas({
-  kelasId, sas, petaMurid, onKotor,
+  kelasId, sas, petaMurid, onKotor, salinMenunggu = false,
 }) {
   const qc = useQueryClient();
   const w = warnaRingkasan(useTheme());
@@ -36,7 +36,9 @@ export default function NilaiSas({
   const [edit, setEdit] = useState({});
   const [pesan, setPesan] = useState(null);
   const [sibuk, setSibuk] = useState(false);
-  const [konfirmasiKosong, setKonfirmasiKosong] = useState(0);
+  const [konfirmasi, setKonfirmasi] = useState(null);
+  // Nilai tersimpan saat tiap isian mulai diketik, untuk mengenali nilai yang masuk sesudahnya (misalnya salinan).
+  const [asal, setAsal] = useState({});
   const mengirim = useRef(false);
   const wadah = useRef(null);
   const { terkunci, tandai } = useSelTerkunci({ dariServer: terkunciServer, edit, setEdit, setPesan });
@@ -44,6 +46,7 @@ export default function NilaiSas({
   const berlaku = useMemo(() => isianSasBerlaku(edit, server), [edit, server]);
   const jumlahKotor = Object.keys(berlaku).length;
   const adaGalat = Object.values(berlaku).some((t) => bacaNilaiSel(t).galat);
+  const bergeser = new Set(Object.keys(berlaku).filter((k) => !terkunci.has(k) && k in asal && asal[k] !== (server.get(k) ?? null)));
   // Data server baru: draf yang tidak berlaku lagi dibuang dari state, supaya tidak muncul kembali kemudian.
   useEffect(() => {
     setEdit((lama) => {
@@ -55,7 +58,11 @@ export default function NilaiSas({
   useEffect(() => { onKotor(jumlahKotor); }, [jumlahKotor, onKotor]);
   useEffect(() => () => onKotor(0), [onKotor]);
 
-  const ubah = (id, isi) => setEdit((lama) => ubahSelSas(lama, server, id, isi));
+  const ubah = (id, isi) => {
+    const kunci = String(id);
+    if (!(kunci in berlaku)) setAsal((lama) => ({ ...lama, [kunci]: server.get(kunci) ?? null }));
+    setEdit((lama) => ubahSelSas(lama, server, id, isi));
+  };
   const fokus = (i) => {
     const el = wadah.current?.querySelector(`input[data-baris="${i}"]`);
     if (el) { el.focus(); el.select(); }
@@ -65,8 +72,30 @@ export default function NilaiSas({
     else if (e.key === 'ArrowUp') { e.preventDefault(); fokus(i - 1); }
   };
 
+  // Selagi salinan menunggu admin, nilai bisa masuk kapan saja: baca dulu, supaya tidak tertimpa tanpa diketahui.
+  const nilaiBergeser = async (sel, masihSah) => {
+    const kunci = kunciNilaiSas(kelasId);
+    let baru;
+    try {
+      baru = await bacaNilaiSas(kelasId);
+    } catch (error) {
+      if (!masihSah()) return true;
+      setPesan({ jenis: 'error', teks: 'Nilai terbaru tidak dapat diperiksa, jadi isian belum disimpan. Coba lagi.' });
+      if (aksesDitolak(error)) muatUlangKelas(qc, kelasId);
+      return true;
+    }
+    if (!masihSah()) return true;
+    const peta = petaNilaiSas(baru.nilai_sas);
+    if (!baru.hanya_baca && sel.every((s) => (peta.get(String(s.siswa_id)) ?? null) === (server.get(String(s.siswa_id)) ?? null))) return false;
+    await qc.cancelQueries({ queryKey: kunci });
+    if (!masihSah()) return true;
+    qc.setQueryData(kunci, baru);
+    setPesan({ jenis: 'warning', teks: 'Ada nilai SAS yang baru masuk, jadi isian belum disimpan. Periksa barisnya, lalu simpan lagi.' });
+    return true;
+  };
+
   const simpan = async () => {
-    setKonfirmasiKosong(0);
+    setKonfirmasi(null);
     if (mengirim.current) return;
     const sel = selSas(edit, server, terkunci);
     if (sel.length === 0) return;
@@ -76,6 +105,7 @@ export default function NilaiSas({
     const masihSah = rekamSesi();
     const kunci = kunciNilaiSas(kelasId);
     try {
+      if (salinMenunggu && await nilaiBergeser(sel, masihSah)) return;
       await simpanNilaiSas(kelasId, sel, masihSah);
       if (!masihSah()) return;
       const baru = new Map(sel.map((s) => [s.siswa_id, s.nilai]));
@@ -110,10 +140,12 @@ export default function NilaiSas({
     }
   };
 
-  // Mengosongkan nilai tersimpan tidak bisa dibatalkan, jadi diminta konfirmasi dulu.
+  // Mengosongkan atau mengganti nilai yang baru masuk tidak bisa dibatalkan, jadi diminta konfirmasi dulu.
   const mintaSimpan = () => {
-    const kosong = jumlahDikosongkan(selSas(edit, server, terkunci), server);
-    if (kosong > 0) setKonfirmasiKosong(kosong); else simpan();
+    const sel = selSas(edit, server, terkunci);
+    const kosong = jumlahDikosongkan(sel, server);
+    const timpa = sel.filter((s) => bergeser.has(String(s.siswa_id))).length;
+    if (kosong > 0 || timpa > 0) setKonfirmasi({ kosong, timpa }); else simpan();
   };
 
   return (
@@ -128,7 +160,7 @@ export default function NilaiSas({
         {daftar.map((n, i) => {
           const kunci = String(n.siswa_id);
           const murid = petaMurid.get(n.siswa_id);
-          const nama = murid?.nama ?? `Murid ${i + 1}`;
+          const nama = murid?.nama ?? n.nama ?? `Murid ${i + 1}`;
           const kunciMati = terkunci.has(kunci);
           const isi = !kunciMati && kunci in berlaku ? berlaku[kunci] : tampilNilai(n.nilai);
           const galat = !kunciMati && kunci in berlaku ? bacaNilaiSel(berlaku[kunci]).galat : undefined;
@@ -151,6 +183,11 @@ export default function NilaiSas({
                     Dari aplikasi, terkunci
                   </Typography>
                 )}
+                {bergeser.has(kunci) && (
+                  <Typography sx={{ fontSize: 13, color: 'warning.dark' }}>
+                    {`Tersimpan sekarang: ${tampilNilai(n.nilai) || 'kosong'}. Isian di kotak belum disimpan.`}
+                  </Typography>
+                )}
               </Box>
               <CustomOutlinedInput
                 value={isi}
@@ -171,6 +208,9 @@ export default function NilaiSas({
         })}
       </Box>
       {pesan && <AlertOtomatis severity={pesan.jenis} pemicu={pesan} tombolTutup onTutup={() => setPesan(null)}>{pesan.teks}</AlertOtomatis>}
+      {bergeser.size > 0 && (
+        <Alert severity="warning">{`${bergeser.size} isian belum disimpan berbeda dengan nilai yang baru masuk. Periksa barisnya sebelum menyimpan.`}</Alert>
+      )}
       <BilahSimpan
         jumlahKotor={jumlahKotor}
         sibuk={sibuk}
@@ -180,14 +220,19 @@ export default function NilaiSas({
         labelSimpan="Simpan nilai SAS"
         labelSel="nilai"
       />
-      <Dialog open={konfirmasiKosong > 0} onClose={() => setKonfirmasiKosong(0)} maxWidth="xs" fullWidth>
-        <DialogTitle>Kosongkan nilai?</DialogTitle>
+      <Dialog open={konfirmasi !== null} onClose={() => setKonfirmasi(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>{konfirmasi?.timpa ? 'Ganti nilai yang baru masuk?' : 'Kosongkan nilai?'}</DialogTitle>
         <DialogContent>
-          <DialogContentText>{`${konfirmasiKosong} nilai SAS yang sudah tersimpan akan dikosongkan.`}</DialogContentText>
+          {konfirmasi?.timpa > 0 && (
+            <DialogContentText>{`${konfirmasi.timpa} nilai SAS berubah sesudah isian diketik. Menyimpan akan menggantinya dengan isian di layar.`}</DialogContentText>
+          )}
+          {konfirmasi?.kosong > 0 && (
+            <DialogContentText>{`${konfirmasi.kosong} nilai SAS yang sudah tersimpan akan dikosongkan.`}</DialogContentText>
+          )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setKonfirmasiKosong(0)}>Batal</Button>
-          <Button variant="contained" color="error" onClick={simpan}>Kosongkan dan simpan</Button>
+          <Button onClick={() => setKonfirmasi(null)}>Batal</Button>
+          <Button variant="contained" color="error" onClick={simpan}>{konfirmasi?.timpa ? 'Ganti dan simpan' : 'Kosongkan dan simpan'}</Button>
         </DialogActions>
       </Dialog>
     </Bagian>
@@ -199,4 +244,5 @@ NilaiSas.propTypes = {
   sas: PropTypes.shape({ nilai_sas: PropTypes.array, penilaian_tertaut: PropTypes.number }).isRequired,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   onKotor: PropTypes.func.isRequired,
+  salinMenunggu: PropTypes.bool,
 };

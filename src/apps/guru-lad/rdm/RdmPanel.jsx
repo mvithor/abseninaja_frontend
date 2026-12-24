@@ -15,12 +15,14 @@ import {
 } from '../nilai-aplikasi/api';
 import { bolehNilaiAplikasi, kelasLepas } from '../nilai-aplikasi/aturan';
 import {
-  bacaNilaiSas, bacaRdm, kunciNilaiSas, kunciRdm,
+  bacaNilaiSas, bacaRdm, bacaSalinSas, kunciNilaiSas, kunciRdm, kunciSalinSas,
 } from './api';
 import { adaNilaiTertaut, segarkanDulu } from './segar';
 import KesiapanRdm from './KesiapanRdm';
 import PengaturanRdm from './PengaturanRdm';
 import NilaiSas from './NilaiSas';
+import NilaiSasBacaSaja from './NilaiSasBacaSaja';
+import SalinSas from './SalinSas';
 import AlurBerkas from './AlurBerkas';
 
 /**
@@ -70,6 +72,27 @@ export default function RdmPanel({
     queryKey: kunciNilaiSas(kelasId), queryFn: () => bacaNilaiSas(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
   });
 
+  // Hanya kelas yang tegas `hanya_baca: false`: kelas lepas ditolak, dan server lama belum punya rutenya.
+  const bisaSalin = sas.data?.hanya_baca === false;
+  const salin = useQuery({
+    queryKey: kunciSalinSas(userId, kelasId),
+    queryFn: () => bacaSalinSas(kelasId),
+    enabled: bisaSalin && sas.isFetchedAfterMount,
+    gcTime: 0,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const permintaan = bisaSalin ? salin.data?.permintaan : null;
+  // Nilai salinan masuk di server saat admin menyetujui, jadi nilai SAS dan kesiapan rapor dibaca ulang.
+  const disetujui = permintaan?.status === 'DISETUJUI' ? permintaan.id : null;
+  useEffect(() => { if (disetujui !== null) muatUlangKelas(qc, kelasId); }, [disetujui, qc, kelasId]);
+  const kodeSalin = bisaSalin ? salin.error?.response?.data?.kode : undefined;
+  useEffect(() => {
+    if (kodeSalin === 'KELAS_LEPAS' || kodeSalin === 'KELAS_MANUAL') muatUlangKelas(qc, kelasId);
+  }, [kodeSalin, qc, kelasId]);
+
   const belumSinkron = segar.data?.status === 'berjalan' || segar.data?.status === 'gagal';
   // Hanya dibaca bila penyegaran tidak tuntas: menentukan apakah unduhan kelas ini perlu ditahan.
   // Tiap percobaan penyegaran punya bacaannya sendiri, supaya jawaban dari percobaan sebelumnya tidak membuka gerbang.
@@ -93,6 +116,8 @@ export default function RdmPanel({
   const ditolak = aksesDitolak(galat);
   const status = galat?.response?.status;
   useEffect(() => { if (status === 403) onAksesBerubah(); }, [status, onAksesBerubah]);
+  // Kelas lepas: rute rapor menolak (409), tetapi nilai SAS masih boleh dibaca.
+  const lepas = sas.data?.hanya_baca === true && !aksesDitolak(sas.error) && ![403, 404].includes(rdm.error?.response?.status);
   // Selama belum ada bacaan baru sejak tab dibuka, data lama tidak ditampilkan untuk diisi.
   const memuat = !segar.isFetched || !rdm.isFetchedAfterMount || !sas.isFetchedAfterMount;
   // Penyegaran sumber diulang dan ditunggu dulu, baru keadaan rapor dibaca.
@@ -100,6 +125,7 @@ export default function RdmPanel({
     await segar.refetch();
     rdm.refetch();
     sas.refetch();
+    if (bisaSalin) salin.refetch();
   };
   const menyegarkan = Boolean(segar.isFetching);
   // Bacaan tautan yang belum ada atau gagal dianggap tertaut: lebih baik menahan daripada mengekspor salinan lama.
@@ -117,8 +143,10 @@ export default function RdmPanel({
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
       <JudulTab
-        judul="Rapor (RDM)"
-        keterangan="Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri."
+        judul={lepas ? 'Nilai SAS' : 'Rapor (RDM)'}
+        keterangan={lepas
+          ? 'Nilai SAS yang tersimpan di kelas ini.'
+          : 'Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri.'}
         aksi={(
           <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || menyegarkan || mengisi || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Periksa ulang
@@ -140,19 +168,25 @@ export default function RdmPanel({
           <CircularProgress size={28} />
         </Box>
       )}
-      {!memuat && galat && (
+      {!memuat && !lepas && galat && (
         <Alert severity="error" action={<Button color="inherit" onClick={muatLagi} disabled={mengisi}>Coba lagi</Button>}>
           {pesanGalat(galat, 'Keadaan rapor tidak dapat dibaca.')}
         </Alert>
       )}
-      {!memuat && !ditolak && rdm.data && (
+      {!memuat && lepas && <NilaiSasBacaSaja daftar={sas.data.nilai_sas} />}
+      {!memuat && !lepas && !ditolak && rdm.data && (
         <>
           <KesiapanRdm rdm={rdm.data} petaMurid={petaMurid} />
           {jumlahKotor > 0 && (
             <Alert severity="info">Ada isian belum disimpan. Pemeriksaan di atas memakai data yang sudah tersimpan.</Alert>
           )}
           <PengaturanRdm kelasId={kelasId} rdm={rdm.data} petaMurid={petaMurid} onKotor={simpanKotorPengaturan} />
-          {sas.data && <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} />}
+          {bisaSalin && (
+            <SalinSas key={userId} kelasId={kelasId} userId={userId} data={salin.data} galat={salin.error} onMuatLagi={salin.refetch} />
+          )}
+          {sas.data && (
+            <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} salinMenunggu={permintaan?.status === 'MENUNGGU'} />
+          )}
           <AlurBerkas
             kelasId={kelasId}
             rdm={rdm.data}
