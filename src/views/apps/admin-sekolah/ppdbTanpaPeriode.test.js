@@ -11,6 +11,7 @@ before(async () => {
       ringkasan: 'src/views/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewDashboard.jsx',
       peserta: 'src/views/apps/admin-sekolah/ppdb/ppdb-peserta-tes/PpdbPesertaTesList.jsx',
       tabel: 'src/apps/admin-sekolah/ppdb/ppdb-peserta-tes/PpdbPesertaTesTable.jsx',
+      tambah: 'src/apps/admin-sekolah/ppdb/ppdb-peserta-tes/PpdbPesertaTesForm.jsx',
     },
     { tiruan: { 'utils/axiosInstance$': 'export default { get: (...a) => globalThis.__uji.get(...a), put() {}, post() {}, delete() {} };' } },
   );
@@ -147,5 +148,56 @@ describe('Penempatan peserta tes tanpa periode yang dibuka', () => {
     };
     assert.match(isiKosong({ tanpaPeriodeBuka: true }), /Belum ada peserta tes.*setelah periode PPDB dibuka/);
     assert.match(isiKosong({ tanpaPeriodeBuka: false }), /Pilih sesi tes dulu/);
+  });
+});
+
+const isianTambah = (pohon) => {
+  const isian = (nama) => cariSemua(pohon, (el) => el.props.name === nama && el.props.onChange)[0];
+  const sesi = isian('ppdb_test_session_id');
+  return {
+    sesi,
+    ruang: isian('ppdb_test_session_room_id'),
+    teks: teksPohon(cariSemua(sesi.props.children, (el) => el.props.value === '')[0]),
+  };
+};
+const tautanPeriode = (pohon) => cariSemua(pohon, (el, n) => n === 'Link' && el.props.to === '/dashboard/admin-sekolah/ppdb-period');
+const kueriSesi = (opsi) => opsi.find((o) => o.queryKey[0] === 'ppdbTestSessionOptions');
+
+describe('Tambah peserta tes tanpa periode yang dibuka', () => {
+  it('isian menyebut keadaannya, bertautan ke Periode, dan permintaannya tidak diulang', async () => {
+    const { pohon, opsi } = await pasang(m.tambah.default, jawabPeserta(TANPA_PERIODE_BUKA));
+    const { sesi, teks } = isianTambah(pohon);
+    assert.equal(teks, 'Belum ada periode PPDB yang dibuka');
+    assert.equal(sesi.props.disabled, true);
+    assert.equal(tautanPeriode(pohon).length, 1);
+    // Terjawab sebagai data (bukan ditolak), jadi tidak ada pengulangan.
+    await assert.doesNotReject(kueriSesi(opsi).queryFn());
+  });
+
+  it('sesi bawaan dari alamat tidak membuat isian tampak terpilih atau bisa disimpan', async () => {
+    const { pohon } = await pasang(m.tambah.default, jawabPeserta(TANPA_PERIODE_BUKA),
+      { params: 'ppdb_test_session_id=s-1&ppdb_test_session_room_id=r-1' });
+    const { sesi, ruang } = isianTambah(pohon);
+    assert.equal(sesi.props.value, '');
+    assert.equal(ruang.props.disabled, true);
+    assert.equal(cariNama(pohon, 'SubmitButton').props.disabled, true);
+  });
+
+  it('galat lain tidak disamarkan sebagai tanpa periode', async () => {
+    for (const g of [galat(409, 'Status PPDB Period tidak dikenali'), galat(500, 'Internal Server Error')]) {
+      const { pohon, opsi } = await pasang(m.tambah.default, jawabPeserta(() => g));
+      assert.equal(isianTambah(pohon).teks, 'Pilih Session');
+      assert.equal(tautanPeriode(pohon).length, 0);
+      await assert.rejects(kueriSesi(opsi).queryFn(), (e) => e === g);
+    }
+  });
+
+  it('periode terbuka: pilihan sesi tampil seperti semula', async () => {
+    const { pohon } = await pasang(m.tambah.default,
+      jawabPeserta(() => ({ data: [{ id: 's-1', title: 'Tes Akademik' }] })));
+    const { sesi, teks } = isianTambah(pohon);
+    assert.equal(teks, 'Pilih Session');
+    assert.ok(!sesi.props.disabled);
+    assert.match(teksPohon(sesi.props.children), /Tes Akademik/);
   });
 });
