@@ -3,12 +3,27 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import Ikon from '../../../components/ui/Ikon.jsx';
 import { TabHari } from './KolomJam.jsx';
-import { KBM, barisKisi, jamOffering, jumlahKbm, kunciSel, pengampuPerOffering, petaJadwal } from './susun.js';
+import {
+  KBM, barisKbm, barisKisi, jamOffering, jumlahKbm, kunciSel, pengampuPerOffering, petaJadwal, selGanda,
+} from './susun.js';
 
-const Sel = ({ hari, jam, isi, bedaSelesai, onPilih }) => {
+const Sel = ({ hari, jam, isi, ganda, bedaSelesai, onPilih, onGanda }) => {
   const label = `${hari.nama} ${jam.mulai}`;
   const sampai = bedaSelesai ? <small className="js-sd">{`sampai ${jam.selesai}`}</small> : null;
   if (jam.jenis !== KBM) return <span className="js-c non">{jam.jenis}{sampai}</span>;
+  if (ganda) {
+    const mapel = ganda.map((r) => r.mata_pelajaran).join(', ');
+    return (
+      <button
+        type="button" className="js-c isi" title={mapel}
+        aria-label={`${label}, ${mapel}. Hari atau jam ganda, buka Daftar`} onClick={onGanda}
+      >
+        <b>{mapel}</b>
+        <small>Data ganda, kelola di Daftar</small>
+        {sampai}
+      </button>
+    );
+  }
   if (isi) {
     const guru = isi.nama_guru && isi.nama_guru !== '-' ? isi.nama_guru : 'Belum ada guru';
     return (
@@ -30,17 +45,24 @@ const Sel = ({ hari, jam, isi, bedaSelesai, onPilih }) => {
   );
 };
 Sel.propTypes = {
-  hari: PropTypes.object.isRequired, jam: PropTypes.object.isRequired, isi: PropTypes.object,
-  bedaSelesai: PropTypes.bool, onPilih: PropTypes.func.isRequired,
+  hari: PropTypes.object.isRequired, jam: PropTypes.object.isRequired, isi: PropTypes.object, ganda: PropTypes.array,
+  bedaSelesai: PropTypes.bool, onPilih: PropTypes.func.isRequired, onGanda: PropTypes.func.isRequired,
 };
 
-const KisiJadwal = ({ kelas, hari, jadwal, offering, guruMapel, onPilih, onPilihGuru }) => {
+const KisiJadwal = ({ kelas, hari, jadwal, offering, guruMapel, onPilih, onPilihGuru, onGanda }) => {
   const [tab, setTab] = useState(0);
   const aktif = tab < hari.length ? tab : 0;
   const peta = petaJadwal(jadwal);
-  const sel = (h, jam, bedaSelesai) => (
-    <Sel hari={h} jam={jam} isi={peta.get(kunciSel(kelas, h.nama, jam.mulai))} bedaSelesai={bedaSelesai} onPilih={onPilih} />
-  );
+  const ganda = selGanda(hari, jadwal, kelas);
+  const sel = (h, jam, bedaSelesai) => {
+    const kunci = kunciSel(kelas, h.nama, jam.mulai);
+    return (
+      <Sel
+        hari={h} jam={jam} isi={peta.get(kunci)} ganda={ganda.get(kunci)} bedaSelesai={bedaSelesai}
+        onPilih={onPilih} onGanda={onGanda}
+      />
+    );
+  };
   const pengampu = pengampuPerOffering(guruMapel);
   const milik = offering.filter((o) => o.nama_kelas === kelas);
 
@@ -122,13 +144,14 @@ const KisiJadwal = ({ kelas, hari, jadwal, offering, guruMapel, onPilih, onPilih
 KisiJadwal.propTypes = {
   kelas: PropTypes.string.isRequired, hari: PropTypes.array.isRequired, jadwal: PropTypes.array.isRequired,
   offering: PropTypes.array.isRequired, guruMapel: PropTypes.array.isRequired, onPilih: PropTypes.func.isRequired,
-  onPilihGuru: PropTypes.func.isRequired,
+  onPilihGuru: PropTypes.func.isRequired, onGanda: PropTypes.func.isRequired,
 };
 
 /** Kepala kisi: berapa jam KBM yang sudah terisi untuk kelas ini. */
 export const Terisi = ({ kelas, hari, jadwal }) => {
   const total = jumlahKbm(hari);
-  const isi = [...petaJadwal(jadwal).values()].filter((r) => r.kelas === kelas).length;
+  // Dihitung per baris: dua hari bernama sama berbagi kunci sel tetapi jamnya berbeda.
+  const isi = barisKbm(jadwal).filter((r) => r.kelas === kelas).length;
   return (
     <div className="js-pg">
       <span><b>{`${isi} dari ${total} jam`}</b> terisi</span>

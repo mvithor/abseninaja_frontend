@@ -66,6 +66,29 @@ export function petaJadwal(jadwal) {
   return new Map(barisKbm(jadwal).map((r) => [kunciSel(r.kelas, r.hari, mulaiBaris(r)), r]));
 }
 
+export const barisDiSel = (jadwal, kelas, hari, mulai) => (
+  barisKbm(jadwal).filter((r) => r.kelas === kelas && r.hari === hari && mulaiBaris(r) === mulai)
+);
+
+/**
+ * Sel yang sasarannya tidak pasti: daftar jadwal tidak mengirim id hari, jadi dua hari bernama sama (atau dua baris pada
+ * sel yang sama) tidak terbedakan. Kunci sel -> semua barisnya; sel tanpa baris tidak masuk (mengisinya memakai id jam).
+ */
+export function selGanda(hari, jadwal, kelas) {
+  const jam = new Map();
+  hari.forEach((h) => h.jam.forEach((w) => {
+    if (w.jenis !== KBM) return;
+    const kunci = kunciSel(kelas, h.nama, w.mulai);
+    jam.set(kunci, (jam.get(kunci) ?? 0) + 1);
+  }));
+  const baris = new Map();
+  barisKbm(jadwal).filter((r) => r.kelas === kelas).forEach((r) => {
+    const kunci = kunciSel(kelas, r.hari, mulaiBaris(r));
+    baris.set(kunci, [...(baris.get(kunci) ?? []), r]);
+  });
+  return new Map([...baris].filter(([kunci, isi]) => isi.length > 1 || jam.get(kunci) > 1));
+}
+
 /** Guru di kelas lain pada jam yang sama: nama guru -> nama kelas. */
 export function guruSibuk(jadwal, hari, mulai, kelas) {
   return new Map(barisKbm(jadwal)
@@ -156,11 +179,12 @@ export function galatJam(hari, dipilih, mulai, selesai, kecuali) {
   return '';
 }
 
-/** Pesan galat server untuk ditampilkan: `errors`, `conflicts`, lalu `msg`. */
+/** Pesan galat server untuk ditampilkan: `errors`, `conflicts`, `detail` (bentrok jadwal), lalu `msg`. */
 export function pesanGalat(err, cadangan) {
   const data = err?.response?.data ?? {};
   const rinci = (Array.isArray(data.errors) ? data.errors : [])
     .concat(Array.isArray(data.conflicts) ? data.conflicts : [])
+    .concat(Array.isArray(data.detail) ? data.detail : [])
     .map((x) => (typeof x === 'string' ? x : x?.msg || x?.message))
     .filter(Boolean);
   return rinci.length ? rinci.join(', ') : data.msg || data.message || cadangan;
