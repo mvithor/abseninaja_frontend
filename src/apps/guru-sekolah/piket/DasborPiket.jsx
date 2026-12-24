@@ -35,7 +35,7 @@ export const BarisSesi = ({ b, terkunci, onAksi, lewat = false }) => {
         {b.kebutuhan === 'BELUM_ISI' && <TagGuru {...TAG_KEBUTUHAN.BELUM_ISI} />}
         {fase ? <TagGuru {...fase} /> : b.terisi && <TagGuru nada="m" ikon="chk" teks="Ada jam terisi" />}
         {!lewat && bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
-        {bolehGanti(b) && tombol('ganti', 'Ganti')}
+        {!lewat && bolehGanti(b) && tombol('ganti', 'Ganti')}
         {bolehUbah(b) && tombol('batal', 'Batalkan', 'bt tolak')}
       </span>
     </li>

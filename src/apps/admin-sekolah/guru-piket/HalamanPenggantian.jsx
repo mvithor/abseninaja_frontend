@@ -9,13 +9,14 @@ import axiosInstance from '../../../utils/axiosInstance.js';
 import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalString.jsx';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
+import { zonaSah } from '../dasbor/aturan/waktu.js';
 import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
 import { useToast } from '../dasbor/umum/konteksToast.js';
-import { PONSEL } from '../dasbor/umum/layar.js';
+import { PONSEL, useSekarang } from '../dasbor/umum/layar.js';
 import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
 import { pemilihKotak, tombolKecil } from '../dasbor/umum/rancangan.js';
 import { opsiPenggantian } from './api.js';
-import { bisaDiubah, galatRentang, urutkanPenggantian } from './aturan.js';
+import { bisaDiubah, galatRentang, lewatBatas, urutkanPenggantian } from './aturan.js';
 import BagianPerlu from './BagianPerlu.jsx';
 import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
 import DaftarResponsif from './DaftarResponsif.jsx';
@@ -46,7 +47,11 @@ PilihanRentang.propTypes = {
 
 const IsiHalaman = () => {
   const userId = useSelector((state) => state.user?.userId);
-  const hariIni = hariIniSekolah(useSchoolTimezone());
+  const zona = useSchoolTimezone();
+  const hariIni = hariIniSekolah(zona);
+  // Berdetak tiap menit: tombol Ganti dan Pilih pengganti hilang saat batas server lewat, tanpa memuat ulang.
+  const sekarang = useSekarang();
+  const lewat = (p) => lewatBatas(p.tanggal, p.jam_selesai, zonaSah(zona), sekarang);
   const [dari, setDari] = useState(hariIni);
   const [sampai, setSampai] = useState(hariIni);
   const galat = galatRentang(dari, sampai);
@@ -94,12 +99,12 @@ const IsiHalaman = () => {
       Ganti
     </ButtonBase>
   );
-  const aksiGanti = (p) => (bisaDiubah(p, hariIni) ? tombolGanti(p) : null);
+  const aksiGanti = (p) => (bisaDiubah(p, hariIni) && !lewat(p) ? tombolGanti(p) : null);
   const aksi = (p) => {
     if (!bisaDiubah(p, hariIni)) return null;
     return (
       <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
-        {tombolGanti(p)}
+        {aksiGanti(p)}
         <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
           Batalkan
         </ButtonBase>
@@ -113,7 +118,7 @@ const IsiHalaman = () => {
       keterangan="Penggantian jam pelajaran yang dipilih guru piket, admin sekolah, atau Waka Kurikulum."
       tombol="Tunjuk pengganti"
       onTombol={() => setDialog({ jenis: 'tunjuk' })}
-      sebelum={<BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} />}
+      sebelum={<BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} lewat={lewat} />}
       judulKartu="Daftar penggantian"
       idJudul="piket-judul-penggantian"
       aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}

@@ -15,7 +15,10 @@ before(async () => {
     agenda: 'src/apps/agenda-akademik/aturanAgenda.js',
     aturan: 'src/apps/guru-sekolah/piket/aturanPiket.js',
     api: 'src/apps/guru-sekolah/piket/apiPiket.js',
-  }, { tiruan: { 'utils/axiosInstance(\\.js)?$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });' } });
+  }, { tiruan: {
+    'utils/axiosInstance(\\.js)?$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });',
+    'dasbor/umum/layar(\\.js)?$': 'export const useSekarang = (berdetak) => { globalThis.__uji.detak?.push(berdetak); return new Date(); };',
+  } });
 });
 
 const ZONA = 'Asia/Jakarta';
@@ -593,7 +596,7 @@ describe('jam yang batasnya sudah lewat', () => {
     assert.equal(cariNama(pohon, 'BarisSesi').props.lewat, true);
   });
 
-  it('baris yang lewat tidak menawarkan Pilih pengganti; Ganti dan Batalkan tidak diubah', () => {
+  it('baris yang lewat tidak menawarkan Pilih pengganti maupun Ganti; Batalkan tetap', () => {
     const tombol = (b, lewat) => {
       globalThis.__uji = { state };
       let pohon;
@@ -602,6 +605,23 @@ describe('jam yang batasnya sudah lewat', () => {
     };
     assert.deepEqual(tombol(baris(), true), []);
     assert.deepEqual(tombol(baris(), false), ['Pilih pengganti']);
-    assert.deepEqual(tombol(baris({ penggantian }), true), ['Ganti', 'Batalkan']);
+    assert.deepEqual(tombol(baris({ penggantian }), true), ['Batalkan']);
+    assert.deepEqual(tombol(baris({ penggantian }), false), ['Ganti', 'Batalkan']);
+  });
+});
+
+describe('halaman berdetak supaya tombol berbatas waktu hilang sendiri', () => {
+  it('berlangganan jam hanya bila dasbor tampil', () => {
+    const langganan = (status, dasbor) => {
+      const detak = [];
+      globalThis.__uji = {
+        state, detak,
+        useQuery: (o) => ({ isPending: false, isError: false, isFetching: false, refetch: async () => {}, ...(o.queryKey[2] === 'status' ? status : dasbor) }),
+      };
+      renderDangkal(() => { m.halaman.default(); return null; });
+      return detak;
+    };
+    assert.deepEqual(langganan({ data: { sedang_piket: true, rekan: [] } }, { data: isiDasbor() }), [true]);
+    assert.deepEqual(langganan({ data: { sedang_piket: false, alasan_tutup: 'LIBUR', rekan: [] } }, {}), [false]);
   });
 });

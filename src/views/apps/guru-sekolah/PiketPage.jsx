@@ -22,6 +22,7 @@ import { jamServer, teksTutup, ulangiPiket, uraiGalatPiket } from 'src/apps/guru
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { useSekarang } from 'src/apps/admin-sekolah/dasbor/umum/layar';
 import axiosInstance from 'src/utils/axiosInstance';
 
 const Rangka = () => (
@@ -62,6 +63,8 @@ const PiketPage = () => {
     refetchOnReconnect: false,
   });
   const data = bertugas ? dasbor.data : null;
+  // Digambar ulang tiap menit selagi dasbor tampil, supaya tombol yang batasnya lewat hilang tanpa memuat ulang.
+  useSekarang(Boolean(data));
   const tindakan = useTindakanPiket({ zona, hariKlien: data?.hariKlien, muatUlang: () => dasbor.refetch() });
   const { sisa } = tindakan;
   const sisaBaca = useSisaJedaPiket('baca');

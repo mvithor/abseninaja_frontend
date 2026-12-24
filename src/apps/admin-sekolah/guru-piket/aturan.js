@@ -1,6 +1,6 @@
 // Aturan murni layar guru piket dan guru pengganti admin sekolah. Tanpa React dan tanpa jaringan.
 // Tanggal berupa 'YYYY-MM-DD' (hari kalender sekolah), jam 'HH:mm:ss' dari server.
-import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
+import { formatTanggal, hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 import { nilaiTingkat } from '../../agenda-akademik/aturanCakupan.js';
 
 export const RENTANG_MAKS_HARI = 31;
@@ -230,6 +230,23 @@ export const urutkanPenggantian = (daftar) => [...daftar].sort((a, b) => (
 
 export const jam = (nilai) => (typeof nilai === 'string' && nilai.length >= 5 ? nilai.slice(0, 5) : '-');
 export const rentangJam = (p) => `${jam(p?.jam_mulai)} sampai ${jam(p?.jam_selesai)}`;
+
+// Batas server untuk menunjuk dan mengganti (hitungJendela): yang lebih lambat antara pukul 19.00 dan jam selesai + 10 menit.
+const BATAS_HARI_MENIT = 19 * 60;
+const KELONGGARAN_MENIT = 10;
+
+/** Benar bila server pasti menolak (`SESI_LEWAT_JENDELA`). Jam atau tanggal tak terbaca dianggap belum. */
+export function lewatBatas(tanggal, jamSelesai, zona, sekarang) {
+  const cocok = /^(\d\d):(\d\d)/.exec(jamSelesai ?? '');
+  if (!tanggal || !cocok) return false;
+  const hariKini = hariIniDiZona(zona, sekarang);
+  if (hariKini !== tanggal) return hariKini > tanggal;
+  const [j, m, d] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).format(sekarang).split(':').map(Number);
+  const selesai = Number(cocok[1]) * 60 + Number(cocok[2]);
+  return j * 3600 + m * 60 + d > Math.max(BATAS_HARI_MENIT, selesai + KELONGGARAN_MENIT) * 60;
+}
 
 /** Ganti dan batalkan hanya ditawarkan selagi penggantian aktif, belum diisi, dan waktunya belum lewat. */
 export const bisaDiubah = (p, hariIni) => (
