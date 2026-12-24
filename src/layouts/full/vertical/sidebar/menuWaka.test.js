@@ -22,7 +22,9 @@ const JUDUL_LAMA = [
 describe('menu Waka', () => {
   it('menu memuat tepat satu butir per layar, dengan alamat di portal Waka', () => {
     const butir = rata(menu).filter((item) => item.layarWaka);
-    assert.deepEqual(butir.map((item) => item.layarWaka).sort(), [...SEMUA].sort());
+    // 'semester-ajaran' menyatu ke butir 'tahun-ajaran' ("Tahun Ajaran dan Semester"), jadi tanpa butir sendiri.
+    assert.deepEqual(butir.map((item) => item.layarWaka).sort(), SEMUA.filter((kunci) => kunci !== 'semester-ajaran').sort());
+    assert.equal(butir.find((item) => item.layarWaka === 'tahun-ajaran').title, 'Tahun Ajaran dan Semester');
     for (const item of butir) assert.equal(item.href, `/dashboard/waka-kurikulum/${item.layarWaka}`);
   });
 

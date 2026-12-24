@@ -119,39 +119,40 @@ describe('daftar hari', () => {
     { id: 2, nama_hari: 'Kamis', tanggal_khusus: '2026-12-25T00:00:00.000Z' },
   ];
   const tabel = (pohon) => cariSemua(pohon, (_el, n) => n === 'HariTable').map((el) => el.props);
+  const kartu = (pohon) => cariSemua(pohon, (_el, n) => n === 'HariKartu').map((el) => el.props);
+  const hapus = (layar) => cariSemua(layar.render(), (el, n) => n === 'Button' && el.props.variant === 'contained')[0]
+    .props.onClick();
 
-  it('pola mingguan dan data lama di tabel terpisah; hanya data lama yang berkolom tanggal', () => {
-    const [pola, lama] = tabel(pasang(m.daftar.default, {}, hari).render());
-    assert.deepEqual(pola.hari.map((h) => h.id), [1]);
-    assert.ok(!pola.denganTanggal);
-    assert.deepEqual(lama.hari.map((h) => h.id), [2]);
-    assert.equal(lama.denganTanggal, true);
-  });
-
-  it('tanpa baris lama tidak ada bagian Data lama', () => {
-    const pohon = pasang(m.daftar.default, {}, [hari[0]]).render();
+  it('pola mingguan jadi tujuh kartu; hanya data lama yang masuk tabel bertanggal', () => {
+    const pohon = pasang(m.daftar.default, {}, hari).render();
+    assert.deepEqual(kartu(pohon).map((k) => k.hari.nama), ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']);
+    assert.deepEqual(kartu(pohon).filter((k) => k.hari.baris).map((k) => k.hari.baris.id), [1]);
     assert.equal(tabel(pohon).length, 1);
-    assert.doesNotMatch(teksPohon(pohon), /Data lama/);
+    assert.deepEqual(tabel(pohon)[0].hari.map((h) => h.id), [2]);
+    assert.match(teksPohon(pohon), /Tanggal khusus lama/);
   });
 
-  it('hapus baris lama lewat dialog yang sama', () => {
-    const layar = pasang(m.daftar.default, {}, hari);
-    tabel(layar.render())[1].handleDelete(2);
-    cariSemua(layar.render(), (el, n) => n === 'Button' && el.props.variant === 'contained')[0].props.onClick();
-    assert.deepEqual(layar.kiriman, [2]);
+  it('tanpa baris lama tidak ada bagian Tanggal khusus lama', () => {
+    const pohon = pasang(m.daftar.default, {}, [hari[0]]).render();
+    assert.equal(tabel(pohon).length, 0);
+    assert.doesNotMatch(teksPohon(pohon), /Tanggal khusus lama/);
   });
 
-  const kolom = (denganTanggal) => {
-    const pohon = pasang(m.tabel.default, {
-      hari: [hari[1]], page: 0, rowsPerPage: 5, denganTanggal, isLoading: false, isError: false,
-      handleChangePage() {}, handleChangeRowsPerPage() {}, handleEdit() {}, handleDelete() {},
-    }).render();
-    return teksPohon(pohon);
-  };
+  it('hapus baris lama dan baris pola lewat dialog yang sama', () => {
+    const lama = pasang(m.daftar.default, {}, hari);
+    tabel(lama.render())[0].handleDelete(2);
+    hapus(lama);
+    assert.deepEqual(lama.kiriman, [2]);
+    const pola = pasang(m.daftar.default, {}, hari);
+    kartu(pola.render())[0].onHapus(1);
+    hapus(pola);
+    assert.deepEqual(pola.kiriman, [1]);
+  });
 
-  it('kolom Tanggal Khusus memakai tanggal yang dibaca server', () => {
-    assert.match(kolom(true), /Tanggal Khusus.*Jumat, 25 Des 2026/s);
-    assert.doesNotMatch(kolom(false), /Tanggal Khusus|25 Des/);
+  it('kolom Tanggal memakai tanggal yang dibaca server', () => {
+    const teks = teksPohon(pasang(m.tabel.default, { hari: [hari[1]], handleEdit() {}, handleDelete() {} }).render());
+    assert.match(teks, /Tanggal.*25 Desember 2026/s);
+    assert.doesNotMatch(teks, /24 Desember|26 Desember/);
   });
 });
 

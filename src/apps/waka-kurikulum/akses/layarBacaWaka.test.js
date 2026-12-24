@@ -7,6 +7,7 @@ import { afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal as renderAsli, teksPohon } from '../../../utils/ujiKomponen.js';
 import { AKSES_WAKA, LAYAR_WAKA_SIAP } from '../../../portals/aksesLayar.js';
+import { teksAlasanJadwal } from '../../admin-sekolah/semester-ajaran/salin/salinSemester.js';
 
 const A = '/api/v1/admin-sekolah';
 const WAKA = 'waka-kurikulum';
@@ -134,19 +135,6 @@ const baris = {
   perizinanPegawai: [{ id: 'z', nama_pegawai: 'Reza', alasan: null, lampiran: null, catatan_admin: null, status: 'Disetujui' }],
 };
 
-const LAYAR = [
-  {
-    kunci: 'hari', modul: 'hari', tabel: 'HariTable', jalur: 'hari',
-    kolom: ['No', 'Hari', 'Kategori', 'Tipe', 'Deskripsi', 'Status'],
-    tautan: ['/dashboard/waka-kurikulum/agenda-akademik'],
-  },
-  { kunci: 'kategori-waktu', modul: 'kategori', tabel: 'KategoriWaktuTable', jalur: 'kategori-waktu', kolom: ['No', 'Kategori Waktu'] },
-  {
-    kunci: 'tahun-ajaran', modul: 'tahun', tabel: 'TahunAjaranTable', jalur: 'tahun-ajaran',
-    kolom: ['No', 'Tahun Ajaran', 'Status Tahun Ajaran', 'Status Penguncian'],
-  },
-];
-
 const pasangLayar = async (modul, portal) => {
   const catatan = siapkan({ portal, data: baris, konteks: portal === WAKA ? WAKA : 'admin' });
   const halaman = renderDangkal(m[modul].default, {}).render();
@@ -155,44 +143,6 @@ const pasangLayar = async (modul, portal) => {
 };
 const pasangTabel = (halaman, nama) => cariSemua(halaman, (_el, n) => n === nama)
   .map((el) => renderDangkal(el.type, el.props).render());
-
-describe('layar daftar di portal Waka', () => {
-  for (const layar of LAYAR) {
-    it(`${layar.kunci}: satu GET, tanpa tombol tulis, tanpa kolom aksi`, async () => {
-      const { halaman, catatan } = await pasangLayar(layar.modul, WAKA);
-      const tabel = pasangTabel(halaman, layar.tabel);
-      assert.ok(tabel.length >= 1);
-      assert.deepEqual(catatan.permintaan, [`GET ${A}/${layar.jalur}`]);
-      assert.deepEqual(catatan.mutasi, []);
-      assert.equal(cariNama(halaman, 'AddButton'), null);
-      // Tombol halaman yang boleh ada hanya tautan ke layar Waka yang sudah dibuka, tanpa aksi.
-      const tautan = tombolHalaman(halaman);
-      assert.deepEqual(tautan.map((el) => el.props.to), layar.tautan ?? []);
-      for (const el of tautan) {
-        assert.equal(el.props.component?.name, 'Link');
-        assert.equal(el.props.onClick, undefined);
-        assert.ok(LAYAR_WAKA_SIAP.includes(el.props.to.split('/')[3]), el.props.to);
-      }
-      for (const t of tabel) {
-        assert.deepEqual(tombol(t), []);
-        assert.equal(cariNama(t, 'TombolBerkas'), null);
-        assert.equal(cariNama(t, 'Chip')?.props.onClick, undefined);
-        assert.deepEqual(judulKolom(t).filter((j) => j !== 'Tanggal Khusus'), layar.kolom);
-        assert.deepEqual(tautanAdmin(t), []);
-      }
-      assert.deepEqual(tautanAdmin(halaman), []);
-    });
-
-    it(`${layar.kunci}: akun admin tetap punya kolom aksi`, async () => {
-      const { halaman } = await pasangLayar(layar.modul, 'admin-sekolah');
-      for (const t of pasangTabel(halaman, layar.tabel)) {
-        assert.ok(judulKolom(t).includes('Aksi'));
-        assert.ok(tombol(t).length >= 1);
-      }
-      if (layar.kunci !== 'perizinan-pegawai') assert.ok(cariNama(halaman, 'AddButton'));
-    });
-  }
-});
 
 /** Halaman berdesain: kartu atau tabel HTML. `aksi` = tombol Admin pada satu butir; `baca` = tombol Waka (hanya berpindah). */
 const BERDESAIN = [
@@ -211,6 +161,14 @@ const BERDESAIN = [
     baca: [['Lihat kelas jurusan Rekayasa Perangkat Lunak', '/dashboard/waka-kurikulum/kelas']],
   },
   {
+    modul: 'hari', isi: 'HariKartu', permintaan: ['hari', 'waktu?limit=all'], tambah: 'Tambah hari',
+    aksi: ['Ubah Senin', 'Hapus Senin'], baca: [],
+  },
+  {
+    modul: 'kategori', isi: 'KategoriWaktuKartu', permintaan: ['kategori-waktu', 'waktu?limit=all'], tambah: 'Tambah kategori',
+    aksi: ['Ubah KBM', 'Hapus KBM'], baca: [],
+  },
+  {
     modul: 'wali', isi: 'WaliKelasKartu', permintaan: ['wali-kelas', 'kelas', 'jurusan/fitur-status'], tambah: 'Tambah wali',
     aksi: ['Ubah wali kelas X RPL 1', 'Hapus wali kelas X RPL 1'], baca: [],
   },
@@ -220,6 +178,11 @@ const DATA_DESAIN = {
   'jurusan-fitur-status': { enabled: true },
   'jurusan-list': [{ id: 1, nama: 'Rekayasa Perangkat Lunak', kode_lokal: 'RPL', is_aktif: true }],
   waliKelas: [{ id: 1, kelas_id: 1, nama_wali_kelas: 'Sri Wahyuni, S.Pd.', nama_kelas: 'X RPL 1', nomor_telepon: null }],
+  hari: [
+    { id: 1, nama_hari: 'Senin', kategori_hari: 'KBM', tipe_hari: 'Reguler', is_aktif: true },
+    { id: 2, nama_hari: 'Jumat', kategori_hari: 'Libur', is_aktif: true, tanggal_khusus: '2027-01-01' },
+  ],
+  waktu: [{ id: 1, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu: 'KBM', hari: 'Senin' }],
 };
 
 const pasangDesain = async (modul, portal, data = DATA_DESAIN) => {
@@ -345,11 +308,12 @@ describe('semester dan pratinjau salin di portal Waka', () => {
   it('daftar: hanya tombol pratinjau per baris', async () => {
     const { halaman, catatan } = await pasangLayar('semester', WAKA);
     const [t] = pasangTabel(halaman, 'SemesterAjaranTable');
-    assert.deepEqual(catatan.permintaan, [`GET ${A}/semester-ajaran`]);
-    assert.equal(cariNama(halaman, 'AddButton'), null);
+    assert.deepEqual(catatan.permintaan, [`GET ${A}/semester-ajaran`, `GET ${A}/tahun-ajaran`]);
+    assert.equal(cariNama(halaman, 'TombolTambah'), null);
     const tbl = tombol(t);
-    assert.equal(tbl.length, 2);
-    for (const el of tbl) assert.equal(el.props['aria-label'], 'Pratinjau salin dari semester lain');
+    assert.deepEqual(tbl.map(labelTombol), [
+      'Pratinjau salin ke semester Ganjil 2026/2027', 'Pratinjau salin ke semester Genap 2026/2027',
+    ]);
     assert.equal(cariSemua(t, (el, n) => n === 'Chip' && Boolean(el.props.onClick)).length, 0);
   });
 
@@ -375,6 +339,169 @@ describe('semester dan pratinjau salin di portal Waka', () => {
     assert.deepEqual(catatan.mutasi, []);
     assert.deepEqual(tautanAdmin(dialog.render()), []);
   });
+});
+
+const DATA_AJARAN = {
+  ...baris,
+  tahun: [{ id: 't', tahun_ajaran: '2026/2027', is_aktif: true, is_locked: false }],
+};
+const PRATINJAU = {
+  sumber_id: 'a', lintas_tahun: true,
+  ringkasan: { offering: { dibuat: 12 }, pengampu: { dibuat: 11 }, jadwal: { dibuat: 40, ditolak: 3 } },
+  kelas: [{ id: 1, nama_kelas: 'X RPL 1', murid_aktif: 30, offering_akan_dibuat: 12, jadwal_akan_dibuat: 40, jadwal_akan_ditolak: 3 }],
+  jadwal_ditolak: [{ jadwal_sumber_id: 'j1', kelas_id: 1, offering_sumber_id: 'o', nama_mapel: 'Matematika', kode: 'GURU_NONAKTIF' }],
+  jadwal_ditolak_terpotong: true,
+};
+
+const pasangAjaran = async (portal, data = DATA_AJARAN) => {
+  const catatan = siapkan({ portal, data, konteks: portal === WAKA ? WAKA : 'admin' });
+  const tujuan = [];
+  globalThis.__uji.navigate = (ke) => tujuan.push(ke);
+  const layar = renderDangkal(m.tahun.default, {});
+  const halaman = layar.render();
+  await tenang();
+  return { layar, halaman, catatan, tujuan };
+};
+
+describe('tahun ajaran dan semester', () => {
+  it('Waka: satu halaman gabungan, dua GET, hanya tombol pratinjau', async () => {
+    const { halaman, catatan } = await pasangAjaran(WAKA);
+    assert.deepEqual(catatan.permintaan, [`GET ${A}/tahun-ajaran`, `GET ${A}/semester-ajaran`]);
+    assert.equal(cariNama(halaman, 'KepalaHalaman').props.judul, 'Tahun Ajaran dan Semester');
+    assert.equal(cariNama(halaman, 'TombolTambah'), null);
+    assert.equal(cariNama(halaman, 'KolomCari'), null);
+    assert.equal(cariNama(halaman, 'TahunAjaranTable'), null);
+    assert.deepEqual(tombolHalaman(halaman), []);
+    const [t] = pasangTabel(halaman, 'SemesterAjaranTable');
+    assert.deepEqual(judulKolom(t).slice(0, 5), ['Semester', 'Periode', 'Status', 'Penguncian', 'Aksi']);
+    assert.deepEqual(tombol(t).map(labelTombol), [
+      'Pratinjau salin ke semester Ganjil 2026/2027', 'Pratinjau salin ke semester Genap 2026/2027',
+    ]);
+    assert.equal(cariNama(t, 'TombolIkon'), null);
+    assert.deepEqual(catatan.mutasi, []);
+    assert.deepEqual(tautanAdmin(halaman), []);
+    assert.deepEqual(tautanAdmin(t), []);
+  });
+
+  it('Waka: dialog hanya membaca, satu GET pratinjau dari semester sebelumnya, tanpa tombol Salin', async () => {
+    const { layar, halaman, catatan } = await pasangAjaran(WAKA);
+    cariNama(halaman, 'SemesterAjaranTable').props.handleSalin('b');
+    const el = cariNama(layar.render(), 'DialogPratinjauSalin');
+    assert.equal(el.props.target.id, 'b');
+    catatan.permintaan.length = 0;
+    const dialog = renderDangkal(el.type, el.props).render();
+    await tenang();
+    assert.deepEqual(catatan.permintaan, [`GET ${A}/semester-ajaran/b/salin/pratinjau?sumber=a`]);
+    assert.deepEqual(tombol(dialog).map(labelTombol), ['Tutup']);
+    assert.equal(cariNama(dialog, 'Checkbox'), null);
+    assert.equal(cariNama(dialog, 'Dropdown').props.teks, 'Ganjil 2026/2027');
+    assert.deepEqual(catatan.mutasi, []);
+  });
+
+  it('Waka: isi pratinjau memuat angka, alasan ditolak, sisa daftar terpotong, dan peringatan lintas tahun', async () => {
+    const { layar, halaman } = await pasangAjaran(WAKA, { ...DATA_AJARAN, 'salin-semester': PRATINJAU });
+    cariNama(halaman, 'SemesterAjaranTable').props.handleSalin('b');
+    const el = cariNama(layar.render(), 'DialogPratinjauSalin');
+    const dialog = renderDangkal(el.type, el.props).render();
+    assert.match(teksPohon(dialog), /Kenaikan kelas perlu selesai lebih dulu/);
+    const isi = cariNama(dialog, 'Isi');
+    const teks = teksPohon(renderDangkal(isi.type, isi.props).render());
+    for (const pola of [/Murid aktif/, /30/, /X RPL 1, Matematika/, /Masih ada 2 jadwal ditolak lainnya/, /Rincian per kelas/]) {
+      assert.match(teks, pola);
+    }
+    assert.ok(teks.includes(teksAlasanJadwal('GURU_NONAKTIF')));
+  });
+
+  it('Waka: sumber tanpa mata pelajaran menampilkan keadaan kosong', async () => {
+    const kosong = { ...PRATINJAU, lintas_tahun: false, kelas: [] };
+    const { layar, halaman } = await pasangAjaran(WAKA, { ...DATA_AJARAN, 'salin-semester': kosong });
+    cariNama(halaman, 'SemesterAjaranTable').props.handleSalin('b');
+    const el = cariNama(layar.render(), 'DialogPratinjauSalin');
+    const isi = cariNama(renderDangkal(el.type, el.props).render(), 'Isi');
+    const pohon = renderDangkal(isi.type, isi.props).render();
+    assert.equal(cariNama({ ...isi, props: { x: pohon } }, 'KeadaanKosong').props.judul, 'Belum ada yang bisa disalin');
+  });
+
+  it('Admin: menu Tahun Ajaran tetap berdiri sendiri dengan tambah, cari, dan ubah', async () => {
+    const { halaman, catatan, tujuan } = await pasangAjaran('admin-sekolah');
+    assert.deepEqual(catatan.permintaan, [`GET ${A}/tahun-ajaran`, `GET ${A}/semester-ajaran`]);
+    assert.equal(cariNama(halaman, 'KepalaHalaman').props.judul, 'Tahun Ajaran');
+    assert.equal(cariNama(halaman, 'SemesterAjaranTable'), null);
+    assert.ok(cariNama(halaman, 'KolomCari'));
+    const tambah = cariNama(halaman, 'TombolTambah');
+    assert.equal(tambah.props.label, 'Tambah tahun');
+    tambah.props.onClick();
+    const [t] = pasangTabel(halaman, 'TahunAjaranTable');
+    assert.ok(judulKolom(t).includes('Aksi'));
+    const [ubah] = tombol(t);
+    assert.equal(labelTombol(ubah), 'Ubah tahun ajaran 2026/2027');
+    ubah.props.onClick();
+    assert.deepEqual(tujuan, ['/dashboard/admin-sekolah/tahun-ajaran/tambah', '/dashboard/admin-sekolah/tahun-ajaran/edit/t']);
+  });
+
+  it('Admin: menu Semester tetap punya tambah, ubah, isi tanggal, dan salin', async () => {
+    const { halaman } = await pasangLayar('semester', 'admin-sekolah');
+    assert.equal(cariNama(halaman, 'TombolTambah').props.label, 'Tambah periode');
+    assert.ok(cariNama(halaman, 'KolomCari'));
+    const [t] = pasangTabel(halaman, 'SemesterAjaranTable');
+    assert.deepEqual(tombol(t).map(labelTombol).filter((l) => l !== 'Isi tanggal'), [
+      'Salin dari semester lain ke Ganjil 2026/2027', 'Ubah semester Ganjil 2026/2027',
+      'Salin dari semester lain ke Genap 2026/2027', 'Ubah semester Genap 2026/2027',
+    ]);
+    assert.ok(tombol(t).some((el) => labelTombol(el) === 'Isi tanggal'));
+  });
+});
+
+describe('keadaan memuat dan gagal halaman Kalender dan Waktu', () => {
+  const pasangKeadaan = (modul, portal, keadaan) => {
+    siapkan({ portal, data: baris, konteks: portal === WAKA ? WAKA : 'admin' });
+    globalThis.__uji.useQuery = () => ({
+      data: undefined, isLoading: false, isFetching: false, isError: false, error: null, refetch: () => {}, ...keadaan,
+    });
+    return renderDangkal(m[modul].default, {}).render();
+  };
+  const TABEL = ['HariKartu', 'HariTable', 'KategoriWaktuKartu', 'TahunAjaranTable', 'SemesterAjaranTable'];
+
+  for (const [modul, portal] of [
+    ['hari', WAKA], ['hari', 'admin-sekolah'], ['kategori', WAKA], ['kategori', 'admin-sekolah'], ['tahun', WAKA],
+    ['tahun', 'admin-sekolah'], ['semester', 'admin-sekolah'],
+  ]) {
+    it(`${modul} (${portal}): rangka saat memuat, pesan dan Coba lagi saat gagal`, () => {
+      const muat = pasangKeadaan(modul, portal, { isLoading: true });
+      assert.ok(cariNama(muat, 'KeadaanMuat'));
+      for (const nama of TABEL) assert.equal(cariNama(muat, nama), null, nama);
+      const gagal = pasangKeadaan(modul, portal, { isError: true, error: new Error('Putus') });
+      const galat = cariNama(gagal, 'KeadaanGagal');
+      assert.equal(galat.props.pesan, 'Putus');
+      assert.equal(typeof galat.props.onUlang, 'function');
+      for (const nama of TABEL) assert.equal(cariNama(gagal, nama), null, nama);
+    });
+  }
+});
+
+describe('hari: tautan Agenda Akademik dan baris bertanggal khusus', () => {
+  for (const [portal, akar, kolom] of [
+    [WAKA, '/dashboard/waka-kurikulum', ['Tanggal', 'Hari', 'Kategori', 'Keterangan']],
+    ['admin-sekolah', '/dashboard/admin-sekolah', ['Tanggal', 'Hari', 'Kategori', 'Keterangan', 'Tipe', 'Status', 'Aksi']],
+  ]) {
+    it(`${portal}`, async () => {
+      const { halaman } = await pasangDesain('hari', portal);
+      const tautan = cariSemua(halaman, (_el, n) => n === 'Link');
+      assert.deepEqual(tautan.map((el) => el.props.to), [`${akar}/agenda-akademik`]);
+      assert.equal(tautan[0].props.onClick, undefined);
+      if (portal === WAKA) {
+        assert.ok(LAYAR_WAKA_SIAP.includes('agenda-akademik'));
+        assert.deepEqual(tombolHalaman(halaman), []);
+        assert.deepEqual(tautanAdmin(halaman), []);
+      }
+      const [t] = pasangTabel(halaman, 'HariTable');
+      assert.deepEqual(judulKolom(t), kolom);
+      assert.deepEqual(
+        tombol(t).map(labelTombol),
+        portal === WAKA ? [] : ['Ubah hari 1 Januari 2027', 'Hapus hari 1 Januari 2027'],
+      );
+    });
+  }
 });
 
 const sesi = (ubah = {}) => ({
@@ -479,6 +606,10 @@ describe('rute layar baca di portal Waka', () => {
 
   it('semua layar baca sudah dibuka', () => {
     assert.deepEqual(BACA.filter((k) => !LAYAR_WAKA_SIAP.includes(k)), []);
+  });
+
+  it('alamat Semester lama diarahkan ke halaman gabungan', () => {
+    assert.match(blok, /path: 'semester-ajaran', element: <Navigate to="\/dashboard\/waka-kurikulum\/tahun-ajaran" replace \/>/);
   });
 
   it('tidak ada rute formulir (tambah, ubah, rincian) untuk layar baca', () => {

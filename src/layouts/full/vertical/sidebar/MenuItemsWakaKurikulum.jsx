@@ -1,5 +1,5 @@
 import {
-  IconArchive, IconBook, IconBuilding, IconCalendar, IconCalendarDue, IconCalendarEvent, IconCalendarMonth, IconCalendarStats,
+  IconArchive, IconBook, IconBuilding, IconCalendar, IconCalendarDue, IconCalendarEvent, IconCalendarStats,
   IconCalendarTime, IconCategory, IconClock, IconClockHour4, IconDashboard, IconDeviceDesktop, IconFileText, IconLockOpen,
   IconReplace, IconSchool, IconStairs, IconSun, IconTargetArrow, IconUserCheck, IconUserOff, IconUserShield, IconUsers,
   IconUsersGroup,
@@ -109,8 +109,8 @@ const MenuitemsWakaKurikulum = [
     children: [
       layar('Hari', IconSun, 'hari'),
       layar('Kategori Waktu', IconCategory, 'kategori-waktu'),
-      layar('Tahun Ajaran', IconCalendar, 'tahun-ajaran'),
-      layar('Semester', IconCalendarMonth, 'semester-ajaran'),
+      // Satu halaman gabungan; Admin Sekolah tetap dua menu.
+      layar('Tahun Ajaran dan Semester', IconCalendar, 'tahun-ajaran'),
     ],
   },
 ];

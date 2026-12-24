@@ -68,6 +68,16 @@ describe('aturan rute', () => {
     }
   });
 
+  it('daftar Kalender dan Waktu berdesain, formulirnya belum', () => {
+    for (const ruas of ['hari', 'kategori-waktu', 'tahun-ajaran', 'semester-ajaran']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}`), true, ruas);
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}/edit/a1`), false, ruas);
+    }
+    for (const jalur of ['hari/tambah-hari', 'kategori-waktu/tambah-kategori', 'tahun-ajaran/tambah', 'semester-ajaran/tambah']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${jalur}`), false, jalur);
+    }
+  });
+
   it('lima daftar Penyusunan Jadwal berdesain, halaman anaknya belum', () => {
     for (const ruas of ['mata-pelajaran', 'guru-mapel', 'waktu', 'jadwal-mapel', 'agenda-akademik']) {
       assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}`), true, ruas);
