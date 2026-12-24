@@ -1,7 +1,7 @@
 // Pop up validasi dokumen (.wval): pratinjau PDF di kiri, keterangan dan keputusan di kanan. Cukup diberi id guru dan id
 // dokumen; rincian guru diambil dengan kunci kueri yang sama dengan halaman rincian. Dipakai halaman rincian guru dan rute
 // validasi yang dibuka langsung (`urlKembali` terisi).
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link as RouterLink } from 'react-router-dom';
 import { Dialog } from '@mui/material';
@@ -25,11 +25,12 @@ import { kabarkanValidasiSelesai } from './kanalValidasi.js';
 import '../tampilan/waka.css';
 import './validasi.css';
 
-const Lembar = ({ dokumen, judul }) => {
+const Lembar = ({ dokumen, judul, onTanpaBerkas }) => {
   const [mengunduh, setMengunduh] = useState(false);
   const [galat, setGalat] = useState('');
   const fileUrl = `${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/file`;
   const adaBerkas = Boolean(dokumen.id && dokumen.versi_terakhir);
+  const tidakAda = useCallback(() => onTanpaBerkas(dokumen.id), [dokumen.id, onTanpaBerkas]);
 
   const unduh = async () => {
     setMengunduh(true);
@@ -56,7 +57,7 @@ const Lembar = ({ dokumen, judul }) => {
       {galat && <p className="wpv-g" role="alert">{galat}</p>}
       <div className="wpv-s">
         {adaBerkas ? (
-          <PdfViewer fileUrl={fileUrl} judul={judul} tampilan="page=1&view=FitH&navpanes=0" />
+          <PdfViewer fileUrl={fileUrl} judul={judul} tampilan="page=1&view=FitH&navpanes=0" onTidakAda={tidakAda} />
         ) : (
           <p className="wpv-k">Belum ada berkas untuk dipratinjau.</p>
         )}
@@ -65,7 +66,9 @@ const Lembar = ({ dokumen, judul }) => {
   );
 };
 
-Lembar.propTypes = { dokumen: PropTypes.object.isRequired, judul: PropTypes.string.isRequired };
+Lembar.propTypes = {
+  dokumen: PropTypes.object.isRequired, judul: PropTypes.string.isRequired, onTanpaBerkas: PropTypes.func.isRequired,
+};
 
 const DialogValidasi = ({
   guruId, dokumenId, semesterId, isArsip, memuatSemester = false, semesterGagal = false, onUlangSemester, urlKembali,
@@ -76,6 +79,8 @@ const DialogValidasi = ({
   const [sibuk, setSibuk] = useState(false);
   const [selesai, setSelesai] = useState('');
   const [konflik, setKonflik] = useState('');
+  // Id dokumen yang berkasnya dijawab 404 saat pratinjau dimuat.
+  const [tanpaBerkas, setTanpaBerkas] = useState(null);
   const idValid = isIdAngka(guruId);
   const diRute = Boolean(urlKembali);
 
@@ -133,6 +138,7 @@ const DialogValidasi = ({
           onBatal={onTutup}
           onSibuk={setSibuk}
           onKonflik={setKonflik}
+          tanpaBerkas={tanpaBerkas === dokumen.id}
         />
       );
     }
@@ -196,7 +202,7 @@ const DialogValidasi = ({
   } else {
     isi = (
       <div className="wval-b">
-        <Lembar key={dokumen.id} dokumen={dokumen} judul={judul} />
+        <Lembar key={dokumen.id} dokumen={dokumen} judul={judul} onTanpaBerkas={setTanpaBerkas} />
         <div className="wsd">{samping()}</div>
       </div>
     );

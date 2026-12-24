@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { IconDownload } from '@tabler/icons-react';
@@ -11,8 +11,9 @@ import { pesanGalatFile, unduhFile } from './perangkatAjarApi';
 // (pas selebar area, tanpa panel thumbnail). Browser yang tidak mengenalinya mengabaikannya.
 // Hanya PDF sungguhan yang dipasang ke iframe; berkas lain (mis. halaman galat HTML dari proksi) tampil sebagai galat
 // dengan tombol unduh.
-const PdfViewer = ({ fileUrl, judul, aktif = true, tampilan, sx }) => {
-  const { objectUrl, isLoading, error, kodeGalat } = usePdfObjectUrl(fileUrl, aktif);
+const PdfViewer = ({ fileUrl, judul, aktif = true, tampilan, sx, onTidakAda }) => {
+  const { objectUrl, isLoading, error, kodeGalat, statusGalat } = usePdfObjectUrl(fileUrl, aktif);
+  useEffect(() => { if (statusGalat === 404) onTidakAda?.(); }, [statusGalat, onTidakAda]);
   const [mengunduh, setMengunduh] = useState(false);
   const [galatUnduh, setGalatUnduh] = useState('');
 
@@ -65,6 +66,8 @@ PdfViewer.propTypes = {
   aktif: PropTypes.bool,
   tampilan: PropTypes.string,
   sx: PropTypes.object,
+  /** Server menjawab 404: berkas versi itu tidak ada. */
+  onTidakAda: PropTypes.func,
 };
 
 export default PdfViewer;
