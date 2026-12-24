@@ -1,6 +1,7 @@
 // Aturan murni halaman Beban Mengajar Waka: saringan daftar guru, ringkasan satu baris, dan kisi jadwal seminggu. Tidak ada
 // angka yang dijumlah ulang untuk ditampilkan sebagai angka sekolah; JP tiap guru berasal dari server.
 import { normalisasiNama } from '../../../utils/normalisasiNama.js';
+import { susunNonKbmHari } from '../../admin-sekolah/jadwal-mapel/barisNonKbm.js';
 
 export const PESAN_TANPA_RIWAYAT = 'Semester tidak aktif: penugasan ditampilkan menurut data yang tersimpan sekarang, tanpa riwayat perubahan.';
 
@@ -141,9 +142,20 @@ export const susunKiriman = (kisi, dipilih, { offeringId, guruMapelId }) => ({
     .map((s) => ({ hari_id: s.hariId, waktu_id: s.waktuId, offering_id: offeringId, guru_id: guruMapelId })),
 });
 
-/** Id pengampu dari `dropdown/guru-mapel` (tidak membawa id pegawai). null bila tidak ada atau lebih dari satu yang cocok. */
-export function cariPengampu(daftar, { offeringId, nama }) {
+/** Jam bukan pelajaran yang ikut disimpan: hari yang belum punya jadwal di kelas ini, seperti form Jadwal Pelajaran. */
+export const barisNonKbm = ({ tersedia, waktu, terpakai }) => tersedia.flatMap((hari) => susunNonKbmHari({
+  hari, waktu, terpakai: terpakai.get(String(hari.id)),
+}));
+
+/**
+ * Id pengampu dari `dropdown/guru-mapel`: dicocokkan lewat id pegawai; server lama yang tidak mengirim `pegawai_id` dicocokkan
+ * lewat nama. null bila tidak ada atau lebih dari satu yang cocok.
+ */
+export function cariPengampu(daftar, { offeringId, guruId, nama }) {
   const diOffering = daftar.filter((g) => String(g.offering_id) === String(offeringId));
-  const cocok = diOffering.filter((g) => normalisasiNama(g.nama_guru) === normalisasiNama(nama));
+  const punyaId = diOffering.some((g) => g.pegawai_id !== undefined);
+  const cocok = diOffering.filter((g) => (punyaId
+    ? String(g.pegawai_id) === String(guruId)
+    : normalisasiNama(g.nama_guru) === normalisasiNama(nama)));
   return cocok.length === 1 ? cocok[0].id : null;
 }
