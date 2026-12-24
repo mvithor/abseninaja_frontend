@@ -1,5 +1,6 @@
 // Aturan layar Cakupan TP Waka Kurikulum. Murni (tanpa React dan axios). Kontrak: operasional.MD backend bagian 56.
 // Angka berasal dari server; yang dihitung di sini hanya persentase ringkasan dan panjang batang.
+import { bandingkanKelas } from '../../admin-sekolah/guru-piket/aturan.js';
 
 export const BELUM_ADA_TP = 'Belum ada TP';
 
@@ -35,6 +36,14 @@ export const barisPengampu = (data) => data.flatMap((o) => o.pengampu.map((g) =>
   kelas: o.kelas?.nama ?? '-',
   pengampu: g,
 })));
+
+/**
+ * Server mengurutkan nama kelas menurut abjad (IX sebelum VII). Bila semua baris ada di satu halaman, urutannya VII,
+ * VIII, IX; bila berhalaman-halaman, urutan server dipertahankan supaya kelas tidak meloncat antarhalaman.
+ */
+export const urutkanKelas = (baris, total, perHalaman) => (
+  total > perHalaman ? baris : [...baris].sort((a, b) => bandingkanKelas(a.kelas, b.kelas))
+);
 
 /** Panjang batang dan persentase; null bila penyebutnya tidak ada. */
 export const persen = (bagian, semua) => (

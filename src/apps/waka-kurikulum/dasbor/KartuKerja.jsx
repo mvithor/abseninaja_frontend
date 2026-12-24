@@ -173,7 +173,7 @@ const barisLewat = (b, { daftar, arsip, pengingat, bisaKirim, onGuru }) => {
     <Baris
       key={guru.id}
       nama={guru.nama}
-      keterangan={(b.dokumen ?? []).map((d) => [singkatJenis(daftar, d.jenis), d.kelas?.nama].filter(Boolean).join(' ')).join(', ')
+      keterangan={(b.dokumen ?? []).map((d) => [singkatJenis(daftar, d.jenis), kelasMapel(d)].filter(Boolean).join(' ')).join(', ')
         || 'Diunggah lewat tenggat'}
       kanan={(
         <>

@@ -16,13 +16,15 @@ import { PORTAL_WAKA, aksesLayar } from '../../../portals/aksesLayar.js';
 import { KonteksPilihSemester, KonteksSemesterSusun } from '../../../portals/konteksLayar.js';
 import { labelSemester } from '../../agenda-akademik/aturanLaporanKalender.js';
 import PemilihSemesterSusun from './PemilihSemesterSusun.jsx';
+import { opsiSemester } from '../../../components/perangkat-ajar/useSemesterTerpilih.js';
+import { WAKA_API } from '../../../components/perangkat-ajar/perangkatAjarConfig.js';
 import {
-  JALUR_SEMESTER, LAYAR_BERSEMESTER, konfigTulis, pasangSemester, semesterBerikutnya,
+  LAYAR_BERSEMESTER, konfigTulis, pasangSemester, semesterBerikutnya,
 } from './semesterSusun.js';
 
 const tanpaAntrean = (bawaan) => ({ ...bawaan, mutations: { ...bawaan.mutations, networkMode: 'always', retry: 0 } });
 
-const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) => {
+const RuangSemester = ({ kunci, semesterDidukung = false, children }) => {
   const [pilihan, setPilihan] = useState('');
   const navigate = useNavigate();
   const klienUtama = useQueryClient();
@@ -30,11 +32,9 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
   // simpanan semesternya walau layarnya sempat ditinggalkan.
   const [klienPerSemester] = useState(() => new Map());
   const bersemester = semesterDidukung && LAYAR_BERSEMESTER.includes(kunci);
-  const daftar = useQuery({
-    queryKey: ['waka-semester-susun', userId],
-    queryFn: async () => (await axiosInstance.get(JALUR_SEMESTER)).data?.data ?? [],
-    enabled: bersemester,
-  });
+  // Kunci dan bentuk sama dengan lencana menu dan halaman perangkat ajar, jadi daftarnya diminta sekali. Simpanan
+  // dikosongkan saat keluar dan masuk akun, sehingga tidak perlu kunci per akun.
+  const daftar = useQuery({ ...opsiSemester(WAKA_API), enabled: bersemester });
   const opsi = bersemester ? semesterBerikutnya(daftar.data) : [];
   const terpilih = opsi.find((s) => s.id === pilihan);
   const id = terpilih?.id ?? '';
@@ -113,7 +113,6 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
 
 RuangSemester.propTypes = {
   kunci: PropTypes.string.isRequired,
-  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterDidukung: PropTypes.bool,
   children: PropTypes.node.isRequired,
 };

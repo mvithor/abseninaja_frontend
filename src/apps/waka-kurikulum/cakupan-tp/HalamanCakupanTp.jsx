@@ -25,7 +25,7 @@ import {
 } from '../tampilan/Keadaan.jsx';
 import { PER_HALAMAN, ambilCakupan, kunciCakupan, kunciKelas } from './apiCakupanTp.js';
 import {
-  OPSI_STATUS, PESAN_LAD_MATI, PESAN_TANPA_SEMESTER, angka, barisPengampu, offeringAdaTp, persen,
+  OPSI_STATUS, PESAN_LAD_MATI, PESAN_TANPA_SEMESTER, angka, barisPengampu, offeringAdaTp, persen, urutkanKelas,
 } from './aturanCakupanTp.js';
 import DaftarMapel from './DaftarMapel.jsx';
 import RincianMapel from './RincianMapel.jsx';
@@ -148,7 +148,7 @@ export const IsiCakupanTp = ({ userId }) => {
   }
 
   const semesterTampil = data?.meta.semester ?? null;
-  const baris = data ? barisPengampu(data.data) : [];
+  const baris = data ? urutkanKelas(barisPengampu(data.data), data.meta.total, PER_HALAMAN) : [];
   const terpilih = baris.find((b) => b.kunci === pilih.kunci) ?? baris[0];
   const disaring = Boolean(q || status || saring);
 
