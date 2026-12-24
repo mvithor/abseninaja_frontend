@@ -11,12 +11,12 @@ const RUPA = {
 };
 
 /** Masalah dari server, dikelompokkan menurut tingkatnya. `pesan` dari server; nama dan nomor kolom ditambahkan. */
-export default function DaftarMasalah({ masalah, petaMurid }) {
+export default function DaftarMasalah({ masalah, petaMurid, judul = {} }) {
   const kelompok = kelompokMasalah(masalah);
   return TINGKAT.filter((t) => kelompok[t].length > 0).map((t) => (
     // Bukan pengumuman mendadak: daftar ini bagian dari isi halaman.
-    <Alert key={t} severity={RUPA[t].severity} role="group" aria-label={RUPA[t].judul}>
-      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{RUPA[t].judul}</Typography>
+    <Alert key={t} severity={RUPA[t].severity} role="group" aria-label={judul[t] ?? RUPA[t].judul}>
+      <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{judul[t] ?? RUPA[t].judul}</Typography>
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5, borderRadius: 0 }}>
         {kelompok[t].map((m, i) => {
           const nama = namaMurid(petaMurid, m.siswa_ids);
@@ -40,4 +40,6 @@ export default function DaftarMasalah({ masalah, petaMurid }) {
 DaftarMasalah.propTypes = {
   masalah: PropTypes.arrayOf(PropTypes.object),
   petaMurid: PropTypes.instanceOf(Map).isRequired,
+  /** Judul pengganti per tingkat, untuk layar yang bukan unduhan. */
+  judul: PropTypes.object,
 };

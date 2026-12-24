@@ -17,10 +17,12 @@ import { segarkanDulu } from './segar';
 import KesiapanRdm from './KesiapanRdm';
 import PengaturanRdm from './PengaturanRdm';
 import NilaiSas from './NilaiSas';
+import AlurBerkas from './AlurBerkas';
 
 /**
  * Tab "Rapor (RDM)". Urutannya: segarkan nilai dari aplikasi, baru baca keadaan rapor dan nilai SAS, supaya nilai
- * terbaru ikut. Tiga permintaan saat tab dibuka, tidak bertambah menurut jumlah murid atau TP.
+ * terbaru ikut. Tiga permintaan saat tab dibuka, tidak bertambah menurut jumlah murid atau TP; tiap pemeriksaan,
+ * unduhan, atau perbandingan berkas satu permintaan.
  */
 export default function RdmPanel({
   kelasId, kelas, kemampuan, onAksesBerubah,
@@ -55,6 +57,8 @@ export default function RdmPanel({
   });
 
   const petaMurid = useMemo(() => new Map((rdm.data?.murid ?? []).map((m) => [m.siswa_id, m])), [rdm.data?.murid]);
+  // Bacaan baru yang isinya berbeda membuat pratinjau templat usang.
+  const dasar = useMemo(() => [rdm.data, sas.data], [rdm.data, sas.data]);
   const galat = rdm.error ?? sas.error;
   const status = galat?.response?.status;
   useEffect(() => { if (status === 403) onAksesBerubah(); }, [status, onAksesBerubah]);
@@ -92,6 +96,14 @@ export default function RdmPanel({
           )}
           <PengaturanRdm kelasId={kelasId} rdm={rdm.data} petaMurid={petaMurid} onKotor={simpanKotorPengaturan} />
           {sas.data && <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} />}
+          <AlurBerkas
+            kelasId={kelasId}
+            rdm={rdm.data}
+            dasar={dasar}
+            petaMurid={petaMurid}
+            adaDraf={kotorPengaturan + kotorSas > 0}
+            onUsang={muatLagi}
+          />
         </>
       )}
     </Box>

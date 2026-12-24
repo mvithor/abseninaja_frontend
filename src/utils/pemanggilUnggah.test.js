@@ -54,6 +54,13 @@ const lewatFormulirTugas = async (layar) => {
   return { kirim: () => simpan.props.onClick() };
 };
 
+/** Tab Rapor (RDM) mengirim sendiri: pilih berkas lewat `PemilihBerkas`, lalu tekan tombolnya. */
+const lewatPemilihBerkas = (teks) => async (layar) => {
+  cariSemua(layar.render(), (_e, n) => n === 'PemilihBerkas')[0].props.onTambah([xlsx]);
+  const tombol = cariSemua(layar.render(), (e) => e.props.onClick && e.props.children === teks)[0];
+  return { kirim: () => tombol.props.onClick() };
+};
+
 const imporLayar = (berkas) => ({ berkas, props: {}, jalankan: lewatTombolImpor });
 
 const LAYAR = {
@@ -113,6 +120,18 @@ const LAYAR = {
       },
       kelasList: [], onSelesai: () => {},
     },
+  },
+  pratinjauRdm: {
+    berkas: 'src/apps/guru-lad/rdm/AlurBerkas.jsx',
+    props: {
+      kelasId: '12', rdm: { kelas: {}, lembar: [] }, dasar: [], petaMurid: new Map(), adaDraf: false, onUsang: () => {},
+    },
+    jalankan: lewatPemilihBerkas('Periksa templat'),
+  },
+  bandingkanRdm: {
+    berkas: 'src/apps/guru-lad/rdm/Bandingkan.jsx',
+    props: { kelasId: '12', konfirmasi: [], petaMurid: new Map() },
+    jalankan: lewatPemilihBerkas('Bandingkan'),
   },
   logoSekolah: {
     berkas: 'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx', komponen: 'IsiIdentitas',
@@ -283,11 +302,12 @@ describe('daftar pemanggil', () => {
       'src/components/perangkat-ajar/kirimPerangkatAjar.js':
         'src/apps/guru-sekolah/perangkat-ajar/UnggahPerangkatAjarDialog.jsx',
       'src/apps/guru-lad/api.js': 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx',
+      'src/apps/guru-lad/rdm/api.js': 'src/apps/guru-lad/rdm/AlurBerkas.jsx',
       'src/apps/admin-sekolah/identitas-sekolah/logoSekolah.js':
         'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',
     };
     const diuji = new Set(Object.values(LAYAR).map((l) => l.berkas));
-    assert.equal(berkas.length, 15);
+    assert.equal(berkas.length, 16);
     for (const f of berkas) {
       assert.ok(diuji.has(lewatPembantu[f] ?? f), `${f} belum diuji`);
       assert.ok(!/kirimUnggah\(\{[^}]*\b(klien|tunda)\s*:/s.test(readFileSync(AKAR + f.slice(4), 'utf8')), f);

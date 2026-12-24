@@ -39,6 +39,7 @@ const CAKUPAN = {
   'apps/admin-sekolah/data-wali-siswa/Add/WaliSiswaImportForm.jsx': 1,
   'apps/admin-sekolah/identitas-sekolah/Edit/PanelLogoSekolah.jsx': 'selalu',
   'apps/guru-lad/impor/ImporBlankoDialog.jsx': 'selalu',
+  'apps/guru-lad/rdm/PemilihBerkas.jsx': 'selalu',
   'components/perangkat-ajar/PilihBerkas.jsx': 'selalu',
   'apps/wali/izin/FormIzin.jsx': 'selalu',
   'views/apps/wali/ProfilWali.jsx': 'selalu',

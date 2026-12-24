@@ -1,0 +1,167 @@
+// Alur berkas RDM: pilihan murid memeriksa ulang, unduhan memakai pratinjau terakhir, penolakan di dalam Blob terbaca.
+import { after, before, describe, it, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { setImmediate as nanti } from 'node:timers/promises';
+import {
+  cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
+} from '../../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  m = await muatModulUji(
+    {
+      alur: 'src/apps/guru-lad/rdm/AlurBerkas.jsx', banding: 'src/apps/guru-lad/rdm/Bandingkan.jsx',
+      cocok: 'src/apps/guru-lad/rdm/CocokkanMurid.jsx',
+    },
+    {
+      tiruan: {
+        '(^|/)axiosInstance(\\.js)?$': 'export default { request: (c) => globalThis.__server(c) };',
+        '(^|/)utils/unduhBerkas(\\.js)?$': 'export const picuUnduhBlob = (blob, nama) => globalThis.__unduh.push({ blob, nama });',
+        '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
+          export const useTheme = () => ({ palette: { mode: 'light', text: { primary: '#000', secondary: '#444' },
+            background: { paper: '#fff', default: '#fff' }, primary: warna, secondary: warna, error: warna, warning: warna,
+            info: warna, success: warna, grey: {}, divider: '#ccc', action: {} } }); export const alpha = (w) => w;`,
+      },
+    },
+  );
+  mock.timers.enable({ apis: ['setTimeout'] });
+});
+after(() => mock.timers.reset());
+
+// Pewaktu ditiru, jadi giliran kejadian ditunggu lewat `setImmediate` sungguhan (pembacaan Blob perlu beberapa).
+const giliran = async () => { for (let i = 0; i < 10; i += 1) await nanti(); };
+
+const XLSX = new File(['PK'], 'Sumatif VII E.xlsx');
+const baris = (ubah) => ({
+  kunci: 'k1', baris: [7], nama_rdm: 'DIMAS P', nisn_rdm: '1', siswa_id: 881, nama: 'Dimas Pratama', nisn: '2',
+  keadaan: 'PERLU_KONFIRMASI', alasan: 'NISN_BERBEDA', boleh_pilih_lain: false, nilai: [85], sas: null, ...ubah,
+});
+const pratinjau = (ubahBaris) => ({
+  berkas: [{ indeks: 0, jenis: 'SUMATIF', sidik: 'r1:abc', kelas_sama: true, mapel_sama: true }],
+  murid: [baris(ubahBaris)], masalah: [], perlu_setuju: [], murid_belum_berpasangan: [],
+});
+
+function pasang(balas) {
+  const kiriman = [];
+  let usang = 0;
+  globalThis.__unduh = [];
+  globalThis.__server = async (c) => {
+    const nama = c.url.split('/').pop();
+    const isi = { nama, responseType: c.responseType };
+    for (const k of ['konfirmasi', 'sidik', 'setuju']) if (c.data.get(k) !== null) isi[k] = c.data.get(k);
+    isi.berkas = c.data.getAll('berkas').map((f) => f.name);
+    kiriman.push(isi);
+    return balas(nama, kiriman.length);
+  };
+  const dasar = [];
+  const r = renderDangkal(m.alur.default, {
+    kelasId: '12', rdm: { kelas: { semester: 'Ganjil', tahun_ajaran: '2026/2027' }, lembar: [{ ke: 1 }] }, dasar,
+    petaMurid: new Map(), adaDraf: false, onUsang: () => { usang += 1; },
+  });
+  const tombol = (teks) => cariSemua(r.render(), (e) => e.props.onClick && teksPohon(e).includes(teks))[0];
+  const mulai = async () => {
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    tombol('Periksa templat').props.onClick();
+    await giliran();
+  };
+  return {
+    r, kiriman, tombol, mulai, cocok: () => cariNama(r.render(), 'CocokkanMurid').props, usang: () => usang,
+  };
+}
+
+describe('AlurBerkas', () => {
+  it('pilihan murid memeriksa ulang, dan unduhan memakai pratinjau terakhir dengan nama berkas asli', async () => {
+    const blob = new Blob(['isi']);
+    const p = pasang((nama, ke) => (nama === 'isi'
+      ? { data: blob }
+      : { data: pratinjau(ke === 1 ? {} : { keadaan: 'DIKONFIRMASI' }) }));
+    await p.mulai();
+    assert.equal(p.tombol('Unduh berkas Sumatif').props.disabled, true, 'masih ada baris yang belum dipastikan');
+
+    p.cocok().onPilih('k1', 881);
+    assert.equal(p.tombol('Unduh berkas Sumatif').props.disabled, true, 'pratinjau usang');
+    mock.timers.tick(1200);
+    await giliran();
+    assert.deepEqual(p.kiriman.map((k) => [k.nama, k.konfirmasi]), [
+      ['pratinjau', '[]'], ['pratinjau', '[{"kunci":"k1","siswa_id":881}]'],
+    ]);
+
+    const unduh = p.tombol('Unduh berkas Sumatif');
+    assert.equal(unduh.props.disabled, false);
+    unduh.props.onClick();
+    await giliran();
+    assert.deepEqual(p.kiriman[2], {
+      nama: 'isi', responseType: 'blob', konfirmasi: '[{"kunci":"k1","siswa_id":881}]', sidik: 'r1:abc', setuju: '[]',
+      berkas: ['Sumatif VII E.xlsx'],
+    });
+    assert.deepEqual(globalThis.__unduh, [{ blob, nama: 'Sumatif VII E.xlsx' }]);
+  });
+
+  it('galat berkas menyebut nama berkas yang ditunjuk `indeks`', async () => {
+    const p = pasang(() => {
+      throw Object.assign(new Error('422'), {
+        response: { status: 422, data: { kode: 'TEMPLAT_SUDAH_TERISI', msg: 'Berkas ini sudah berisi nilai.', indeks: 1 }, headers: {} },
+      });
+    });
+    cariNama(p.r.render(), 'PemilihBerkas').props.onTambah([XLSX, new File(['PK'], 'SAS VII E.xlsx')]);
+    p.tombol('Periksa templat').props.onClick();
+    await giliran();
+    assert.ok(teksPohon(cariSemua(p.r.render(), (e) => e.props.severity === 'error')).includes('SAS VII E.xlsx: Berkas ini sudah berisi nilai.'));
+  });
+
+  it('PRATINJAU_USANG di dalam Blob terbaca: tidak mengunduh, membaca ulang, lalu memeriksa lagi', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return { data: pratinjau({ keadaan: 'COCOK' }) };
+      throw Object.assign(new Error('409'), {
+        response: { status: 409, data: new Blob([JSON.stringify({ kode: 'PRATINJAU_USANG', msg: 'Data sudah berubah.' })]), headers: {} },
+      });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.deepEqual(globalThis.__unduh, []);
+    assert.equal(p.usang(), 1);
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    assert.deepEqual(p.kiriman.map((k) => k.nama), ['pratinjau', 'isi', 'pratinjau']);
+  });
+});
+
+describe('baris dengan NISN sama tetapi nama beda ejaan', () => {
+  it('tidak dianggap cocok: tidak ada yang terpilih, guru yang memastikan', () => {
+    const dipilih = [];
+    globalThis.__uji = {};
+    const aisyah = baris({
+      nama_rdm: 'AISYAH PUTRI', nisn_rdm: '9', nama: 'Aisyah Putra', nisn: '9', alasan: 'NAMA_BERBEDA',
+    });
+    const induk = renderDangkal(m.cocok.default, {
+      pratinjau: { ...pratinjau(), murid: [aisyah] }, pilihan: {}, petaMurid: new Map(),
+      onPilih: (...a) => dipilih.push(a), onUbah: () => {},
+    });
+    const baris1 = cariNama(induk.render(), 'BarisMurid');
+    const r = renderDangkal(baris1.type, baris1.props);
+    const pohon = r.render();
+    assert.ok(cariSemua(pohon, (e) => e.props.label === 'Perlu dipastikan').length === 1);
+    assert.ok(teksPohon(pohon).includes('NISN sama, tetapi namanya berbeda.'));
+    assert.deepEqual(dipilih, []);
+    cariSemua(pohon, (e) => e.props.onClick && teksPohon(e).includes('Setuju'))[0].props.onClick();
+    assert.deepEqual(dipilih, [['k1', 881]]);
+  });
+});
+
+describe('Bandingkan', () => {
+  it('masalah tetap tampil walau sesuai', async () => {
+    const mapel = { kode: 'MAPEL_BERBEDA', tingkat: 'perlu_setuju', pesan: 'Nama mapel berbeda ejaan' };
+    globalThis.__server = async () => ({ data: { sama: 32, sesuai: true, masalah: [mapel] } });
+    const r = renderDangkal(m.banding.default, { kelasId: '12', konfirmasi: [], petaMurid: new Map() });
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
+    await giliran();
+    const hasil = cariNama(r.render(), 'HasilBanding');
+    const pohon = renderDangkal(hasil.type, hasil.props).render();
+    assert.ok(teksPohon(pohon).includes('32 murid sama. Isi RDM sesuai.'));
+    assert.deepEqual(cariNama(pohon, 'DaftarMasalah').props.masalah, [mapel]);
+  });
+});

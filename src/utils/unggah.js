@@ -110,6 +110,17 @@ const tempelInfoUnggah = (error, info) => {
   }
 };
 
+/** Pada jawaban berupa berkas, badan galat pun datang sebagai Blob: diurai dulu supaya kode dan pesannya terbaca. */
+const uraikanBadanBlob = async (error) => {
+  const data = error?.response?.data;
+  if (typeof data?.text !== 'function') return;
+  try {
+    error.response.data = JSON.parse(await data.text());
+  } catch {
+    // Bukan JSON (mis. halaman galat proksi): badan dibiarkan.
+  }
+};
+
 /**
  * Mengirim permintaan unggahan (FormData) dengan batas waktu 120 detik per percobaan.
  * Mengulang otomatis paling banyak 2 kali khusus untuk 503 sibuk (`UNGGAHAN_SIBUK`,
@@ -128,6 +139,7 @@ export async function kirimUnggah(opsi) {
     onStatus,
     onUploadProgress,
     headers,
+    responseType,
     timeout = BATAS_WAKTU_UNGGAH_MS,
     maksUlang = MAKS_ULANG_OTOMATIS,
     klien,
@@ -204,6 +216,7 @@ export async function kirimUnggah(opsi) {
       sesiMasihSama: () => !sesiBerganti(),
       ...(signal ? { signal } : {}),
       ...(headers ? { headers } : {}),
+      ...(responseType ? { responseType } : {}),
       ...(onUploadProgress ? { onUploadProgress } : {}),
     };
 
@@ -215,6 +228,7 @@ export async function kirimUnggah(opsi) {
     try {
       respons = await kirimSekali(httpKlien, config);
     } catch (error) {
+      if (responseType === 'blob') await uraikanBadanBlob(error);
       // Galat sesi lama (termasuk badan jawaban server) tidak diteruskan.
       if (sesiBerganti()) throw batalkan(percobaan);
       const waktuKini = typeof sekarangMs === 'function' ? sekarangMs() : undefined;

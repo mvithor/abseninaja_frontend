@@ -110,6 +110,33 @@ describe('tab di halaman kelas', () => {
   });
 });
 
+describe('tab sesudah parameter kelas disimpan', () => {
+  it('tetap terbuka: halaman membaca ulang kelas, bukan memakai jawaban PATCH', () => {
+    globalThis.__akses = { boleh: true, izin: { buat_kelas: false, kelola_murid: true }, kemampuan: [] };
+    const bacaan = (kktp) => ({
+      kelas: {
+        id: 30, nama_kelas: 'VII E', mapel: 'Fikih', semester: 'Ganjil', tahun_ajaran: '2026/2027', jenis: 'NYATA', sumber: 'ABSENIN', rapor: 'RDM', kktp,
+      },
+      siswa: [{ id: 1 }], lm: [{ id: 1, tp: [] }], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [],
+    });
+    let data = bacaan(75);
+    const klien = klienTiruan();
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klien,
+      useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, isLoading: false, refetch: () => {} }),
+    };
+    const r = renderDangkal(m.halaman.default);
+    cariNama(r.render(), 'Tabs').props.onChange(null, 'struktur');
+    cariNama(r.render(), 'StrukturPanel').props.onBerubah();
+    // Awalan ini mencakup bacaan kelas dan keadaan rapor, jadi KKTP baru ikut di keduanya.
+    assert.deepEqual(klien.catatan, ['lad/kelas']);
+    data = bacaan(80);
+    cariNama(r.render(), 'Tabs').props.onChange(null, 'rdm');
+    assert.equal(cariNama(r.render(), 'RdmPanel').props.kelas.kktp, 80);
+  });
+});
+
 describe('NilaiSas', () => {
   const pasang = (balas = async () => ({ data: {} })) => {
     const kiriman = [];
