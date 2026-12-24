@@ -270,7 +270,10 @@ describe('konteks gagal sementara rute presensi menjawab 403: tidak berputar', (
     const lepasCache = qc.getQueryCache().subscribe(() => queueMicrotask(selaraskan));
     const lepasGerbang = pengamatGerbang.subscribe(() => {});
     const lepasLayout = pengamatLayout.subscribe(() => {});
-    await jeda(250);
+    // Ditunggu sampai keadaannya tercapai dan tidak ada kueri berjalan, bukan dalam jendela tetap: mesin yang sibuk lambat.
+    const batas = Date.now() + 10_000;
+    while ((hitung.konteks < 2 || hitung.halaman < 1 || qc.isFetching() > 0) && Date.now() < batas) await jeda(10);
+    await jeda(250); // Masih diamati sesudahnya: permintaan yang berputar akan menambah hitungan.
     selesai = true;
     lepasCache();
     lepasHalaman?.();
