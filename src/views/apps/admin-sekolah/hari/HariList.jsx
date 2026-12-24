@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import {
   Box,
   Typography,
@@ -9,17 +10,22 @@ import {
   Button,
   CircularProgress
 } from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
+import { KolomCari } from "src/components/ui/Alat";
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/components/ui/Keadaan";
+import KepalaHalaman from "src/components/ui/KepalaHalaman";
+import KeteranganSumber from "src/components/ui/KeteranganSumber";
+import HariKartu from "src/apps/admin-sekolah/Hari/List/HariKartu";
 import HariTable from "src/apps/admin-sekolah/Hari/List/HariTable";
 import { pisahkanHari } from "src/apps/admin-sekolah/Hari/aturanHari";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { BingkaiData, SubInfo, TombolTambah } from "src/apps/admin-sekolah/data-sekolah/bagian";
+import { susunHari } from "src/apps/admin-sekolah/kalender-waktu/aturan";
+import { opsiSemuaWaktu } from "src/apps/admin-sekolah/kalender-waktu/kueri";
+import "src/apps/admin-sekolah/kalender-waktu/kalenderWaktu.css";
 import axiosInstance from "src/utils/axiosInstance";
+import { hariIniSekolah } from "src/utils/waktuSekolah";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { useLayar } from 'src/portals/konteksLayar';
 
@@ -35,11 +41,10 @@ const fetchHari = async () => {
     };
 };
 
+const INFO_HARI = 'KBM: kegiatan belajar mengajar. Pulang Cepat: tetap KBM, tetapi pulang lebih awal. Ekstrakurikuler: tanpa KBM, hanya kegiatan. Jam belajar dan jumlah jam pelajaran diambil dari menu Jam Pelajaran. Tanggal libur dicatat di Agenda Akademik.';
+
 const HariList = () => {
-    const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(10);
-    const [pageLama, setPageLama] = useState(0);
-    const [searchQuery, setSearchQuery] = useState("");
+    const [cari, setCari] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [deleteHari, setDeleteHari] = useState(null);
@@ -47,11 +52,13 @@ const HariList = () => {
     const navigate = useNavigate();
     const layar = useLayar('hari');
     const queryClient = useQueryClient();
+    const zona = useSelector((state) => state.user?.timezone_sekolah);
 
-    const { data: hari = [], isLoading, isError, error: queryError } = useQuery({
+    const { data: hari = [], isLoading, isError, error: queryError, refetch } = useQuery({
         queryKey: ['hari'],
         queryFn: fetchHari
     });
+    const waktu = useQuery(opsiSemuaWaktu);
 
     const deleteMutation = useMutation({
         mutationFn: async (id) => {
@@ -78,21 +85,6 @@ const HariList = () => {
             setTimeout(() => setError(''), 3000); 
         }
     });
-
-    const handleSearchChange = (event) => {
-        setSearchQuery(event.target.value);
-    };
-    
-    const filteredHari = hari.filter((hari) => 
-        hari.nama_hari.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    const { pola, lama } = pisahkanHari(filteredHari);
-    // Halaman terakhir bisa lenyap sesudah hapus atau pencarian.
-    const halamanLama = rowsPerPage > 0 ? Math.min(pageLama, Math.max(Math.ceil(lama.length / rowsPerPage) - 1, 0)) : 0;
-     
-    const handleChangePage = (event, newPage) => {
-        setPage(newPage);
-    };
 
     const handleAdd = () => {
         navigate(layar.alamat('hari/tambah-hari'));
@@ -122,84 +114,97 @@ const HariList = () => {
         setDeleteHari(null);
     };
 
-    const handleRowsPerPageChange = (event) => {
-        setRowsPerPage(parseInt(event.target.value, 10));
-        setPage(0);
-        setPageLama(0);
-    };
+    const kata = layar.bacaSaja ? '' : cari.trim().toLowerCase();
+    const cocok = (nama) => String(nama ?? '').toLowerCase().includes(kata);
+    const { pola, lama } = pisahkanHari(hari);
+    const lamaTampil = lama.filter((h) => cocok(h.nama_hari));
+    const daftarWaktu = Array.isArray(waktu.data) && !waktu.isError ? waktu.data : null;
+    const kartu = susunHari(pola, daftarWaktu, hariIniSekolah(zona)).filter((k) => cocok(k.nama));
+
+    let isi;
+    if (isLoading || waktu.isLoading) {
+        isi = <KeadaanMuat teks="Memuat pola hari" />;
+    } else if (isError) {
+        isi = <KeadaanGagal judul="Data hari gagal dimuat" pesan={queryError?.message} onUlang={() => refetch()} />;
+    } else {
+        isi = (
+            <>
+                {waktu.isError && (
+                    <KeadaanGagal judul="Jam pelajaran gagal dimuat" pesan={waktu.error?.message} onUlang={() => waktu.refetch()} />
+                )}
+                {!layar.bacaSaja && hari.length > 0 && (
+                    <div className="ds-alat"><KolomCari nilai={cari} onUbah={setCari} petunjuk="Cari hari" label="Cari hari" /></div>
+                )}
+                {!pola.length && (
+                    <section className="kt">
+                        <KeadaanKosong
+                            ikon="klsk"
+                            judul="Belum ada hari"
+                            teks={`Selama belum diisi${layar.bacaSaja ? ' admin sekolah' : ''}, sistem menganggap Senin sampai Sabtu hari belajar dan Minggu libur.`}
+                        />
+                    </section>
+                )}
+                {pola.length > 0 && kartu.length > 0 && (
+                    <div className="hr-wadah">
+                        <div className="hr-kartu">
+                            {kartu.map((k) => (
+                                <HariKartu key={k.kunci} hari={k} bacaSaja={layar.bacaSaja} onEdit={handleEdit} onHapus={handleOpenConfirmDialog} />
+                            ))}
+                        </div>
+                    </div>
+                )}
+                {kata && !kartu.length && !lamaTampil.length && (
+                    <section className="kt"><KeadaanKosong ikon="cari" judul="Tidak ada hari yang cocok" /></section>
+                )}
+                {lamaTampil.length > 0 && (
+                    <section className="kt ds-daftar">
+                        <div className="ds-judul">
+                            <div className="ds-lbl">
+                                <h2>Tanggal khusus lama</h2>
+                                <KeteranganSumber
+                                    judul="Tanggal khusus lama"
+                                    teks="Baris bertanggal khusus yang dibuat sebelum ada Agenda Akademik, dan masih dibaca sistem. Tanggal khusus yang baru dicatat di Agenda Akademik."
+                                    sumber="Data hari"
+                                />
+                            </div>
+                            {layar.ada('agenda-akademik') && (
+                                <Link className="dabt lunak" to={layar.alamat('agenda-akademik')}>Buka Agenda Akademik</Link>
+                            )}
+                        </div>
+                        <HariTable
+                            bacaSaja={layar.bacaSaja}
+                            hari={lamaTampil}
+                            handleEdit={handleEdit}
+                            handleDelete={handleOpenConfirmDialog}
+                        />
+                    </section>
+                )}
+            </>
+        );
+    }
 
     return (
         <PageContainer title="Hari" description="Hari">
-            <ParentCard title="Hari">
-                <Alerts error={error} success={success}/>
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 2, 
-                        width: '100%',
-                        mb: 2,
-                        mt: -2
-                    }}
+            <Box sx={{ mb: -5 }}>
+                <BingkaiData>
+                    <KepalaHalaman
+                        judul="Hari"
+                        sub={[(
+                            <SubInfo
+                                key="sub"
+                                teks="Pola hari sekolah dalam sepekan"
+                                judul="Hari"
+                                info={layar.bacaSaja ? `Halaman ini hanya untuk melihat. Hari diatur oleh admin sekolah. ${INFO_HARI}` : INFO_HARI}
+                                sumber="Data hari dan jam pelajaran"
+                            />
+                        )]}
                     >
-                <SearchButton
-                    value={searchQuery}
-                    onChange={handleSearchChange}
-                    placeholder="Cari Hari"
-                />
-                {layar.boleh('tambah') && (
-                    <AddButton
-                        icon={<IconPlus size={20} color="white" />} 
-                        onClick={handleAdd}
-                        >
-                        Tambah Hari
-                    </AddButton>
-                )}
-                <FilterButton/>
-                </Box>
-                <HariTable
-                    bacaSaja={layar.bacaSaja}
-                    hari={pola}
-                    page={page}
-                    rowsPerPage={rowsPerPage}
-                    handleChangePage={handleChangePage}
-                    handleChangeRowsPerPage={handleRowsPerPageChange}
-                    handleEdit={handleEdit}
-                    handleDelete={handleOpenConfirmDialog}
-                    isLoading={isLoading}
-                    isError={isError}
-                    errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-                />
-                {lama.length > 0 && (
-                    <Box component="section" aria-labelledby="judul-data-lama" sx={{ mt: 4 }}>
-                        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
-                            <Box>
-                                <Typography id="judul-data-lama" variant="h5" component="h2">Data lama</Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Baris bertanggal khusus, masih dibaca sistem.{!layar.bacaSaja && ' Rapikan lewat Agenda Akademik.'}
-                                </Typography>
-                            </Box>
-                            {layar.ada('agenda-akademik') && (
-                                <Button variant="outlined" component={Link} to={layar.alamat('agenda-akademik')}>Buka Agenda Akademik</Button>
-                            )}
-                        </Box>
-                        <HariTable
-                            bacaSaja={layar.bacaSaja}
-                            denganTanggal
-                            hari={lama}
-                            page={halamanLama}
-                            rowsPerPage={rowsPerPage}
-                            handleChangePage={(_event, baru) => setPageLama(baru)}
-                            handleChangeRowsPerPage={handleRowsPerPageChange}
-                            handleEdit={handleEdit}
-                            handleDelete={handleOpenConfirmDialog}
-                            isLoading={false}
-                            isError={false}
-                        />
-                    </Box>
-                )}
-            </ParentCard>
+                        {layar.boleh('tambah') && <TombolTambah label="Tambah hari" onClick={handleAdd} />}
+                    </KepalaHalaman>
+                    <Alerts error={error} success={success} />
+                    {isi}
+                </BingkaiData>
+            </Box>
             <Dialog
                 open={confirmDialogOpen}
                 onClose={handleCloseConfirmDialog}

@@ -1027,7 +1027,8 @@ const Router = [
                                 { path: 'hari', element: <HariList/> },
                                 { path: 'kategori-waktu', element: <KategoriWaktuList/> },
                                 { path: 'tahun-ajaran', element: <TahunAjaranList/> },
-                                { path: 'semester-ajaran', element: <SemesterAjaranList/> },
+                                // Menu Semester menyatu dengan Tahun Ajaran; alamat lama diarahkan ke sana.
+                                { path: 'semester-ajaran', element: <Navigate to="/dashboard/waka-kurikulum/tahun-ajaran" replace /> },
                                 { path: 'perizinan-pegawai', element: <PerizinanPegawaiList/> },
                             ]),
                             ...ruteLayarWaka([{

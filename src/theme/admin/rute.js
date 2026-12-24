@@ -27,6 +27,7 @@ export const RUTE_ISI_DESAIN = Object.freeze([
   `${AKAR_ADMIN}/notifikasi`,
   `${AKAR_ADMIN}/kelas`, `${AKAR_ADMIN}/tingkat`, `${AKAR_ADMIN}/jurusan`, `${AKAR_ADMIN}/wali-kelas`,
   `${AKAR_ADMIN}/perizinan-pegawai`,
+  `${AKAR_ADMIN}/hari`, `${AKAR_ADMIN}/kategori-waktu`, `${AKAR_ADMIN}/tahun-ajaran`, `${AKAR_ADMIN}/semester-ajaran`,
   ...RUAS_PENYUSUNAN.map((ruas) => `${AKAR_ADMIN}/${ruas}`),
 ]);
 

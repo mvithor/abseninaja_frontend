@@ -36,6 +36,7 @@ describe('statusBarisSemester (W-4)', () => {
     );
     assert.ok(kode.includes('statusBarisSemester(item)'));
     assert.ok(!kode.includes('TahunAjaran?.is_aktif'));
-    assert.ok(kode.includes('Status Semester'));
+    // Judul kolom menurut rancangan; isinya status semester (lihat periodeSemester.test.js).
+    assert.ok(kode.includes('<th scope="col">Status</th>'));
   });
 });

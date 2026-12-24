@@ -133,6 +133,7 @@ describe('menu dan lencana', () => {
     assert.deepEqual(grup[1].items.map((i) => i.title), ['Mata Pelajaran', 'Guru Mata Pelajaran', 'Jam Pelajaran', 'Jadwal Pelajaran', 'Agenda Akademik']);
     assert.deepEqual(grup[2].items.map((i) => i.title), ['Sesi Mengajar', 'Guru Piket', 'Guru Pengganti', 'Izin Pegawai']);
     assert.deepEqual(grup[3].items.map((i) => i.title), ['Kelas dan Jurusan', 'Kalender dan Waktu']);
+    assert.deepEqual(grup[3].items[1].children.map((i) => i.title), ['Hari', 'Kategori Waktu', 'Tahun Ajaran dan Semester']);
     const namaIkon = grup.flatMap((g) => g.items.map((i) => i.icon.displayName));
     assert.deepEqual(namaIkon, [
       'home', 'buku', 'beban', 'cakup', 'lapor', 'jsmp', 'jsgm', 'jsjm', 'jsjd', 'jsag', 'ssmon', 'sspk', 'ssgt', 'ssiz', 'klsg', 'klsk',

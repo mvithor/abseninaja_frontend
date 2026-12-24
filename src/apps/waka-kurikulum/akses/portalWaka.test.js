@@ -116,10 +116,13 @@ describe('PortalWaka', () => {
   });
 
   it('halaman berdesain baru dibingkai seperti di portal admin', () => {
-    for (const layar of ['guru-piket', 'guru-pengganti', 'sesi', 'kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai']) {
+    for (const layar of [
+      'guru-piket', 'guru-pengganti', 'sesi', 'kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai',
+      'hari', 'kategori-waktu', 'tahun-ajaran',
+    ]) {
       assert.equal(berdesain(`/dashboard/waka-kurikulum/${layar}`), true, layar);
     }
-    for (const layar of ['waktu', 'jadwal-mapel', 'hari']) {
+    for (const layar of ['waktu', 'jadwal-mapel', 'hari/tambah-hari']) {
       assert.equal(berdesain(`/dashboard/waka-kurikulum/${layar}`), false, layar);
     }
     const { pohon } = render({ akses: { data: [FITUR_AKSES_WAKA] }, pathname: '/dashboard/waka-kurikulum/sesi' });
