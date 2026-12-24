@@ -9,6 +9,8 @@ export const daftar = (n) => (Array.isArray(n) ? n : []);
 
 /** "07:00:00", "07:00", atau "07.00" menjadi "07.00". */
 export const jamTitik = (s) => String(s ?? '').trim().slice(0, 5).replace(':', '.');
+/** "10:15:00 - 11:35:00" dari server menjadi "10.15 - 11.35". */
+export const waktuTitik = (s) => String(s ?? '').split('-').map(jamTitik).filter(Boolean).join(' - ');
 
 export const menit = (jam) => {
   const [h, m] = jamTitik(jam).split('.').map(Number);

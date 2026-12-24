@@ -154,6 +154,8 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   const queryClient = useQueryClient();
   const [selectedClass, setSelectedClass] = useState("");
   const [formState, setFormState] = useState({});
+  // Galat simpan ditulis juga di atas tombol Simpan: pesan di puncak halaman berada di luar layar pada form panjang.
+  const [galatSimpan, setGalatSimpan] = useState("");
 
   const fetchData = async (url) => (await axiosInstance.get(url)).data.data;
 
@@ -314,6 +316,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   };
 
   const removeSlot = (day, index) => {
+    setGalatSimpan("");
     const updated = [...formState[day]];
     updated.splice(index, 1);
     setFormState((prev) => ({ ...prev, [day]: updated }));
@@ -321,6 +324,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
   // Perubahan nilai
   const handleJadwalChange = (day, index, field, value) => {
+    setGalatSimpan("");
     setFormState((prev) => {
       const list = [...(prev[day] || [])];
 
@@ -418,6 +422,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     onError: (err) => {
       const message = extractErrorMessage(err);
       setError(message);
+      setGalatSimpan(message);
       setTimeout(() => setError(""), 6000);
     },
   });
@@ -425,6 +430,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (menungguTerpakai) return;
+    setGalatSimpan("");
 
     // 1) Item dari input user (hanya valid)
     const jadwalItems = (hariTersedia || []).flatMap((hariNama) => {
@@ -453,7 +459,9 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     const tanpaGuru = jadwalItems.find((item) => item.offering_id && !item.guru_id);
     if (tanpaGuru) {
       const nama = (hariAktif || []).find((h) => h.id === tanpaGuru.hari_id)?.nama_hari;
-      setError(`Pilih guru untuk setiap jam pelajaran hari ${nama} yang mata pelajarannya sudah diisi.`);
+      const pesan = `Pilih guru untuk setiap jam pelajaran hari ${nama} yang mata pelajarannya sudah diisi.`;
+      setError(pesan);
+      setGalatSimpan(pesan);
       setTimeout(() => setError(""), 6000);
       return;
     }
@@ -479,7 +487,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
           <CustomFormLabel>Pilih Kelas</CustomFormLabel>
           <CustomSelect
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            onChange={(e) => { setGalatSimpan(""); setSelectedClass(e.target.value); }}
             fullWidth
             required
             displayEmpty
@@ -611,6 +619,12 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
         {menungguTerpakai && isTakenError && (
           <Grid size={{ xs: 12 }}>
             <Alert severity="error">Gagal memuat jam yang sudah terpakai. Muat ulang halaman.</Alert>
+          </Grid>
+        )}
+
+        {galatSimpan && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error" role="alert" sx={{ whiteSpace: "pre-line" }}>{galatSimpan}</Alert>
           </Grid>
         )}
 

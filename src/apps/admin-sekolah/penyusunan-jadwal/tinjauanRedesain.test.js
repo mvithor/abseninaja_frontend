@@ -24,6 +24,7 @@ before(async () => {
     daftarGuru: `${V}/guru-mapel/GuruMapelList.jsx`,
     daftarJadwal: `${V}/jadwal-mapel/JadwalMapelList.jsx`,
     daftarMapel: `${V}/mata-pelajaran/MataPelajaranList.jsx`,
+    tabelJadwal: `${AP}/jadwal-mapel/List/JadwalMapelTable.jsx`,
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': `
@@ -230,6 +231,30 @@ describe('dialog jam sesudah server menjawab data sudah berubah', () => {
     assert.equal(cariNama(pohon, 'DialogJadwal').props.judul, 'Isi jam pelajaran');
     assert.match(galatDialog(pohon), new RegExp(BERUBAH));
     assert.equal(cariNama(pohon, 'KakiDialog').props.bisa, false);
+  });
+});
+
+describe('dialog isi jam sesudah jamnya dihapus sesi lain (404)', () => {
+  const lama = entri();
+  const hilang = () => tolak(404, { msg: 'Jadwal tidak ditemukan' });
+  const judul = (d) => cariNama(d.render(), 'DialogJadwal').props.judul;
+
+  for (const aksi of ['simpan', 'kosongkan']) {
+    it(`${aksi}: memuat data terbaru dan memberi tahu, tanpa menampilkan jam lama`, async () => {
+      pasangApi(() => undefined);
+      const d = pasangIsiJam({ isi: lama, jadwalBaru: [] });
+      await d[aksi]().onError(hilang());
+      assert.match(galatDialog(d.render()), new RegExp(BERUBAH));
+      assert.equal(judul(d), 'Isi jam pelajaran');
+      assert.equal(d.terpilih(), '');
+    });
+  }
+
+  it('404 saat mengisi jam kosong bukan jam yang dihapus: pesan server tampil', async () => {
+    pasangApi(() => undefined);
+    const d = pasangIsiJam({ isi: null, jadwalBaru: [] });
+    await d.simpan().onError(tolak(404, { msg: 'Semester aktif tidak ditemukan' }));
+    assert.equal(galatDialog(d.render()), 'Semester aktif tidak ditemukan');
   });
 });
 
@@ -461,7 +486,7 @@ const pasangJadwal = (tautan) => {
       kueri.push(opsi);
       const [akar, anak] = opsi.queryKey;
       let hasil = [];
-      if (akar === 'jadwal-mapel-paged' && typeof anak === 'object') hasil = { rows: [], meta: { total: 0 } };
+      if (akar === 'jadwal-mapel-paged' && typeof anak === 'object') hasil = { rows: data.baris ?? [], meta: { total: 0 } };
       else if (opsi.queryKey.join(' ').includes('offering')) hasil = data.offering;
       else if (opsi.queryKey.join(' ').includes('kelas')) hasil = data.kelas;
       else if (akar === 'hariOptions') hasil = data.hari;
@@ -512,6 +537,28 @@ describe('saringan daftar jadwal', () => {
     const layar = pasangJadwal('');
     cariNama(layar.render(), 'KisiJadwal').props.onGanda();
     assert.equal(layar.saringan().kelas_id, '3');
+  });
+});
+
+describe('jam di Daftar ditulis seperti layar lain, tanpa detik', () => {
+  const BARIS = { id: '11111111-1111-4111-8111-111111111111', hari: 'Kamis', waktu: '10:15:00 - 11:35:00', kelas: 'X A', mata_pelajaran: 'Matematika', kategori: 'KBM' };
+
+  it('konfirmasi hapus', () => {
+    const layar = pasangJadwal('');
+    layar.data.baris = [BARIS];
+    layar.tampilan('daftar');
+    cariNama(layar.render(), 'JadwalMapelTable').props.handleDelete(BARIS.id);
+    const teks = teksPohon(cariSemua(layar.render(), (el, n) => n === 'p' && el.props.className === 'js-pt'));
+    assert.match(teks, /Kamis 10\.15 - 11\.35, dihapus/);
+  });
+
+  it('kolom waktu di tabel', () => {
+    const pohon = renderDangkal(m.tabelJadwal.default, {
+      jadwalMapel: [BARIS], page: 0, rowsPerPage: 10, totalCount: 1, handleChangePage() {}, handleChangeRowsPerPage() {},
+      handleEdit() {}, handleDelete() {}, isError: false,
+    }).render();
+    assert.match(teksPohon(pohon), /10\.15 - 11\.35/);
+    assert.doesNotMatch(teksPohon(pohon), /10:15/);
   });
 });
 

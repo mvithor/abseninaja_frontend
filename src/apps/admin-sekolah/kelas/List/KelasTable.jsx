@@ -56,6 +56,7 @@ const KelasTable = ({
                   />
                   <TombolIkon nama="hapus" bahaya label={`Hapus ${k.nama_kelas}`} onClick={() => onHapus(k.id)} />
                 </div>
+                {k.jumlah_siswa === 0 && <small className="ds-sebab">Tidak ada murid untuk diluluskan</small>}
               </td>
             )}
             <td className="c-rk">

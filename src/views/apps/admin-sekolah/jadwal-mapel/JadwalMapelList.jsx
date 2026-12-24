@@ -20,7 +20,7 @@ import { DialogJadwal, HalamanPenyusunan, KakiDialog, TombolUtama } from "src/ap
 import KisiJadwal, { Terisi } from "src/apps/admin-sekolah/penyusunan-jadwal/KisiJadwal";
 import DialogIsiJam from "src/apps/admin-sekolah/penyusunan-jadwal/DialogIsiJam";
 import DialogGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogGuru";
-import { susunHari } from "src/apps/admin-sekolah/penyusunan-jadwal/susun";
+import { susunHari, waktuTitik } from "src/apps/admin-sekolah/penyusunan-jadwal/susun";
 import useSusunan from "src/apps/admin-sekolah/penyusunan-jadwal/useSusunan";
 
 const URUTAN = [
@@ -344,7 +344,7 @@ const JadwalMapelList = () => {
           )}
         >
           <p className="js-pt">
-            {`${akanDihapus.mata_pelajaran || 'Mata pelajaran'} di kelas ${akanDihapus.kelas || '-'}, ${akanDihapus.hari || '-'} ${akanDihapus.waktu || ''}, dihapus dari jadwal. Tindakan ini tidak bisa dibatalkan.`}
+            {`${akanDihapus.mata_pelajaran || 'Mata pelajaran'} di kelas ${akanDihapus.kelas || '-'}, ${akanDihapus.hari || '-'} ${waktuTitik(akanDihapus.waktu)}, dihapus dari jadwal. Tindakan ini tidak bisa dibatalkan.`}
           </p>
         </DialogJadwal>
       )}
