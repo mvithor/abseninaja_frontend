@@ -110,6 +110,14 @@ const getGateReason = (sessionStatus, operation = 'Aksi') => {
   return null;
 };
 
+// Tabel lebih lebar dari layar ponsel: isi satu baris penuh (memuat, galat, kosong) menempel di kiri selebar wadah yang
+// tampak, bukan dipusatkan pada selebar tabel.
+const SEL_PENUH = { px: 2 };
+const ISI_PENUH = {
+  position: 'sticky', left: 16, width: 'calc(100cqw - 32px)', display: 'flex', justifyContent: 'center', alignItems: 'center',
+  minHeight: 140, textAlign: 'center',
+};
+
 const EmptyState = ({ sessionId, sessionRoomId, tanpaPeriodeBuka }) => {
   const hasSession = !!String(sessionId || '').trim();
   const hasRoom = !!String(sessionRoomId || '').trim();
@@ -128,7 +136,7 @@ const EmptyState = ({ sessionId, sessionRoomId, tanpaPeriodeBuka }) => {
   }
 
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140, textAlign: 'center', px: 2 }}>
+    <Box sx={ISI_PENUH}>
       <Box>
         <Typography variant="h6">{title}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.6 }}>
@@ -165,7 +173,7 @@ const PpdbPesertaTesTable = ({
 
   return (
     <Paper variant="outlined">
-      <TableContainer>
+      <TableContainer sx={{ containerType: 'inline-size' }}>
         <Table>
           <TableHead>
             <TableRow>
@@ -214,17 +222,17 @@ const PpdbPesertaTesTable = ({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={10}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140 }}>
+                <TableCell colSpan={10} sx={SEL_PENUH}>
+                  <Box sx={ISI_PENUH}>
                     <CircularProgress />
                   </Box>
                 </TableCell>
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={10}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140, px: 2 }}>
-                    <Box sx={{ textAlign: 'center' }}>
+                <TableCell colSpan={10} sx={SEL_PENUH}>
+                  <Box sx={ISI_PENUH}>
+                    <Box>
                       <Typography color="error" variant="h6">{errorMessage || 'Gagal memuat data'}</Typography>
                       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.6 }}>
                         Coba periksa filter sesi tes/ruangan, atau ulangi beberapa saat lagi.
@@ -235,7 +243,7 @@ const PpdbPesertaTesTable = ({
               </TableRow>
             ) : (participantList?.length || 0) === 0 ? (
               <TableRow>
-                <TableCell colSpan={10}>
+                <TableCell colSpan={10} sx={SEL_PENUH}>
                   <EmptyState sessionId={sessionId} sessionRoomId={sessionRoomId} tanpaPeriodeBuka={tanpaPeriodeBuka} />
                 </TableCell>
               </TableRow>

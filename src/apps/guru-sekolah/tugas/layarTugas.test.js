@@ -296,6 +296,51 @@ describe('lampiran draf di luar berkas yang dipilih', () => {
   });
 });
 
+describe('lampiran yang ditambah dari tempat lain sebelum terbit', () => {
+  it('pesan menyebut lampiran berubah; tidak terbit sampai ditekan lagi', async () => {
+    const terbit = [];
+    const api = {
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [{ id: 'l-1', file_name: 'soal.png' }, { id: 'l-2', file_name: 'kunci.pdf' }] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async (_id, badan) => { terbit.push(badan); },
+    };
+    const layar = pasangFormulir({
+      api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran: [{ id: 'l-1', file_name: 'soal.png' }] },
+    });
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    assert.deepEqual(terbit, []);
+    const [k] = cariNama(layar.render(), 'HasilKirim').props.daftar;
+    assert.match(k.galat, /^Lampiran tugas ini berubah di tempat lain\. Periksa lampiran di draf: kunci\.pdf\./);
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.deepEqual(terbit, [{ lampiran_ids: ['l-1', 'l-2'] }]);
+  });
+
+  it('unggahan tab ini sendiri yang berkasnya lalu dibatalkan tidak disebut berubah', async () => {
+    const tersimpan = [];
+    let terbit = 0;
+    const api = {
+      buatTugas: async () => ({ data: { id: 't-9', status: 'DRAFT' } }),
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [...tersimpan] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async () => { terbit += 1; if (terbit === 1) throw new Error('putus'); },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    const cari = (cocok) => cariSemua(layar.render(), cocok);
+    globalThis.__unggahUji = () => { tersimpan.push({ id: 'l-9', file_name: 'soal.png' }); return { data: { data: [{ id: 'l-9' }] } }; };
+    const berkas = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
+    cari((e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [berkas], value: '' } });
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    cari((e) => e.type === 'button' && e.props.children === 'Batal' && e.props.className === 'bt tolak')[0].props.onClick();
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.equal(terbit, 1);
+    assert.match(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, /^Draf masih memuat lampiran di luar berkas yang dipilih: soal\.png\./);
+  });
+});
+
 describe('berkas yang sama dipilih lagi', () => {
   it('tidak menjadi baris kedua dan tidak terbit ganda; pesan memberi cara menggantinya', async () => {
     let terbit = 0;

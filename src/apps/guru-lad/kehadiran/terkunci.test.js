@@ -253,6 +253,18 @@ describe('Kelas yang terkunci di tengah pengisian', () => {
   });
 });
 
+describe('Dialog pertemuan dan Hapus yang bersaudara', () => {
+  it('kuncinya tidak pernah kembar, sejak tampil dan sesudah keduanya dibuka', () => {
+    const p = panel({ terkunci: false });
+    const kunci = () => cariSemua(p.pohon(), (_e, n) => n === 'PertemuanFormDialog' || n === 'HapusDialog').map((e) => e.key);
+    const beda = () => { const k = kunci(); assert.equal(k.length, 2); assert.notEqual(k[0], k[1]); };
+    beda();
+    p.menu(1).item.find((a) => a.kunci === 'ubah').onPilih();
+    p.menu(1).item.find((a) => a.kunci === 'hapus').onPilih();
+    beda();
+  });
+});
+
 describe('Dialog yang terbuka saat kelas menjadi terkunci', () => {
   const lepas = () => panel({ terkunci: false, kelolaMurid: true });
   const tambah = (p) => cariSemua(cariNama(p.pohon(), 'JudulTab').props.aksi, (_e, n) => n === 'Button')

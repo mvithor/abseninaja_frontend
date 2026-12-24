@@ -1,5 +1,5 @@
 // Beralih portal atau keluar dari menu akun saat ada isian belum dikirim harus diminta konfirmasi dulu.
-import { before, describe, it } from 'node:test';
+import { before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 
@@ -77,6 +77,37 @@ describe('pindah yang dipicu kode', () => {
     assert.deepEqual([pindah, dibuang], [[], []]);
     pilihan[0].props.onClick();
     assert.equal(pindah.length, 1);
+  });
+});
+
+// Laci menu ditutup oleh onClick butirnya, jadi klik yang ditahan tetap harus sampai ke sana. React Router sendiri tidak
+// berpindah bila `defaultPrevented`.
+describe('klik tautan yang ditahan', () => {
+  // EventTarget Node tidak melepas pendengar capture yang didaftarkan dengan `true`, jadi tiap uji memakai dokumen baru.
+  beforeEach(() => { globalThis.document = new EventTarget(); });
+
+  const klikTautan = () => {
+    const e = new Event('click', { bubbles: true, cancelable: true });
+    const a = { href: 'http://web.tiruan/tujuan', target: '', hasAttribute: () => false };
+    Object.defineProperties(e, { button: { value: 0 }, target: { value: { closest: () => a } } });
+    document.dispatchEvent(e);
+    return e;
+  };
+
+  it('perpindahan dibatalkan, tetapi klik tetap diteruskan ke penutup laci', () => {
+    const r = pakai(true);
+    const e = klikTautan();
+    r.gambar();
+    assert.equal(e.defaultPrevented, true);
+    assert.equal(e.cancelBubble, false);
+    assert.equal(r.nilai().ditahan, true);
+    r.bongkar();
+  });
+
+  it('tanpa isian: klik tidak disentuh', () => {
+    const r = pakai(false);
+    assert.equal(klikTautan().defaultPrevented, false);
+    r.bongkar();
   });
 });
 

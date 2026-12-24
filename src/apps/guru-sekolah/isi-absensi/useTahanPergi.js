@@ -42,8 +42,9 @@ const useTahanPergi = (kotor, beranda = '/dashboard/guru-sekolah') => {
       if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      // Klik sengaja tetap diteruskan: onClick tautan menutup laci atau menunya, dan React Router tidak berpindah bila
+      // `defaultPrevented`.
       e.preventDefault();
-      e.stopPropagation();
       setTunda({ ke: url.pathname + url.search });
     };
     const pindah = (e) => {
