@@ -350,3 +350,21 @@ describe('rute klien', () => {
     ]);
   });
 });
+
+describe('hasil kirim yang belum pasti', () => {
+  const kelas = (tahap, jenisGalat, galat = 'Coba lagi.') => ({ ...keadaanKelas('o-1', 't-1'), status: 'DRAFT', tahap, jenisGalat, galat });
+
+  for (const jenis of ['jaringan', 'server']) {
+    it(`${jenis}: tidak menyatakan pasti gagal`, () => {
+      assert.equal(ringkasKelas(kelas('terbit', jenis)), 'Belum pasti sudah terbit. Coba lagi.');
+      assert.equal(ringkasKelas(kelas('unggah', jenis)), 'Lampiran belum pasti terunggah. Tugas tersimpan sebagai draf. Coba lagi.');
+      assert.equal(ringkasKelas({ ...kelas('simpan', jenis), id: null }), 'Belum pasti tersimpan. Coba lagi.');
+    });
+  }
+
+  it('ditolak server: tetap dinyatakan gagal', () => {
+    assert.match(ringkasKelas(kelas('terbit', 'ditolak')), /^Belum terbit\. Tugas tersimpan sebagai draf\./);
+    assert.match(ringkasKelas(kelas('unggah', 'ditolak')), /^Lampiran gagal diunggah\./);
+    assert.match(ringkasKelas({ ...kelas('simpan', 'sibuk'), id: null }), /^Gagal menyimpan\./);
+  });
+});

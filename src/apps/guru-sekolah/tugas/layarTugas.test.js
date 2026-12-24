@@ -373,6 +373,7 @@ describe('keterangan berkas pada kirim ke beberapa kelas', () => {
     };
     const p = pasang(api, { ...AWAL, offeringIds: ['o-1'] });
     await p.tekan('Terbitkan');
+    assert.match(p.keterangan(), /, belum pasti sampai, diperiksa saat dikirim lagi$/);
     await p.tekan('Coba terbitkan lagi');
     assert.match(p.keterangan(), /, belum pasti sampai, periksa lampiran di draf$/);
     const hasil = cariNama(p.layar.render(), 'HasilKirim').props;
