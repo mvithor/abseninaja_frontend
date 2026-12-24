@@ -55,14 +55,15 @@ HasilBanding.propTypes = { hasil: PropTypes.object.isRequired, petaMurid: PropTy
 
 /** Langkah 5, boleh dilewati: bandingkan hasil Ekspor dari RDM dengan nilai di sini. Tidak mengubah apa pun. */
 export default function Bandingkan({
-  kelasId, konfirmasi, dasar, petaMurid, onDitolak,
+  kelasId, konfirmasi, dasar, bacaan, petaMurid, onDitolak,
 }) {
   const [berkas, setBerkas] = useState([]);
   const [pesanPilih, setPesanPilih] = useState('');
-  // Laporan diikat ke pilihan murid dan versi data saat dikirim: { data, tanda, dasar, tanpaPilihan }.
+  // Laporan diikat ke pilihan murid dan versi data saat dikirim: { data, tanda, dasar, bacaan, tanpaPilihan }.
   const [laporan, setLaporan] = useState(null);
   const tanda = JSON.stringify(konfirmasi);
-  const usang = Boolean(laporan) && (laporan.tanda !== tanda || laporan.dasar !== dasar);
+  const usang = Boolean(laporan)
+    && (laporan.tanda !== tanda || laporan.dasar !== dasar || laporan.bacaan !== bacaan);
   const [galat, setGalat] = useState(null); // { teks, pilihanDitolak }
   const [sibuk, setSibuk] = useState(false);
   const [status, setStatus] = useState('');
@@ -102,7 +103,9 @@ export default function Bandingkan({
     setSibuk(true);
     setGalat(null);
     setLaporan(null);
-    const dikirim = { tanda, dasar, tanpaPilihan: dipakai.length === 0 && konfirmasi.length > 0 };
+    const dikirim = {
+      tanda, dasar, bacaan, tanpaPilihan: dipakai.length === 0 && konfirmasi.length > 0,
+    };
     try {
       const jawaban = await cocokkanRdm(kelasId, berkas, dipakai, {
         signal: kendali.signal,
@@ -153,7 +156,7 @@ export default function Bandingkan({
       )}
       {usang && (
         <Alert severity="warning" role="status">
-          Pilihan murid atau nilai sudah berubah sejak perbandingan ini dikirim, jadi hasilnya tidak berlaku. Tekan Bandingkan lagi.
+          Pilihan murid berubah atau nilai dibaca ulang sejak perbandingan ini dikirim, jadi hasilnya tidak berlaku. Tekan Bandingkan lagi.
         </Alert>
       )}
       {laporan?.tanpaPilihan && !usang && <Alert severity="info">Hasil di bawah dibandingkan tanpa pilihan murid dari langkah 3.</Alert>}
@@ -167,6 +170,8 @@ Bandingkan.propTypes = {
   konfirmasi: PropTypes.arrayOf(PropTypes.object).isRequired,
   /** Identitasnya berubah bila nilai atau pengaturan di server dibaca ulang. */
   dasar: PropTypes.any,
+  /** Berubah pada setiap bacaan baru, walau isinya sama. */
+  bacaan: PropTypes.string,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   /** Server menolak akses: keadaan rapor dibaca ulang supaya data murid ikut disembunyikan. */
   onDitolak: PropTypes.func.isRequired,

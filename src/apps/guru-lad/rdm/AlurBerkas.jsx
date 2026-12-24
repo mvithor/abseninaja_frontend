@@ -37,7 +37,7 @@ const petunjukUnggah = (jumlahKolom) => [
  * pilihan murid atau data nilai yang berubah membuat pratinjau usang, lalu templat diperiksa ulang.
  */
 export default function AlurBerkas({
-  kelasId, rdm, dasar, petaMurid, adaDraf, menyegarkan, tahan, onUsang, onMengisi,
+  kelasId, rdm, dasar, bacaan, petaMurid, adaDraf, menyegarkan, tahan, onUsang, onMengisi,
 }) {
   const [berkas, setBerkas] = useState([]);
   const [pesanPilih, setPesanPilih] = useState('');
@@ -364,7 +364,7 @@ export default function AlurBerkas({
         </Bagian>
       )}
 
-      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} dasar={dasar} petaMurid={peta} onDitolak={onUsang} />
+      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} dasar={dasar} bacaan={bacaan} petaMurid={peta} onDitolak={onUsang} />
     </>
   );
 }
@@ -374,6 +374,8 @@ AlurBerkas.propTypes = {
   rdm: PropTypes.object.isRequired,
   /** Identitasnya berubah bila nilai atau pengaturan di server dibaca ulang dan berbeda. */
   dasar: PropTypes.any.isRequired,
+  /** Berubah pada setiap bacaan baru, walau isinya sama; hanya dipakai Bandingkan. */
+  bacaan: PropTypes.string,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   adaDraf: PropTypes.bool,
   /** Penyegaran nilai dari aplikasi sedang berjalan: pratinjau menunggu. */

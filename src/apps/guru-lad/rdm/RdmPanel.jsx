@@ -86,6 +86,8 @@ export default function RdmPanel({
   // Bacaan baru yang isinya berbeda membuat pratinjau templat usang.
   // Penyegaran yang diulang ikut dihitung: nilai TP bisa berubah tanpa mengubah jawaban GET /rdm.
   const dasar = useMemo(() => [rdm.data, sas.data, segar.dataUpdatedAt], [rdm.data, sas.data, segar.dataUpdatedAt]);
+  // Nilai TP tidak ikut dalam jawaban GET /rdm, jadi hasil Bandingkan gugur pada setiap bacaan baru, walau isinya sama.
+  const bacaan = `${segar.dataUpdatedAt}:${rdm.dataUpdatedAt}:${sas.dataUpdatedAt}`;
   // Penolakan akses didahulukan dari galat lain, supaya bacaan lama di cache tidak ikut tampil.
   const galat = [rdm.error, sas.error].find(aksesDitolak) ?? rdm.error ?? sas.error;
   const ditolak = aksesDitolak(galat);
@@ -155,6 +157,7 @@ export default function RdmPanel({
             kelasId={kelasId}
             rdm={rdm.data}
             dasar={dasar}
+            bacaan={bacaan}
             petaMurid={petaMurid}
             adaDraf={jumlahKotor > 0}
             menyegarkan={menyegarkan}

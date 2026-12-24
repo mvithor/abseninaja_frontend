@@ -442,6 +442,12 @@ describe('hasil Bandingkan mengikuti pilihan dan data yang dipakai', () => {
     p.r.bongkar();
   });
 
+  it('bacaan ulang menggugurkan laporan walau isinya sama', async () => {
+    const p = await pasangBanding(async () => ({ data: LAPORAN }));
+    assert.deepEqual(p.lihat({ bacaan: '2:2:2' }), { ada: false, usang: true });
+    p.r.bongkar();
+  });
+
   it('jawaban yang tiba sesudah pilihan berubah tidak tampil sebagai hasil sekarang', async () => {
     let selesai;
     const p = await pasangBanding(() => new Promise((s) => { selesai = s; }));
@@ -455,6 +461,7 @@ describe('hasil Bandingkan mengikuti pilihan dan data yang dipakai', () => {
   it('langkah 5 menerima versi data yang sama dengan pratinjau', async () => {
     const p = pasang(() => ({ data: pratinjau() }));
     assert.equal(cariNama(p.r.render(), 'Bandingkan').props.dasar, p.props.dasar);
+    assert.equal(cariNama(p.r.render({ ...p.props, bacaan: '1:1:1' }), 'Bandingkan').props.bacaan, '1:1:1');
     p.r.bongkar();
   });
 });

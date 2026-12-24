@@ -202,6 +202,28 @@ describe('unduhan menunggu nilai dari aplikasi', () => {
     klien.clear();
   });
 
+  it('bacaan ulang yang isinya sama tidak mengulang pratinjau, tetapi menggugurkan Bandingkan', () => {
+    let waktu = 1;
+    const SAS = { nilai_sas: [], penilaian_tertaut: 0 };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => {
+        const dasar = { isFetched: true, isFetchedAfterMount: true, isFetching: false, refetch: async () => {} };
+        if (o.queryKey.includes('lad-rdm-segar')) return { ...dasar, data: { status: 'tersinkron' }, dataUpdatedAt: 1 };
+        return { ...dasar, data: o.queryKey.at(-1) === 'nilai-sas' ? SAS : RDM, dataUpdatedAt: waktu };
+      },
+    };
+    const r = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas: { sumber: 'ABSENIN' }, kemampuan: ['nilai_aplikasi'], onAksesBerubah: () => {},
+    });
+    const lama = cariNama(r.render(), 'AlurBerkas').props;
+    waktu = 2;
+    const baru = cariNama(r.render(), 'AlurBerkas').props;
+    assert.equal(baru.dasar, lama.dasar);
+    assert.notEqual(baru.bacaan, lama.bacaan);
+  });
+
   it('selagi penyegaran diulang, pratinjau dan unduhan menunggu', () => {
     const p = pasang({ status: 'tersinkron', sedang: true });
     assert.equal(p.alur().menyegarkan, true);
