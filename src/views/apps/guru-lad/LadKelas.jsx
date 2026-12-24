@@ -197,6 +197,16 @@ export default function LadKelas() {
     if (tab === 'rdm' && tujuan !== 'rdm' && rdmKotor > 0) setTundaPindah({ tujuan, opsi });
     else bukaTab(tujuan, opsi);
   };
+  // `keluar`: meninggalkan halaman kelas, bukan pindah tab.
+  const keluar = () => {
+    if (tab === 'rdm' && rdmKotor > 0) setTundaPindah({ keluar: true });
+    else navigate(DASAR);
+  };
+  const buang = () => {
+    if (!tundaPindah.keluar) { bukaTab(tundaPindah.tujuan, tundaPindah.opsi); return; }
+    setTundaPindah(null);
+    navigate(DASAR);
+  };
   const bukaProfil = (siswaId) => navigate(`${DASAR}/kelas/${kelasId}/siswa/${siswaId}`, { state: { dari: 'ringkasan' } });
   const aturanVersi = ringkasan.data?.aturan_versi ?? akses.aturanVersi;
   const meta = [
@@ -216,7 +226,7 @@ export default function LadKelas() {
             variant="contained"
             color="secondary"
             startIcon={<IconArrowLeft size={20} />}
-            onClick={() => navigate(DASAR)}
+            onClick={keluar}
             sx={{ minHeight: 40, px: 3, borderRadius: '7px', textTransform: 'none', fontSize: 14, fontWeight: 500, boxShadow: 'none', color: 'secondary.contrastText' }}
           >
             Semua kelas
@@ -425,7 +435,7 @@ export default function LadKelas() {
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setTundaPindah(null)}>Tetap di sini</Button>
-            <Button variant="contained" color="error" onClick={() => bukaTab(tundaPindah.tujuan, tundaPindah.opsi)}>Buang dan pindah</Button>
+            <Button variant="contained" color="error" onClick={buang}>Buang dan pindah</Button>
           </DialogActions>
         </Dialog>
 

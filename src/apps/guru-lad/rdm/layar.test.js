@@ -26,7 +26,7 @@ before(async () => {
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
         useSchoolTimezone: 'export const useSchoolTimezone = () => "Asia/Jakarta";',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
-        '^react-router$': `export const Link = () => null; export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '30' });
+        '^react-router$': `export const Link = () => null; export const useNavigate = () => (ke) => { globalThis.__navigasi?.push(ke); }; export const useParams = () => ({ kelasId: '30' });
           export const useLocation = () => ({ pathname: '/', state: null });`,
         '^@mui/material/styles$': `const warna = { main: '#000', light: '#111', dark: '#222', contrastText: '#fff' };
           export const useTheme = () => ({ palette: { mode: 'light', text: { primary: '#000', secondary: '#444' },
@@ -593,6 +593,22 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
     assert.equal(p.terbuka(), true, 'jalan pindah lain di halaman yang sama ikut ditahan');
     p.tekan('Buang dan pindah');
     assert.deepEqual([p.tab(), p.terbuka()], ['struktur', false]);
+  });
+
+  it('"Semua kelas" ikut bertanya selama isian belum disimpan', () => {
+    globalThis.__navigasi = [];
+    const p = buka();
+    p.kotor(1);
+    p.tekan('Semua kelas');
+    assert.deepEqual([globalThis.__navigasi, p.terbuka()], [[], true]);
+    p.tekan('Tetap di sini');
+    assert.deepEqual([globalThis.__navigasi, p.tab(), p.terbuka()], [[], 'rdm', false]);
+    p.tekan('Semua kelas');
+    p.tekan('Buang dan pindah');
+    assert.deepEqual([globalThis.__navigasi, p.terbuka()], [['/dashboard/guru-lad'], false]);
+    p.kotor(0);
+    p.tekan('Semua kelas');
+    assert.deepEqual([globalThis.__navigasi.length, p.terbuka()], [2, false]);
   });
 
   it('tanpa isian, dan dari tab lain, pindah langsung', () => {
