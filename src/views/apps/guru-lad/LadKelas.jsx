@@ -41,7 +41,7 @@ import useNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi'
 import { kelasLepas } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
 import { muatUlangKelas } from 'src/apps/guru-lad/nilai-aplikasi/api';
 import RdmPanel from 'src/apps/guru-lad/rdm/RdmPanel';
-import { tampilRdm } from 'src/apps/guru-lad/rdm/aturan';
+import { tampilRdm, tampilSasLepas } from 'src/apps/guru-lad/rdm/aturan';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -185,7 +185,7 @@ export default function LadKelas() {
   }
   // Tab Rapor hanya ada pada kelas yang memakai RDM.
   const tabDiminta = tabPilihan ?? tabAwalRef.current;
-  const tab = tabDiminta === 'rdm' && !tampilRdm(kelas) ? 'ringkasan' : tabDiminta;
+  const tab = tabDiminta === 'rdm' && !tampilRdm(kelas) && !tampilSasLepas(kelas) ? 'ringkasan' : tabDiminta;
 
   const bukaTab = (tujuan, opsi = {}) => {
     setTundaPindah(null);
@@ -306,7 +306,7 @@ export default function LadKelas() {
             <Tab value="perhatian" label={<LabelPerhatian n={lencanaPerhatian(ringkasan.data)} />} />
             <Tab value="struktur" label={`Struktur (${lm.length})`} />
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
-            {tampilRdm(kelas) && <Tab value="rdm" label="Rapor (RDM)" />}
+            {(tampilRdm(kelas) || tampilSasLepas(kelas)) && <Tab value="rdm" label={tampilSasLepas(kelas) ? 'Nilai SAS' : 'Rapor (RDM)'} />}
           </Tabs>
 
           {/* Satu pasangan per kelas: tombolnya di tab Struktur dan pada kelas kosong, pesan hasilnya bertahan antar tab. */}

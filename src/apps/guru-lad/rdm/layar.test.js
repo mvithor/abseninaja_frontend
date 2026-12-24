@@ -265,6 +265,25 @@ describe('tab di halaman kelas', () => {
     return { r, punya: cariSemua(r.render(), (e) => e.props.value === 'rdm' && e.props.label === 'Rapor (RDM)').length };
   };
 
+  it('kelas lepas memakai tab "Nilai SAS" dan membuka panel yang sama', () => {
+    globalThis.__akses = { boleh: true, izin: {}, kemampuan: [] };
+    const data = {
+      kelas: {
+        id: 30, nama_kelas: 'VII E', mapel: 'Fikih', jenis: 'NYATA', sumber: 'ABSENIN', sambungan: { lepas_pada: '2026-12-01T00:00:00+07:00' },
+      },
+      siswa: [{ id: 1 }], lm: [{ id: 1, tp: [] }], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [],
+    };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, isLoading: false, refetch: () => {} }),
+    };
+    const r = renderDangkal(m.halaman.default);
+    assert.equal(cariSemua(r.render(), (e) => e.props.value === 'rdm' && e.props.label === 'Nilai SAS').length, 1);
+    cariNama(r.render(), 'Tabs').props.onChange(null, 'rdm');
+    assert.ok(cariNama(r.render(), 'RdmPanel'));
+  });
+
   it('hanya ada bila kelas memakai RDM, dan membuka panelnya', () => {
     assert.equal(tab(null).punya, 0);
     assert.equal(tab(undefined).punya, 0);
