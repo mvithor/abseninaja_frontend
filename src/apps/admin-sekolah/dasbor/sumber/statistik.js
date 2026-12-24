@@ -1,4 +1,6 @@
 // Sumber rincian kehadiran: GET /dashboard/statistik-kehadiran yang sudah ada. `Hadir` di sana TIDAK memuat Terlambat.
+// Server baru menambah `meta.murid_wajib`, `belum_tercatat`, `persen_hadir`, dan `sementara` (operasional.MD bagian 103):
+// pembaginya murid wajib, bukan yang sudah tercatat. Server lama tanpa `meta.murid_wajib` dibaca seperti semula.
 import { angkaAtauNull, ambilAtauBelumTersedia, galatBentuk } from './muat.js';
 
 export const JALUR_KEHADIRAN = '/api/v1/admin-sekolah/dashboard/statistik-kehadiran';
@@ -14,12 +16,31 @@ export function petakanKehadiran(badan) {
     { kunci: 'izin', label: 'Izin terkonfirmasi', jumlah: angka('Izin') },
     { kunci: 'alpa', label: 'Tanpa keterangan', jumlah: angka('Tanpa Keterangan') },
   ];
-  return { tanggal: badan.meta?.tanggal ?? null, segmen, terlambat, total: segmen.reduce((jumlah, s) => jumlah + s.jumlah, 0) };
+  const meta = badan.meta ?? {};
+  const tanggal = meta.tanggal ?? null;
+  if (meta.murid_wajib === undefined) return { tanggal, segmen, terlambat, total: segmen.reduce((jumlah, s) => jumlah + s.jumlah, 0) };
+  segmen.push({ kunci: 'belum', label: 'Belum tercatat', jumlah: angkaAtauNull(meta.belum_tercatat) ?? 0 });
+  return {
+    tanggal,
+    segmen,
+    terlambat,
+    total: angkaAtauNull(meta.murid_wajib) ?? 0,
+    persenHadir: angkaAtauNull(meta.persen_hadir),
+    sementara: meta.sementara === true,
+  };
 }
 
 export const ambilKehadiran = (klien) => (
   ambilAtauBelumTersedia(klien, JALUR_KEHADIRAN, petakanKehadiran, { params: { noCache: 1 } })
 );
 
-/** Persen terhadap yang tercatat (panjang batang penuh). */
-export const persenSegmen = (jumlah, total) => (total > 0 ? `${((jumlah / total) * 100).toFixed(1).replace('.', ',')}%` : '0%');
+const satuDesimal = (persen) => `${persen.toFixed(1).replace('.', ',')}%`;
+
+/**
+ * Persen satu segmen terhadap panjang batang penuh. `dariServer` (persen hadir dari server) dipakai apa adanya; null berarti
+ * tidak ada murid wajib, jadi '-' dan bukan 0%.
+ */
+export const persenSegmen = (jumlah, total, dariServer) => {
+  if (dariServer !== undefined) return dariServer === null ? '-' : satuDesimal(dariServer);
+  return total > 0 ? satuDesimal((jumlah / total) * 100) : '0%';
+};

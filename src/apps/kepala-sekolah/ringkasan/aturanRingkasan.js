@@ -15,6 +15,8 @@ export const BATAS_BELUM = 5;
 export function muridHariIni(murid, hari) {
   const hasil = susunKehadiranHariIni(murid, hari);
   if (hasil.keadaan !== 'angka') return { keadaan: hasil.keadaan };
+  // Tidak satu pun murid wajib: nolnya berarti tidak ada data, bukan tidak ada yang absen.
+  if (angka(murid.murid_wajib) === 0) return { keadaan: 'tanpa_data' };
   const hadir = angka(murid.hadir_termasuk_terlambat);
   const wajib = angka(murid.murid_wajib);
   return {

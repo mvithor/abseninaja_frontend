@@ -42,6 +42,19 @@ export function petakanPeta(badan) {
 
 export const ambilPeta = (klien) => ambilAtauBelumTersedia(klien, JALUR_PETA, petakanPeta);
 
+/**
+ * Peta tidak mengirim murid wajib, jadi hari tanpa data dikenali dari seri ringkasan (dasbor yang sama): selnya menjadi
+ * "belum ada data", bukan 0 murid tidak hadir. Tanpa hari seperti itu daftar dikembalikan apa adanya.
+ */
+export function tandaiTanpaData(kelas, ringkasan) {
+  const kosong = new Set([ringkasan?.hariIni, ...(ringkasan?.seri ?? [])].filter((h) => h?.muridWajib === 0).map((h) => h.tanggal));
+  if (kosong.size === 0) return kelas;
+  return kelas.map((k) => ({
+    ...k,
+    harian: k.harian.map((s) => (kosong.has(s.tanggal) ? { ...s, tidakHadir: null, sakit: null, izin: null, tanpaKeterangan: null } : s)),
+  }));
+}
+
 /** Lima tingkat: 0-1, 2-3, 4-5, 6-7, 8+. null = sel kosong bertanda. */
 export function tingkatWarna(jumlah) {
   if (jumlah === null || jumlah === undefined) return null;

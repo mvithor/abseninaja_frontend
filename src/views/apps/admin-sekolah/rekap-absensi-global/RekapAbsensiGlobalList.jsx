@@ -519,7 +519,8 @@ const RekapAbsensiList = () => {
                       const row = { id: idx, nama_siswa: siswa.nama_siswa };
                       const absensi = Array.isArray(siswa.absensi) ? siswa.absensi : [];
                       (tanggalArray || []).forEach((tanggal, i) => {
-                        row[`tanggal_${i}`] = absensi[i] || "-";
+                        // '' = tidak ada catatan (tampil kosong); '-' = Tanpa Keterangan.
+                        row[`tanggal_${i}`] = absensi[i] ?? "-";
                       });
                       return row;
                     })}

@@ -1,7 +1,7 @@
 // Aturan murni Laporan Kalender portal Waka. Angka berasal dari server (pekan-efektif, realisasi-mengajar, kehadiran-semester)
 // dan status tiap hari dari kalender akademik; berkas ini hanya memetakan, memberi label, dan menyaring.
 import {
-  LABEL_PENGGUNAAN, hadirTepatWaktu, namaGuru, namaKelas,
+  LABEL_PENGGUNAAN, hadirTepatWaktu, keteranganTanpaPemindaian, namaGuru, namaKelas,
 } from '../../agenda-akademik/aturanLaporanKalender.js';
 import {
   angkaTampil, detailHari, kelasKotak, persenKal, susunPola as susunPolaServer, tanggalHariPanjang, tanggalSingkat,
@@ -254,7 +254,7 @@ export function tileKehadiran(data) {
   return [
     angka('Persen hadir', persenTeks(t.persen_hadir), `${angkaTampil(t.hadir)} dari ${angkaTampil(t.hari_wajib)} hari wajib`),
     angka('Murid', angkaTampil(t.jumlah_siswa), `${data.kelas.length} kelas`),
-    angka('Hari sekolah', angkaTampil(data.hari_sekolah), data.sementara ? 'sampai hari ini' : 'satu semester'),
+    angka('Hari sekolah', angkaTampil(data.hari_sekolah), `${data.sementara ? 'sampai hari ini' : 'satu semester'}${keteranganTanpaPemindaian(data)}`),
     angka('Alpa', angkaTampil(t.alpa), 'jumlah hari, semua murid'),
   ];
 }

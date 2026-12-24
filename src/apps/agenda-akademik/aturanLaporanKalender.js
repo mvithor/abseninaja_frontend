@@ -111,6 +111,11 @@ export function hadirTepatWaktu(baris) {
   return hadir === null ? null : Math.max(0, hadir - Math.max(0, bilangan(baris.terlambat) ?? 0));
 }
 
+/** ", 3 tanpa pemindaian" untuk keterangan hari sekolah kehadiran-semester; kosong bila 0 atau server lama. */
+export const keteranganTanpaPemindaian = (data) => (
+  data?.hari_tanpa_pemindaian > 0 ? `, ${data.hari_tanpa_pemindaian} tanpa pemindaian` : ''
+);
+
 const ANGKA_PERSEN = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
 /** "87,5%"; null (penyebut nol) menjadi "Belum ada". Angka di bawah 100 tidak pernah dibulatkan menjadi 100. */

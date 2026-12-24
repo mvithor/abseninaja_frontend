@@ -9,7 +9,9 @@
 // - Mesin kalender tidak membaca jam perangkat.
 
 import { NAMA_BULAN } from '../agenda-akademik/aturanAgenda.js';
-import { hadirTepatWaktu, kalimatPeringatan, labelSemester } from '../agenda-akademik/aturanLaporanKalender.js';
+import {
+  hadirTepatWaktu, kalimatPeringatan, keteranganTanpaPemindaian, labelSemester,
+} from '../agenda-akademik/aturanLaporanKalender.js';
 
 export { PESAN_CAKUPAN_SEKOLAH } from '../agenda-akademik/aturanLaporanKalender.js';
 
@@ -282,7 +284,7 @@ export function susunTileLapisan(lapisan, { pekan, kehadiran, realisasi } = {}) 
     if (!adalahObjek(t)) return [];
     return [
       tile('Murid', angkaTampil(t.jumlah_siswa), 'murid pada tingkat terpilih'),
-      tile('Hari wajib', angkaTampil(kehadiran.hari_sekolah), 'hari belajar sampai hari ini'),
+      tile('Hari wajib', angkaTampil(kehadiran.hari_sekolah), `hari belajar sampai hari ini${keteranganTanpaPemindaian(kehadiran)}`),
       tile('Alpa', angkaTampil(t.alpa), 'jumlah hari, seluruh murid'),
       tile('Persen hadir', persenKal(t.persen_hadir), `${angkaTampil(t.hadir)} dari ${angkaTampil(t.hari_wajib)} hari wajib`, '%'),
     ];

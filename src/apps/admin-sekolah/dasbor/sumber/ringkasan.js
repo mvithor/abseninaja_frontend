@@ -10,10 +10,14 @@ const BIDANG = Object.freeze({
   sesiTerisi: 'sesi_terisi', sesiBelumDiisi: 'sesi_belum_diisi',
 });
 
+const BIDANG_MURID = Object.freeze(['hadir', 'terlambat', 'sakit', 'izin', 'tanpaKeterangan', 'belumTercatat']);
+
 export function petakanHari(hari) {
   if (!hari || typeof hari !== 'object') return null;
   const hasil = { tanggal: hari.tanggal ?? null, hariSekolah: hari.hari_sekolah !== false, lengkap: hari.lengkap !== false };
   for (const [nama, asal] of Object.entries(BIDANG)) hasil[nama] = angkaAtauNull(hari[asal]);
+  // Tidak ada murid wajib (mis. hari sekolah tanpa satu pun pemindaian): nolnya berarti tidak ada data, bukan tidak ada yang absen.
+  if (hasil.muridWajib === 0) for (const nama of BIDANG_MURID) hasil[nama] = null;
   return hasil;
 }
 
