@@ -40,8 +40,8 @@ import { validasiBerkasImporAlumni } from '../../data-siswa/Add/imporExcelHelper
 
 const SHEET_SISWA_COLS = [
   { key: 'nama', desc: 'Nama lengkap siswa' },
-  { key: 'nis', desc: 'Nomor Induk Siswa' },
-  { key: 'nisn', desc: 'Nomor Induk Siswa Nasional (opsional)' },
+  { key: 'nis', desc: 'NISN murid. Isi di kolom ini' },
+  { key: 'nisn', desc: 'Boleh dikosongkan. Jika diisi, samakan dengan kolom nis' },
   { key: 'jenis_kelamin', desc: 'laki-laki / perempuan' },
   { key: 'tempat_lahir', desc: 'Kota tempat lahir' },
   { key: 'tanggal_lahir', desc: 'Format: YYYY-MM-DD' },
@@ -51,7 +51,7 @@ const SHEET_SISWA_COLS = [
 ];
 
 const SHEET_WALI_COLS = [
-  { key: 'nis_siswa', desc: 'NIS siswa pemilik wali (referensi ke Sheet Siswa)' },
+  { key: 'nis_siswa', desc: 'NISN murid pemilik wali (sama dengan kolom nis di Sheet Siswa)' },
   { key: 'nama_wali', desc: 'Nama lengkap wali' },
   { key: 'hubungan', desc: 'Ayah / Ibu / Kakak / Paman / Bibi / wali_lainnya' },
   { key: 'nomor_telepon', desc: 'No. telepon aktif' },

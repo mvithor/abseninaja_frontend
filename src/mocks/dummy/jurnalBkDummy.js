@@ -251,7 +251,7 @@ const pdfProfil = (s, akun, { includeRiwayat, includeRahasia }) => {
     theme: 'plain',
     styles: { fontSize: 10, cellPadding: 1.5 },
     columnStyles: { 0: { cellWidth: 40, textColor: 100 } },
-    body: [['Nama', s.nama], ['NIS', s.nis || '-'], ['Kelas', kelas || '-'], ['Jenis kelamin', { L: 'Laki-laki', P: 'Perempuan' }[s.jenis_kelamin] || '-'],
+    body: [['Nama', s.nama], ['NISN', s.nis || '-'], ['Kelas', kelas || '-'], ['Jenis kelamin', { L: 'Laki-laki', P: 'Perempuan' }[s.jenis_kelamin] || '-'],
       ['Faktor perhatian', baris.perhatian.length ? baris.perhatian.map((p) => `${LABEL_DIMENSI[p.dimensi]}: ${p.alasan}`).join('\n') : 'Tidak ada']],
   });
 

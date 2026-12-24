@@ -118,7 +118,7 @@ const EmptyState = ({ sessionId, sessionRoomId, tanpaPeriodeBuka }) => {
   let helper = 'Tambahkan peserta dari halaman tambah peserta.';
 
   if (!hasSession && tanpaPeriodeBuka) {
-    helper = 'Peserta dapat ditambahkan setelah periode PPDB dibuka.';
+    helper = 'Daftar sesi tes baru bisa dipilih setelah periode PPDB dibuka.';
   } else if (!hasSession) {
     title = 'Pilih sesi tes dulu';
     helper = 'Filter minimal by session agar data tampil lebih relevan.';

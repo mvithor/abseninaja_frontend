@@ -49,7 +49,7 @@ const pasang = async (Halaman, jawab, { params = '' } = {}) => {
       hasil.set(k, { data: undefined, isLoading: false, isError: true, error: e });
     }
   }
-  return { pohon: r.render(), opsi: [...opsi.values()] };
+  return { pohon: r.render(), opsi: [...opsi.values()], render: r.render };
 };
 
 const galatTampil = (pohon) => cariSemua(pohon, (el, n) => n === 'Alerts' && el.props.error).map((el) => el.props.error);
@@ -119,6 +119,17 @@ describe('Penempatan peserta tes tanpa periode yang dibuka', () => {
     assert.equal(dropdown.staleTime({ state: { data: { data: [] } } }), 60 * 1000);
   });
 
+  it('sesi dari alamat tidak dikunci: isian tetap bisa diganti', async () => {
+    const { pohon } = await pasang(m.peserta.default, jawabPeserta(TANPA_PERIODE_BUKA),
+      { params: 'ppdb_test_session_id=s-1' });
+    const { isian, teks } = pilihanKosong(pohon);
+    assert.equal(isian.props.disabled, false);
+    assert.equal(teks, 'Semua Sesi Tes');
+    assert.equal(cariSemua(isian.props.children, (el) => el.props.value === 's-1').length, 1);
+    assert.equal(tautanPeriode(pohon).length, 0);
+    assert.deepEqual(galatTampil(pohon), []);
+  });
+
   it('galat lain (409 berbeda atau 500) tetap tampil sebagai galat', async () => {
     for (const g of [galat(409, 'Status PPDB Period tidak dikenali'), galat(500, 'Internal Server Error')]) {
       const { pohon } = await pasang(m.peserta.default, jawabPeserta(() => g));
@@ -146,7 +157,7 @@ describe('Penempatan peserta tes tanpa periode yang dibuka', () => {
       const kosong = cariNama(pohon, 'EmptyState');
       return teksPohon(renderDangkal(kosong.type, kosong.props).render());
     };
-    assert.match(isiKosong({ tanpaPeriodeBuka: true }), /Belum ada peserta tes.*setelah periode PPDB dibuka/);
+    assert.match(isiKosong({ tanpaPeriodeBuka: true }), /Belum ada peserta tes.*Daftar sesi tes baru bisa dipilih setelah periode PPDB dibuka/);
     assert.match(isiKosong({ tanpaPeriodeBuka: false }), /Pilih sesi tes dulu/);
   });
 });
@@ -174,13 +185,31 @@ describe('Tambah peserta tes tanpa periode yang dibuka', () => {
     await assert.doesNotReject(kueriSesi(opsi).queryFn());
   });
 
-  it('sesi bawaan dari alamat tidak membuat isian tampak terpilih atau bisa disimpan', async () => {
-    const { pohon } = await pasang(m.tambah.default, jawabPeserta(TANPA_PERIODE_BUKA),
+  // Periode pendaftaran boleh sudah ditutup: sesi DRAFT/PUBLISHED di dalamnya masih menerima peserta.
+  it('sesi dan ruang dari alamat tetap bisa dipakai menyimpan', async () => {
+    const jawab = (url) => {
+      if (url.includes('/dropdown/ppdb-test-session-participants')) return TANPA_PERIODE_BUKA();
+      if (url.includes('/assign-context')) {
+        return { data: { can_assign: true, session: { id: 's-1', title: 'Tes Akademik', status: 'PUBLISHED' } } };
+      }
+      if (url.includes('/ppdb-test-session-rooms')) return { data: [{ id: 'r-1', label: 'Ruang 1' }] };
+      return { data: [{ id: 'e-1', Application: {} }] };
+    };
+    const { pohon, render } = await pasang(m.tambah.default, jawab,
       { params: 'ppdb_test_session_id=s-1&ppdb_test_session_room_id=r-1' });
-    const { sesi, ruang } = isianTambah(pohon);
-    assert.equal(sesi.props.value, '');
-    assert.equal(ruang.props.disabled, true);
-    assert.equal(cariNama(pohon, 'SubmitButton').props.disabled, true);
+    const { sesi, ruang, teks } = isianTambah(pohon);
+    assert.equal(sesi.props.value, 's-1');
+    assert.ok(!sesi.props.disabled);
+    assert.ok(!ruang.props.disabled);
+    assert.equal(teks, 'Pilih Session');
+    assert.equal(tautanPeriode(pohon).length, 0);
+    // Sesi dari tautan tidak ada di daftar, tetapi tetap tampil dengan namanya.
+    const butir = cariSemua(sesi.props.children, (el) => el.props.value === 's-1');
+    assert.deepEqual(butir.map(teksPohon), ['Tes Akademik']);
+
+    cariSemua(pohon, (el) => el.props.name === 'ppdb_test_enrollment_ids')[0].props
+      .onChange({ target: { name: 'ppdb_test_enrollment_ids', value: ['e-1'] } });
+    assert.equal(cariNama(render(), 'SubmitButton').props.disabled, false);
   });
 
   it('galat lain tidak disamarkan sebagai tanpa periode', async () => {

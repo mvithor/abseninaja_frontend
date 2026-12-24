@@ -642,10 +642,10 @@ describe('Isi layar persetujuan', () => {
     assert.match(teks, /Kelas atau semester sumber mapel ini di Abseninaja sudah berubah; menyetujui berarti kelas LAD ini mengikuti sumber yang sekarang/);
     assert.match(teks, /Nama kelas.*7A.*VII A/);
     assert.match(teks, /1 ditambah, 0 diubah, 1 keluar/);
-    assert.match(teks, /Citra \(NIS 3\)/);
-    assert.match(teks, /Ahmad \(NIS 1\)/);
+    assert.match(teks, /Citra \(NISN 3\)/);
+    assert.match(teks, /Ahmad \(NISN 1\)/);
     assert.match(teks, /Diganti nilai Abseninaja \(1 isian\).*tidak dapat dikembalikan/);
-    assert.match(teks, /Ahmad \(NIS 1\) · P1, Senin, 4 Januari 2027: Izin menjadi Hadir/);
+    assert.match(teks, /Ahmad \(NISN 1\) · P1, Senin, 4 Januari 2027: Izin menjadi Hadir/);
     assert.match(teks, /1 isian ditambahkan\./);
     assert.match(teks, /Yang tidak berubah.*Nilai.*lingkup materi.*Pertemuan buatan guru.*juga bila tanggalnya sama.*tidak punya padanan/);
     assert.match(teks, /hanya dapat dilihat/);
