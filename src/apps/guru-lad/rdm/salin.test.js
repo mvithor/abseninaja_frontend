@@ -211,6 +211,18 @@ describe('SalinSas', () => {
     assert.ok(tombol(tolak, 'Minta persetujuan admin'), 'boleh ajukan lagi');
   });
 
+  it('kelas guru lama sudah dihapus: ketiga status tetap terbaca tanpa "null"', () => {
+    for (const [status, kalimat] of [
+      ['MENUNGGU', /30 nilai SAS dari kelas guru sebelumnya\./],
+      ['DISETUJUI', /Salinan dari kelas guru sebelumnya\./],
+      ['DITOLAK', /Permintaan salin dari kelas guru sebelumnya ditolak admin\./],
+    ]) {
+      const pohon = pasang({ data: { sumber: [], permintaan: permintaan(status, { guru_nama: null }) } }).r.render();
+      assert.match(teks(pohon), kalimat, status);
+      assert.doesNotMatch(teksPohon(pohon), /null|undefined/, status);
+    }
+  });
+
   it('tiap kode galat POST punya pesan, dan status dibaca ulang', async () => {
     for (const [kode, pesan] of Object.entries(PESAN_SALIN)) {
       const status = { KELAS_SUMBER_TIDAK_DITEMUKAN: 404, ISIAN_TIDAK_SAH: 422 }[kode] ?? 409;
