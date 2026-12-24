@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -7,11 +7,14 @@ import {
   Paper,
   Chip,
   CircularProgress,
-  Divider
+  Divider,
+  Link
 } from '@mui/material';
+import { IconCalendarOff } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
+import KeadaanKosong from 'src/components/dashboard-guru-bk/KeadaanKosong';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 
@@ -19,13 +22,17 @@ import PpdbOverviewKpiCards from 'src/apps/admin-sekolah/ppdb/ppdb-overview/Ppdb
 import PpdbOverviewBreakdownTable from 'src/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewBreakdownTable';
 import PpdbOverviewQueueTable from 'src/apps/admin-sekolah/ppdb/ppdb-overview/PpdbOverviewQueueTable';
 import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
+import { bilaTanpaPeriode, RUTE_PERIODE_PPDB } from 'src/apps/admin-sekolah/ppdb/periodeKosong';
+
+const TANPA_PERIODE = { tanpaPeriode: true };
+const saatTanpaPeriode = bilaTanpaPeriode(TANPA_PERIODE);
 
 const fetchOverviewSummary = async ({ ppdbPeriodId }) => {
   const params = new URLSearchParams();
   if (ppdbPeriodId) params.set('ppdb_period_id', ppdbPeriodId);
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/summary?${params.toString()}`);
-  return res.data?.data || null;
+  return axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/summary?${params.toString()}`)
+    .then((res) => res.data?.data || null, saatTanpaPeriode);
 };
 
 const fetchOverviewBreakdownV2 = async ({ ppdbPeriodId, waveTrackId }) => {
@@ -33,8 +40,8 @@ const fetchOverviewBreakdownV2 = async ({ ppdbPeriodId, waveTrackId }) => {
   if (ppdbPeriodId) params.set('ppdb_period_id', ppdbPeriodId);
   if (waveTrackId) params.set('ppdb_wave_track_id', waveTrackId);
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/breakdown-v2?${params.toString()}`);
-  return res.data?.data || { items: [], meta: {} };
+  return axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/breakdown-v2?${params.toString()}`)
+    .then((res) => res.data?.data || { items: [], meta: {} }, saatTanpaPeriode);
 };
 
 const fetchOverviewToday = async ({ ppdbPeriodId, ongoingLimit = 20, nextLimit = 20 }) => {
@@ -43,8 +50,8 @@ const fetchOverviewToday = async ({ ppdbPeriodId, ongoingLimit = 20, nextLimit =
   params.set('ongoing_limit', String(ongoingLimit));
   params.set('next_limit', String(nextLimit));
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/today?${params.toString()}`);
-  return res.data?.data || null;
+  return axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/today?${params.toString()}`)
+    .then((res) => res.data?.data || null, saatTanpaPeriode);
 };
 
 const fetchQueue = async ({ ppdbPeriodId, waveTrackId, page, limit }) => {
@@ -55,11 +62,11 @@ const fetchQueue = async ({ ppdbPeriodId, waveTrackId, page, limit }) => {
   if (ppdbPeriodId) params.set('ppdb_period_id', ppdbPeriodId);
   if (waveTrackId) params.set('ppdb_wave_track_id', waveTrackId);
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/queue?${params.toString()}`);
-  return {
-    data: Array.isArray(res.data?.data) ? res.data.data : [],
-    meta: res.data?.meta || { page: 1, limit, total_rows: 0, total_pages: 1 }
-  };
+  return axiosInstance.get(`/api/v1/admin-sekolah/ppdb-overview/queue?${params.toString()}`)
+    .then((res) => ({
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      meta: res.data?.meta || { page: 1, limit, total_rows: 0, total_pages: 1 }
+    }), saatTanpaPeriode);
 };
 
 const prettyChip = (label, color = 'default', onDelete) => (
@@ -256,6 +263,25 @@ const PpdbOverviewDashboard = () => {
     () => (Array.isArray(today?.next) ? today.next : []),
     [today?.next]
   );
+
+  // Galat sungguhan dari permintaan mana pun tetap ditampilkan bersama isi halaman.
+  const tanpaPeriode =
+    !(sumError || brError || tdError || qError) &&
+    [summary, breakdown, today, queue].some((d) => d?.tanpaPeriode);
+
+  if (tanpaPeriode) {
+    return (
+      <PageContainer title="Overview PPDB" description="Dashboard ringkas PPDB (KPI + breakdown + queue)">
+        <ParentCard title="Overview PPDB">
+          <KeadaanKosong icon={IconCalendarOff} title="Belum ada periode PPDB yang berjalan">
+            <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
+              Tambahkan atau buka periode di menu Periode.
+            </Link>
+          </KeadaanKosong>
+        </ParentCard>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer title="Overview PPDB" description="Dashboard ringkas PPDB (KPI + breakdown + queue)">
