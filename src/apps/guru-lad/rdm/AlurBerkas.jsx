@@ -46,7 +46,7 @@ export default function AlurBerkas({
   const [status, setStatus] = useState('');
   const [galat, setGalat] = useState(''); // pemeriksaan templat; menghentikan periksa ulang otomatis
   const [galatUnduh, setGalatUnduh] = useState('');
-  const [catatan, setCatatan] = useState('');
+  const [catatan, setCatatan] = useState(null); // { teks, diperiksa }: mengapa unduhan batal
   const [barisTerakhir, setBarisTerakhir] = useState(null); // baris yang terakhir diubah guru
   const [centang, setCentang] = useState(() => new Set());
   const [diunduh, setDiunduh] = useState(false);
@@ -78,7 +78,7 @@ export default function AlurBerkas({
     setDiunduh(false);
     setGalat('');
     setGalatUnduh('');
-    setCatatan('');
+    setCatatan(null);
     setStatus('');
     setBarisTerakhir(null);
   };
@@ -127,12 +127,20 @@ export default function AlurBerkas({
     // Selama nilai dari aplikasi diperbarui, pratinjau akan membaca salinan yang belum tentu lengkap.
     if (menyegarkan) return undefined;
     const dikirim = { tanda, dasar };
+    const baris = barisTerakhir;
     const konfirmasi = susunKonfirmasi(pilihan);
     return kirim(
       'periksa',
       (opsi) => pratinjauRdm(kelasId, berkas, konfirmasi, opsi),
-      (data) => setHasil({ ...dikirim, data }),
+      (data) => {
+        setHasil({ ...dikirim, data });
+        // Kabar pemeriksaan berikutnya tidak lagi menempel pada baris dari perubahan yang sudah diperiksa.
+        setBarisTerakhir((lama) => (lama === baris ? null : lama));
+        // Penjelasan unduhan yang batal bertahan selama pemeriksaan ulangnya sendiri, tidak sampai perubahan berikutnya.
+        setCatatan((lama) => (lama && !lama.diperiksa ? { ...lama, diperiksa: true } : null));
+      },
       (error) => {
+        setCatatan(null);
         buangBilaDitolak(error);
         if (error.response?.data?.kode === 'KONFIRMASI_TIDAK_SAH') {
           setPilihan({});
@@ -146,7 +154,7 @@ export default function AlurBerkas({
   };
 
   const periksaUlang = () => {
-    setCatatan('');
+    setCatatan(null);
     return periksa();
   };
 
@@ -163,7 +171,7 @@ export default function AlurBerkas({
     const info = pratinjau.berkas.find((b) => b.indeks === indeks);
     const file = berkas[indeks];
     const setuju = butirSetuju(pratinjau).filter((b) => centang.has(b.kunci)).map((b) => b.kode);
-    setCatatan('');
+    setCatatan(null);
     return kirim(
       'isi',
       (opsi) => isiRdm(kelasId, {
@@ -179,7 +187,7 @@ export default function AlurBerkas({
         const pesan = pesanBerkas(error, 'Berkas belum dapat diisi. Coba lagi.', [file.name]);
         if (['PRATINJAU_USANG', 'BELUM_SIAP', 'BELUM_DISETUJUI'].includes(data?.kode)) {
           // Yang dilihat guru sudah tidak berlaku: baca ulang nilai, lalu periksa templat lagi.
-          setCatatan(`${pesan} Templat diperiksa ulang.`);
+          setCatatan({ teks: `${pesan} Templat diperiksa ulang.`, diperiksa: false });
           setHasil((lama) => lama && { ...lama, tanda: null });
           onUsang();
           return;
@@ -194,7 +202,7 @@ export default function AlurBerkas({
   const sesudahMemilih = (kunci) => {
     setGalat('');
     setGalatUnduh('');
-    setCatatan('');
+    setCatatan(null);
     setDiunduh(false);
     setBarisTerakhir(kunci);
   };
@@ -312,7 +320,7 @@ export default function AlurBerkas({
           </Box>
           {sibuk === 'isi' && <Typography role="status" sx={{ fontSize: 14 }}>Mengisi berkas...</Typography>}
           {sibuk === 'isi' && status && <Alert severity="info">{status}</Alert>}
-          {catatan && <Alert severity="warning">{catatan}</Alert>}
+          {catatan && <Alert severity="warning">{catatan.teks}</Alert>}
           {galatUnduh && <Alert severity="error">{galatUnduh}</Alert>}
           {diunduh && (
             <Alert severity="success" icon={false}>

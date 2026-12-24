@@ -21,7 +21,7 @@ import { kunciNilaiSas, simpanNilaiSas } from './api';
 import Bagian from './Bagian';
 import useTahanTutup from './useTahanTutup';
 import {
-  bacaNilaiSel, isianSasBerlaku, jumlahDikosongkan, petaNilaiSas, selSas, tampilNilai, terkunciSas, ubahSelSas,
+  bacaNilaiSel, isianSasBerlaku, istilahMurid, jumlahDikosongkan, petaNilaiSas, selSas, tampilNilai, terkunciSas, ubahSelSas,
 } from './aturan';
 
 /** Nilai SAS per murid. Sel yang disalin dari aplikasi terkunci: tidak bisa diketik dan tidak pernah dikirim. */
@@ -102,7 +102,7 @@ export default function NilaiSas({
         muatUlangKelas(qc, kelasId);
         return;
       }
-      setPesan(pesanSimpanGagal(error, { teksPasti: pesanGalat(error, 'Nilai SAS belum tersimpan. Coba lagi.'), objek: 'nilai SAS' }));
+      setPesan(pesanSimpanGagal(error, { teksPasti: istilahMurid(pesanGalat(error, 'Nilai SAS belum tersimpan. Coba lagi.')), objek: 'nilai SAS' }));
       if (kepastianSimpan(error) === KEPASTIAN.TIDAK_PASTI || aksesDitolak(error)) muatUlangKelas(qc, kelasId);
     } finally {
       mengirim.current = false;

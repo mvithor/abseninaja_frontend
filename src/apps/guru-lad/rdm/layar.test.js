@@ -2,7 +2,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cariNama, cariSemua, muatModulUji, renderDangkal,
+  cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
 
 let m;
@@ -539,5 +539,28 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
     assert.equal(laporan.at(-1), 3);
     r.bongkar();
     assert.equal(laporan.at(-1), 0);
+  });
+});
+
+describe('galat simpan nilai SAS', () => {
+  it('memakai istilah "murid", termasuk nama kolomnya', async () => {
+    globalThis.__server = async () => {
+      throw Object.assign(new Error('422'), {
+        response: {
+          status: 422,
+          data: { msg: 'Isian tidak sah', galat: [{ kolom: 'sel[0].siswa_id', pesan: 'siswa tidak ditemukan di kelas ini', indeks: 0 }] },
+        },
+      });
+    };
+    globalThis.__uji = { queryClient: klienTiruan() };
+    const r = renderDangkal(m.sas.default, {
+      kelasId: '30', sas: { nilai_sas: [{ siswa_id: 1, nilai: null, terkunci: false }] }, petaMurid: new Map(), onKotor: () => {},
+    });
+    cariNama(r.render(), 'CustomOutlinedInput').props.onChange({ target: { value: '80' } });
+    cariNama(r.render(), 'BilahSimpan').props.onSimpan();
+    await tunggu();
+    const teks = teksPohon(cariNama(r.render(), 'AlertOtomatis'));
+    assert.ok(teks.includes('Sel 1, Murid: murid tidak ditemukan di kelas ini'), teks);
+    assert.doesNotMatch(teks, /siswa/i);
   });
 });

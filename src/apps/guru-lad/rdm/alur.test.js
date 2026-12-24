@@ -458,3 +458,62 @@ describe('hasil Bandingkan mengikuti pilihan dan data yang dipakai', () => {
     p.r.bongkar();
   });
 });
+
+describe('pesan lama tidak tertinggal', () => {
+  const cocokSemua = () => ({ data: pratinjau({ keadaan: 'COCOK' }) });
+  const periksaUlangOtomatis = async (p, dasar) => {
+    p.r.render({ ...p.props, dasar });
+    mock.timers.tick(1200);
+    await giliran();
+  };
+  const tolakUnduh = () => tolakan(409, { kode: 'PRATINJAU_USANG', msg: 'Data sudah berubah.' }, { blob: true });
+
+  it('catatan unduhan batal hilang bila pemeriksaan ulangnya gagal', async () => {
+    const p = pasang((nama, ke) => {
+      if (nama === 'isi') throw tolakUnduh();
+      if (ke > 1) throw tolakan(429, { msg: 'Terlalu sering.' });
+      return cocokSemua();
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    assert.ok(p.teksDi(4, 'error').includes('Terlalu sering.'));
+    assert.ok(!p.teksDi(4, 'warning').includes('Templat diperiksa ulang.'));
+    p.r.bongkar();
+  });
+
+  it('catatan bertahan pada pemeriksaan ulangnya, lalu hilang sesudah perubahan data berikutnya', async () => {
+    const p = pasang((nama) => {
+      if (nama === 'isi') throw tolakUnduh();
+      return cocokSemua();
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    assert.ok(p.teksDi(4, 'warning').includes('Templat diperiksa ulang.'));
+    await periksaUlangOtomatis(p, ['nilai SAS baru']);
+    assert.ok(!p.teksDi(4, 'warning').includes('Templat diperiksa ulang.'));
+    p.r.bongkar();
+  });
+
+  it('sesudah perubahan baris diperiksa, kegagalan berikutnya tidak menempel pada baris itu', async () => {
+    const p = pasang((nama, ke) => {
+      if (ke === 3) throw tolakan(429, { msg: 'Terlalu sering.' });
+      return { data: pratinjau(ke === 1 ? {} : { keadaan: 'DIKONFIRMASI' }) };
+    });
+    await p.mulai();
+    p.cocok().onPilih('k1', 881);
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    await periksaUlangOtomatis(p, ['nilai SAS baru']);
+    assert.equal(p.cocok().kabarDi, null);
+    p.r.bongkar();
+  });
+});

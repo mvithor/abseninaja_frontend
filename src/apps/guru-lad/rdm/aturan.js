@@ -155,6 +155,9 @@ export const selSas = (edit, server, terkunci) => Object.entries(isianSasBerlaku
   .filter(([k, isi]) => !terkunci.has(k) && !bacaNilaiSel(isi).galat)
   .map(([k, isi]) => ({ siswa_id: Number(k), nilai: bacaNilaiSel(isi).nilai }));
 
+/** Rincian galat server menyebut "siswa" dan nama kolom `siswa_id`; di layar istilahnya "murid". */
+export const istilahMurid = (teks) => teks.replace(/Siswa id/g, 'Murid').replace(/Siswa/g, 'Murid').replace(/siswa/g, 'murid');
+
 export const jumlahDikosongkan = (sel, server) => sel.filter(
   (s) => s.nilai === null && (server.get(String(s.siswa_id)) ?? null) !== null,
 ).length;
