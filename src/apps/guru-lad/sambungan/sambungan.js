@@ -43,7 +43,7 @@ const LABEL_IDENTITAS = {
   nama_kelas: 'Nama kelas', mapel: 'Mata pelajaran', semester: 'Semester', tahun_ajaran: 'Tahun ajaran',
 };
 
-const namaNis = (nama, nis) => (nis ? `${nama} (NIS ${nis})` : nama);
+const namaNis = (nama, nis) => (nis ? `${nama} (NISN ${nis})` : nama);
 
 function barisMurid(b, perId) {
   // Server selalu membawa `nama` (28.5); bila tidak ada, diambil dari daftar kelas yang tampil menurut ID LAD.

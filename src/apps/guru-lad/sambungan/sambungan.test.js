@@ -191,9 +191,9 @@ test('ringkasan perbedaan: identitas, murid dengan nama dari daftar kelas, dan k
   assert.deepEqual(r.identitas, [{ kolom: 'nama_kelas', label: 'Nama kelas', lad: '7A', absenin: 'VII A' }]);
   assert.deepEqual(r.murid.jumlah, { ditambah: 1, diubah: 2, keluar: 1 });
   assert.deepEqual(r.murid.baris.map((b) => [b.jenis, b.teks]), [
-    ['Ditambah', 'Citra (NIS 3)'],
-    ['Diubah', 'Ahmad (NIS 9) menjadi Ahmad F (NIS 1)'],
-    ['Kembali', 'Budi (NIS 2)'],
+    ['Ditambah', 'Citra (NISN 3)'],
+    ['Diubah', 'Ahmad (NISN 9) menjadi Ahmad F (NISN 1)'],
+    ['Kembali', 'Budi (NISN 2)'],
     ['Keluar', 'Dewi'],
   ]);
   assert.equal(r.murid.terpotong, null);
@@ -226,7 +226,7 @@ test('baris murid yang kembali menampilkan nama dan NIS dari server, juga bila s
     ] },
   }, SISWA);
   assert.deepEqual(r.murid.tampil.map((b) => b.teks), [
-    'Kembali: Dodi Contoh (NIS 0004)', 'Kembali: Ahmad (NIS 9) menjadi Ahmad F (NIS 1)',
+    'Kembali: Dodi Contoh (NISN 0004)', 'Kembali: Ahmad (NISN 9) menjadi Ahmad F (NISN 1)',
   ]);
 });
 
@@ -267,7 +267,7 @@ test('jenis perubahan murid yang belum dikenal tidak disebut diubah; baris rusak
     kehadiran: { diubah: 0, diisi: 0 },
   }, SISWA);
   assert.deepEqual(r.identitas, []);
-  assert.deepEqual(r.murid.baris.map((b) => [b.jenis, b.teks]), [['Akan berubah saat disetujui', 'Ahmad (NIS 9)']]);
+  assert.deepEqual(r.murid.baris.map((b) => [b.jenis, b.teks]), [['Akan berubah saat disetujui', 'Ahmad (NISN 9)']]);
 });
 
 test('pratinjau selalu dibaca ulang saat kelas dibuka, tanpa ulang otomatis, per akun dan kelas', async () => {

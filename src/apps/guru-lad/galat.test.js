@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { labelKolom, pesanDariRespons, galatPerKolom } from './galat.js';
 
 test('labelKolom: indeks server (dari 0) menjadi nomor baris guru (dari 1), kolom teknis menjadi label', () => {
-  assert.equal(labelKolom('siswa[0].nis'), 'Baris 1, NIS');
+  assert.equal(labelKolom('siswa[0].nis'), 'Baris 1, NISN');
   assert.equal(labelKolom('siswa[23].nama'), 'Baris 24, Nama');
   assert.equal(labelKolom('sel[2]'), 'Sel 3');
   assert.equal(labelKolom('nama'), 'Nama');
@@ -18,7 +18,7 @@ test('pesanDariRespons: galat penambahan siswa tidak lagi membocorkan nama kolom
     galat: [0, 1].map((i) => ({ kolom: `siswa[${i}].nis`, pesan: 'NIS sudah dipakai siswa lain di kelas ini', indeks: i })),
   };
   const p = pesanDariRespons(data);
-  assert.equal(p, 'Data tidak sah: Baris 1, NIS: NIS sudah dipakai siswa lain di kelas ini; Baris 2, NIS: NIS sudah dipakai siswa lain di kelas ini');
+  assert.equal(p, 'Data tidak sah: Baris 1, NISN: NIS sudah dipakai siswa lain di kelas ini; Baris 2, NISN: NIS sudah dipakai siswa lain di kelas ini');
   assert.ok(!/siswa\[/.test(p));
 });
 
@@ -26,7 +26,7 @@ test('pesanDariRespons: dibatasi lima rincian dengan penanda sisanya', () => {
   const galat = Array.from({ length: 8 }, (_, i) => ({ kolom: `siswa[${i}].nis`, pesan: 'x' }));
   const p = pesanDariRespons({ msg: 'Data tidak sah', galat });
   assert.ok(p.endsWith('dan 3 galat lainnya'));
-  assert.ok(p.includes('Baris 5, NIS: x'));
+  assert.ok(p.includes('Baris 5, NISN: x'));
   assert.ok(!p.includes('Baris 6'));
 });
 

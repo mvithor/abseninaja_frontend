@@ -92,7 +92,7 @@ const AlumniDetailContent = ({ detail, onBack }) => {
                   sx={{ borderRadius: "4px", fontWeight: 800, height: 22, "& .MuiChip-label": { px: 1.1 } }}
                 />
                 <Chip
-                  label={`NIS: ${d?.nis || "-"}`}
+                  label={`NISN: ${d?.nisn || d?.nis || "-"}`}
                   size="small"
                   variant="outlined"
                   sx={{ borderRadius: "4px", fontWeight: 800, height: 22 }}
@@ -119,8 +119,7 @@ const AlumniDetailContent = ({ detail, onBack }) => {
               <Table size="small">
                 <TableBody>
                   <MetaRow label="Nama" value={user?.name || "-"} />
-                  <MetaRow label="NIS" value={d?.nis || "-"} />
-                  <MetaRow label="NISN" value={d?.nisn || "-"} />
+                  <MetaRow label="NISN" value={d?.nisn || d?.nis || "-"} />
                   <MetaRow label="Jenis Kelamin" value={d?.jenis_kelamin || "-"} />
                 </TableBody>
               </Table>
@@ -158,8 +157,7 @@ const AlumniDetailContent = ({ detail, onBack }) => {
               <Table size="small">
                 <TableBody>
                   <MetaRow label="Nama" value={user?.name || "-"} />
-                  <MetaRow label="NIS" value={d?.nis || "-"} />
-                  <MetaRow label="NISN" value={d?.nisn || "-"} />
+                  <MetaRow label="NISN" value={d?.nisn || d?.nis || "-"} />
                   <MetaRow label="Email" value={user?.email || "-"} />
                   <MetaRow label="Username" value={user?.username || "-"} />
                 </TableBody>
@@ -192,8 +190,7 @@ const AlumniDetailContent = ({ detail, onBack }) => {
               <MetaRow label="Jenis Kelamin" value={d?.jenis_kelamin || "-"} />
               <MetaRow label="Tempat Lahir" value={d?.tempat_lahir || "-"} />
               <MetaRow label="Tanggal Lahir" value={fmtDateOnly(d?.tanggal_lahir)} />
-              <MetaRow label="NIS" value={d?.nis || "-"} />
-              <MetaRow label="NISN" value={d?.nisn || "-"} />
+              <MetaRow label="NISN" value={d?.nisn || d?.nis || "-"} />
               <MetaRow label="Email" value={user?.email || "-"} />
               <MetaRow label="Alamat" value={d?.alamat || "-"} />
               <MetaRow label="Kode Pos" value={d?.kode_pos || "-"} />
