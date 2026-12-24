@@ -21,7 +21,8 @@ const baca = (lain) => ({ tingkat: 'baca', ...lain });
 export const AKSES_WAKA = Object.freeze({
   'jadwal-mapel': penuh(),
   'guru-mapel': penuh(),
-  'mata-pelajaran': terbatas({ tanpa: ['hapus-pengampu'] }),
+  // Hapus mata pelajaran kelas dibuka untuk Waka (kontrak butir 8); server lama menjawab 403, yang ditampilkan sebagai pesan.
+  'mata-pelajaran': penuh(),
   waktu: terbatas({ tanpa: ['hapus'] }),
   'agenda-akademik': terbatas({ tanpa: ['ubah-lampau'] }),
   'guru-piket': penuh(),

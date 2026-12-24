@@ -65,7 +65,8 @@ const MataPelajaranDetail = () => {
     mutationFn: async ({ mapelId, offeringId }) => {
       const versi = (offeringQuery.data || []).find((o) => o.id === offeringId)?.versi;
       const res = await axiosInstance.delete(
-        denganVersi(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}?forceDetach=true`, versi)
+        denganVersi(`/api/v1/admin-sekolah/mata-pelajaran/${mapelId}/offering/${offeringId}?forceDetach=true`, versi),
+        konfigSemester
       );
       return res.data;
     },

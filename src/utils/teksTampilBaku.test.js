@@ -56,7 +56,7 @@ describe('teks tampil baku', () => {
       ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['judulPeramban="Pemetaan Murid"', 'Akun ini belum memiliki kelas tanggung jawab', 'Tidak ada murid yang cocok']],
       ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.', '                      Murid\n']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['>Nama Murid</Typography>', "headerName: 'Nama Murid'", 'absensi murid berdasarkan kelas']],
-      ['views/apps/admin-sekolah/guru-mapel/GuruMapelList.jsx', ['Offering (Mapel dan Kelas)']],
+      ['views/apps/admin-sekolah/guru-mapel/GuruMapelList.jsx', ['Saring mata pelajaran']],
       ['components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx', ['Kekuatan Murid', 'kekurangan murid', 'bekal utama murid', 'komponen murid ini']],
       ['views/apps/kepala-jurusan/profil-siswa/ProfilSiswaDetail.jsx', ['profil murid, atau murid tidak ditemukan']],
       ['apps/guru-bk/jurnal/JurnalForm.jsx', ['>Murid</CustomFormLabel>', 'Lebih dari satu murid:']],

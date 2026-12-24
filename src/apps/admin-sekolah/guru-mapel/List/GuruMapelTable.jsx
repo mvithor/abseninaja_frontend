@@ -1,159 +1,61 @@
 import PropTypes from 'prop-types';
-import {
-  Typography,
-  TableHead,
-  Table,
-  TableBody,
-  Tooltip,
-  TableCell,
-  TablePagination,
-  TableRow,
-  TableFooter,
-  IconButton,
-  TableContainer,
-  Box,
-  Paper,
-  CircularProgress
-} from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
-import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../../../../components/ui/Keadaan.jsx';
+import { AksiIkon, IKON_PENSIL } from '../../penyusunan-jadwal/Bagian.jsx';
 
 const GuruMapelTable = ({
-  guruMapel = [],
-  page,
-  rowsPerPage,
-  totalCount,
-  handleChangePage,
-  handleChangeRowsPerPage,
-  handleEdit,
-  handleDelete,
-  isLoading,
-  isError,
-  errorMessage,
+  guruMapel = [], mulai = 0, adaData, handleEdit, handleDelete, isLoading, isError, errorMessage, onUlang,
 }) => {
-  const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
-
+  if (isLoading) return <KeadaanMuat teks="Memuat guru mata pelajaran" />;
+  if (isError) return <KeadaanGagal judul="Guru mata pelajaran belum dapat dimuat" pesan={errorMessage} onUlang={onUlang} />;
+  if (!guruMapel.length) {
+    return adaData
+      ? <KeadaanKosong ikon="cari" judul="Tidak ada guru yang cocok" teks="Ubah kata pencarian atau pilihan saringannya." />
+      : <KeadaanKosong ikon="users" judul="Belum ada guru mata pelajaran" teks="Tentukan siapa mengajar mapel apa di tiap kelas." />;
+  }
   return (
-    <Paper variant='outlined'>
-      <TableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Nama</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kode Mapel</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Mata Pelajaran</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kelas</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
-                    <CircularProgress />
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : isError ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px' }}>
-                    <Typography color="error" variant="h6">{errorMessage}</Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : (guruMapel?.length || 0) === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px', textAlign: 'center' }}>
-                    <Typography variant="h6">Tidak ada data guru mata pelajaran tersedia</Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : (
-              guruMapel.map((row, idx) => (
-                <TableRow key={row.id || idx}>
-                  <TableCell>
-                    <Typography sx={{ fontSize: '1rem' }}>{baseIndex + idx + 1}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{row?.nama_guru || '-'}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{row?.kode_offering || '-'}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{row?.nama_mapel || '-'}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{row?.nama_kelas || '-'}</Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                      <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(row.id)}>
-                          <IconEdit width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(row.id)}>
-                          <IconTrash width={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-
-          <TableFooter>
-            <TableRow>
-              <TablePagination
-                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
-                colSpan={6}
-                count={totalCount}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                ActionsComponent={TablePaginationActions}
-              />
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </TableContainer>
-    </Paper>
+    <table className="js-tb lst g">
+      <thead>
+        <tr>
+          <th scope="col">No</th>
+          <th scope="col">Nama guru</th>
+          <th scope="col">Kode mapel</th>
+          <th scope="col">Mata pelajaran</th>
+          <th scope="col">Kelas</th>
+          <th scope="col" className="ak">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {guruMapel.map((g, i) => {
+          const ket = `${g.nama_guru}, ${g.nama_mapel} ${g.nama_kelas}`;
+          return (
+            <tr key={g.id}>
+              <td data-l="No">{mulai + i + 1}</td>
+              <td className="kiri nm"><b>{g.nama_guru}</b></td>
+              <td data-l="Kode mapel">{g.kode_offering}</td>
+              <td data-l="Mata pelajaran">{g.nama_mapel}</td>
+              <td data-l="Kelas">{g.nama_kelas}</td>
+              <td className="ak">
+                <AksiIkon d={IKON_PENSIL} label={`Ubah ${ket}`} onClick={() => handleEdit(g.id)} />
+                <AksiIkon ikon="hapus" label={`Hapus ${ket}`} onClick={() => handleDelete(g.id)} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 };
 
 GuruMapelTable.propTypes = {
-  guruMapel: PropTypes.array.isRequired,
-  page: PropTypes.number.isRequired,
-  rowsPerPage: PropTypes.number.isRequired,
-  totalCount: PropTypes.number.isRequired,
-  handleChangePage: PropTypes.func.isRequired,
-  handleChangeRowsPerPage: PropTypes.func.isRequired,
+  guruMapel: PropTypes.array,
+  mulai: PropTypes.number,
+  adaData: PropTypes.bool,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
-  isLoading: PropTypes.bool.isRequired,
-  isError: PropTypes.bool.isRequired,
+  isLoading: PropTypes.bool,
+  isError: PropTypes.bool,
   errorMessage: PropTypes.string,
+  onUlang: PropTypes.func,
 };
 
 export default GuruMapelTable;

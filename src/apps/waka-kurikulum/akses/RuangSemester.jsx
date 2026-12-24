@@ -8,13 +8,14 @@ import { Fragment, useLayoutEffect, useMemo, useState, useSyncExternalStore } fr
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, Button, FormHelperText, MenuItem } from '@mui/material';
-import CustomFormLabel from '../../../components/forms/theme-elements/CustomFormLabel.jsx';
-import CustomSelect from '../../../components/forms/theme-elements/CustomSelect.jsx';
+import { Alert, Button } from '@mui/material';
+import Ikon from '../../../components/ui/Ikon.jsx';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { buatKlienKueri } from '../../../utils/klienKueri.js';
 import { PORTAL_WAKA, aksesLayar } from '../../../portals/aksesLayar.js';
-import { KonteksSemesterSusun } from '../../../portals/konteksLayar.js';
+import { KonteksPilihSemester, KonteksSemesterSusun } from '../../../portals/konteksLayar.js';
+import { labelSemester } from '../../agenda-akademik/aturanLaporanKalender.js';
+import PemilihSemesterSusun from './PemilihSemesterSusun.jsx';
 import {
   JALUR_SEMESTER, LAYAR_BERSEMESTER, konfigTulis, pasangSemester, semesterBerikutnya,
 } from './semesterSusun.js';
@@ -73,6 +74,25 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
     navigate(aksesLayar(PORTAL_WAKA).alamat(kunci));
   };
 
+  const aktif = daftar.data?.find?.((s) => s?.is_aktif === true);
+  // Ditaruh di kepala halaman layar (lihat HalamanPenyusunan): [pemilih, spanduk].
+  const kepala = opsi.length > 0 ? [
+    <PemilihSemesterSusun
+      key="pemilih"
+      value={id}
+      onChange={ganti}
+      disabled={tertunda}
+      opsi={opsi}
+      labelAktif={aktif ? labelSemester(aktif) : ''}
+    />,
+    id ? (
+      <p className="js-info" key="spanduk">
+        <Ikon nama="info" />
+        <span>Sedang menyusun <b>{terpilih.label}</b>, semester yang belum aktif. Guru dan murid belum melihatnya.</span>
+      </p>
+    ) : null,
+  ] : null;
+
   return (
     <>
       {bersemester && daftar.isError && (
@@ -80,32 +100,11 @@ const RuangSemester = ({ kunci, userId, semesterDidukung = false, children }) =>
           Daftar semester belum dapat dimuat.
         </Alert>
       )}
-      {opsi.length > 0 && (
-        <Box sx={{ mb: 2, maxWidth: 360 }}>
-          <CustomFormLabel id="semester-susun-label" sx={{ mt: 0 }}>Semester yang disusun</CustomFormLabel>
-          <CustomSelect
-            fullWidth
-            displayEmpty
-            id="semester-susun"
-            labelId="semester-susun-label"
-            value={id}
-            onChange={ganti}
-            disabled={tertunda}
-          >
-            <MenuItem value="">Semester aktif</MenuItem>
-            {opsi.map((s) => <MenuItem key={s.id} value={s.id}>{`${s.label} (belum aktif)`}</MenuItem>)}
-          </CustomSelect>
-          {tertunda && <FormHelperText>Pilihan semester terkunci selama penyimpanan berlangsung.</FormHelperText>}
-        </Box>
-      )}
-      {id && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          {`Sedang menyusun ${terpilih.label}, semester yang belum aktif.`}
-        </Alert>
-      )}
       <QueryClientProvider client={bersemester ? (klienSemester ?? klienAktif) : klienUtama}>
         <KonteksSemesterSusun.Provider value={konfig}>
-          <Fragment key={id}>{children}</Fragment>
+          <KonteksPilihSemester.Provider value={kepala}>
+            <Fragment key={id}>{children}</Fragment>
+          </KonteksPilihSemester.Provider>
         </KonteksSemesterSusun.Provider>
       </QueryClientProvider>
     </>

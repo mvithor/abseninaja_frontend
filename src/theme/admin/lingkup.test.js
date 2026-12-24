@@ -61,6 +61,13 @@ describe('aturan rute', () => {
     }
   });
 
+  it('lima daftar Penyusunan Jadwal berdesain, halaman anaknya belum', () => {
+    for (const ruas of ['mata-pelajaran', 'guru-mapel', 'waktu', 'jadwal-mapel', 'agenda-akademik']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}`), true, ruas);
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}/edit/a1`), false, ruas);
+    }
+  });
+
   it('kunci halaman hanya berbeda per rekaman pada rute edit dan detail', () => {
     assert.notEqual(kunciHalaman('/dashboard/admin-sekolah/siswa/edit/a'), kunciHalaman('/dashboard/admin-sekolah/siswa/edit/b'));
     assert.notEqual(kunciHalaman('/dashboard/admin-sekolah/kelas/detail/a'), kunciHalaman('/dashboard/admin-sekolah/kelas/detail/b'));

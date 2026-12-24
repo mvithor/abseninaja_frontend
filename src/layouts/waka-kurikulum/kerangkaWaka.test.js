@@ -35,11 +35,12 @@ describe('penentuan kerangka Waka', () => {
     for (const jalur of [
       AKAR, `${AKAR}/`, `${AKAR}/perangkat-ajar`, `${AKAR}/perangkat-ajar/guru/3`, `${AKAR}/perangkat-ajar/guru/3/validasi/a1`,
       `${AKAR}/perangkat-ajar/permintaan-buka-kunci`, `${AKAR}/deadline`, `${AKAR}/deadline/tambah`, `${AKAR}/deadline/edit/a1`,
-      `${AKAR}/laporan-kalender`, `${AKAR}/arsip`,
+      `${AKAR}/laporan-kalender`, `${AKAR}/arsip`, `${AKAR}/mata-pelajaran`, `${AKAR}/guru-mapel`, `${AKAR}/waktu`,
+      `${AKAR}/jadwal-mapel`, `${AKAR}/agenda-akademik`,
     ]) assert.equal(pakaiIsiDesainWaka(jalur), true, jalur);
     for (const jalur of [
       `${AKAR}/beban-mengajar`, `${AKAR}/cakupan-tp`, `${AKAR}/sesi`, `${AKAR}/guru-piket`, `${AKAR}/guru-pengganti`,
-      `${AKAR}/jadwal-mapel`, `${AKAR}/kelas`, `${AKAR}/laporan-kalender/lain`, `${AKAR}/arsip-lain`, '/dashboard/admin-sekolah',
+      `${AKAR}/jadwal-mapel/edit/a1`, `${AKAR}/kelas`, `${AKAR}/laporan-kalender/lain`, `${AKAR}/arsip-lain`, '/dashboard/admin-sekolah',
     ]) assert.equal(pakaiIsiDesainWaka(jalur), false, jalur);
   });
 
