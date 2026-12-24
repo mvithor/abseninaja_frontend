@@ -47,10 +47,10 @@ export function definisiPola(kode, p, lm) {
   }
 }
 
-// Apa yang sebenarnya dibaca sistem untuk memicu tiap pola (templat saran 1.2). Hanya isi data yang dipakai aturan,
+// Apa yang sebenarnya dibaca sistem untuk memicu tiap pola (templat saran 1.3). Hanya isi data yang dipakai aturan,
 // tidak ada kata sebab. Mengubah kalimat ini mengubah instrumen penelitian: naikkan versi templat dan perbarui PRD.
 const INDIKATOR_PEMICU = Object.freeze({
-  P1: 'nilai TP dan KKTP kelas',
+  P1: 'nilai TP, hasil remedial, dan KKTP kelas',
   P2: 'jumlah pertemuan yang dicatat alpa (tanpa keterangan)',
   P3: 'nilai proyek individu (nilai 0 berarti tidak dikumpulkan)',
   P4: 'rata-rata nilai tiga lingkup materi terakhir',
@@ -60,7 +60,7 @@ const INDIKATOR_PEMICU = Object.freeze({
 /** Kalimat tetap pada tombol penjelasan, sama untuk P1 sampai P5. Kode yang tidak dikenal menghasilkan teks kosong. */
 export function kalimatBatasSistem(kode, lm) {
   const indikator = kode === 'P1' && adaKktpTp(lm)
-    ? 'nilai TP dan KKTP TP itu (KKTP kelas bila TP tidak punya KKTP sendiri)'
+    ? 'nilai TP, hasil remedial, dan KKTP TP itu (KKTP kelas bila TP tidak punya KKTP sendiri)'
     : INDIKATOR_PEMICU[kode];
   if (!indikator) return '';
   return `Sistem hanya membaca ${indikator}. Sistem tidak mengetahui penyebabnya. Bapak/Ibu yang paling mengenal murid ini, jadi ubah atau abaikan saran ini bila tidak sesuai.`;

@@ -128,9 +128,9 @@ describe('fungsi murni: 75/70/72', () => {
       definisiPola('P1', { kktp: 75 }, LM_TP),
       'Ditandai bila ada TP yang nilainya di bawah KKTP TP itu (KKTP kelas 75 bila TP tidak punya KKTP sendiri) dan belum dituntaskan lewat remedial.',
     );
-    assert.match(kalimatBatasSistem('P1'), /membaca nilai TP dan KKTP kelas\./);
-    assert.match(kalimatBatasSistem('P1', LM_KELAS), /membaca nilai TP dan KKTP kelas\./);
-    assert.match(kalimatBatasSistem('P1', LM_TP), /membaca nilai TP dan KKTP TP itu \(KKTP kelas bila TP tidak punya KKTP sendiri\)\./);
+    assert.match(kalimatBatasSistem('P1'), /membaca nilai TP, hasil remedial, dan KKTP kelas\./);
+    assert.match(kalimatBatasSistem('P1', LM_KELAS), /membaca nilai TP, hasil remedial, dan KKTP kelas\./);
+    assert.match(kalimatBatasSistem('P1', LM_TP), /membaca nilai TP, hasil remedial, dan KKTP TP itu \(KKTP kelas bila TP tidak punya KKTP sendiri\)\./);
   });
 });
 
