@@ -147,7 +147,9 @@ describe('label izin dan teks kosong', () => {
     const baku = teksKosongPerlu('TIDAK_PERLU');
     assert.match(teksKosongPerlu('TIDAK_ADA_SEMESTER').judul, /semester aktif/);
     assert.match(teksKosongPerlu('LIBUR').judul, /libur/i);
-    assert.match(baku.judul, /Tidak ada yang perlu pengganti/);
+    // Kosong tidak boleh berbunyi "semua aman": pengganti yang sudah ditunjuk bisa saja tidak tersedia.
+    assert.equal(baku.judul, 'Tidak ada jam yang belum ditunjuk penggantinya');
+    assert.doesNotMatch(`${baku.judul} ${baku.keterangan}`, /Tidak ada yang perlu|semua/i);
     assert.deepEqual(teksKosongPerlu('LAINNYA'), baku);
     assert.deepEqual(teksKosongPerlu(null), baku);
     assert.deepEqual(teksKosongPerlu('toString'), baku);

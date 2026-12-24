@@ -15,8 +15,9 @@ import { rentangJam, teksKosongPerlu, urutkanPenggantian } from './aturan.js';
 import { IsiDaftar } from './BingkaiDaftar.jsx';
 import DaftarResponsif from './DaftarResponsif.jsx';
 import { KOLOM_PERLU } from './kolomPenggantian.jsx';
+import PenggantiTidakTersedia from './PenggantiTidakTersedia.jsx';
 
-const BagianPerlu = ({ onPilih }) => {
+const BagianPerlu = ({ onPilih, aksiGanti }) => {
   const userId = useSelector((state) => state.user?.userId);
   const sekolahId = useSelector((state) => state.user?.sekolahId);
   const kueri = useQuery(opsiPerlu(axiosInstance, userId, sekolahId));
@@ -35,6 +36,9 @@ const BagianPerlu = ({ onPilih }) => {
 
   return (
     <Kartu judul="Perlu pengganti" idJudul="piket-judul-perlu">
+      {kueri.data?.dari && kueri.data?.sampai && (
+        <PenggantiTidakTersedia dari={kueri.data.dari} sampai={kueri.data.sampai} aksi={aksiGanti} />
+      )}
       <IsiDaftar
         kueri={{ data: kueri.data?.baris, error: kueri.error, refetch: kueri.refetch }}
         kosong={{ ikon: IconUserCheck, ...teksKosongPerlu(kueri.data?.alasanKosong) }}
@@ -54,6 +58,10 @@ const BagianPerlu = ({ onPilih }) => {
   );
 };
 
-BagianPerlu.propTypes = { onPilih: PropTypes.func.isRequired };
+BagianPerlu.propTypes = {
+  onPilih: PropTypes.func.isRequired,
+  /** Tombol Ganti satu penggantian, atau null; aturannya sama dengan tabel. */
+  aksiGanti: PropTypes.func.isRequired,
+};
 
 export default BagianPerlu;

@@ -87,15 +87,19 @@ const IsiHalaman = () => {
     awal: { tanggal: p.tanggal, guruId: String(p.guru_asal?.pegawai_id ?? ''), guruNama: p.guru_asal?.nama ?? '', sesi: p.jadwal_ids ?? [] },
   });
 
+  const sebutan = (p) => `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
+  const tombolGanti = (p) => (
+    <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
+      Ganti
+    </ButtonBase>
+  );
+  const aksiGanti = (p) => (bisaDiubah(p, hariIni) ? tombolGanti(p) : null);
   const aksi = (p) => {
     if (!bisaDiubah(p, hariIni)) return null;
-    const sebutan = `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
     return (
       <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
-        <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
-          Ganti
-        </ButtonBase>
-        <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
+        {tombolGanti(p)}
+        <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
           Batalkan
         </ButtonBase>
       </Box>
@@ -108,7 +112,7 @@ const IsiHalaman = () => {
       keterangan="Penggantian jam pelajaran yang dipilih guru piket atau admin sekolah."
       tombol="Tunjuk pengganti"
       onTombol={() => setDialog({ jenis: 'tunjuk' })}
-      sebelum={<BagianPerlu onPilih={pilihPengganti} />}
+      sebelum={<BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} />}
       judulKartu="Daftar penggantian"
       idJudul="piket-judul-penggantian"
       aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}

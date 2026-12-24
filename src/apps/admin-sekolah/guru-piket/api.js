@@ -58,7 +58,8 @@ export const opsiKandidat = (klien, userId, tanggal, ids) => opsiBaca(kunciKandi
 export const opsiPerlu = (klien, userId, sekolahId) => opsiBaca(kunciPerlu(userId, sekolahId), () => (
   ambilAtauBelumTersedia(klien, `${JALUR.penggantian}/perlu`, (isi) => {
     if (!Array.isArray(isi?.data)) throw galatBentuk();
-    return { baris: isi.data, alasanKosong: isi.meta?.alasan_kosong ?? null };
+    const { alasan_kosong: alasanKosong = null, dari = null, sampai = null } = isi.meta ?? {};
+    return { baris: isi.data, alasanKosong, dari, sampai };
   })
 ));
 

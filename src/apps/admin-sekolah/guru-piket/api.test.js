@@ -57,10 +57,12 @@ describe('bacaan', () => {
 });
 
 describe('perlu pengganti dan kandidat', () => {
-  it('satu GET tanpa parameter; baris dan alasan kosong diteruskan', async () => {
+  it('satu GET tanpa parameter; baris, alasan kosong, dan rentang diteruskan', async () => {
     naikkanGenerasiSesi();
-    const klien = klienCatat({ data: { data: [], meta: { alasan_kosong: 'LIBUR' } } });
-    assert.deepEqual(await opsiPerlu(klien, 1, 's1').queryFn(), { baris: [], alasanKosong: 'LIBUR' });
+    const klien = klienCatat({ data: { data: [], meta: { alasan_kosong: 'LIBUR', dari: '2026-12-21', sampai: '2027-01-04' } } });
+    assert.deepEqual(await opsiPerlu(klien, 1, 's1').queryFn(), {
+      baris: [], alasanKosong: 'LIBUR', dari: '2026-12-21', sampai: '2027-01-04',
+    });
     assert.deepEqual(klien.panggilan, [['get', '/api/v1/admin-sekolah/penggantian/perlu', undefined]]);
     assert.notDeepEqual(opsiPerlu({}, 1, 's1').queryKey, opsiPerlu({}, 2, 's1').queryKey);
     assert.notDeepEqual(opsiPerlu({}, 1, 's1').queryKey, opsiPerlu({}, 1, 's2').queryKey);
