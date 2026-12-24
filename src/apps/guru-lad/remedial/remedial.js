@@ -5,6 +5,7 @@
 // pemeriksaan cepat di sisi guru.
 
 import { bacaNilaiSel } from '../nilai/tempel.js';
+import { batasTuntas } from '../rentang.js';
 
 export const kunciRemedial = (siswaId, tpId) => `${siswaId}:${tpId}`;
 const centi = (x) => Math.round(Number(x) * 100);
@@ -75,7 +76,7 @@ export function cariTpId(lm, lmNo, tpNo) {
 
 /**
  * TP yang dapat diberi remedial untuk satu siswa: hanya yang sudah bernilai (syarat server). Diurutkan
- * menurut urutan LM lalu TP; `bawahKktp` menandai yang masih di bawah KKTP supaya mudah dipilih.
+ * menurut urutan LM lalu TP; `bawahKktp` menandai yang masih di bawah KKTP (KKTP TP bila ada, selain itu `kktp` kelas).
  * `nilaiPeta` = Map("siswa:tp" -> nilai | null).
  */
 export function tpUntukRemedial(siswaId, lm, nilaiPeta, kktp) {
@@ -85,7 +86,8 @@ export function tpUntukRemedial(siswaId, lm, nilaiPeta, kktp) {
       const nilai = nilaiPeta.get(kunciRemedial(siswaId, t.id));
       if (nilai === null || nilai === undefined) return;
       hasil.push({
-        id: t.id, label: namaTpLengkap(t, m.urutan), nilai, bawahKktp: centi(nilai) < centi(kktp),
+        id: t.id, label: namaTpLengkap(t, m.urutan), nilai, bawahKktp: centi(nilai) < centi(batasTuntas(t, kktp)),
+        ...(t.kktp == null ? {} : { kktp: t.kktp }),
       });
     });
   });
@@ -116,6 +118,7 @@ export function barisRemedial({ remedial, siswa, lm }) {
       tanggal: r.tanggal,
       catatan: r.catatan ?? '',
       terbaru: terbaru.has(r.id),
+      ...(p?.t.kktp == null ? {} : { kktp: p.t.kktp }),
     };
   });
   return baris.sort((a, b) => a.urutanSiswa - b.urutanSiswa || a.urutanTp - b.urutanTp || a.urutan - b.urutan);

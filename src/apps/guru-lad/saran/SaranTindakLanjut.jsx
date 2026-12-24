@@ -273,7 +273,7 @@ function KotakSaran({
         </AccordionSummary>
         <AccordionDetails>
           <Stack spacing={1}>
-            <Typography variant="body2">{`${entri.pola} ${POLA_INFO[entri.pola]?.judul ?? ''}. ${definisiPola(entri.pola, ctxPenjelasan.parameter)}`}</Typography>
+            <Typography variant="body2">{`${entri.pola} ${POLA_INFO[entri.pola]?.judul ?? ''}. ${definisiPola(entri.pola, ctxPenjelasan.parameter, ctxPenjelasan.lm)}`}</Typography>
             {kalimatBukti.length > 0 && (
               <>
                 <Typography variant="body2" fontWeight={600}>Bukti dari data kelas ini</Typography>
@@ -285,7 +285,7 @@ function KotakSaran({
             <Typography variant="body2" color="text.secondary">
               {`Draf disusun otomatis dari bukti di atas memakai templat ${templatVersi}. Kalimat yang buktinya tidak ada tidak dibuat, dan kolomnya dibiarkan kosong. Penanda adalah peringatan dini, bukan diagnosis.`}
             </Typography>
-            <Typography variant="body2" fontWeight={600}>{kalimatBatasSistem(entri.pola)}</Typography>
+            <Typography variant="body2" fontWeight={600}>{kalimatBatasSistem(entri.pola, ctxPenjelasan.lm)}</Typography>
           </Stack>
         </AccordionDetails>
       </Accordion>
