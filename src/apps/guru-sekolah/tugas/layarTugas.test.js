@@ -383,3 +383,29 @@ describe('keterangan berkas pada kirim ke beberapa kelas', () => {
     assert.match(p.keterangan(), /, lampirannya sudah dihapus, batalkan lalu pilih lagi untuk mengirim ulang$/);
   });
 });
+
+describe('lampiran draf berubah di tempat lain', () => {
+  it('daftar di formulir diperbarui, tidak diulang sendiri, dan tekan lagi mengirim yang tampil', async () => {
+    const dikirim = [];
+    const api = {
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [{ id: 'l-1', file_name: 'soal.pdf' }] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async (_id, d) => {
+        dikirim.push([...d.lampiran_ids].sort());
+        if (d.lampiran_ids.length !== 1) {
+          throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'LAMPIRAN_BERUBAH' }, headers: {} } });
+        }
+      },
+    };
+    const lampiran = [{ id: 'l-1', file_name: 'soal.pdf' }, { id: 'l-2', file_name: 'lama.pdf' }];
+    const layar = pasangFormulir({ api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran } });
+    const daftar = () => cariNama(layar.render(), 'BerkasGuru').props.lampiran.map((l) => l.id);
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    assert.deepEqual([dikirim, daftar()], [[['l-1', 'l-2']], ['l-1']]);
+    assert.match(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, /berubah di tempat lain/);
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.deepEqual(dikirim, [['l-1', 'l-2'], ['l-1']]);
+  });
+});

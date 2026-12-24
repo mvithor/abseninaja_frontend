@@ -8,7 +8,7 @@ import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
 export const keadaanKelas = (offeringId, id = null) => ({
   offeringId, id, status: null, selesai: false, unggahan: null, asal: {}, terkirim: [], ragu: [], tertinggal: [], tahap: null, galat: '',
-  jenisGalat: null, tautan: null,
+  jenisGalat: null, tautan: null, dibaca: null,
 });
 
 /**
@@ -34,12 +34,53 @@ export function pilahUnggahan(berkas, lampiran = [], asal = {}, terlihat = [], t
  * @param {(offeringId:string)=>object} opsi.ubah badan PUT untuk draf yang sudah ada (kosong = tidak perlu)
  * @param {(tugasId:string, berkas:File[])=>Promise<unknown>} opsi.unggah
  * @param {string[]} [opsi.terlihat] id lampiran draf yang sudah tampil di formulir
+ * `dibaca` pada hasil: id lampiran di server, hanya bila terbit ditolak karena lampiran berubah dan rincian berhasil dibaca
  * @returns {Promise<object>} keadaan baru; tidak pernah melempar
  */
 export async function kirimSatuKelas({
   api, unggah, keadaan, buat, ubah, gantiKunci = null, berkas = [], terlihat = [], terbitkan = false, pemakaian, konfig,
 }) {
-  const k = { ...keadaan, galat: '', jenisGalat: null, tahap: 'simpan' };
+  const k = { ...keadaan, galat: '', jenisGalat: null, tahap: 'simpan', dibaca: null };
+  // Rincian terbaru menjadi pegangan: lampiran yang sudah tidak ada di server dilepas dari pasangan berkasnya.
+  const bacaDraf = async () => {
+    const rincian = await api.rincianTugas(k.id, konfig);
+    k.status = rincian.status;
+    const lampiran = rincian.lampiran ?? [];
+    const ada = new Set(lampiran.map((l) => l.id));
+    k.asal = Object.fromEntries(Object.entries(k.asal).filter(([id]) => ada.has(id)));
+    k.ragu = k.ragu.filter((id) => ada.has(id));
+    // Jawaban unggahan terakhir tidak diterima, tetapi sesudahnya muncul lampiran baru. Tidak dapat dipastikan lampiran
+    // mana milik berkas mana, jadi berkasnya tidak diunggah lagi dan guru yang memutuskan dari daftar di draf.
+    const { unggahan } = k;
+    const muncul = unggahan ? lampiran.filter((l) => !unggahan.sebelum.includes(l.id)).map((l) => l.id) : [];
+    if (muncul.length > 0) {
+      k.terkirim = [...k.terkirim, ...unggahan.berkas];
+      k.ragu = [...k.ragu, ...muncul];
+      k.unggahan = null;
+    }
+    return lampiran;
+  };
+  // Server menolak terbit (LAMPIRAN_BERUBAH): rincian dibaca sekali lalu ditampilkan. Tidak diterbitkan ulang sendiri.
+  const lampiranBerubah = async (dilihat) => {
+    const awalan = 'Lampiran tugas ini berubah di tempat lain.';
+    const hasil = { ...k, selesai: false, jenisGalat: 'lampiran' };
+    const asal = k.asal;
+    let lampiran;
+    try {
+      lampiran = await bacaDraf();
+    } catch {
+      return { ...hasil, galat: `${awalan} Daftar terbarunya belum bisa dimuat. Tekan Coba terbitkan lagi; lampiran diperiksa ulang sebelum terbit.` };
+    }
+    const { tertinggal } = pilahUnggahan(berkas, lampiran, k.asal, terlihat, k.terkirim);
+    const dibaca = lampiran.map((l) => l.id);
+    const hilang = dilihat.filter((id) => !dibaca.includes(id));
+    const bagian = [awalan];
+    if (tertinggal.length > 0) bagian.push(`Periksa lampiran di draf: ${tertinggal.map((l) => l.file_name).join(', ')}. Hapus yang tidak ingin ikut terbit.`);
+    if (hilang.length > 0) bagian.push('Ada lampiran yang sudah dihapus dari draf.');
+    if (hilang.some((id) => berkas.includes(asal[id]))) bagian.push('Berkas pilihan yang lampirannya dihapus akan diunggah lagi; tekan Batal bila tidak ingin ikut terbit.');
+    bagian.push('Sesudah diperiksa, tekan Coba terbitkan lagi.');
+    return { ...k, selesai: false, jenisGalat: 'lampiran', tertinggal, dibaca, galat: bagian.join(' ') };
+  };
   try {
     let lampiran = [];
     let adaSebelumnya = Boolean(k.id);
@@ -54,18 +95,7 @@ export async function kirimSatuKelas({
       adaSebelumnya = Boolean(jawaban.already_exists);
     }
     if (adaSebelumnya) {
-      const rincian = await api.rincianTugas(k.id, konfig);
-      k.status = rincian.status;
-      lampiran = rincian.lampiran ?? [];
-      // Jawaban unggahan terakhir tidak diterima, tetapi sesudahnya muncul lampiran baru. Tidak dapat dipastikan lampiran
-      // mana milik berkas mana, jadi berkasnya tidak diunggah lagi dan guru yang memutuskan dari daftar di draf.
-      const { unggahan } = k;
-      const muncul = unggahan ? lampiran.filter((l) => !unggahan.sebelum.includes(l.id)).map((l) => l.id) : [];
-      if (muncul.length > 0) {
-        k.terkirim = [...k.terkirim, ...unggahan.berkas];
-        k.ragu = [...k.ragu, ...muncul];
-        k.unggahan = null;
-      }
+      lampiran = await bacaDraf();
       const data = ubah(k.offeringId);
       if (k.status === 'DRAFT' && Object.keys(data).length > 0) await api.ubahTugas(k.id, data, konfig);
     }
@@ -101,7 +131,18 @@ export async function kirimSatuKelas({
               : `Draf masih memuat lampiran di luar berkas yang dipilih: ${nama}. Hapus yang tidak ingin ikut terbit, lalu tekan Coba terbitkan lagi.`,
           };
         }
-        await api.terbitkanTugas(k.id, konfig);
+        // Semua yang tampil di layar: daftar di formulir, daftar di hasil kirim, dan lampiran berkas pilihan.
+        const dilihat = [...new Set([
+          ...terlihat,
+          ...diketahui,
+          ...Object.keys(k.asal).filter((id) => berkas.includes(k.asal[id])),
+        ])];
+        try {
+          await api.terbitkanTugas(k.id, { lampiran_ids: dilihat }, konfig);
+        } catch (galat) {
+          if (uraiGalatNilai(galat).kode !== 'LAMPIRAN_BERUBAH') throw galat;
+          return await lampiranBerubah(dilihat);
+        }
         k.status = 'PUBLISHED';
       }
     }

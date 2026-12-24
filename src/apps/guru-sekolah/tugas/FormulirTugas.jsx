@@ -180,7 +180,11 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
         pemakaian,
         konfig: { sesiMasihSama: masihSah },
       }), (kemajuan) => masihSah() && setDaftarKelas(kemajuan));
-      if (masihSah()) sesudahKirim(hasil, terbitkan);
+      if (!masihSah()) return;
+      // Terbit ditolak karena lampiran berubah: daftar di formulir mengikuti rincian yang baru dibaca.
+      const dibaca = tugas && hasil.find((k) => k.id === tugas.id)?.dibaca;
+      if (dibaca) setLampiranLama((d) => d.filter((l) => dibaca.includes(l.id)));
+      sesudahKirim(hasil, terbitkan);
     } catch (e) {
       setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
     } finally {

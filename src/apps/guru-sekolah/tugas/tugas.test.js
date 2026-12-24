@@ -339,6 +339,110 @@ describe('kirim per kelas', () => {
   });
 });
 
+describe('terbit memeriksa lampiran yang tampil (lampiran_ids)', () => {
+  // Meniru kontrak backend: terbit ditolak 409 bila `lampiran_ids` berbeda dari yang tersimpan. `sebelumTerbit` sekali
+  // meniru tab lain yang mengubah lampiran sesudah rincian dibaca.
+  const kontrak = (awal = []) => {
+    const s = server();
+    const g = { s, tersimpan: awal.map((id) => ({ id, file_name: `${id}.pdf` })), badan: [], sebelumTerbit: null, gagalBaca: null, nomor: 0 };
+    s.api.rincianTugas = async () => {
+      s.catatan.push(['rincian']);
+      if (g.gagalBaca) { const e = g.gagalBaca; g.gagalBaca = null; throw e; }
+      return { status: 'DRAFT', lampiran: [...g.tersimpan] };
+    };
+    s.api.terbitkanTugas = async (_id, data) => {
+      s.catatan.push(['terbit']);
+      g.badan.push(data);
+      g.sebelumTerbit?.();
+      g.sebelumTerbit = null;
+      const dilihat = new Set(data.lampiran_ids);
+      if (dilihat.size !== g.tersimpan.length || !g.tersimpan.every((l) => dilihat.has(l.id))) {
+        throw galat(409, { kode: 'LAMPIRAN_BERUBAH', msg: 'Lampiran tugas ini sudah berubah sejak Anda membukanya.' });
+      }
+    };
+    s.unggah = async (_id, daftar) => {
+      s.catatan.push(['unggah']);
+      return { data: { data: daftar.map((b) => { g.nomor += 1; const l = { id: `u-${g.nomor}`, file_name: b.name }; g.tersimpan.push(l); return l; }) } };
+    };
+    return g;
+  };
+  const ids = (badan) => [...badan.lampiran_ids].sort();
+  const berkas = [{ name: 'a.pdf', size: 1 }];
+
+  it('mengirim semua id yang tampil, termasuk yang baru diunggah; tanpa lampiran berupa larik kosong', async () => {
+    const kosong = kontrak();
+    await kirim(kosong.s, keadaanKelas('o1'), { terbitkan: true });
+    assert.deepEqual(kosong.badan, [{ lampiran_ids: [] }]);
+    const g = kontrak(['l-a']);
+    const k = await kirim(g.s, keadaanKelas('o1', 't-1'), { berkas, terlihat: ['l-a'], terbitkan: true });
+    assert.deepEqual(ids(g.badan[0]), ['l-a', 'u-1']);
+    assert.equal(k.status, 'PUBLISHED');
+  });
+
+  it('tab lain menambah lampiran: tetap draf, rincian dibaca sekali, tidak diulang sendiri; tekan lagi membawa yang baru', async () => {
+    const g = kontrak();
+    g.sebelumTerbit = () => g.tersimpan.push({ id: 'x-1', file_name: 'lain.pdf' });
+    const k = await kirim(g.s, keadaanKelas('o1'), { berkas, terbitkan: true });
+    assert.deepEqual(g.s.nama(), ['buat', 'unggah', 'terbit', 'rincian']);
+    assert.deepEqual([k.selesai, k.status, k.tertinggal.map((l) => l.id)], [false, 'DRAFT', ['x-1']]);
+    assert.match(ringkasKelas(k), /^Belum terbit\. Tugas tersimpan sebagai draf\. Lampiran tugas ini berubah di tempat lain.*lain\.pdf.*Coba terbitkan lagi/);
+    assert.doesNotMatch(k.galat, /\banda\b/i);
+    const k2 = await kirim(g.s, k, { berkas, terbitkan: true });
+    assert.deepEqual(ids(g.badan[1]), ['u-1', 'x-1']);
+    assert.deepEqual([k2.selesai, k2.status], [true, 'PUBLISHED']);
+  });
+
+  it('lampiran yang tampil sudah dihapus di tempat lain: daftar terbaru dikembalikan, tekan lagi membawa yang tersisa', async () => {
+    const g = kontrak(['l-a']);
+    const k = await kirim(g.s, keadaanKelas('o1', 't-1'), { terlihat: ['l-a', 'l-b'], terbitkan: true });
+    assert.deepEqual([k.status, k.dibaca], ['DRAFT', ['l-a']]);
+    assert.match(k.galat, /sudah dihapus/);
+    const k2 = await kirim(g.s, k, { terlihat: ['l-a'], terbitkan: true });
+    assert.deepEqual(ids(g.badan[1]), ['l-a']);
+    assert.equal(k2.status, 'PUBLISHED');
+  });
+
+  it('lampiran berkas pilihan dihapus di tempat lain: ditandai belum diunggah, tekan lagi mengunggahnya', async () => {
+    const g = kontrak();
+    g.sebelumTerbit = () => g.tersimpan.splice(0);
+    const k = await kirim(g.s, keadaanKelas('o1'), { berkas, terbitkan: true });
+    assert.deepEqual([k.status, Object.keys(k.asal)], ['DRAFT', []]);
+    assert.match(k.galat, /akan diunggah lagi/);
+    const k2 = await kirim(g.s, k, { berkas, terbitkan: true });
+    assert.deepEqual(ids(g.badan[1]), ['u-2']);
+    assert.equal(k2.status, 'PUBLISHED');
+  });
+
+  it('dihapus di tempat lain sebelum ulang: diunggah lagi tanpa membawa id lama', async () => {
+    const g = kontrak();
+    g.sebelumTerbit = () => g.tersimpan.push({ id: 'x-1', file_name: 'lain.pdf' });
+    const k = await kirim(g.s, keadaanKelas('o1'), { berkas, terbitkan: true });
+    g.tersimpan.splice(0, 1);
+    const k2 = await kirim(g.s, k, { berkas, terbitkan: true });
+    assert.deepEqual(ids(g.badan[1]), ['u-2', 'x-1']);
+    assert.equal(k2.status, 'PUBLISHED');
+  });
+
+  it('rincian gagal dibaca sesudah ditolak: tetap dinyatakan belum terbit, ulang memuat dan menampilkan dulu', async () => {
+    const g = kontrak();
+    g.sebelumTerbit = () => { g.tersimpan.push({ id: 'x-1', file_name: 'lain.pdf' }); g.gagalBaca = new Error('putus'); };
+    const k = await kirim(g.s, keadaanKelas('o1'), { terbitkan: true });
+    assert.match(ringkasKelas(k), /^Belum terbit\..*berubah di tempat lain/);
+    const k2 = await kirim(g.s, k, { terbitkan: true });
+    assert.deepEqual([k2.status, k2.tertinggal.map((l) => l.id), g.badan.length], ['DRAFT', ['x-1'], 1]);
+  });
+
+  it('beberapa kelas: satu kelas ditolak tidak menghentikan kelas lain', async () => {
+    const g = kontrak();
+    g.sebelumTerbit = () => g.tersimpan.push({ id: 'x-1', file_name: 'lain.pdf' });
+    const hasil = await kirimSemua([keadaanKelas('o1'), keadaanKelas('o2')], async (k) => {
+      if (k.offeringId === 'o2') g.tersimpan = [];
+      return kirim(g.s, k, { terbitkan: true });
+    });
+    assert.deepEqual(hasil.map((k) => k.status), ['DRAFT', 'PUBLISHED']);
+  });
+});
+
 describe('rute klien', () => {
   it('semua di bawah /api/v1/guru atau /api/v1/lad; id diapit, bukan ditempel mentah', async () => {
     const jalur = [];
@@ -348,6 +452,13 @@ describe('rute klien', () => {
     assert.deepEqual(jalur, [
       '/api/v1/guru/tugas-mapel/a%2Fb', '/api/v1/guru/tugas-mapel/t/lampiran/l', '/api/v1/lad/kelas/k/nilai-aplikasi/tautan', '/api/v1/lad/aplikasi/pilihan-tp', '/api/v1/lad/kelas/k/nilai-aplikasi',
     ]);
+  });
+
+  it('terbit mengirim lampiran_ids sebagai badan', async () => {
+    const badan = [];
+    const api = buatApiPenilaian({ post: async (u, d) => { badan.push([u, d]); return { data: {} }; } });
+    await api.terbitkanTugas('t', { lampiran_ids: ['l'] });
+    assert.deepEqual(badan, [['/api/v1/guru/tugas-mapel/t/publish', { lampiran_ids: ['l'] }]]);
   });
 });
 
