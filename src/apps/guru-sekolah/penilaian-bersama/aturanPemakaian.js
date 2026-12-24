@@ -93,7 +93,23 @@ export function cocokkanTp(pilihanTp, dipilih) {
     const cocok = calon.filter((c) => rapi(c.kode) === rapi(t.kode) && rapi(c.rumusan) === rapi(t.rumusan));
     return cocok.length === 1 ? cocok[0].id : null;
   });
-  return hasil.includes(null) ? null : hasil;
+  // Dua pilihan yang jatuh ke TP yang sama juga harus dipilih ulang: server menolak TP ganda.
+  return hasil.includes(null) || new Set(hasil).size < hasil.length ? null : hasil;
+}
+
+/** Id TP pilihan guru pada kelas ini: id yang sama bila memang kelas itu, selain itu dicocokkan kode dan rumusan. */
+export function idTpKelas(pilihanTp, dipilih) {
+  const calon = semuaTp(pilihanTp);
+  const langsung = dipilih.every((t) => calon.some((c) => c.id === t.id && c.kode === t.kode && c.rumusan === t.rumusan));
+  return langsung ? dipilih.map((t) => t.id) : cocokkanTp(pilihanTp, dipilih);
+}
+
+/** Pilihan yang dibawa dari kelas lain, dengan TP milik kelas ini. Yang tidak ketemu dikosongkan untuk dipilih ulang. */
+export function pemakaianUntukKelas(pemakaian, pilihanTp) {
+  if (!pemakaian.tp.length || !pilihanTp) return pemakaian;
+  const id = idTpKelas(pilihanTp, pemakaian.tp) ?? [];
+  const tp = semuaTp(pilihanTp).filter((t) => id.includes(t.id)).map((t) => ({ id: t.id, kode: t.kode, rumusan: t.rumusan }));
+  return { ...pemakaian, tp };
 }
 
 /** Perlu TP hanya bila pilihan "menilai TP" dan lebih dari satu TP tidak diisi sendiri. */

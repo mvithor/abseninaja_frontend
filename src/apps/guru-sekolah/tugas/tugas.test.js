@@ -167,6 +167,26 @@ describe('kirim per kelas', () => {
     assert.equal(ringkasKelas(hasil[1]), 'Belum dikirim.');
   });
 
+  it('sesi berganti selagi tugas dibuat: berkas tidak diunggah dan tugas tidak diterbitkan', async () => {
+    const s = server();
+    let sah = true;
+    const buatAsli = s.api.buatTugas;
+    s.api.buatTugas = async (...a) => { const j = await buatAsli(...a); sah = false; return j; };
+    const k = await kirim(s, keadaanKelas('o1'), { berkas, terbitkan: true, konfig: { sesiMasihSama: () => sah } });
+    assert.deepEqual(s.nama(), ['buat']);
+    assert.equal(k.selesai, false);
+  });
+
+  it('nilai maksimal 0 sampai 100; tugas lama di atas 100 lolos bila tidak diubah', () => {
+    const isi = (nilaiMaks) => ({ ...ISIAN_TUGAS_AWAL, offeringIds: ['o'], judul: 'Judul', tenggat: '2026-12-30', nilaiMaks });
+    const periksa = (nilaiMaks, awal = null) => periksaTugas(isi(nilaiMaks), { hariIni: '2026-12-24', awal }).nilaiMaks;
+    assert.equal(periksa('100'), undefined);
+    assert.equal(periksa('0'), undefined);
+    assert.ok(periksa('101'));
+    assert.ok(periksa('200', isi('100')));
+    assert.equal(periksa('1000', isi('1000')), undefined);
+  });
+
   it('kunci buat berbentuk UUID v4', () => {
     assert.match(kunciBaru(), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });

@@ -1,6 +1,7 @@
 // Menyimpan tugas ke satu kelas, lalu kelas berikutnya (kontrak bagian 5): buat draf (dengan kunci buat) atau perbarui
 // draf yang sudah ada, unggah lampiran dalam satu permintaan, terbitkan, lalu tautkan ke LAD. Kelas yang gagal dapat
 // diulang sendiri tanpa membuat tugas kembar.
+import { galatSesiBerganti } from '../../../utils/cacheSesi.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
@@ -54,6 +55,8 @@ export async function kirimSatuKelas({ api, unggah, keadaan, buat, ubah, berkas 
       const sisa = k.unggahDicoba ? belumTerunggah(berkas, lampiran) : berkas;
       if (sisa.length > 0) {
         k.tahap = 'unggah';
+        // Unggahan terikat pada sesi saat dipanggil, jadi sesi akun semula diperiksa tepat sebelumnya.
+        if (konfig?.sesiMasihSama?.() === false) throw galatSesiBerganti();
         k.unggahDicoba = true;
         await unggah(k.id, sisa);
       }

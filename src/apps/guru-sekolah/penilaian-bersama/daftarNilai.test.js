@@ -75,6 +75,37 @@ describe('useIsianNilai', () => {
     r.bongkar();
   });
 
+  it('larik dilewati dari POST nilai/submit: yang dilewati tidak dianggap tersimpan', async () => {
+    const r = pasang({ jawab: async () => ({ message: 'Sebagian', kode: 'SEBAGIAN_NILAI_DILEWATI', dilewati: ['b'] }) });
+    await r.lakukan((n) => n.ubahAngka('a', '90'));
+    await r.lakukan((n) => n.ubahAngka('b', '50'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.nilai().jumlahBerubah, 1);
+    assert.equal(r.nilai().hasil.jenis, 'galat');
+    r.bongkar();
+  });
+
+  it('simpan catatan sesudah angka, sebelum muatan baru tiba: angka yang tersimpan tidak mundur', async () => {
+    const r = pasang({ muatUlang: () => {} });
+    await r.lakukan((n) => n.ubahAngka('a', '80'));
+    await r.lakukan((n) => n.simpan());
+    await r.lakukan((n) => n.ubahCatatan('a', 'baik'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.nilai().murid[0].isiAngka, '80');
+    await r.lakukan((n) => n.ubahAngka('a', '85'));
+    await r.lakukan((n) => n.simpan());
+    assert.deepEqual(r.kirim[2].sebelumnya, [{ siswa_id: 'a', nilai: 80 }]);
+    r.bongkar();
+  });
+
+  it('muat ulang yang gagal tidak menimpa "Nilai tersimpan."', async () => {
+    const r = pasang({ muatUlang: async () => { throw new Error('putus'); } });
+    await r.lakukan((n) => n.ubahAngka('a', '80'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.nilai().hasil.jenis, 'berhasil');
+    r.bongkar();
+  });
+
   it('peringatan sebelum nilai pertama: tidak ada kiriman sebelum disetujui', async () => {
     const r = pasang({ ingatPertama: 'Sesudah ini tenggat tidak bisa diubah.' });
     await r.lakukan((n) => n.ubahAngka('b', '60'));

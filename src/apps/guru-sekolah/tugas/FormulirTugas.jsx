@@ -178,16 +178,21 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   };
 
   const hapusLampiran = async () => {
+    if (sibukRef.current) return;
+    sibukRef.current = true;
     const b = hapus;
     setSibuk(true);
     setPesan(null);
+    const masihSah = rekamSesi();
     try {
-      await api.hapusLampiran(tugas.id, b.id);
+      await api.hapusLampiran(tugas.id, b.id, { sesiMasihSama: masihSah });
+      if (!masihSah()) return;
       setLampiranLama((daftar) => daftar.filter((l) => l.id !== b.id));
       klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, tugas.id] });
     } catch (e) {
-      setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
+      if (masihSah()) setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
     } finally {
+      sibukRef.current = false;
       setHapus(null);
       setSibuk(false);
     }
@@ -262,7 +267,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
           <KartuGuru id="tg-jenis" judul="Jenis dan pengumpulan">
             <div className="tg-grid">
               <Bidang label="Kategori" ket={wajibMuridTertentu(isian.kategori) ? `${isian.kategori} adalah tugas susulan: pilih murid tertentu.` : undefined}>
-                <Pilihan nilai={isian.kategori} mati={matiDraf} daftar={KATEGORI_TUGAS} onUbah={(v) => ubah({ kategori: v })} />
+                <Pilihan nilai={isian.kategori} mati={matiDraf || (kelasTerkunci && isian.offeringIds.length > 1)} daftar={KATEGORI_TUGAS} onUbah={(v) => ubah({ kategori: v })} />
               </Bidang>
               <Bidang label="Sifat tugas">
                 <Pilihan nilai={isian.sifat} mati={matiDraf} daftar={SIFAT_TUGAS} onUbah={(v) => ubah({ sifat: v })} />

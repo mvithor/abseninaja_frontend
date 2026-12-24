@@ -4,7 +4,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import {
-  akibatGanti, butirPemakaian, PEMAKAIAN_AWAL, pemakaianDariTautan, tautanBerubah,
+  akibatGanti, butirPemakaian, PEMAKAIAN_AWAL, pemakaianDariTautan, pemakaianUntukKelas, tautanBerubah,
 } from './aturanPemakaian.js';
 
 const PILIHAN_TP = {
@@ -49,15 +49,15 @@ describe('tautan yang berlaku', () => {
 describe('DialogPemakaian', () => {
   let m;
   before(async () => {
-    m = await muatModulUji({ dialog: 'src/apps/guru-sekolah/penilaian-bersama/DialogPemakaian.jsx' });
+    m = await muatModulUji({ dialog: 'src/apps/guru-sekolah/penilaian-bersama/DialogPemakaian.jsx', sesi: 'src/utils/cacheSesi.js' });
   });
 
-  const pasang = ({ baca, awal } = {}) => {
+  const pasang = ({ baca, awal, onSelesai = () => {} } = {}) => {
     const panggil = [];
     const api = {
       pilihanTp: async () => PILIHAN_TP,
       nilaiAplikasi: async (id) => { panggil.push(['baca', id]); return { penilaian: [] }; },
-      tautkanTp: async (id, data) => { panggil.push(['tulis', id, data]); },
+      tautkanTp: async (id, data, konfig) => { panggil.push(['tulis', id, data]); api.konfig = konfig; },
     };
     const kueri = [];
     const keadaan = { baca: baca ?? { isSuccess: true, data: { tautan: null } } };
@@ -69,7 +69,7 @@ describe('DialogPemakaian', () => {
       },
     };
     const luar = renderDangkal(m.dialog.default, {
-      buka: true, api, userId: 1, offeringId: 'o-1', ...ASAL, ...(awal ? { awal } : {}), onTutup: () => {}, onSelesai: () => {},
+      buka: true, api, userId: 1, offeringId: 'o-1', ...ASAL, ...(awal ? { awal } : {}), onTutup: () => {}, onSelesai,
     }).render();
     const r = renderDangkal(luar.type, luar.props);
     const pohon = () => r.render();
@@ -118,6 +118,29 @@ describe('DialogPemakaian', () => {
     assert.match(teksPohon(peringatan), /belum bisa dibaca.*tidak tertimpa|agar pilihan lama tidak tertimpa/);
     r.tombol('Coba lagi').props.onClick();
     assert.deepEqual(r.panggil, [['ulang']]);
+  });
+
+  it('TP yang dibawa dari kelas lain dipetakan ke TP kelas ini, tidak tinggal tersembunyi', () => {
+    const lain = { pilihan: 'TP', cara: 'SENDIRI', tp: [{ id: 901, kode: '1.2', rumusan: 'Dua' }] };
+    const r = pasang({ awal: lain });
+    assert.deepEqual(r.pemilih().props.nilai.tp, [{ id: 12, kode: '1.2', rumusan: 'Dua' }]);
+    const asing = pasang({ awal: { ...lain, tp: [{ id: 901, kode: '9.9', rumusan: 'Tidak ada' }] } });
+    assert.deepEqual(asing.pemilih().props.nilai.tp, []);
+    assert.equal(asing.tombol('Simpan pemakaian').props.disabled, true);
+    // Dua TP kelas asal yang jatuh ke satu TP di sini dipilih ulang, bukan dikirim ganda.
+    const kembar = [{ id: 901, kode: '1.1', rumusan: 'Satu' }, { id: 902, kode: '1.1', rumusan: 'Satu' }];
+    assert.deepEqual(pemakaianUntukKelas({ pilihan: 'TP', cara: 'GABUNGAN', tp: kembar }, PILIHAN_TP).tp, []);
+  });
+
+  it('sesi berganti selagi menautkan: permintaan dibatalkan dan hasilnya tidak dipakai', async () => {
+    let selesai = 0;
+    const r = pasang({ awal: { pilihan: 'LATIHAN', tp: [], cara: 'SENDIRI' }, onSelesai: () => { selesai += 1; } });
+    const kirim = r.tombol('Simpan pemakaian').props.onClick();
+    assert.equal(r.tombol('Menautkan...').props.disabled, true);
+    m.sesi.naikkanGenerasiSesi();
+    await kirim;
+    assert.equal(r.api.konfig.sesiMasihSama(), false);
+    assert.equal(selesai, 0);
   });
 
   it('selama tautan masih dibaca, Simpan mati', () => {

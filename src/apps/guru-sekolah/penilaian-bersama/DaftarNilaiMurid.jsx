@@ -38,7 +38,7 @@ const DaftarNilaiMurid = ({ isian, kkm = null, bacaSaja = false, alasanBacaSaja 
       <ul className="pn-ul">
         {tampil.map((m) => {
           const mati = bacaSaja || m.terkunci || isian.mengirim;
-          const angka = m.salah || m.isiAngka === '' ? null : Number(m.isiAngka);
+          const angka = m.salah || m.isiAngka.trim() === '' ? null : Number(m.isiAngka);
           const diBawah = kkm !== null && kkm !== undefined && angka !== null && Number.isFinite(angka) && angka < kkm;
           const catatanTampil = Boolean(bidang.catatan) && (buka[m.id] || m.isiCatatan !== '');
           return (
