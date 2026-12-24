@@ -13,7 +13,7 @@ import { ringkasKeputusan } from '../saran/saran';
 import IkonRentang from '../komponen/IkonRentang';
 import JudulTab from '../komponen/JudulTab';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
-import { legendaRentang } from '../rentang';
+import { adaKktpTp, legendaRentang } from '../rentang';
 import {
   KODE_POLA, POLA_INFO, alasanBelumCukup, barisKonteks, dataDibutuhkan, definisiPola, hitungGolongan, hitungRingkasan,
 } from './penjelasan';
@@ -214,6 +214,7 @@ export default function EvaluasiPanel({
               Setiap sel adalah nilai TP yang sebenarnya, bukan nilai remedial; tanda R menunjukkan ada remedial.
               Titik tengah (·) berarti belum dinilai, bukan nol.
               Bukti lengkap tiap penanda ada di rincian murid.
+              {adaKktpTp(lm) ? ' Pada TP yang punya KKTP sendiri, ikon dan warna sel memakai KKTP TP itu; angkanya ada di baris jumlah murid yang belum mencapai KKTP.' : ''}
             </Typography>
           </Stack>
         </Box>
@@ -283,7 +284,7 @@ export default function EvaluasiPanel({
             {KODE_POLA.map((k) => (
               <Box key={k}>
                 <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>{`${k} ${POLA_INFO[k].judul}`}</Typography>
-                <Typography variant="body2" color="text.secondary">{definisiPola(k, data.parameter)}</Typography>
+                <Typography variant="body2" color="text.secondary">{definisiPola(k, data.parameter, lm)}</Typography>
               </Box>
             ))}
           </Stack>

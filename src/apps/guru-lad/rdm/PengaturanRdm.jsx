@@ -10,7 +10,7 @@ import { rekamSesi } from 'src/utils/cacheSesi';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import KolomIsian from '../komponen/KolomIsian';
 import BilahSimpan from '../komponen/BilahSimpan';
-import { pesanGalat } from '../api';
+import { kunciLad, pesanGalat } from '../api';
 import { aksesDitolak } from '../galat';
 import { muatUlangKelas } from '../nilai-aplikasi/api';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
@@ -146,6 +146,8 @@ export default function PengaturanRdm({
       await qc.cancelQueries({ queryKey: kunci });
       if (!masihSah()) return;
       qc.setQueryData(kunci, jawaban);
+      // KKTP per TP ikut dipakai analisis: data kelas, evaluasi, dan ringkasan yang tersimpan sudah usang.
+      if (badan.tp?.some((t) => 'kktp' in t)) qc.invalidateQueries({ queryKey: kunciLad.daftarKelas });
       setEdit({});
       setPesan({ jenis: 'success', teks: 'Pengaturan rapor disimpan.' });
     } catch (error) {
@@ -226,7 +228,7 @@ export default function PengaturanRdm({
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center', justifyContent: 'space-between' }}>
         <Typography sx={{ fontSize: 14, maxWidth: '70ch' }}>
           RDM mencetak kalimat sebagai &quot;Menunjukkan penguasaan yang baik dalam ...&quot;. Tulis sebagai frasa berhuruf kecil di depan.
-          Analisis memakai KKTP kelas.
+          Analisis memakai KKTP TP bila diisi, selain itu KKTP kelas.
         </Typography>
         <Button variant="outlined" disabled={!adaSaran || sibuk} onClick={() => setEdit((lama) => pakaiSemuaSaran(lama, server, lembar))}>
           Pakai semua saran

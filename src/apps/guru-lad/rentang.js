@@ -63,16 +63,28 @@ export function periksaAmbang(isian) {
 const keCenti = (x) => Math.round(Number(x) * 100);
 
 /**
+ * Batas tuntas satu TP: KKTP milik TP itu bila server mengirim `kktp` padanya, selain itu KKTP kelas. `tp` = butir
+ * lm[].tp[], bukti P1, atau butir sebaran; boleh kosong. Nilai gabungan (rata-rata, NR, rapor) tidak memakai ini.
+ */
+export const batasTuntas = (tp, kktpKelas) => tp?.kktp ?? kktpKelas;
+
+/** Ambang rentang untuk satu TP: ambang kelas, dengan KKTP diganti milik TP bila ada. */
+export const ambangTp = (ambang, tp) => (tp?.kktp == null ? ambang : { ...ambang, kktp: tp.kktp });
+
+/** Apakah ada TP pada struktur kelas yang punya KKTP sendiri (dipakai untuk keterangan layar). */
+export const adaKktpTp = (lm) => Array.isArray(lm) && lm.some((m) => (m.tp ?? []).some((t) => t.kktp != null));
+
+/**
  * Rentang satu nilai TP (angka, atau null bila belum dinilai) menurut ambang kelas
  * ({ ambang_bagian, kktp, ambang_pengayaan }, boleh berupa teks dari server).
  */
 export function rentangNilai(nilai, ambang) {
   if (nilai === null || nilai === undefined || Number.isNaN(Number(nilai))) return RENTANG.BELUM_DINILAI;
   const c = keCenti(nilai);
-  if (c < keCenti(ambang.ambang_bagian)) return RENTANG.SELURUH;
-  if (c < keCenti(ambang.kktp)) return RENTANG.SEBAGIAN;
-  if (c < keCenti(ambang.ambang_pengayaan)) return RENTANG.MENCAPAI;
-  return RENTANG.PENGAYAAN;
+  // KKTP diperiksa lebih dulu, seperti server: KKTP milik TP boleh di bawah batas remedial bagian atau di atas batas
+  // pengayaan. Untuk KKTP kelas (selalu di antara keduanya) urutan ini tidak berpengaruh.
+  if (c >= keCenti(ambang.kktp)) return c < keCenti(ambang.ambang_pengayaan) ? RENTANG.MENCAPAI : RENTANG.PENGAYAAN;
+  return c < keCenti(ambang.ambang_bagian) ? RENTANG.SELURUH : RENTANG.SEBAGIAN;
 }
 
 /** Kalimat pendek untuk pembaca layar dan tooltip. */

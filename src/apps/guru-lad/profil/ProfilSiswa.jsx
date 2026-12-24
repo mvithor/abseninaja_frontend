@@ -9,7 +9,7 @@ import DeretKehadiranBulan from '../komponen/DeretKehadiranBulan';
 import GrafikTren from '../komponen/GrafikTren';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import {
-  KETERANGAN_RENTANG, legendaRentang, rentangNilai, tampilAngka,
+  KETERANGAN_RENTANG, adaKktpTp, legendaRentang, rentangNilai, tampilAngka,
 } from '../rentang';
 import { definisiPola } from '../evaluasi/penjelasan';
 import { TEKS_KODE } from '../kehadiran/kehadiran';
@@ -83,6 +83,7 @@ function KartuTp({ t }) {
   let status = 'Belum dinilai';
   if (t.tuntas === true) status = t.tuntasLewatRemedial ? 'Tuntas lewat remedial' : 'Tuntas';
   if (belum) status = 'Belum tuntas';
+  if (t.kktp != null) status = `${status} (KKTP ${tampilAngka(t.kktp)})`;
   return (
     <Box
       component="li"
@@ -191,7 +192,9 @@ export default function ProfilSiswa({
               {capaian.map((g) => <KolomLm key={g.lmId} g={g} kktp={ambang.kktp} />)}
             </Box>
             <Typography variant="body2" color="text.secondary">
-              {`Nilai ditampilkan apa adanya. Tuntas berarti nilai mencapai KKTP ${tampilAngka(ambang.kktp)} atau remedial terbaru mencapai KKTP. `}
+              {adaKktpTp(lm)
+                ? `Nilai ditampilkan apa adanya. Tuntas berarti nilai atau remedial terbaru mencapai KKTP TP itu; TP tanpa KKTP sendiri memakai KKTP kelas ${tampilAngka(ambang.kktp)}. Ikon rentang TP mengikuti batas yang sama, sedangkan nilai rata-rata dibandingkan dengan KKTP kelas. `
+                : `Nilai ditampilkan apa adanya. Tuntas berarti nilai mencapai KKTP ${tampilAngka(ambang.kktp)} atau remedial terbaru mencapai KKTP. `}
               {tuntasRemedial === 0 ? 'Belum ada TP yang berstatus tuntas lewat remedial.' : `${tuntasRemedial} TP berstatus tuntas lewat remedial.`}
             </Typography>
           </Stack>

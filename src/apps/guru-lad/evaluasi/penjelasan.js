@@ -5,7 +5,7 @@
 // MENYUSUN TAMPILAN dari keluaran server: urutan, pengelompokan, dan kalimat penjelas. Ia tidak
 // pernah menghitung ulang penanda, dan tidak menambah kesimpulan di luar apa yang dibuktikan bukti.
 
-import { tampilAngka } from '../rentang.js';
+import { adaKktpTp, tampilAngka } from '../rentang.js';
 import { judulLm } from '../label.js';
 
 export const KODE_POLA = Object.freeze(['P1', 'P2', 'P3', 'P4', 'P5']);
@@ -22,11 +22,18 @@ export const POLA_INFO = Object.freeze({
 
 const a = (x) => tampilAngka(x);
 
-/** Aturan satu pola dalam kalimat guru, memakai parameter yang benar-benar dipakai server. */
-export function definisiPola(kode, p) {
+/**
+ * Aturan satu pola dalam kalimat guru, memakai parameter yang benar-benar dipakai server. `lm` = struktur kelas;
+ * bila ada TP ber-KKTP sendiri, kalimat P1 tidak boleh menyebut KKTP kelas sebagai satu-satunya batas.
+ */
+export function definisiPola(kode, p, lm) {
   switch (kode) {
-    case 'P1':
-      return `Ditandai bila ada TP yang nilainya di bawah KKTP (${a(p.kktp)}) dan belum dituntaskan lewat remedial.`;
+    case 'P1': {
+      const batas = adaKktpTp(lm)
+        ? `KKTP TP itu (KKTP kelas ${a(p.kktp)} bila TP tidak punya KKTP sendiri)`
+        : `KKTP (${a(p.kktp)})`;
+      return `Ditandai bila ada TP yang nilainya di bawah ${batas} dan belum dituntaskan lewat remedial.`;
+    }
     case 'P2':
       return `Ditandai bila murid alpa (tanpa keterangan) pada paling sedikit ${a(p.a_min)} pertemuan, dengan syarat sudah ada ${a(p.pertemuan_min)} pertemuan tercatat. Yang dihitung jumlah alpa, bukan persentase hadir. Penyebab tidak hadir tidak diketahui sistem.`;
     case 'P3':
@@ -51,8 +58,10 @@ const INDIKATOR_PEMICU = Object.freeze({
 });
 
 /** Kalimat tetap pada tombol penjelasan, sama untuk P1 sampai P5. Kode yang tidak dikenal menghasilkan teks kosong. */
-export function kalimatBatasSistem(kode) {
-  const indikator = INDIKATOR_PEMICU[kode];
+export function kalimatBatasSistem(kode, lm) {
+  const indikator = kode === 'P1' && adaKktpTp(lm)
+    ? 'nilai TP dan KKTP TP itu (KKTP kelas bila TP tidak punya KKTP sendiri)'
+    : INDIKATOR_PEMICU[kode];
   if (!indikator) return '';
   return `Sistem hanya membaca ${indikator}. Sistem tidak mengetahui penyebabnya. Bapak/Ibu yang paling mengenal murid ini, jadi ubah atau abaikan saran ini bila tidak sesuai.`;
 }
@@ -103,11 +112,13 @@ const RENTANG_TEKS = Object.freeze({
 /** Satu kalimat per TP yang ditandai P1. */
 export function barisTpP1(b, ctx) {
   return b.tp.map((t) => {
+    // `kktp` pada bukti hanya ada bila TP punya KKTP sendiri.
+    const sendiri = t.kktp == null ? '' : ` ${a(t.kktp)}`;
     const rem = t.remedial_terbaru === null || t.remedial_terbaru === undefined
       ? 'belum ada remedial'
-      : `remedial terbaru ${a(t.remedial_terbaru)} masih di bawah KKTP`;
+      : `remedial terbaru ${a(t.remedial_terbaru)} masih di bawah KKTP${sendiri}`;
     const rentang = RENTANG_TEKS[t.rentang] ? `, ${RENTANG_TEKS[t.rentang]}` : '';
-    return `${namaTpDari(t, ctx)}: nilai ${a(t.nilai)}${rentang}; ${rem}.`;
+    return `${namaTpDari(t, ctx)}: nilai ${a(t.nilai)}${sendiri ? ` (KKTP${sendiri})` : ''}${rentang}; ${rem}.`;
   });
 }
 
@@ -116,10 +127,12 @@ export function catatanTersembunyiP1(b, ctx) {
   if (!b.tersembunyi) return [];
   const dilihat = new Set();
   const baris = [];
+  // Rata-rata adalah nilai gabungan, jadi pembandingnya KKTP kelas; disebut begitu bila ada TP ber-KKTP sendiri.
+  const pembanding = b.tp.some((t) => t.kktp != null) ? 'KKTP kelas' : 'KKTP';
   b.tp.filter((t) => t.tersembunyi).forEach((t) => {
     if (dilihat.has(t.lm)) return;
     dilihat.add(t.lm);
-    baris.push(`Tidak terlihat dari rata-rata: rata-rata ${namaLm(t.lm, ctx.lm)} (${a(t.nr_lm)}) sudah mencapai KKTP.`);
+    baris.push(`Tidak terlihat dari rata-rata: rata-rata ${namaLm(t.lm, ctx.lm)} (${a(t.nr_lm)}) sudah mencapai ${pembanding}.`);
   });
   return baris;
 }

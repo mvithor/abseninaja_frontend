@@ -9,7 +9,9 @@ import { simpanNilaiTp, pesanGalat } from '../api';
 import {
   bacaNilaiSel, tampilNilai, uraiTempel, terapkanTempel, hitungPengosongan,
 } from './tempel';
-import { rentangNilai, RENTANG } from '../rentang';
+import {
+  adaKktpTp, ambangTp, rentangNilai, tampilAngka, RENTANG,
+} from '../rentang';
 import { judulLm, labelTp } from '../label';
 import IkonRentang from '../komponen/IkonRentang';
 import JudulTab from '../komponen/JudulTab';
@@ -215,7 +217,9 @@ export default function NilaiTpGrid({
         butir={[
           'Ketik langsung, atau salin blok nilai dari Excel lalu tempel (Ctrl+V) di sel awal.',
           <>Sel kosong berarti belum dinilai; <b>0</b> adalah nilai nol.</>,
-          'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini.',
+          adaKktpTp(lm)
+            ? 'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini. TP yang mencantumkan KKTP di judul kolomnya memakai angka itu.'
+            : 'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini.',
           ...(terkunci.size > 0 ? ['Sel bergembok diisi dari aplikasi. Untuk mengubahnya, ubah nilai di Tugas atau Penilaian asalnya.'] : []),
         ]}
       />
@@ -263,7 +267,10 @@ export default function NilaiTpGrid({
             </tr>
             <tr>
               {tpList.map((t) => (
-                <th key={t.id} data-tp={t.id} className={[t.id === tpSorot && 'sorot', awalLm.has(t.id) && 'awal-lm'].filter(Boolean).join(' ') || undefined} title={t.rumusan || undefined}>{labelTp(t)}</th>
+                <th key={t.id} data-tp={t.id} className={[t.id === tpSorot && 'sorot', awalLm.has(t.id) && 'awal-lm'].filter(Boolean).join(' ') || undefined} title={t.rumusan || undefined}>
+                  {labelTp(t)}
+                  {t.kktp != null && <Box component="small" sx={{ display: 'block', fontSize: 12, fontWeight: 400, color: w.sekunder }}>{`KKTP ${tampilAngka(t.kktp)}`}</Box>}
+                </th>
               ))}
             </tr>
           </thead>
@@ -280,7 +287,7 @@ export default function NilaiTpGrid({
                   const baca = bacaNilaiSel(teks);
                   const galat = !dikunci && ((diEdit && baca.galat) || galatServer[k]);
                   const efektif = galat ? null : baca.nilai;
-                  const rentang = galat ? RENTANG.BELUM_DINILAI : rentangNilai(efektif, ambang);
+                  const rentang = galat ? RENTANG.BELUM_DINILAI : rentangNilai(efektif, ambangTp(ambang, t));
                   let kelasSel = awalLm.has(t.id) ? 'sel awal-lm' : 'sel';
                   if (t.id === tpSorot) kelasSel += ' sorot';
                   if (galat) kelasSel += ' salah'; else if (diEdit) kelasSel += ' kotor';

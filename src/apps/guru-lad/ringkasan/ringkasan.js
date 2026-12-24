@@ -6,7 +6,7 @@
 // penanda, tidak membuat skor gabungan, dan tidak pernah menyebut siswa "aman".
 
 import {
-  RENTANG, legendaRentang, rentangNilai, tampilAngka,
+  RENTANG, batasTuntas, legendaRentang, rentangNilai, tampilAngka,
 } from '../rentang.js';
 import { POLA_INFO, URUTAN_PRIORITAS, namaTp } from '../evaluasi/penjelasan.js';
 import { judulLm } from '../label.js';
@@ -308,7 +308,7 @@ export function alasanSingkat(item, ctx) {
         ? 'Belum ada remedial.'
         : `Remedial terbaru ${a(t.remedial_terbaru)} masih di bawah KKTP.`;
       const lain = b.tp.length > 1 ? ` Dan ${jamak(b.tp.length - 1, 'TP')} lain.` : '';
-      return `${namaTp(t.lm, t.tp, ctx.lm)} bernilai ${a(t.nilai)}, di bawah KKTP ${a(ctx.parameter.kktp)}. ${rem}${lain}`;
+      return `${namaTp(t.lm, t.tp, ctx.lm)} bernilai ${a(t.nilai)}, di bawah KKTP ${a(batasTuntas(t, ctx.parameter.kktp))}. ${rem}${lain}`;
     }
     case 'P4': {
       const urut = b.nr.map(a).join(' ke ');
