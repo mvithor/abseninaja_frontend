@@ -78,7 +78,18 @@ describe('kisi jadwal', () => {
     assert.deepEqual(susunKiriman(kisi, new Set(), { offeringId: 'o-1', guruMapelId: 'gm-9' }), { jadwal: [] });
   });
 
-  it('pengampu dicocokkan lewat mapel kelas dan nama; ganda atau tidak ada = tidak dipastikan', () => {
+  it('pengampu dicocokkan lewat id pegawai walau namanya kembar atau berbeda ejaan', () => {
+    const daftar = [
+      { id: 'gm-4', offering_id: 'o-3', nama_guru: 'Sri', pegawai_id: 7 }, { id: 'gm-5', offering_id: 'o-3', nama_guru: 'Sri', pegawai_id: 8 },
+      { id: 'gm-6', offering_id: 'o-4', nama_guru: 'Ani', pegawai_id: null },
+    ];
+    assert.equal(cariPengampu(daftar, { offeringId: 'o-3', guruId: 8, nama: 'Sri' }), 'gm-5');
+    assert.equal(cariPengampu(daftar, { offeringId: 'o-3', guruId: 9, nama: 'Sri' }), null);
+    // Kuncinya ada tetapi kosong: tidak ditebak lewat nama.
+    assert.equal(cariPengampu(daftar, { offeringId: 'o-4', guruId: 3, nama: 'Ani' }), null);
+  });
+
+  it('server tanpa pegawai_id: lewat mapel kelas dan nama; ganda atau tidak ada = tidak dipastikan', () => {
     const daftar = [
       { id: 'gm-1', offering_id: 'o-1', nama_guru: 'Ani' }, { id: 'gm-2', offering_id: 'o-1', nama_guru: 'Budi' },
       { id: 'gm-3', offering_id: 'o-2', nama_guru: 'Budi' }, { id: 'gm-4', offering_id: 'o-3', nama_guru: 'Sri' },
@@ -112,22 +123,23 @@ before(async () => {
   );
 });
 
-const klien = () => {
+const klien = (jawab = () => []) => {
   const panggilan = [];
   return {
     panggilan,
-    get: async (url, opsi) => { panggilan.push([url, opsi.params]); return { data: { data: [] } }; },
+    get: async (url, opsi) => { panggilan.push([url, opsi.params]); return { data: { data: jawab(url, opsi.params) } }; },
     post: async (url, isi, opsi) => { panggilan.push([url, isi, opsi?.params]); },
   };
 };
 const AKAR_API = '/api/v1/admin-sekolah';
 
 describe('permintaan dialog', () => {
-  it('kisi: lima bacaan tetap; semester berikutnya dibawa kecuali untuk jam dan hari', async () => {
+  it('kisi: enam bacaan tetap; semester berikutnya dibawa kecuali untuk jam dan hari', async () => {
     for (const [semesterSusun, sem] of [['', {}], ['s-depan', { semester_id: 's-depan' }]]) {
       const k = klien();
       await m.api.ambilBahanKisi(k, { semesterSusun, kelasId: 5, guruId: 12 });
       assert.deepEqual(k.panggilan, [
+        [`${AKAR_API}/dropdown/hari/tersedia`, { kelas_id: 5, ...sem }],
         [`${AKAR_API}/dropdown/guru-mapel`, sem],
         [`${AKAR_API}/dropdown/waktu`, {}],
         [`${AKAR_API}/dropdown/hari`, {}],
@@ -135,6 +147,20 @@ describe('permintaan dialog', () => {
         [`${AKAR_API}/jadwal-mapel`, { guru_id: 12, limit: 'all', ...sem }],
       ]);
     }
+  });
+
+  it('jam terpakai dibaca satu kali per hari yang belum punya jadwal di kelas ini', async () => {
+    const k = klien((url, params) => {
+      if (url.endsWith('/hari/tersedia')) return [{ id: 1, nama_hari: 'Senin' }, { id: 2, nama_hari: 'Selasa' }];
+      if (url.endsWith('/terpakai')) return [{ id: 100 + params.hari_id, terpakai: true }, { id: 200, terpakai: false }];
+      return [];
+    });
+    const bahan = await m.api.ambilBahanKisi(k, { semesterSusun: 's-depan', kelasId: 5, guruId: 12 });
+    assert.deepEqual(k.panggilan.filter(([u]) => u.endsWith('/terpakai')).map(([, p]) => p), [
+      { kelas_id: 5, hari_id: 1, includeAll: true, semester_id: 's-depan' },
+      { kelas_id: 5, hari_id: 2, includeAll: true, semester_id: 's-depan' },
+    ]);
+    assert.deepEqual([...bahan.terpakai].map(([h, set]) => [h, [...set]]), [['1', ['101']], ['2', ['102']]]);
   });
 
   it('tulisan memakai rute admin yang dibuka untuk Waka', async () => {
@@ -169,7 +195,7 @@ const SEMESTER = [
 ];
 
 /** Merender layar; `data` = jawaban kueri beban. */
-function layar({ data = { data: DATA }, akses = { didukung: true, semesterSusun: true } } = {}) {
+function layar({ data = { data: DATA }, akses = { didukung: true, semesterSusun: true }, peran } = {}) {
   const opsi = [];
   globalThis.__uji = {
     state: { user: { userId: 7 } }, akses, toast: [], post: [],
@@ -178,7 +204,7 @@ function layar({ data = { data: DATA }, akses = { didukung: true, semesterSusun:
       return o.queryKey[3] === 'data' ? { isError: false, data: undefined, ...data } : { data: SEMESTER };
     },
   };
-  const r = renderDangkal(m.halaman.LayarBebanWaka, { userId: 7 });
+  const r = renderDangkal(m.halaman.LayarBebanWaka, { userId: 7, peran });
   return { opsi, r, pohon: r.render() };
 }
 const boleh = (opsi) => {
@@ -251,6 +277,31 @@ describe('layar', () => {
   });
 });
 
+describe('layar Admin Sekolah', () => {
+  const admin = (isi = {}) => ({ peran: 'admin-sekolah', akses: { didukung: false, semesterSusun: false }, ...isi });
+
+  it('menulis pada semester aktif tanpa waka-akses-v1; semester lain hanya dibaca', () => {
+    assert.deepEqual(boleh(admin()), [true, '']);
+    assert.deepEqual(boleh(admin({ data: semesterData('s-depan', true), akses: { didukung: true, semesterSusun: true } })), [false, '']);
+    assert.deepEqual(boleh(admin({ data: semesterData('s-lalu', true) })), [false, '']);
+  });
+
+  it('tautan ke Guru mata pelajaran dan Jadwal pelajaran hanya untuk admin, juga saat memuat atau gagal', () => {
+    const ke = (opsi) => cariSemua(layar(opsi).pohon, (el) => typeof el.props?.to === 'string').map((el) => el.props.to);
+    const tautan = ['/dashboard/admin-sekolah/guru-mapel', '/dashboard/admin-sekolah/jadwal-mapel'];
+    assert.deepEqual(ke(admin()), tautan);
+    assert.deepEqual(ke(admin({ data: {} })), tautan);
+    assert.deepEqual(ke(), []);
+  });
+
+  it('judul menurut menu admin; tanpa semester aktif diarahkan ke pengaturan semester', () => {
+    assert.equal(cariNama(layar(admin()).pohon, 'KepalaHalaman').props.judul, 'Beban mengajar');
+    const kosong = layar(admin({ data: { data: { ...DATA, semester: null } } })).pohon;
+    assert.equal(cariNama(kosong, 'SemesterKosong').props.peran, 'admin');
+    assert.equal(cariNama(layar(admin()).pohon, 'IsiBeban').props.admin, true);
+  });
+});
+
 describe('tabel guru', () => {
   it('membuka baris dan menyaring tidak membuat kueri; saringan kosong bisa diatur ulang', () => {
     globalThis.__uji = { useQuery: () => { throw new Error('tidak boleh ada kueri'); } };
@@ -288,6 +339,47 @@ describe('dialog', () => {
     assert.equal(opsiMutasi.networkMode, 'always');
   });
 
+  it('jadwal: jam bukan pelajaran pada hari yang belum punya jadwal ikut dikirim tanpa dihitung JP', async () => {
+    let berhasil;
+    let selesai;
+    globalThis.__uji = {
+      ...kueri({
+        ...BAHAN,
+        pengampu: [{ id: 'gm-9', offering_id: 'o', nama_guru: 'Ani' }],
+        // Hanya Senin yang belum punya jadwal di kelas ini; istirahat Senin belum tersimpan, upacaranya sudah.
+        tersedia: [{ id: 1, nama_hari: 'Senin' }],
+        terpakai: new Map([['1', new Set(['11'])]]),
+      }),
+      useMutation: (o) => ({
+        isPending: false,
+        mutate: () => {
+          selesai = (async () => {
+            const konteks = await o.onMutate();
+            await o.mutationFn();
+            o.onSuccess(undefined, undefined, konteks);
+          })();
+        },
+      }),
+    };
+    const r = renderDangkal(m.jadwal.default, {
+      target: { mapel: 'IPA', kelas: 'X', guru: 'Ani', offeringId: 'o', kelasId: 1, guruId: 3 },
+      jpGuru: 4, userId: 7, semesterSusun: '', onTutup: () => {}, onBerhasil: (n) => { berhasil = n; },
+    });
+    const kosong = cariNama(r.render(), 'Kisi').props.kisi.baris.flatMap((b) => b.sel ?? []).find((s) => s.jenis === 'kosong');
+    cariNama(r.render(), 'Kisi').props.onBalik(kosong.kunci);
+    const kaki = cariSemua(r.render(), (el) => el.props.kaki !== undefined)[0].props.kaki.props;
+    assert.equal(kaki.keterangan, '1 JP dipilih');
+    kaki.onSimpan();
+    await selesai;
+    assert.deepEqual(globalThis.__uji.post, [[`${AKAR_API}/jadwal-mapel`, {
+      jadwal: [
+        { hari_id: 2, waktu_id: 22, offering_id: 'o', guru_id: 'gm-9' },
+        { hari_id: 1, waktu_id: 13, offering_id: null, guru_id: null },
+      ],
+    }, undefined]]);
+    assert.equal(berhasil, 1);
+  });
+
   it('jadwal: pengampu yang tidak bisa dipastikan tidak menawarkan jam', () => {
     globalThis.__uji = { ...kueri({ ...BAHAN, pengampu: [] }), useMutation: () => ({ isPending: false }) };
     const pohon = renderDangkal(m.jadwal.default, {
@@ -300,9 +392,9 @@ describe('dialog', () => {
 });
 
 describe('sambungan', () => {
-  it('rute Waka memakai halaman Waka; halaman Admin Sekolah tetap memakai layar lama', () => {
+  it('rute Waka dan Admin Sekolah memakai tampilan yang sama', () => {
     const baca = (p) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
     assert.match(baca('views/apps/waka-kurikulum/BebanMengajarPage.jsx'), /<HalamanBebanWaka \/>/);
-    assert.match(baca('views/apps/admin-sekolah/BebanMengajarPage.jsx'), /HalamanBebanMengajar peran="admin-sekolah"/);
+    assert.match(baca('views/apps/admin-sekolah/BebanMengajarPage.jsx'), /<HalamanBebanWaka peran="admin-sekolah" \/>/);
   });
 });

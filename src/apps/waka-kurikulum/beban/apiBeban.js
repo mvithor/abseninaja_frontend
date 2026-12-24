@@ -6,7 +6,7 @@ import { teksServerAman, klasifikasiHasilTidakPasti } from '../../../utils/hasil
 const AKAR = '/api/v1/admin-sekolah';
 const AKAR_KUNCI = 'beban-mengajar';
 
-export const kunciSemesterWaka = (userId) => [AKAR_KUNCI, userId, 'waka-kurikulum', 'semester-mentah'];
+export const kunciSemesterWaka = (userId, peran = 'waka-kurikulum') => [AKAR_KUNCI, userId, peran, 'semester-mentah'];
 /** Data pendukung satu dialog; dibuang saat dialog ditutup (gcTime 0) supaya tidak pernah memakai keterisian lama. */
 export const kunciDialog = (userId, ...bagian) => [AKAR_KUNCI, userId, 'waka-kurikulum', 'dialog', ...bagian];
 export const OPSI_KUERI_DIALOG = Object.freeze({
@@ -21,21 +21,35 @@ const ambil = async (klien, jalur, params, signal) => {
   return larik(data);
 };
 
-export const ambilSemesterMentah = (klien, signal) => ambil(klien, JALUR_SEMESTER, {}, signal);
+export const ambilSemesterMentah = (klien, signal, jalur = JALUR_SEMESTER) => ambil(klien, jalur, {}, signal);
 
 export const ambilGuruAktif = (klien, signal) => ambil(klien, `${AKAR}/dropdown/guru`, {}, signal);
 
-/** Lima bacaan tetap untuk kisi, apa pun banyaknya jadwal. */
+/**
+ * Bahan kisi dan jam bukan pelajaran yang ikut disimpan. Enam bacaan tetap, ditambah satu per hari yang belum punya jadwal
+ * di kelas ini (paling banyak tujuh), sama seperti form Jadwal Pelajaran; tidak naik mengikuti banyaknya jadwal.
+ */
 export async function ambilBahanKisi(klien, { semesterSusun, kelasId, guruId }, signal) {
   const jadwal = `${AKAR}/jadwal-mapel`;
-  const [pengampu, waktu, hari, kelas, guru] = await Promise.all([
+  const tersedia = ambil(klien, `${AKAR}/dropdown/hari/tersedia`, semester(semesterSusun, { kelas_id: kelasId }), signal);
+  const terpakai = tersedia.then((daftar) => Promise.all(daftar.map(async (h) => {
+    const baris = await ambil(
+      klien, `${jadwal}/terpakai`, semester(semesterSusun, { kelas_id: kelasId, hari_id: h.id, includeAll: true }), signal,
+    );
+    return [String(h.id), new Set(baris.filter((w) => w?.terpakai === true).map((w) => String(w.id)))];
+  })));
+  const [pengampu, waktu, hari, kelas, guru, hariTersedia, perHari] = await Promise.all([
     ambil(klien, `${AKAR}/dropdown/guru-mapel`, semester(semesterSusun), signal),
     ambil(klien, `${AKAR}/dropdown/waktu`, {}, signal),
     ambil(klien, `${AKAR}/dropdown/hari`, {}, signal),
     ambil(klien, jadwal, semester(semesterSusun, { kelas_id: kelasId, limit: 'all' }), signal),
     ambil(klien, jadwal, semester(semesterSusun, { guru_id: guruId, limit: 'all' }), signal),
+    tersedia,
+    terpakai,
   ]);
-  return { pengampu, waktu, hari, kelas, guru };
+  return {
+    pengampu, waktu, hari, kelas, guru, tersedia: hariTersedia, terpakai: new Map(perHari),
+  };
 }
 
 const konfig = (semesterSusun) => (semesterSusun ? { params: { [PARAM_SEMESTER]: semesterSusun } } : undefined);

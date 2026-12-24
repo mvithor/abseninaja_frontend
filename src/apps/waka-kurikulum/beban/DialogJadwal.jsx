@@ -10,12 +10,15 @@ import { KeadaanMuat } from '../tampilan/Keadaan.jsx';
 import {
   OPSI_KUERI_DIALOG, ambilBahanKisi, kunciDialog, simpanJadwal,
 } from './apiBeban.js';
-import { cariPengampu, susunKiriman, susunKisi } from './aturanBeban.js';
+import {
+  barisNonKbm, cariPengampu, susunKiriman, susunKisi,
+} from './aturanBeban.js';
 import { Galat, KakiDialog, Subjek } from './DialogAtur.jsx';
 import { useSimpan } from './useSimpan.js';
 
 export const PESAN_PENGAMPU_TIDAK_PASTI = 'Pengampu ini tidak bisa dipastikan dari daftar penugasan. Atur jadwalnya lewat menu Jadwal Pelajaran.';
 export const PESAN_TANPA_JAM = 'Belum ada jam pelajaran yang diatur. Atur lewat menu Kalender dan Waktu.';
+export const PESAN_TANPA_JAM_ADMIN = 'Belum ada jam pelajaran yang diatur. Atur lewat menu Waktu.';
 
 export const Sel = ({ sel, nama, dipilih, onBalik }) => {
   if (sel.jenis === 'kosong') {
@@ -98,7 +101,9 @@ Kisi.propTypes = {
   onBalik: PropTypes.func.isRequired,
 };
 
-const DialogJadwal = ({ target, jpGuru, userId, semesterSusun, onTutup, onBerhasil }) => {
+const DialogJadwal = ({
+  target, jpGuru, userId, semesterSusun, admin = false, onTutup, onBerhasil,
+}) => {
   const [dipilih, setDipilih] = useState(() => new Set());
   const bahan = useQuery({
     queryKey: kunciDialog(userId, 'kisi', semesterSusun, target.kelasId, target.guruId),
@@ -106,12 +111,13 @@ const DialogJadwal = ({ target, jpGuru, userId, semesterSusun, onTutup, onBerhas
     ...OPSI_KUERI_DIALOG,
   });
   const kisi = bahan.data ? susunKisi(bahan.data) : null;
-  const guruMapelId = bahan.data ? cariPengampu(bahan.data.pengampu, { offeringId: target.offeringId, nama: target.guru }) : null;
+  const guruMapelId = bahan.data ? cariPengampu(bahan.data.pengampu, { offeringId: target.offeringId, guruId: target.guruId, nama: target.guru }) : null;
   // Sel yang sesudah muat ulang tidak lagi kosong tidak ikut dihitung maupun dikirim.
-  const kiriman = kisi ? susunKiriman(kisi, dipilih, { offeringId: target.offeringId, guruMapelId }) : { jadwal: [] };
-  const n = kiriman.jadwal.length;
+  const pilihan = kisi ? susunKiriman(kisi, dipilih, { offeringId: target.offeringId, guruMapelId }) : { jadwal: [] };
+  const n = pilihan.jadwal.length;
   const { simpan, sibuk, galat } = useSimpan(
-    () => simpanJadwal(axiosInstance, { kiriman, semesterSusun }),
+    // Jam bukan pelajaran ikut dikirim tetapi tidak dihitung sebagai JP.
+    () => simpanJadwal(axiosInstance, { kiriman: { jadwal: [...pilihan.jadwal, ...barisNonKbm(bahan.data)] }, semesterSusun }),
     () => onBerhasil(n),
   );
   const balik = (kunci) => setDipilih((lama) => {
@@ -124,7 +130,7 @@ const DialogJadwal = ({ target, jpGuru, userId, semesterSusun, onTutup, onBerhas
   if (bahan.isError) isi = <Galat pesan="Jam pelajaran dan jadwal belum dapat dimuat." onUlang={() => bahan.refetch()} />;
   else if (!kisi) isi = <KeadaanMuat teks="Memuat jadwal" />;
   else if (guruMapelId === null) isi = <Galat pesan={PESAN_PENGAMPU_TIDAK_PASTI} />;
-  else if (!kisi.hari.length) isi = <p className="at-kos">{PESAN_TANPA_JAM}</p>;
+  else if (!kisi.hari.length) isi = <p className="at-kos">{admin ? PESAN_TANPA_JAM_ADMIN : PESAN_TANPA_JAM}</p>;
   else {
     isi = (
       <div className="at-f">
@@ -172,6 +178,7 @@ DialogJadwal.propTypes = {
   jpGuru: PropTypes.number,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   semesterSusun: PropTypes.string.isRequired,
+  admin: PropTypes.bool,
   onTutup: PropTypes.func.isRequired,
   onBerhasil: PropTypes.func.isRequired,
 };

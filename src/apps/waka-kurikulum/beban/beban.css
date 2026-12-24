@@ -5,8 +5,8 @@
 .wk .bm-tabs small{margin-left:8px;font-size:13px}
 .wk .bm-a .walat{gap:12px}
 .wk .bm-dd{flex:0 0 232px;min-width:0}
-/* Menu baris per halaman setinggi rancangan: aturan bawaan MUI mengalahkan tinggi dari komponen bersama. */
-.wk .bm-a .MuiSelect-select{min-height:36px}
+/* tautan halaman admin di kepala halaman */
+.wk a.dabt.bm-tt{text-decoration:none}
 .wk .bm-tb{width:100%;margin-top:20px;border-collapse:collapse;font-size:14px}
 .wk .bm-tb th{padding:12px;background:var(--kb);font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7);text-align:center;white-space:nowrap}
 .wk .bm-tb td{height:72px;padding:14px 12px;border-bottom:1px solid var(--gr);text-align:center;vertical-align:middle;line-height:1.5}

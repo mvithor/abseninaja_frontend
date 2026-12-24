@@ -23,7 +23,8 @@ const BarisPerHalaman = ({ total, halaman, perHalaman, onHalaman, onPerHalaman, 
         inputProps={{ 'aria-label': label }}
         SelectDisplayProps={{ 'aria-label': label }}
         MenuProps={{ anchorOrigin: { vertical: 'top', horizontal: 'left' }, transformOrigin: { vertical: 'bottom', horizontal: 'left' } }}
-        sx={{ width: 84, fontSize: 13, '& .MuiSelect-select': { minHeight: 36, display: 'flex', alignItems: 'center', py: 0 } }}
+        // Kelas ditulis ganda: aturan bawaan MUI (`min-height: 1.4375em`) sama kuatnya dan menang bila tidak.
+        sx={{ width: 84, fontSize: 13, '& .MuiSelect-select.MuiSelect-select': { minHeight: 36, display: 'flex', alignItems: 'center', py: 0 } }}
       >
         {PILIHAN_BARIS_PER_HALAMAN.map((p) => {
           const nilai = p.value ?? p;

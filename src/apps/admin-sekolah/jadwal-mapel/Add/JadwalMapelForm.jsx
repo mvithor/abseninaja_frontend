@@ -11,6 +11,7 @@ import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
+import { susunNonKbmHari } from "src/apps/admin-sekolah/jadwal-mapel/barisNonKbm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 
@@ -393,38 +394,15 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     return lines.join("\n");
   };
 
-  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM')
+  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM'); aturannya di barisNonKbm.js
   const buildNonKbmPayloadForDay = (hariNama) => {
-    const hariObj = (hariAktif || []).find((h) => h.nama_hari === hariNama);
-    if (!hariObj) return [];
-
-    const hid = String(hariObj.id);
-    const waktuHariIni = waktuByHari.get(hid) || [];
-    const takenSetAll = usedByDay.get(hid) || new Set();
-
-    // Semua slot Non-KBM untuk hari tsb
-    const nonKbmWaktu = waktuHariIni.filter((w) => w.kategori_waktu !== "KBM");
-
-    // Jangan kirim yang sudah ada di DB atau sudah dipilih lokal
-    const localPicked = new Set(
-      (formState[hariNama] || [])
-        .map((s) => String(s.waktu_id))
-        .filter(Boolean)
-    );
-
-    const payload = [];
-    for (const w of nonKbmWaktu) {
-      const wid = String(w.id);
-      if (takenSetAll.has(wid)) continue;   // sudah ada
-      if (localPicked.has(wid)) continue;   // user kebetulan memilih
-      payload.push({
-        hari_id: hariObj.id,
-        waktu_id: w.id,
-        offering_id: null,
-        guru_id: null,
-      });
-    }
-    return payload;
+    const hari = (hariAktif || []).find((h) => h.nama_hari === hariNama);
+    return susunNonKbmHari({
+      hari,
+      waktu: waktuOptions,
+      terpakai: usedByDay.get(String(hari?.id)),
+      dipilih: (formState[hariNama] || []).map((slot) => slot.waktu_id),
+    });
   };
 
   // Submit
