@@ -29,6 +29,7 @@ const petunjukUnggah = (jumlahKolom) => [
   'Nilai yang sudah diketik di RDM pada nomor yang sama akan tertimpa.',
   'Sudah menekan Kirim di RDM? Tekan Batal Kirim dulu. Bila tidak bisa, minta wali kelas membuka kuncinya.',
   'Ingin mengosongkan nilai yang sudah ada di RDM? Ubah langsung di RDM, jangan lewat berkas.',
+  'Sesudah berkas masuk ke RDM, periksa hasilnya lewat langkah 5, Bandingkan.',
 ];
 
 /**
@@ -242,6 +243,7 @@ export default function AlurBerkas({
         <Alert severity="info" icon={false}>
           <Typography sx={{ fontSize: 14 }}>Unduh templat baru dari RDM, jangan memakai yang lama.</Typography>
           <Typography sx={{ fontSize: 14 }}>{`Pastikan RDM sedang di semester ${semester}.`}</Typography>
+          <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Jangan membuka kunci, mengurutkan, atau memindah baris templat.</Typography>
         </Alert>
         <PemilihBerkas
           label="Pilih templat (.xlsx)"
