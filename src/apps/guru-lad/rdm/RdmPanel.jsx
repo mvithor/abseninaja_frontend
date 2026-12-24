@@ -29,7 +29,7 @@ import AlurBerkas from './AlurBerkas';
  * unduhan, atau perbandingan berkas satu permintaan.
  */
 export default function RdmPanel({
-  kelasId, kelas, kemampuan, onAksesBerubah,
+  kelasId, kelas, kemampuan, onAksesBerubah, onKotor,
 }) {
   const qc = useQueryClient();
   const userId = useSelector((state) => state.user?.userId);
@@ -37,6 +37,11 @@ export default function RdmPanel({
   const [kotorSas, setKotorSas] = useState(0);
   const simpanKotorPengaturan = useCallback((n) => setKotorPengaturan(n), []);
   const simpanKotorSas = useCallback((n) => setKotorSas(n), []);
+
+  // Halaman kelas menanyakan dulu sebelum pindah tab selama ada isian yang belum disimpan.
+  const jumlahKotor = kotorPengaturan + kotorSas;
+  useEffect(() => { onKotor?.(jumlahKotor); }, [jumlahKotor, onKotor]);
+  useEffect(() => () => onKotor?.(0), [onKotor]);
 
   // Di luar awalan kunci kelas: muat ulang kelas tidak boleh mengirim penyegaran lagi.
   const segar = useQuery({
@@ -136,7 +141,7 @@ export default function RdmPanel({
       {!memuat && !ditolak && rdm.data && (
         <>
           <KesiapanRdm rdm={rdm.data} petaMurid={petaMurid} />
-          {kotorPengaturan + kotorSas > 0 && (
+          {jumlahKotor > 0 && (
             <Alert severity="info">Ada isian belum disimpan. Pemeriksaan di atas memakai data yang sudah tersimpan.</Alert>
           )}
           <PengaturanRdm kelasId={kelasId} rdm={rdm.data} petaMurid={petaMurid} onKotor={simpanKotorPengaturan} />
@@ -146,7 +151,7 @@ export default function RdmPanel({
             rdm={rdm.data}
             dasar={dasar}
             petaMurid={petaMurid}
-            adaDraf={kotorPengaturan + kotorSas > 0}
+            adaDraf={jumlahKotor > 0}
             menyegarkan={menyegarkan}
             tahan={tahan}
             onUsang={muatLagi}
@@ -162,4 +167,5 @@ RdmPanel.propTypes = {
   kelas: PropTypes.object.isRequired,
   kemampuan: PropTypes.arrayOf(PropTypes.string),
   onAksesBerubah: PropTypes.func.isRequired,
+  onKotor: PropTypes.func,
 };

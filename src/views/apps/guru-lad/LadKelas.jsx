@@ -3,7 +3,8 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import {
-  Alert, Box, Button, CircularProgress, Tab, Tabs, Typography,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Tab, Tabs,
+  Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { IconArrowLeft } from '@tabler/icons-react';
@@ -95,6 +96,9 @@ export default function LadKelas() {
   const tabAwalRef = useRef(null);
   // Jumlah isian tabel Nilai TP yang belum disimpan; panel nilai aplikasi dimatikan selama lebih dari 0.
   const [gridKotor, setGridKotor] = useState(0);
+  // Isian tab Rapor (RDM) yang belum disimpan, dan tab tujuan yang menunggu persetujuan untuk membuangnya.
+  const [rdmKotor, setRdmKotor] = useState(0);
+  const [tundaPindah, setTundaPindah] = useState(null);
   // Berpindah kelas lewat tautan tidak membongkar halaman ini, jadi pilihan di atas diatur ulang di sini, sedangkan
   // panel dan dialog di bawah diberi `key={kelasId}`: tidak ada isian, pesan, atau pilihan kelas lama yang terbawa.
   const [kelasDibuka, setKelasDibuka] = useState(kelasId);
@@ -104,6 +108,8 @@ export default function LadKelas() {
     setSorotTp(null);
     setRemedialAwal(null);
     setGridKotor(0);
+    setRdmKotor(0);
+    setTundaPindah(null);
     tabAwalRef.current = null;
   }
 
@@ -181,9 +187,15 @@ export default function LadKelas() {
   const tabDiminta = tabPilihan ?? tabAwalRef.current;
   const tab = tabDiminta === 'rdm' && !tampilRdm(kelas) ? 'ringkasan' : tabDiminta;
 
-  const pindah = (tujuan, opsi = {}) => {
+  const bukaTab = (tujuan, opsi = {}) => {
+    setTundaPindah(null);
     setTabPilihan(tujuan);
     setSorotTp(opsi.sorot ?? null);
+  };
+  // Hanya meninggalkan tab Rapor (RDM) yang ditahan; tab lain berpindah seperti biasa.
+  const pindah = (tujuan, opsi = {}) => {
+    if (tab === 'rdm' && tujuan !== 'rdm' && rdmKotor > 0) setTundaPindah({ tujuan, opsi });
+    else bukaTab(tujuan, opsi);
   };
   const bukaProfil = (siswaId) => navigate(`${DASAR}/kelas/${kelasId}/siswa/${siswaId}`, { state: { dari: 'ringkasan' } });
   const aturanVersi = ringkasan.data?.aturan_versi ?? akses.aturanVersi;
@@ -394,10 +406,28 @@ export default function LadKelas() {
             {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
             {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
             {tab === 'rdm' && (
-              <RdmPanel key={userId} kelasId={kelasId} kelas={kelas} kemampuan={akses.kemampuan} onAksesBerubah={segarkanAkses} />
+              <RdmPanel
+                key={userId}
+                kelasId={kelasId}
+                kelas={kelas}
+                kemampuan={akses.kemampuan}
+                onAksesBerubah={segarkanAkses}
+                onKotor={setRdmKotor}
+              />
             )}
           </Fragment>
         </KartuHalaman>
+
+        <Dialog open={tundaPindah !== null} onClose={() => setTundaPindah(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Isian belum disimpan</DialogTitle>
+          <DialogContent>
+            <DialogContentText>Nilai SAS atau pengaturan rapor belum disimpan. Pindah tab akan membuang isian itu.</DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setTundaPindah(null)}>Tetap di sini</Button>
+            <Button variant="contained" color="error" onClick={() => bukaTab(tundaPindah.tujuan, tundaPindah.opsi)}>Buang dan pindah</Button>
+          </DialogActions>
+        </Dialog>
 
         {!readOnly && (
           <RemedialDialog

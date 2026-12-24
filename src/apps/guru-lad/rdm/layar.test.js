@@ -467,3 +467,77 @@ describe('akses ditolak sesudah data pernah tampil', () => {
     assert.ok(klien.catatan.includes('lad/kelas/30'));
   });
 });
+
+describe('pindah tab saat isian Rapor belum disimpan', () => {
+  const buka = () => {
+    globalThis.__akses = { boleh: true, izin: {}, kemampuan: [] };
+    const data = {
+      kelas: { id: 30, nama_kelas: 'VII E', mapel: 'Fikih', jenis: 'NYATA', rapor: 'RDM' },
+      siswa: [{ id: 1 }], lm: [{ id: 1, tp: [] }], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [],
+    };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, refetch: () => {} }),
+    };
+    const r = renderDangkal(m.halaman.default);
+    const pohon = () => r.render();
+    const keTab = (v) => cariNama(pohon(), 'Tabs').props.onChange(null, v);
+    keTab('rdm');
+    return {
+      keTab,
+      pohon,
+      tab: () => cariNama(pohon(), 'Tabs').props.value,
+      terbuka: () => cariNama(pohon(), 'Dialog').props.open,
+      tekan: (teks) => cariSemua(pohon(), (e) => e.props.onClick && e.props.children === teks)[0].props.onClick(),
+      kotor: (n) => cariNama(pohon(), 'RdmPanel').props.onKotor(n),
+    };
+  };
+
+  it('bertanya dulu; "Tetap di sini" mempertahankan tab, "Buang dan pindah" meneruskan', () => {
+    const p = buka();
+    p.kotor(2);
+    p.keTab('nilai');
+    assert.deepEqual([p.tab(), p.terbuka()], ['rdm', true]);
+    assert.ok(cariNama(p.pohon(), 'RdmPanel'), 'panel tidak dibongkar');
+    p.tekan('Tetap di sini');
+    assert.deepEqual([p.tab(), p.terbuka()], ['rdm', false]);
+    p.tekan('Ubah di Struktur');
+    assert.equal(p.terbuka(), true, 'jalan pindah lain di halaman yang sama ikut ditahan');
+    p.tekan('Buang dan pindah');
+    assert.deepEqual([p.tab(), p.terbuka()], ['struktur', false]);
+  });
+
+  it('tanpa isian, dan dari tab lain, pindah langsung', () => {
+    const p = buka();
+    p.keTab('nilai');
+    assert.deepEqual([p.tab(), p.terbuka()], ['nilai', false]);
+    cariNama(p.pohon(), 'NilaiTpGrid').props.onKotor(3);
+    p.keTab('ringkasan');
+    assert.deepEqual([p.tab(), p.terbuka()], ['ringkasan', false]);
+  });
+
+  it('tab Rapor melaporkan jumlah isian nilai SAS dan pengaturan', () => {
+    const laporan = [];
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => {
+        const nama = String(o.queryKey.at(-1));
+        const dasar = { isFetched: true, isFetchedAfterMount: true, refetch: () => {} };
+        if (nama === 'rdm') return { ...dasar, data: { kelas: {}, murid: [], masalah: [], lembar: [] } };
+        if (nama === 'nilai-sas') return { ...dasar, data: { nilai_sas: [] } };
+        return { ...dasar, data: { status: 'tersinkron', catatan: null } };
+      },
+    };
+    const r = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas: {}, kemampuan: [], onAksesBerubah: () => {}, onKotor: (n) => laporan.push(n),
+    });
+    cariNama(r.render(), 'NilaiSas').props.onKotor(2);
+    cariNama(r.render(), 'PengaturanRdm').props.onKotor(1);
+    r.render();
+    assert.equal(laporan.at(-1), 3);
+    r.bongkar();
+    assert.equal(laporan.at(-1), 0);
+  });
+});
