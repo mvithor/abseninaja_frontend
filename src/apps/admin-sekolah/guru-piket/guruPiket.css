@@ -61,6 +61,8 @@
 .ui.gp-dlg .gp-pil input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
 .ui.gp-dlg .gp-pil label:focus-within{outline:2px solid var(--m500);outline-offset:2px}
 .ui.gp-dlg .gp-hr .pd{display:none}
+/* .wcari bersama berlebar dasar 340px; di dalam kolom ini angka itu akan menjadi tinggi. */
+.ui.gp-dlg .wcari{flex:none}
 .ui.gp-dlg .gp-gl{max-height:232px;overflow-y:auto;border:1px solid var(--gr);border-radius:var(--r-btn)}
 .ui.gp-dlg .gp-gl p{margin:0;padding:14px;font-size:14px;color:var(--t5)}
 .ui.gp-dlg .gp-gl button{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer}

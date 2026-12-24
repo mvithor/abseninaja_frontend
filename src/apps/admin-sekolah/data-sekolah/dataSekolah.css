@@ -27,6 +27,7 @@
 .ui.ds .ds-alat>.wcari{flex:1 1 220px;max-width:340px}
 .ui.ds .ds-pilih{flex:0 0 260px;width:260px}
 .ui.ds .ds-pilih.sedang{flex-basis:200px;width:200px}
+.ui.ds .ds-pilih>.ds-pilih{width:100%}
 
 /* segmen rancangan .cp-seg */
 .ui.ds .wseg-pilih{align-self:flex-start;border:1px solid var(--gr);background:transparent}
@@ -43,6 +44,9 @@
 .ui.ds .ds-tb .c-rk{display:none}
 .ui.ds .ds-tb .c-aksi{width:1%}
 .ui.ds .ds-aksi{display:flex;justify-content:center;gap:2px}
+/* Admin punya kolom Aksi tambahan: nama jurusan dan wali boleh turun baris supaya tabel tidak keluar kartu. */
+.ui.ds .ds-kls td{white-space:normal}
+.ui.ds .ds-kls td.c-nm{white-space:nowrap}
 .ui.ds .ds-kecil.dabt{min-width:0;min-height:32px;height:32px;padding:0 12px;font-size:13px}
 .ui.ds .ds-kecil.dabt::after{content:"";position:absolute;inset:-6px 0}
 @container (max-width:760px){

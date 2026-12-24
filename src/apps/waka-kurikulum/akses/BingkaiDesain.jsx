@@ -21,6 +21,8 @@ const gayaIsi = (theme) => ({
   px: { xs: 2, sm: 3 },
   py: { xs: 2.5, sm: 3 },
   '& a:focus-visible': { outline: `2px solid ${theme.admin.warna.fokus}`, outlineOffset: 2 },
+  // Halaman bersama menarik jarak bawah kerangka admin (mb negatif); di dalam bingkai ini isinya jadi keluar kartu.
+  '& > * > *:last-child': { marginBottom: 0 },
   ...tanpaGerak,
 });
 

@@ -10,6 +10,7 @@ const PilihSatu = ({ id, label, nilai, opsi, onPilih, sedang = false }) => (
       teks={(opsi.find(([v]) => v === nilai) ?? opsi[0])[1]}
       opsi={opsi.map(([v, teks]) => ({ nilai: v, teks, dipilih: v === nilai }))}
       onPilih={onPilih}
+      abaikanPilihUlang
     />
   </div>
 );

@@ -24,6 +24,7 @@ before(async () => {
     penanda: 'src/apps/admin-sekolah/sesi/PenandaStatus.jsx',
     toast: 'src/apps/admin-sekolah/sesi/ToastSesi.jsx',
     menu: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx',
+    laman: 'src/views/apps/admin-sekolah/sesi/SesiMengajarPage.jsx',
   }, {
     tiruan: {
       '^react-router-dom$': `
@@ -356,6 +357,18 @@ describe('TombolIngatkan', () => {
     for (const ubah of [{ status: 'guru_berhalangan' }, { status: 'guru_nonaktif' }, { status: 'sudah_diisi' }, { bisaDiingatkan: false }]) {
       assert.equal(pasangTombol(ubah).layar.render(), null, JSON.stringify(ubah));
     }
+  });
+});
+
+describe('halaman Sesi Mengajar bersama', () => {
+  it('memasang pengaturan admin, tetapi tidak menimpa pengaturan portal yang sudah ada (Waka)', () => {
+    pasang();
+    // PageContainer > Box > penyedia konteks.
+    const nilai = () => renderDangkal(m.laman.default, {}).render().props.children.props.children.props.value;
+    assert.deepEqual(nilai(), { statusTanpaIkon: true });
+    const waka = { hanyaBaca: true, useDaftar: () => null };
+    globalThis.__uji.konteks = waka;
+    assert.equal(nilai(), waka);
   });
 });
 

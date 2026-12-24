@@ -122,7 +122,10 @@ describe('permintaan jaringan (tanpa N+1)', () => {
     assert.match(baca('data-siswa/SiswaList.jsx'), /\/api\/v1\/admin-sekolah\/siswa\?/);
     assert.match(baca('data-guru/PegawaiGuruList.jsx'), /get\('\/api\/v1\/admin-sekolah\/guru'\)/);
     assert.match(baca('data-staf/PegawaiStafList.jsx'), /get\('\/api\/v1\/admin-sekolah\/staf'\)/);
-    assert.match(baca('kelas/KelasList.jsx'), /get\('\/api\/v1\/admin-sekolah\/kelas'\)/);
+    // Daftar kelas memakai kueri bersama Data Sekolah: layarnya harus memakai opsi itu, dan opsinya meminta jalur ini.
+    assert.match(baca('kelas/KelasList.jsx'), /useQuery\(opsiKelas\)/);
+    const kueri = readFileSync(new URL('../../apps/admin-sekolah/data-sekolah/kueri.js', import.meta.url), 'utf8');
+    assert.match(kueri, /queryKey: \['kelas'\],\s*queryFn: \(\) => ambil\('\/api\/v1\/admin-sekolah\/kelas',/);
   });
 
   it('tidak menyimpan data pribadi di penyimpanan peramban', () => {

@@ -27,7 +27,7 @@ import {
 import KelasTable from "src/apps/admin-sekolah/kelas/List/KelasTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
-import BarisPerHalaman from "src/components/ui/BarisPerHalaman";
+import BarisPerHalaman from "src/components/ui/BarisPerHalaman.jsx";
 import { BARIS_AWAL, potongHalaman } from "src/components/ui/barisPerHalaman.js";
 import KepalaHalaman from "src/components/ui/KepalaHalaman";
 import KeteranganSumber from "src/components/ui/KeteranganSumber";

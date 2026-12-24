@@ -11,7 +11,7 @@ import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { useLayar } from 'src/portals/konteksLayar';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { hariIniSekolah } from 'src/utils/waktuSekolah';
-import BarisPerHalaman from 'src/components/ui/BarisPerHalaman';
+import BarisPerHalaman from 'src/components/ui/BarisPerHalaman.jsx';
 import { BARIS_AWAL, potongHalaman } from 'src/components/ui/barisPerHalaman.js';
 import KepalaHalaman from 'src/components/ui/KepalaHalaman';
 import KeteranganSumber from 'src/components/ui/KeteranganSumber';
