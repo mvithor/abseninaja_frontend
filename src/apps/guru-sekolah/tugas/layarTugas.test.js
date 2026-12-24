@@ -15,11 +15,13 @@ before(async () => {
     {
       halaman: 'src/views/apps/guru-sekolah/TugasFormPage.jsx',
       formulir: 'src/apps/guru-sekolah/tugas/FormulirTugas.jsx',
+      rincian: 'src/views/apps/guru-sekolah/TugasRincianPage.jsx',
       sesi: 'src/utils/cacheSesi.js',
     },
     {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': 'export default {};',
+        'penilaian-bersama/apiPenilaian$': 'export const buatApiPenilaian = () => globalThis.__apiUji;',
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = async () => {};',
         useSchoolTimezone: 'export const useSchoolTimezone = () => "Asia/Jayapura";',
       },
@@ -119,3 +121,74 @@ describe('formulir tugas sesudah kirim', () => {
     assert.equal(berkas().lampiran.length, 1);
   });
 });
+
+const bentrok = () => Object.assign(new Error('x'), {
+  response: { status: 409, data: { kode: 'KUNCI_BUAT_BENTROK', msg: 'Tugas tidak bisa dibuat. Muat ulang halaman lalu coba lagi.' }, headers: {} },
+});
+const putus = () => new Error('putus');
+
+describe('kunci buat bentrok', () => {
+  const simpanDraf = async (layar) => { await tombol(layar, 'Simpan draf').props.onClick(); await tunggu(); };
+
+  it('kunci baru hanya untuk kelas itu, dikirim ulang sekali, dan disimpan untuk percobaan berikutnya', async () => {
+    const kirim = [];
+    // o-2: bentrok, lalu jawaban kiriman ulangnya hilang, lalu berhasil. o-1: jawabannya hilang, lalu berhasil.
+    const urutan = { 'o-2': [bentrok, putus, null], 'o-1': [putus, null] };
+    const api = {
+      buatTugas: async (d) => {
+        kirim.push([d.offering_id, d.kunci_buat]);
+        const galat = urutan[d.offering_id].shift();
+        if (galat) throw galat();
+        return { data: { id: `t-${d.offering_id}`, status: 'DRAFT' } };
+      },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-2', 'o-1'] } });
+    await simpanDraf(layar); // o-2 bentrok lalu putus: berhenti di situ
+    await simpanDraf(layar); // o-2 berhasil, o-1 putus
+    await simpanDraf(layar); // o-1 berhasil
+    const kunci = (off) => kirim.filter(([o]) => o === off).map(([, k]) => k);
+    const [a, b, c] = kunci('o-2');
+    assert.notEqual(a, b);
+    assert.equal(b, c, 'kunci pengganti dipakai lagi sesudah jawaban hilang');
+    assert.deepEqual(kunci('o-1'), [a, a], 'kelas lain tetap memakai kunci semula');
+    assert.equal(kirim.length, 5);
+  });
+
+  it('masih bentrok sesudah sekali diulang: galat tampil, tidak diulang lagi', async () => {
+    let jumlah = 0;
+    const api = { buatTugas: async () => { jumlah += 1; throw bentrok(); } };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    await simpanDraf(layar);
+    assert.equal(jumlah, 2);
+    assert.match(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, /tidak bisa dibuat/);
+  });
+});
+
+describe('hapus draf yang sudah berisi nilai', () => {
+  it('alasan server ditampilkan, rincian dimuat ulang, hapus tidak diulang', async () => {
+    const PESAN = 'Draf ini sudah berisi nilai atau catatan, jadi tidak bisa dihapus.';
+    let hapus = 0;
+    let muatUlang = 0;
+    globalThis.__apiUji = {
+      hapusTugas: async () => {
+        hapus += 1;
+        throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'TUGAS_SUDAH_DINILAI', msg: PESAN }, headers: {} } });
+      },
+    };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      searchParams: [new URLSearchParams({ id: 't-1' }), () => {}],
+      queryClient: { invalidateQueries: () => {}, removeQueries: () => {} },
+      useQuery: (o) => (o.queryKey[0] === 'guru-tugas-rincian'
+        ? { data: { id: 't-1', status: 'DRAFT', judul: 'Draf', lampiran: [] }, isError: false, refetch: async () => { muatUlang += 1; } }
+        : { data: undefined, isError: false, refetch: () => {} }),
+    };
+    const layar = renderDangkal(m.rincian.default);
+    cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus draf')[0].props.onClick();
+    await cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus')[0].props.onClick();
+    await tunggu();
+    assert.equal(cariSemua(layar.render(), (e) => e.props.role === 'alert')[0].props.children, PESAN);
+    assert.deepEqual([hapus, muatUlang], [1, 1]);
+  });
+});
+

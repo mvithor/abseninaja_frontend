@@ -1,5 +1,5 @@
 // Dialog "Buat penilaian": satu sesi untuk satu kelas dan mapel, lalu ditautkan ke LAD sesuai pilihan guru. `kunci_buat`
-// dibuat sekali per jenis selama dialog terbuka, sehingga kirim ulang sesudah jaringan putus tidak membuat sesi ganda.
+// dibuat sekali per jenis dan kelas selama dialog terbuka, sehingga kirim ulang sesudah jaringan putus tidak membuat sesi ganda.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,7 @@ import { pemakaianLengkap, PEMAKAIAN_AWAL, peranTautan } from '../penilaian-bers
 import DialogPemakaian from '../penilaian-bersama/DialogPemakaian';
 import DialogTimpaIsian from '../penilaian-bersama/DialogTimpaIsian';
 import { uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
+import { kirimBerkunci } from '../penilaian-bersama/kirimBerkunci';
 import PemakaianPenilaian from '../penilaian-bersama/PemakaianPenilaian';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan';
 import usePilihanTp from '../penilaian-bersama/usePilihanTp';
@@ -84,10 +85,15 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
       return;
     }
     const masihSah = rekamSesi();
-    kunciRef.current[jenis] ??= kunciBuat();
+    // Kunci per jenis dan kelas: mengganti satu kunci yang bentrok tidak mengubah kunci isian lain.
+    const tempat = `${jenis}|${offeringId}`;
+    kunciRef.current[tempat] ??= kunciBuat();
     let jawab;
     try {
-      jawab = await api.buatPenilaian(badanSesi(isian, kunciRef.current[jenis]), { sesiMasihSama: masihSah });
+      jawab = await kirimBerkunci(
+        () => api.buatPenilaian(badanSesi(isian, kunciRef.current[tempat]), { sesiMasihSama: masihSah }),
+        () => { kunciRef.current[tempat] = kunciBuat(); },
+      );
     } catch (err) {
       if (!masihSah()) return;
       const u = uraiGalatNilai(err);
