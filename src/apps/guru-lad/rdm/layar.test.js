@@ -90,6 +90,73 @@ describe('RdmPanel', () => {
   });
 });
 
+describe('unduhan menunggu nilai dari aplikasi', () => {
+  const RDM = { kelas: {}, murid: [], masalah: [], lembar: [] };
+  const TERTAUT = { penilaian: [{ tautan: { peran: 'SUMATIF_TP' } }], tautan_hilang: [], sel_terkunci: { tp: [] } };
+  const KOSONG = { penilaian: [{ tautan: null }], tautan_hilang: [], sel_terkunci: { tp: [] } };
+
+  const pasang = ({ status, sedang = false, aplikasi = TERTAUT, galatAplikasi = null }) => {
+    const ulang = [];
+    const opsi = {};
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => {
+        const nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
+        opsi[nama] = o;
+        const dasar = { isFetched: true, isFetchedAfterMount: true, isFetching: false, refetch: async () => { ulang.push(nama); } };
+        if (nama === 'lad-rdm-segar') return { ...dasar, data: { status, catatan: null }, isFetching: sedang };
+        if (nama === 'rdm') return { ...dasar, data: RDM };
+        if (nama === 'nilai-sas') return { ...dasar, data: { nilai_sas: [], penilaian_tertaut: 0 } };
+        return { ...dasar, data: galatAplikasi ? undefined : aplikasi, error: galatAplikasi };
+      },
+    };
+    const r = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas: { sumber: 'ABSENIN' }, kemampuan: ['nilai_aplikasi'], onAksesBerubah: () => {},
+    });
+    return {
+      alur: () => cariNama(r.render(), 'AlurBerkas').props,
+      perbarui: () => cariSemua(r.render(), (e) => e.props.action)
+        .map((e) => e.props.action).find((a) => a?.props?.children === 'Perbarui nilai'),
+      opsi,
+      ulang,
+    };
+  };
+
+  it('tersinkron tidak menahan, dan tautan tidak perlu dibaca', () => {
+    const p = pasang({ status: 'tersinkron' });
+    assert.equal(p.alur().tahan, '');
+    assert.equal(p.alur().menyegarkan, false);
+    assert.equal(p.opsi['nilai-aplikasi'].enabled, false);
+    assert.equal(p.perbarui(), undefined);
+  });
+
+  it('gagal atau berjalan pada kelas bernilai tertaut menahan unduhan', () => {
+    for (const status of ['gagal', 'berjalan']) {
+      const p = pasang({ status });
+      assert.match(p.alur().tahan, /belum dipastikan terbaru/, status);
+      assert.equal(p.opsi['nilai-aplikasi'].enabled, true);
+    }
+    assert.match(pasang({ status: 'gagal', galatAplikasi: new Error('x') }).alur().tahan, /belum dipastikan/);
+  });
+
+  it('kelas tanpa nilai tertaut tidak ikut tertahan', () => {
+    assert.equal(pasang({ status: 'gagal', aplikasi: KOSONG }).alur().tahan, '');
+  });
+
+  it('selagi penyegaran diulang, pratinjau dan unduhan menunggu', () => {
+    const p = pasang({ status: 'tersinkron', sedang: true });
+    assert.equal(p.alur().menyegarkan, true);
+    assert.match(p.alur().tahan, /Tunggu nilai dari aplikasi/);
+  });
+
+  it('"Perbarui nilai" mengulang penyegaran sebelum membaca ulang rapor', async () => {
+    const p = pasang({ status: 'gagal' });
+    await p.perbarui().props.onClick();
+    assert.deepEqual(p.ulang, ['lad-rdm-segar', 'rdm', 'nilai-sas']);
+  });
+});
+
 describe('tab di halaman kelas', () => {
   const tab = (rapor) => {
     globalThis.__akses = { boleh: true, izin: { buat_kelas: false, kelola_murid: true }, kemampuan: [] };

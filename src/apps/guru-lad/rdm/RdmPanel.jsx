@@ -94,7 +94,8 @@ export default function RdmPanel({
   let tahan = '';
   if (menyegarkan) tahan = 'Tunggu nilai dari aplikasi selesai diperbarui.';
   else if (tertaut) tahan = 'Nilai dari aplikasi belum dipastikan terbaru, jadi berkas belum dapat diunduh. Tekan Perbarui nilai.';
-  const catatanSegar = segar.data?.catatan ?? (segar.data?.status === 'berjalan'
+  // Tidak tuntas selalu punya keterangan, supaya tombol "Perbarui nilai" tidak pernah hilang.
+  const catatanSegar = segar.data?.catatan ?? (belumSinkron
     ? { severity: 'info', teks: 'Nilai dari aplikasi masih diperbarui atau baru saja diminta. Tunggu sebentar, lalu tekan Perbarui nilai.' }
     : null);
 

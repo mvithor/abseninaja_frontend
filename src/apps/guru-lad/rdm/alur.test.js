@@ -354,3 +354,30 @@ describe('Bandingkan', () => {
     assert.deepEqual(cariNama(pohon, 'DaftarMasalah').props.masalah, [mapel]);
   });
 });
+
+describe('nilai dari aplikasi belum dipastikan', () => {
+  it('unduhan mati dengan alasannya', async () => {
+    const p = pasang(() => ({ data: pratinjau({ keadaan: 'COCOK' }) }));
+    await p.mulai();
+    assert.equal(p.tombol('Unduh berkas Sumatif').props.disabled, false);
+    p.r.render({ ...p.props, tahan: 'Nilai belum terbaru.' });
+    assert.equal(p.tombol('Unduh berkas Sumatif').props.disabled, true);
+    assert.ok(p.teksDi(4, 'warning').includes('Nilai belum terbaru.'));
+    p.r.bongkar();
+  });
+
+  it('selagi diperbarui tidak ada pratinjau, lalu diperiksa sesudah selesai', async () => {
+    const p = pasang(() => ({ data: pratinjau({ keadaan: 'COCOK' }) }));
+    await p.mulai();
+    p.r.render({ ...p.props, menyegarkan: true, dasar: ['baru'] });
+    mock.timers.tick(5000);
+    await giliran();
+    assert.equal(p.kiriman.length, 1);
+    assert.equal(p.tombol('Periksa lagi').props.disabled, true);
+    p.r.render({ ...p.props, menyegarkan: false, dasar: ['baru'] });
+    mock.timers.tick(1200);
+    await giliran();
+    assert.equal(p.kiriman.length, 2);
+    p.r.bongkar();
+  });
+});
