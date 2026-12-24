@@ -5,7 +5,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { IconLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconLock } from '@tabler/icons-react';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { rekamSesi } from 'src/utils/cacheSesi';
@@ -184,7 +184,10 @@ export default function NilaiSas({
                   </Typography>
                 )}
                 {bergeser.has(kunci) && (
-                  <Typography sx={{ fontSize: 13, color: 'warning.dark' }}>
+                  <Typography sx={{ fontSize: 13, color: w.ink, display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <Box component="span" sx={{ display: 'flex', flexShrink: 0, color: 'warning.garis' }}>
+                      <IconAlertTriangle size={14} aria-hidden="true" />
+                    </Box>
                     {`Tersimpan sekarang: ${tampilNilai(n.nilai) || 'kosong'}. Isian di kotak belum disimpan.`}
                   </Typography>
                 )}
