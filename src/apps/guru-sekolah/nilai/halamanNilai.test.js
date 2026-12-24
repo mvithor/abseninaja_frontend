@@ -39,6 +39,28 @@ describe('halaman Nilai', () => {
     assert.equal(kunci(), 'o1|TUGAS_HARIAN');
   });
 
+  [['pilihan bawaan', ''], ['pilihan dari alamat', 'offering=o1']].forEach(([nama, alamat]) => {
+    it(`kelas terpilih hilang dari daftar (${nama}): tidak pindah kelas diam-diam, guru diminta memilih`, () => {
+      let daftar = [kelas('o1'), kelas('o2')];
+      const pindah = [];
+      globalThis.__uji = {
+        useQuery: () => ({ data: { data: daftar } }),
+        searchParams: [new URLSearchParams(alamat), () => {}],
+        navigate: (ke) => pindah.push(ke),
+      };
+      const layar = renderDangkal(m.halaman.default);
+      assert.equal(cariNama(layar.render(), 'KelasNilai').key, 'o1|TUGAS_HARIAN');
+      daftar = [kelas('o2')];
+      const pohon = layar.render();
+      assert.equal(cariNama(pohon, 'KelasNilai'), null);
+      assert.match(teksPohon(cariSemua(pohon, (e) => e.props.role === 'alert')), /tidak ada lagi.*Pilih kelas/);
+      const [pilihan, ...lain] = cariSemua(pohon, (e) => e.type === 'select');
+      assert.deepEqual([pilihan.props.value, lain.length], ['', 0]);
+      pilihan.props.onChange({ target: { value: 'o2' } });
+      assert.deepEqual(pindah, ['/dashboard/guru-sekolah/nilai?offering=o2&kategori=TUGAS_HARIAN']);
+    });
+  });
+
   it('penahan isian dilepas saat tabel dilepas', () => {
     globalThis.__uji = { useQuery: () => ({ isError: false, data: undefined, dataUpdatedAt: 0, refetch: () => {} }) };
     const pergiRef = { current: null };

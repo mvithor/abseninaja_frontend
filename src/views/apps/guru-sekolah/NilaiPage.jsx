@@ -36,10 +36,12 @@ const NilaiPage = () => {
   });
   const daftar = kueri.data?.data ?? [];
   // Kelas yang sedang tampil dipegang: tanpa `?offering=`, urutan daftar yang berubah saat dimuat ulang tidak boleh
-  // memasang ulang tabel dan membuang isian.
+  // memasang ulang tabel dan membuang isian. Kelas yang diminta atau dipegang tetapi hilang dari daftar tidak diganti
+  // diam-diam: guru diberi tahu dan memilih sendiri.
   const [dipegang, setDipegang] = useState(null);
   const cari = (id) => daftar.find((o) => o.offering_id === id);
-  const offering = cari(params.get('offering')) ?? cari(dipegang) ?? daftar[0];
+  const diminta = params.get('offering') || dipegang;
+  const offering = diminta ? cari(diminta) : daftar[0];
   if (offering && offering.offering_id !== dipegang) setDipegang(offering.offering_id);
   const kategori = bacaKategori(params.get('kategori'));
   const pilih = (offeringId, kat) => {
@@ -66,7 +68,7 @@ const NilaiPage = () => {
       : <GalatKp judul="Daftar kelas belum bisa dimuat" pesan={pesanLayar(galat)} onUlang={() => kueri.refetch()} />;
   } else if (!kueri.data) {
     isi = <Memuat tinggi={[44, 320]} />;
-  } else if (!offering) {
+  } else if (daftar.length === 0) {
     isi = <Kosong judul="Belum ada kelas" pesan="Belum ada kelas yang diampu pada semester berjalan." />;
   } else {
     isi = (
@@ -74,23 +76,34 @@ const NilaiPage = () => {
         <div className="pn-saring">
           <label className="pn-bidang">
             <span>Kelas dan mata pelajaran</span>
-            <select className="sel" value={offering.offering_id} onChange={(e) => pilih(e.target.value, kategori)}>
+            <select className="sel" value={offering?.offering_id ?? ''} onChange={(e) => pilih(e.target.value, kategori)}>
+              {!offering && <option value="" disabled>Pilih kelas</option>}
               {daftar.map((o) => <option key={o.offering_id} value={o.offering_id}>{o.label}</option>)}
             </select>
           </label>
-          <label className="pn-bidang">
-            <span>Kategori</span>
-            <select className="sel" value={kategori} onChange={(e) => pilih(offering.offering_id, e.target.value)}>
-              {KATEGORI_NILAI.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-            </select>
-          </label>
+          {offering && (
+            <label className="pn-bidang">
+              <span>Kategori</span>
+              <select className="sel" value={kategori} onChange={(e) => pilih(offering.offering_id, e.target.value)}>
+                {KATEGORI_NILAI.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </label>
+          )}
         </div>
-        <div className="gp-note mute" role="note"><p>{KETERANGAN_TABEL}</p></div>
-        {unduhan.galat && <div className="kx-er" role="alert">{unduhan.galat.pesan}</div>}
-        <KelasNilai
-          key={`${offering.offering_id}|${kategori}`} api={api} userId={userId} offeringId={offering.offering_id}
-          kategori={kategori} zona={zona} pergiRef={pergiRef}
-        />
+        {offering ? (
+          <>
+            <div className="gp-note mute" role="note"><p>{KETERANGAN_TABEL}</p></div>
+            {unduhan.galat && <div className="kx-er" role="alert">{unduhan.galat.pesan}</div>}
+            <KelasNilai
+              key={`${offering.offering_id}|${kategori}`} api={api} userId={userId} offeringId={offering.offering_id}
+              kategori={kategori} zona={zona} pergiRef={pergiRef}
+            />
+          </>
+        ) : (
+          <div className="gp-note strong" role="alert">
+            <p>Kelas yang tadi dipilih tidak ada lagi di daftar. Isian yang belum disimpan untuk kelas itu tidak tersimpan. Pilih kelas.</p>
+          </div>
+        )}
       </>
     );
   }
