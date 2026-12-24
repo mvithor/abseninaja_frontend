@@ -12,8 +12,10 @@ import IkonWaka from '../tampilan/IkonWaka.jsx';
 import { KeadaanGagal } from '../tampilan/Keadaan.jsx';
 import {
   BARIS_MURID, BARIS_PEKAN, PESAN_CARI_KOSONG, PESAN_KEHADIRAN_KOSONG, PESAN_MURID_KOSONG, PESAN_REALISASI_KOSONG, hadirTepatWaktu,
-  jumlahRendah, persenTeks, ringkasanPenggunaan, saringGuru, saringMurid, susunRentang, tagPekan,
+  BARIS_GURU, jumlahRendah, persenTeks, rendahRealisasi, ringkasanPenggunaan, saringGuru, saringMurid, susunRentang, tagPekan,
 } from './aturanLapkal.js';
+import KakiHalaman from '../tampilan/KakiHalaman.jsx';
+import { potongHalaman } from '../../../components/ui/barisPerHalaman.js';
 import { SelPersen, Sumber, Tag } from './Potongan.jsx';
 
 const CATATAN_PEKAN = 'Pekan dipakai untuk keperluan lain bila agendanya meliputi sedikitnya setengah dari hari efektif pekan itu.';
@@ -147,17 +149,22 @@ export const PanelGuru = ({
   const [galat, setGalat] = useState(null);
   const [cari, setCari] = useState('');
   const [hanyaRendah, setHanyaRendah] = useState(false);
+  const [halaman, setHalaman] = useState(0);
   // Isian dipasang ulang saat dikosongkan, supaya ketikan tanggal yang tidak sah ikut hilang.
   const [versiIsian, setVersiIsian] = useState(0);
 
   const terapkan = () => {
     const hasil = susunRentang(draf, semester);
     setGalat(hasil.galat ?? null);
-    if (hasil.rentang) onRentang(hasil.rentang);
+    if (hasil.rentang) {
+      setHalaman(0);
+      onRentang(hasil.rentang);
+    }
   };
   const seluruh = () => {
     setDraf(DRAF_KOSONG);
     setGalat(null);
+    setHalaman(0);
     onRentang(null);
     setVersiIsian((n) => n + 1);
   };
@@ -176,6 +183,7 @@ export const PanelGuru = ({
           const { data } = sumber;
           const t = data.total;
           const cocok = saringGuru(data.data, { cari, hanyaRendah });
+          const hal = Math.min(halaman, Math.max(0, Math.ceil(cocok.length / BARIS_GURU) - 1));
           return (
             <>
               {rentang && (
@@ -186,31 +194,34 @@ export const PanelGuru = ({
               {data.data.length === 0 ? <p className="lk-em">{PESAN_REALISASI_KOSONG}</p> : (
                 <>
                   <div className="lk-fb">
-                    <KolomCari kelas="lk-cari" nilai={cari} onUbah={setCari} petunjuk="Cari guru, mapel, atau kelas" label="Cari guru, mapel, atau kelas" />
-                    <button type="button" className="lk-ch" aria-pressed={hanyaRendah} onClick={() => setHanyaRendah(!hanyaRendah)}>
+                    <KolomCari kelas="lk-cari" nilai={cari} onUbah={(v) => { setCari(v); setHalaman(0); }} petunjuk="Cari guru, mapel, atau kelas" label="Cari guru, mapel, atau kelas" />
+                    <button type="button" className="lk-ch" aria-pressed={hanyaRendah} onClick={() => { setHanyaRendah(!hanyaRendah); setHalaman(0); }}>
                       <IkonWaka nama="alert" s={14} w={2} />
                       Di bawah 80%
                       <b>{jumlahRendah(data.data)}</b>
                     </button>
                   </div>
                   {cocok.length === 0 ? <p className="lk-em">{PESAN_CARI_KOSONG}</p> : (
-                    <Tabel
-                      judul="Realisasi per guru, mata pelajaran, dan kelas"
-                      kolom={['Guru', 'Mata pelajaran', 'Kelas', '#JP terjadwal', '#JP jatuh tempo', '#JP terlaksana', '#Terlaksana']}
-                      lebar={860}
-                    >
-                      {cocok.map((b, i) => (
-                        <tr key={`${b.pegawai_id}-${b.mapel_id}-${b.kelas_id}-${i}`}>
-                          <th scope="row">{namaGuru(b)}</th>
-                          <td data-l="Mata pelajaran">{b.nama_mapel || '-'}</td>
-                          <td className="lk-nw" data-l="Kelas">{namaKelas(b)}</td>
-                          <N l="JP terjadwal">{b.jp_terjadwal}</N>
-                          <N l="JP jatuh tempo">{b.jp_jatuh_tempo}</N>
-                          <N l="JP terlaksana">{b.jp_terealisasi}</N>
-                          <SelPersen label="Terlaksana" persen={b.persen_terealisasi} teks={persenTeks(b.persen_terealisasi)} />
-                        </tr>
-                      ))}
-                    </Tabel>
+                    <>
+                      <Tabel
+                        judul="Realisasi per guru, mata pelajaran, dan kelas"
+                        kolom={['Guru', 'Mata pelajaran', 'Kelas', '#JP terjadwal', '#JP jatuh tempo', '#JP terlaksana', '#Terlaksana']}
+                        lebar={860}
+                      >
+                        {potongHalaman(cocok, hal, BARIS_GURU).map((b, i) => (
+                          <tr key={`${b.pegawai_id}-${b.mapel_id}-${b.kelas_id}-${i}`}>
+                            <th scope="row">{namaGuru(b)}</th>
+                            <td data-l="Mata pelajaran">{b.nama_mapel || '-'}</td>
+                            <td className="lk-nw" data-l="Kelas">{namaKelas(b)}</td>
+                            <N l="JP terjadwal">{b.jp_terjadwal}</N>
+                            <N l="JP jatuh tempo">{b.jp_jatuh_tempo}</N>
+                            <N l="JP terlaksana">{b.jp_terealisasi}</N>
+                            <SelPersen label="Terlaksana" persen={b.persen_terealisasi} teks={persenTeks(b.persen_terealisasi)} tanda={rendahRealisasi(b)} />
+                          </tr>
+                        ))}
+                      </Tabel>
+                      <KakiHalaman total={cocok.length} halaman={hal} perHalaman={BARIS_GURU} onHalaman={setHalaman} />
+                    </>
                   )}
                 </>
               )}

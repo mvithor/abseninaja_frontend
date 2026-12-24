@@ -1,7 +1,6 @@
 // Kolom kiri: satu baris per pengampu, dikelompokkan per kelas. Jumlah halaman mengikuti server (paling banyak 50 mapel kelas).
 import PropTypes from 'prop-types';
-import TablePaginationActions from '../../../components/table-pagination-actions/TablePaginationActions.jsx';
-import { rentangBaris } from '../../../components/ui/barisPerHalaman.js';
+import KakiHalaman from '../tampilan/KakiHalaman.jsx';
 import { adaTp, persen } from './aturanCakupanTp.js';
 
 export const Batang = ({ bagian, semua }) => (
@@ -30,12 +29,7 @@ const DaftarMapel = ({ baris, terpilih, onPilih, total, halaman, perHalaman, onH
         </button>
       </div>
     ))}
-    {total > perHalaman && (
-      <div className="cp-hal">
-        <span aria-live="polite">{rentangBaris({ total, halaman, perHalaman })}</span>
-        <TablePaginationActions count={total} page={halaman} rowsPerPage={perHalaman} onPageChange={(_e, baru) => onHalaman(baru)} />
-      </div>
-    )}
+    <KakiHalaman total={total} halaman={halaman} perHalaman={perHalaman} onHalaman={onHalaman} />
   </div>
 );
 DaftarMapel.propTypes = {

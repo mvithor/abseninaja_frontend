@@ -10,6 +10,7 @@ import {
 export const AMBANG_RENDAH = 80;
 export const BARIS_PEKAN = 8;
 export const BARIS_MURID = 12;
+export const BARIS_GURU = 25;
 
 export const LAPISAN = Object.freeze([
   Object.freeze({ nilai: 'efektif', label: 'Hari efektif' }),
@@ -276,14 +277,15 @@ export const ringkasanPenggunaan = (penggunaan) => Object.entries(penggunaan ?? 
   .map(([jenis, jumlah]) => `${LABEL_PENGGUNAAN[jenis] ?? jenis} ${jumlah} pekan`)
   .join(', ');
 
-const rendah = (b) => typeof b.persen_terealisasi === 'number' && b.persen_terealisasi < AMBANG_RENDAH;
-export const jumlahRendah = (baris) => baris.filter(rendah).length;
+/** JP terlaksana dibagi JP jatuh tempo di bawah ambang; tanpa JP jatuh tempo tidak ditandai. */
+export const rendahRealisasi = (b) => b.jp_jatuh_tempo > 0 && b.jp_terealisasi * 100 < b.jp_jatuh_tempo * AMBANG_RENDAH;
+export const jumlahRendah = (baris) => baris.filter(rendahRealisasi).length;
 
 /** Cari guru, mata pelajaran, atau kelas, dan saringan "Di bawah 80%". Urutan server dipertahankan. */
 export function saringGuru(baris, { cari, hanyaRendah }) {
   const q = cari.trim().toLowerCase();
   return baris.filter((b) => (!q || `${namaGuru(b)} ${b.nama_mapel ?? ''} ${namaKelas(b)}`.toLowerCase().includes(q))
-    && (!hanyaRendah || rendah(b)));
+    && (!hanyaRendah || rendahRealisasi(b)));
 }
 
 export const saringMurid = (baris, cari) => {

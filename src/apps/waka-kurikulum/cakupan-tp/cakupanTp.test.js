@@ -299,8 +299,8 @@ describe('daftar dan rincian', () => {
       baris, total, halaman: 0, perHalaman: 50, onPilih: () => {}, onHalaman: () => {},
     }).render();
     assert.equal(semua(pohon(2), 'Batang').length, 1);
-    assert.equal(semua(pohon(2), 'TablePaginationActions').length, 0);
-    assert.equal(semua(pohon(51), 'TablePaginationActions').length, 1);
+    assert.equal(satu(pohon(72), 'KakiHalaman').props.perHalaman, 50);
+    assert.equal(satu(pohon(72), 'KakiHalaman').props.total, 72);
     assert.equal(semua(pohon(2), 'h3').length, 1);
   });
 

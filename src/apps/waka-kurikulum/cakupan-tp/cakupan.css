@@ -80,7 +80,6 @@
 }
 /* Penyesuaian terhadap komponen bersama. */
 .wk .cp-grup{display:flex;flex:none;flex-direction:column}
-.wk .cp-hal{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px;font-size:13px;color:var(--t5)}
 .wk .cp-muat{padding-top:20px}
 .wk .cp-c>.wok{padding-top:40px}
 .wk .cp-sar .bm-dd{flex:none;width:224px;min-width:0}
