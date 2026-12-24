@@ -16,7 +16,7 @@ import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sek
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
-import { HalamanPenyusunan, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
+import { DialogJadwal, HalamanPenyusunan, KakiDialog, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
 import KisiJadwal, { Terisi } from "src/apps/admin-sekolah/penyusunan-jadwal/KisiJadwal";
 import DialogIsiJam from "src/apps/admin-sekolah/penyusunan-jadwal/DialogIsiJam";
 import DialogGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogGuru";
@@ -77,6 +77,8 @@ const JadwalMapelList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // { hari, jam, isi } = isi jam; { offeringId } = pilih guru
   const [dialog, setDialog] = useState(null);
+  // Baris Daftar yang menunggu persetujuan hapus.
+  const [akanDihapus, setAkanDihapus] = useState(null);
 
   const [filters, setFilters] = useState({
     q: "",
@@ -171,7 +173,7 @@ const JadwalMapelList = () => {
       setError("Jadwal mata pelajaran tidak ditemukan");
       return;
     }
-    deleteMutation.mutate(id);
+    setAkanDihapus(rows.find((r) => r.id === id) ?? { id });
   };
 
   // pagination handlers
@@ -327,6 +329,25 @@ const JadwalMapelList = () => {
         />
       )}
       {dialog?.offeringId && <DialogGuru offeringAwal={dialog.offeringId} onTutup={() => setDialog(null)} />}
+      {akanDihapus && (
+        <DialogJadwal
+          onTutup={() => setAkanDihapus(null)}
+          judul="Hapus jadwal ini?"
+          sub="Jam ini menjadi kosong"
+          kaki={(
+            <KakiDialog
+              onBatal={() => setAkanDihapus(null)}
+              onSimpan={() => { deleteMutation.mutate(akanDihapus.id); setAkanDihapus(null); }}
+              teks="Hapus"
+              bahaya
+            />
+          )}
+        >
+          <p className="js-pt">
+            {`${akanDihapus.mata_pelajaran || 'Mata pelajaran'} di kelas ${akanDihapus.kelas || '-'}, ${akanDihapus.hari || '-'} ${akanDihapus.waktu || ''}, dihapus dari jadwal. Tindakan ini tidak bisa dibatalkan.`}
+          </p>
+        </DialogJadwal>
+      )}
     </HalamanPenyusunan>
   );
 };

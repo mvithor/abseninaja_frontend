@@ -5,6 +5,7 @@
 .ui .kt.js-kt2{padding:24px}
 @media (max-width:720px){.ui .kt.js-kt2{padding:18px}}
 .ui .dabt.tg-bahaya,.ui.ui-dlg .dabt.tg-bahaya{background:var(--alpa-t);color:var(--kp)}
+.ui .dabt.tg-bahaya:disabled,.ui.ui-dlg .dabt.tg-bahaya:disabled{background:var(--kb);color:var(--t7)}
 .ui.ui-dlg.js-d .MuiInputBase-root,.ui.ui-dlg.js-d .MuiInputBase-root *{box-sizing:content-box}
 .ui.ui-dlg.js-d .dlg-b>*{flex:none}
 .ui.ui-dlg.js-d .dlg-f{flex-direction:row;flex-wrap:wrap}
