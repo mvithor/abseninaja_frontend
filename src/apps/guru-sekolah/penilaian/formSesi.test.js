@@ -95,6 +95,16 @@ describe('FormSesi', () => {
     assert.equal(r.selesai.length, 1);
   });
 
+  it('semester terkunci saat formulir terbuka: pesan server tampil, tidak ada sesi yang dibuka', async () => {
+    const PESAN = 'Semester sudah dikunci, sesi tidak bisa dibuat.';
+    const r = pasang({
+      kirim: async () => { throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'SEMESTER_TERKUNCI', msg: PESAN }, headers: {} } }); },
+    });
+    const pohon = await r.buat();
+    assert.deepEqual(r.selesai, []);
+    assert.equal(teksPohon(cariSemua(pohon, (el) => el.props.role === 'alert')), PESAN);
+  });
+
   it('masih bentrok sesudah sekali diulang: galat tampil, tidak ada sesi yang dibuka', async () => {
     let jumlah = 0;
     const r = pasang({ kirim: async () => { jumlah += 1; throw bentrok(); } });

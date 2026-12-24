@@ -240,3 +240,21 @@ describe('kirim ulang draf', () => {
     assert.deepEqual(badan.map((b) => b.judul), ['Latihan dua', 'Latihan']);
   });
 });
+
+describe('semester terkunci saat formulir terbuka', () => {
+  it('409 SEMESTER_TERKUNCI: pesan server tampil, tidak dikirim ulang', async () => {
+    const PESAN = 'Semester sudah dikunci, tugas tidak bisa diubah.';
+    let jumlah = 0;
+    const api = {
+      buatTugas: async () => {
+        jumlah += 1;
+        throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'SEMESTER_TERKUNCI', msg: PESAN }, headers: {} } });
+      },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    await tombol(layar, 'Simpan draf').props.onClick();
+    await tunggu();
+    assert.equal(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, PESAN);
+    assert.equal(jumlah, 1);
+  });
+});

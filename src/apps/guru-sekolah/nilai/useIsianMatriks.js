@@ -12,7 +12,7 @@ import { rekamSesi } from '../../../utils/cacheSesi.js';
 import { BIDANG_MATRIKS, muridKolom } from './aturanMatriks.js';
 
 const KOSONG = Object.freeze({});
-const PERLU_MUAT = ['SISWA_TIDAK_AKTIF', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT', 'SESI_TIDAK_DITEMUKAN'];
+const PERLU_MUAT = ['SISWA_TIDAK_AKTIF', 'TANPA_ENTRI_SAH', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT', 'SESI_TIDAK_DITEMUKAN'];
 
 /**
  * @param {object} opsi
