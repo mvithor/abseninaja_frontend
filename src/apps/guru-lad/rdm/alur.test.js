@@ -381,3 +381,30 @@ describe('nilai dari aplikasi belum dipastikan', () => {
     p.r.bongkar();
   });
 });
+
+describe('server menolak akses saat memakai berkas', () => {
+  it('pratinjau lama berisi data murid dibuang dan keadaan rapor dibaca ulang', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return { data: pratinjau({ keadaan: 'COCOK' }) };
+      throw tolakan(409, { kode: 'KELAS_LEPAS', msg: 'Kelas ini terputus.' }, { blob: true });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.equal(cariNama(p.r.render(), 'CocokkanMurid'), null);
+    assert.equal(p.tombol('Unduh berkas Sumatif'), undefined);
+    assert.equal(p.usang(), 1);
+    p.r.bongkar();
+  });
+
+  it('perbandingan yang ditolak 403 meminta keadaan rapor dibaca ulang', async () => {
+    let ditolak = 0;
+    globalThis.__server = async () => { throw tolakan(403, { msg: 'Akses ditolak' }); };
+    const r = renderDangkal(m.banding.default, { kelasId: '12', konfirmasi: [], petaMurid: new Map(), onDitolak: () => { ditolak += 1; } });
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
+    await giliran();
+    assert.equal(ditolak, 1);
+    r.bongkar();
+  });
+});

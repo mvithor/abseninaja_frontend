@@ -40,6 +40,12 @@ export function pesanDariRespons(data, cadangan = 'Terjadi kesalahan. Coba lagi.
   return data.msg || isi || cadangan;
 }
 
+/** Bacaan ditolak, bukan sekadar gagal: data murid dan tombol yang sudah tampil tidak boleh dipertahankan. */
+export function aksesDitolak(error) {
+  const status = error?.response?.status;
+  return status === 403 || status === 404 || (status === 409 && error.response.data?.kode === 'KELAS_LEPAS');
+}
+
 /** Peta { kolom: pesan } dari galat 422 server, untuk menandai isian yang salah (kolom pertama menang). */
 export function galatPerKolom(data) {
   const peta = {};

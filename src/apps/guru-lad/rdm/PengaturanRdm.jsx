@@ -11,6 +11,8 @@ import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import KolomIsian from '../komponen/KolomIsian';
 import BilahSimpan from '../komponen/BilahSimpan';
 import { pesanGalat } from '../api';
+import { aksesDitolak } from '../galat';
+import { muatUlangKelas } from '../nilai-aplikasi/api';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 import { kunciRdm, simpanPengaturanRdm } from './api';
 import Bagian from './Bagian';
@@ -149,7 +151,8 @@ export default function PengaturanRdm({
     } catch (error) {
       if (!masihSah()) return;
       setPesan(pesanSimpanGagal(error, { teksPasti: pesanGalat(error, 'Pengaturan belum tersimpan. Coba lagi.'), objek: 'pengaturan' }));
-      if (kepastianSimpan(error) === KEPASTIAN.TIDAK_PASTI) qc.invalidateQueries({ queryKey: kunci });
+      if (aksesDitolak(error)) muatUlangKelas(qc, kelasId);
+      else if (kepastianSimpan(error) === KEPASTIAN.TIDAK_PASTI) qc.invalidateQueries({ queryKey: kunci });
     } finally {
       mengirim.current = false;
       setSibuk(false);

@@ -6,6 +6,7 @@ import {
 import { IconDownload } from '@tabler/icons-react';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
+import { aksesDitolak } from '../galat';
 import { isiRdm, pratinjauRdm } from './api';
 import {
   NAMA_JENIS, butirSetuju, halanganUnduh, lengkapiPeta, pesanBerkas, susunKonfirmasi, tambahBerkas, tandaPilihan,
@@ -114,6 +115,14 @@ export default function AlurBerkas({
     }
   };
 
+  /** Akses dicabut atau kelas terputus: pratinjau berisi data murid dibuang, lalu keadaan rapor dibaca ulang. */
+  const buangBilaDitolak = (error) => {
+    if (!aksesDitolak(error)) return;
+    setHasil(null);
+    setDiunduh(false);
+    onUsang();
+  };
+
   const periksa = () => {
     // Selama nilai dari aplikasi diperbarui, pratinjau akan membaca salinan yang belum tentu lengkap.
     if (menyegarkan) return undefined;
@@ -124,6 +133,7 @@ export default function AlurBerkas({
       (opsi) => pratinjauRdm(kelasId, berkas, konfirmasi, opsi),
       (data) => setHasil({ ...dikirim, data }),
       (error) => {
+        buangBilaDitolak(error);
         if (error.response?.data?.kode === 'KONFIRMASI_TIDAK_SAH') {
           setPilihan({});
           setHasil(null);
@@ -175,6 +185,7 @@ export default function AlurBerkas({
           return;
         }
         setGalatUnduh(pesan);
+        buangBilaDitolak(error);
       },
     );
   };
@@ -314,7 +325,7 @@ export default function AlurBerkas({
         </Bagian>
       )}
 
-      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} petaMurid={peta} />
+      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} petaMurid={peta} onDitolak={onUsang} />
     </>
   );
 }

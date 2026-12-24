@@ -15,12 +15,15 @@ before(async () => {
       panel: 'src/apps/guru-lad/rdm/RdmPanel.jsx',
       sas: 'src/apps/guru-lad/rdm/NilaiSas.jsx',
       pengaturan: 'src/apps/guru-lad/rdm/PengaturanRdm.jsx',
+      nilaiAplikasi: 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi.js',
+      panelAplikasi: 'src/apps/guru-lad/nilai-aplikasi/PanelNilaiAplikasi.jsx',
       halaman: 'src/views/apps/guru-lad/LadKelas.jsx',
     },
     {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': server,
         '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = () => {};',
+        useSchoolTimezone: 'export const useSchoolTimezone = () => "Asia/Jakarta";',
         '(^|/)useAksesLad$': 'export default () => globalThis.__akses;',
         '^react-router$': `export const Link = () => null; export const useNavigate = () => () => {}; export const useParams = () => ({ kelasId: '30' });
           export const useLocation = () => ({ pathname: '/', state: null });`,
@@ -359,5 +362,108 @@ describe('PengaturanRdm', () => {
     r.render(props('menulis'));
     assert.equal(cariNama(r.render(), 'BilahSimpan').props.jumlahKotor, 0);
     assert.equal(kolom().nilai('tp:31:ringkasan'), 'menulis');
+  });
+});
+
+const tolakan = (status, kode) => Object.assign(new Error(String(status)), { response: { status, data: { kode, msg: 'Ditolak' } } });
+const DITOLAK = [[403], [404], [409, 'KELAS_LEPAS']];
+
+describe('akses ditolak sesudah data pernah tampil', () => {
+  const BAGIAN = ['KesiapanRdm', 'PengaturanRdm', 'NilaiSas', 'AlurBerkas'];
+  const tampil = (galat) => {
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => {
+        const nama = String(o.queryKey.at(-1));
+        const dasar = { isFetched: true, isFetchedAfterMount: true, refetch: () => {} };
+        if (nama === 'rdm') return { ...dasar, data: { kelas: {}, murid: [], masalah: [], lembar: [] }, error: galat };
+        if (nama === 'nilai-sas') return { ...dasar, data: { nilai_sas: [] } };
+        return { ...dasar, data: { status: 'tersinkron', catatan: null } };
+      },
+    };
+    const pohon = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas: {}, kemampuan: [], onAksesBerubah: () => {},
+    }).render();
+    return BAGIAN.filter((n) => cariNama(pohon, n));
+  };
+
+  it('tab Rapor membuang data murid dan tombol lama pada 403, 404, dan KELAS_LEPAS', () => {
+    for (const [status, kode] of DITOLAK) assert.deepEqual(tampil(tolakan(status, kode)), [], `${status}`);
+  });
+
+  it('galat jaringan tetap menampilkan bacaan terakhir', () => {
+    assert.deepEqual(tampil(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' })), BAGIAN);
+  });
+
+  const LAMA = { penilaian: [{ judul: 'Tugas 1' }], sel_terkunci: { tp: [{ tp_id: 5, siswa_ids: [1] }], proyek: [] } };
+  const aplikasi = (galat) => {
+    globalThis.__uji = { queryClient: klienTiruan(), useQuery: () => ({ data: LAMA, error: galat, isLoading: false }) };
+    return renderDangkal((p) => m.nilaiAplikasi.default(p), {
+      kelasId: '30', kelas: { sumber: 'ABSENIN' }, kemampuan: ['nilai_aplikasi'], aktif: true,
+    }).render();
+  };
+
+  it('tautan dan gembok lama dari nilai aplikasi dilepas', () => {
+    for (const [status, kode] of DITOLAK) {
+      const a = aplikasi(tolakan(status, kode));
+      assert.equal(a.data, undefined, `${status}`);
+      assert.equal(a.terkunciTp.size, 0, `${status}`);
+    }
+    assert.equal(aplikasi(tolakan(500)).terkunciTp.size, 1);
+  });
+
+  it('rute 404 disembunyikan tanpa galat di layar lama; penolakan lain tetap diterangkan', () => {
+    const hilang = aplikasi(tolakan(404));
+    assert.deepEqual([hilang.tersedia, hilang.galat], [false, null]);
+    const dicabut = aplikasi(tolakan(403));
+    assert.equal(dicabut.tersedia, true);
+    assert.ok(dicabut.galat);
+  });
+
+  it('panel nilai aplikasi yang ditolak tidak punya tombol Perbarui', () => {
+    globalThis.__uji = { state: { user: { userId: 99 } } };
+    const tombol = (ditolak) => cariSemua(renderDangkal(m.panelAplikasi.default, {
+      kelasId: '30', aplikasi: { ditolak, muatUlang: () => {} }, lm: [], proyek: [], kotor: true,
+      onBerubah: () => {}, onAksesBerubah: () => {},
+    }).render(), (e, n) => n === 'Button' && e.props.variant === 'outlined').length;
+    assert.equal(tombol(false), 1);
+    assert.equal(tombol(true), 0);
+  });
+
+  const halaman = (akses, galat) => {
+    globalThis.__akses = { boleh: true, izin: {}, kemampuan: [], ...akses };
+    const data = {
+      kelas: { id: 30, nama_kelas: 'VII E', mapel: 'Fikih', jenis: 'NYATA' },
+      siswa: [{ id: 1 }], lm: [{ id: 1, tp: [] }], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [],
+    };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, error: o.queryKey.at(-1) === 'masukan' ? galat : null }),
+    };
+    return Boolean(cariNama(renderDangkal(m.halaman.default).render(), 'Tabs'));
+  };
+
+  it('halaman kelas tidak menyisakan data saat bacaan kelas atau probe akses ditolak', () => {
+    assert.equal(halaman({}, null), true);
+    assert.equal(halaman({}, tolakan(500)), true, 'gangguan server tidak membuang isian');
+    assert.equal(halaman({}, tolakan(403)), false);
+    assert.equal(halaman({}, tolakan(404)), false);
+    assert.equal(halaman({ ditolak: true }, null), false);
+  });
+
+  it('simpan yang ditolak memuat ulang data kelas, sehingga layarnya ikut dikosongkan', async () => {
+    globalThis.__server = async () => { throw tolakan(403); };
+    const klien = klienTiruan();
+    globalThis.__uji = { queryClient: klien };
+    const r = renderDangkal(m.pengaturan.default, {
+      kelasId: '30', rdm: { pengaturan: {}, lembar: [], kelas: {} }, petaMurid: new Map(), onKotor: () => {},
+    });
+    cariNama(r.render(), 'KolomIsian').props.onChange({ target: { value: '60' } });
+    cariSemua(r.render(), (e) => e.props.id === 'rdm-bobot-sas')[0].props.onChange({ target: { value: '40' } });
+    cariNama(r.render(), 'BilahSimpan').props.onSimpan();
+    await tunggu();
+    assert.ok(klien.catatan.includes('lad/kelas/30'));
   });
 });

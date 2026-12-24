@@ -9,6 +9,7 @@ import { IconRefresh } from '@tabler/icons-react';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import JudulTab from '../komponen/JudulTab';
 import { pesanGalat } from '../api';
+import { aksesDitolak } from '../galat';
 import {
   bacaNilaiAplikasi, kunciNilaiAplikasi, muatUlangKelas, segarkanNilaiAplikasi,
 } from '../nilai-aplikasi/api';
@@ -76,7 +77,9 @@ export default function RdmPanel({
   // Bacaan baru yang isinya berbeda membuat pratinjau templat usang.
   // Penyegaran yang diulang ikut dihitung: nilai TP bisa berubah tanpa mengubah jawaban GET /rdm.
   const dasar = useMemo(() => [rdm.data, sas.data, segar.dataUpdatedAt], [rdm.data, sas.data, segar.dataUpdatedAt]);
-  const galat = rdm.error ?? sas.error;
+  // Penolakan akses didahulukan dari galat lain, supaya bacaan lama di cache tidak ikut tampil.
+  const galat = [rdm.error, sas.error].find(aksesDitolak) ?? rdm.error ?? sas.error;
+  const ditolak = aksesDitolak(galat);
   const status = galat?.response?.status;
   useEffect(() => { if (status === 403) onAksesBerubah(); }, [status, onAksesBerubah]);
   // Selama belum ada bacaan baru sejak tab dibuka, data lama tidak ditampilkan untuk diisi.
@@ -130,7 +133,7 @@ export default function RdmPanel({
           {pesanGalat(galat, 'Keadaan rapor tidak dapat dibaca.')}
         </Alert>
       )}
-      {!memuat && rdm.data && (
+      {!memuat && !ditolak && rdm.data && (
         <>
           <KesiapanRdm rdm={rdm.data} petaMurid={petaMurid} />
           {kotorPengaturan + kotorSas > 0 && (

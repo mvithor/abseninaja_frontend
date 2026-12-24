@@ -142,7 +142,7 @@ export default function PanelNilaiAplikasi({
         <Typography id="judul-nilai-aplikasi" component="h3" sx={{ fontSize: '1.125rem', fontWeight: 600, lineHeight: 1.5, color: w.ink }}>
           Nilai dari aplikasi
         </Typography>
-        {bisaTulis && !henti && (
+        {bisaTulis && !henti && !aplikasi.ditolak && (
           <Button
             variant="outlined"
             onClick={() => segarkan(true)}
@@ -233,7 +233,7 @@ export default function PanelNilaiAplikasi({
         </Alert>
       )}
 
-      {dipilih && (
+      {dipilih && !aplikasi.ditolak && (
         <DialogTautan
           key={kunciPenilaian(dipilih)}
           penilaian={dipilih}
@@ -254,6 +254,7 @@ PanelNilaiAplikasi.propTypes = {
     data: PropTypes.object,
     memuat: PropTypes.bool,
     galat: PropTypes.object,
+    ditolak: PropTypes.bool,
     muatUlang: PropTypes.func.isRequired,
   }).isRequired,
   lm: PropTypes.array.isRequired,

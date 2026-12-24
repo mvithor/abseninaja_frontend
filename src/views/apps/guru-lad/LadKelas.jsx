@@ -30,6 +30,7 @@ import {
 } from 'src/apps/guru-lad/api';
 import { ringkasAmbang } from 'src/apps/guru-lad/rentang';
 import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
+import { aksesDitolak } from 'src/apps/guru-lad/galat';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
 import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
@@ -140,7 +141,8 @@ export default function LadKelas() {
   if (akses.memuat || (akses.boleh && isLoading)) {
     return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
   }
-  if (!akses.boleh) {
+  // `ditolak` ikut diperiksa: probe yang kemudian dijawab 403 masih menyimpan jawaban lama di cache.
+  if (!akses.boleh || akses.ditolak) {
     return (
       <PageContainer title="Analitik Pembelajaran" description="Dashboard analitik pembelajaran guru">
         <Alert severity="info">{akses.pesan ?? 'Fitur Analitik Pembelajaran belum tersedia untuk akun ini.'}</Alert>
@@ -148,8 +150,9 @@ export default function LadKelas() {
     );
   }
   // Layar galat penuh HANYA bila tidak ada data sama sekali. Bila muat ulang gagal tetapi data sebelumnya masih ada
-  // (mis. koneksi putus tepat setelah simpan), tab dan isian yang belum tersimpan tidak boleh hilang.
-  if (error && !data) {
+  // (mis. koneksi putus tepat setelah simpan), tab dan isian yang belum tersimpan tidak boleh hilang. Penolakan akses
+  // atau kelas yang tidak ada lagi berbeda: data murid lama tidak boleh tetap tampil.
+  if (error && (!data || aksesDitolak(error))) {
     const tidakAda = error.response?.status === 404;
     return (
       <PageContainer title="Kelas | Analitik Pembelajaran" description="Detail kelas">

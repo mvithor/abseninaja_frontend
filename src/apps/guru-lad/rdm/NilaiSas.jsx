@@ -12,6 +12,7 @@ import { rekamSesi } from 'src/utils/cacheSesi';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import BilahSimpan from '../komponen/BilahSimpan';
 import { pesanGalat } from '../api';
+import { aksesDitolak } from '../galat';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
 import useSelTerkunci from '../nilai-aplikasi/useSelTerkunci';
 import { muatUlangKelas } from '../nilai-aplikasi/api';
@@ -102,7 +103,7 @@ export default function NilaiSas({
         return;
       }
       setPesan(pesanSimpanGagal(error, { teksPasti: pesanGalat(error, 'Nilai SAS belum tersimpan. Coba lagi.'), objek: 'nilai SAS' }));
-      if (kepastianSimpan(error) === KEPASTIAN.TIDAK_PASTI) muatUlangKelas(qc, kelasId);
+      if (kepastianSimpan(error) === KEPASTIAN.TIDAK_PASTI || aksesDitolak(error)) muatUlangKelas(qc, kelasId);
     } finally {
       mengirim.current = false;
       setSibuk(false);

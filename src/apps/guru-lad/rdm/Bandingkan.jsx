@@ -4,6 +4,7 @@ import {
   Alert, Box, Button, Typography,
 } from '@mui/material';
 import { rekamSesi } from 'src/utils/cacheSesi';
+import { aksesDitolak } from '../galat';
 import { cocokkanRdm } from './api';
 import { pesanBerkas, ringkasBanding, tambahBerkas } from './berkas';
 import Bagian from './Bagian';
@@ -53,7 +54,9 @@ function HasilBanding({ hasil, petaMurid }) {
 HasilBanding.propTypes = { hasil: PropTypes.object.isRequired, petaMurid: PropTypes.instanceOf(Map).isRequired };
 
 /** Langkah 5, boleh dilewati: bandingkan hasil Ekspor dari RDM dengan nilai di sini. Tidak mengubah apa pun. */
-export default function Bandingkan({ kelasId, konfirmasi, petaMurid }) {
+export default function Bandingkan({
+  kelasId, konfirmasi, petaMurid, onDitolak,
+}) {
   const [berkas, setBerkas] = useState([]);
   const [pesanPilih, setPesanPilih] = useState('');
   const [hasil, setHasil] = useState(null);
@@ -108,6 +111,7 @@ export default function Bandingkan({ kelasId, konfirmasi, petaMurid }) {
           teks: pesanBerkas(error, 'Berkas belum dapat dibandingkan. Coba lagi.', berkas.map((f) => f.name)),
           pilihanDitolak: dipakai.length > 0 && error.response?.data?.kode === 'KONFIRMASI_TIDAK_SAH',
         });
+        if (aksesDitolak(error)) onDitolak();
       }
     } finally {
       berjalan.current = false;
@@ -152,4 +156,6 @@ Bandingkan.propTypes = {
   kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
   konfirmasi: PropTypes.arrayOf(PropTypes.object).isRequired,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
+  /** Server menolak akses: keadaan rapor dibaca ulang supaya data murid ikut disembunyikan. */
+  onDitolak: PropTypes.func.isRequired,
 };
