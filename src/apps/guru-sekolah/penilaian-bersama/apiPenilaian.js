@@ -1,4 +1,4 @@
-// Rute web Tugas, Penilaian, dan Nilai guru (kontrak 24 Des 2026, `/api/v1/guru`) serta dua rute LAD yang dipakai untuk
+// Rute web Tugas, Penilaian, dan Nilai guru (kontrak 24 Des 2026, `/api/v1/guru`) serta tiga rute LAD yang dipakai untuk
 // menautkan penilaian ke TP. Klien HTTP disuntikkan supaya dapat diuji. `konfig` membawa `sesiMasihSama`, diperiksa
 // interceptor tepat sebelum token ditempel. Tidak ada data murid di alamat selain id yang memang parameter rute.
 const GURU = '/api/v1/guru';
@@ -51,5 +51,6 @@ export const buatApiPenilaian = (klien) => ({
 
   // LAD
   pilihanTp: (offeringId, konfig) => badan(klien.get(`${LAD}/aplikasi/pilihan-tp`, { ...konfig, params: { offering_id: offeringId } })),
+  nilaiAplikasi: (kelasMapelId, konfig) => badan(klien.get(`${LAD}/kelas/${e(kelasMapelId)}/nilai-aplikasi`, konfig)),
   tautkanTp: (kelasMapelId, data, konfig) => badan(klien.put(`${LAD}/kelas/${e(kelasMapelId)}/nilai-aplikasi/tautan`, data, konfig)),
 });

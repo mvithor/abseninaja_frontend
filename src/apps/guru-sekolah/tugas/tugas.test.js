@@ -177,9 +177,9 @@ describe('rute klien', () => {
     const jalur = [];
     const catat = async (u) => { jalur.push(u); return { data: {} }; };
     const api = buatApiPenilaian({ get: catat, post: catat, put: catat, delete: catat });
-    await Promise.all([api.rincianTugas('a/b'), api.hapusLampiran('t', 'l'), api.tautkanTp('k', {}), api.pilihanTp('o')]);
+    await Promise.all([api.rincianTugas('a/b'), api.hapusLampiran('t', 'l'), api.tautkanTp('k', {}), api.pilihanTp('o'), api.nilaiAplikasi('k')]);
     assert.deepEqual(jalur, [
-      '/api/v1/guru/tugas-mapel/a%2Fb', '/api/v1/guru/tugas-mapel/t/lampiran/l', '/api/v1/lad/kelas/k/nilai-aplikasi/tautan', '/api/v1/lad/aplikasi/pilihan-tp',
+      '/api/v1/guru/tugas-mapel/a%2Fb', '/api/v1/guru/tugas-mapel/t/lampiran/l', '/api/v1/lad/kelas/k/nilai-aplikasi/tautan', '/api/v1/lad/aplikasi/pilihan-tp', '/api/v1/lad/kelas/k/nilai-aplikasi',
     ]);
   });
 });
