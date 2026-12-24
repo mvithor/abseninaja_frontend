@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import { IconAlertCircle, IconCalendarEvent, IconPaperclip, IconSend, IconUpload, IconX } from '@tabler/icons-react';
 import { daftarGalatServer, KATEGORI_IZIN, MAKS_ALASAN, pesanMobile, tanggalHariIni, validasiIzin } from 'src/components/wali-mobile/mobileConfig';
 import { useAjukanIzin, useAnakIzin, useJenisIzin } from 'src/components/wali-mobile/useMobileWali';
+import TombolTanggal from 'src/components/forms/pemilih/TombolTanggal';
 import { KeadaanPantau } from 'src/apps/wali/pantau/komponen';
 import { simpanIzinLokal } from 'src/apps/wali/pantau/izinLokal';
 import { rekamSesi } from 'src/utils/cacheSesi';
@@ -162,11 +163,11 @@ export const Formulir = ({ anak, jenis, timeZone, userId, siswaAwal, tanggalAwal
           <div className="izdua">
             <div className={`fld${galat.tanggal_mulai ? ' bad' : ''}`}>
               <label htmlFor={`${uid}-dari`}>Mulai</label>
-              <input className="inp" id={`${uid}-dari`} type="date" value={f.tanggal_mulai} onChange={(e) => set('tanggal_mulai', e.target.value)} aria-invalid={Boolean(galat.tanggal_mulai)} />
+              <TombolTanggal id={`${uid}-dari`} label="Mulai" nilai={f.tanggal_mulai} onChange={(v) => set('tanggal_mulai', v)} aria-invalid={Boolean(galat.tanggal_mulai)} />
             </div>
             <div className={`fld${galat.tanggal_selesai ? ' bad' : ''}`}>
               <label htmlFor={`${uid}-sampai`}>Sampai</label>
-              <input className="inp" id={`${uid}-sampai`} type="date" min={f.tanggal_mulai} value={f.tanggal_selesai} onChange={(e) => set('tanggal_selesai', e.target.value)} aria-invalid={Boolean(galat.tanggal_selesai)} />
+              <TombolTanggal id={`${uid}-sampai`} label="Sampai" min={f.tanggal_mulai} nilai={f.tanggal_selesai} onChange={(v) => set('tanggal_selesai', v)} aria-invalid={Boolean(galat.tanggal_selesai)} />
             </div>
           </div>
         )}

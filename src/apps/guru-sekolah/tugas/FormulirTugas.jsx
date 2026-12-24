@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQueryClient } from '@tanstack/react-query';
+import TombolTanggal from 'src/components/forms/pemilih/TombolTanggal';
 import KartuGuru from 'src/apps/guru-sekolah/desain/KartuGuru';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
@@ -265,7 +266,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
             <textarea className="txa" rows={4} value={isian.instruksi} disabled={mati} onChange={(e) => ubah({ instruksi: e.target.value })} />
           </Bidang>
           <Bidang label="Batas pengumpulan" galat={galat.tenggat}>
-            <input className="inp" type="date" min={hariIni} value={isian.tenggat} disabled={mati} aria-invalid={Boolean(galat.tenggat) || undefined} onChange={(e) => ubah({ tenggat: e.target.value })} />
+            <TombolTanggal label="Batas pengumpulan" min={hariIni} nilai={isian.tenggat} disabled={mati} aria-invalid={Boolean(galat.tenggat) || undefined} onChange={(v) => ubah({ tenggat: v })} />
           </Bidang>
           <Bidang label="Nilai maksimal (opsional)" galat={galat.nilaiMaks} ket="Kosong berarti 100.">
             <input className="inp" inputMode="numeric" maxLength={3} value={isian.nilaiMaks} disabled={mati} aria-invalid={Boolean(galat.nilaiMaks) || undefined} onChange={(e) => ubah({ nilaiMaks: e.target.value.trim() })} />
@@ -276,7 +277,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
           </label>
           {isian.terlambat && (
             <Bidang label="Batas pengumpulan terlambat" galat={galat.batasTerlambat}>
-              <input className="inp" type="date" min={isian.tenggat || hariIni} value={isian.batasTerlambat} disabled={mati} aria-invalid={Boolean(galat.batasTerlambat) || undefined} onChange={(e) => ubah({ batasTerlambat: e.target.value })} />
+              <TombolTanggal label="Batas pengumpulan terlambat" min={isian.tenggat || hariIni} nilai={isian.batasTerlambat} disabled={mati} aria-invalid={Boolean(galat.batasTerlambat) || undefined} onChange={(v) => ubah({ batasTerlambat: v })} />
             </Bidang>
           )}
         </div>
