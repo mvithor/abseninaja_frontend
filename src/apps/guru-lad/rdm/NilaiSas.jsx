@@ -20,7 +20,7 @@ import { kunciNilaiSas, simpanNilaiSas } from './api';
 import Bagian from './Bagian';
 import useTahanTutup from './useTahanTutup';
 import {
-  bacaNilaiSel, jumlahDikosongkan, petaNilaiSas, selSas, tampilNilai, terkunciSas, ubahSelSas,
+  bacaNilaiSel, isianSasBerlaku, jumlahDikosongkan, petaNilaiSas, selSas, tampilNilai, terkunciSas, ubahSelSas,
 } from './aturan';
 
 /** Nilai SAS per murid. Sel yang disalin dari aplikasi terkunci: tidak bisa diketik dan tidak pernah dikirim. */
@@ -40,8 +40,16 @@ export default function NilaiSas({
   const wadah = useRef(null);
   const { terkunci, tandai } = useSelTerkunci({ dariServer: terkunciServer, edit, setEdit, setPesan });
 
-  const jumlahKotor = Object.keys(edit).length;
-  const adaGalat = Object.values(edit).some((t) => bacaNilaiSel(t).galat);
+  const berlaku = useMemo(() => isianSasBerlaku(edit, server), [edit, server]);
+  const jumlahKotor = Object.keys(berlaku).length;
+  const adaGalat = Object.values(berlaku).some((t) => bacaNilaiSel(t).galat);
+  // Data server baru: draf yang tidak berlaku lagi dibuang dari state, supaya tidak muncul kembali kemudian.
+  useEffect(() => {
+    setEdit((lama) => {
+      const sisa = isianSasBerlaku(lama, server);
+      return Object.keys(sisa).length === Object.keys(lama).length ? lama : sisa;
+    });
+  }, [server]);
   useTahanTutup(jumlahKotor > 0);
   useEffect(() => { onKotor(jumlahKotor); }, [jumlahKotor, onKotor]);
   useEffect(() => () => onKotor(0), [onKotor]);
@@ -67,10 +75,11 @@ export default function NilaiSas({
     const masihSah = rekamSesi();
     const kunci = kunciNilaiSas(kelasId);
     try {
-      await simpanNilaiSas(kelasId, sel);
+      await simpanNilaiSas(kelasId, sel, masihSah);
       if (!masihSah()) return;
       const baru = new Map(sel.map((s) => [s.siswa_id, s.nilai]));
       await qc.cancelQueries({ queryKey: kunci });
+      if (!masihSah()) return;
       qc.setQueryData(kunci, (lama) => lama && {
         ...lama,
         nilai_sas: lama.nilai_sas.map((n) => (baru.has(n.siswa_id) ? { ...n, nilai: baru.get(n.siswa_id) } : n)),
@@ -120,8 +129,9 @@ export default function NilaiSas({
           const murid = petaMurid.get(n.siswa_id);
           const nama = murid?.nama ?? `Murid ${i + 1}`;
           const kunciMati = terkunci.has(kunci);
-          const isi = !kunciMati && kunci in edit ? edit[kunci] : tampilNilai(n.nilai);
-          const galat = !kunciMati && kunci in edit ? bacaNilaiSel(edit[kunci]).galat : undefined;
+          const isi = !kunciMati && kunci in berlaku ? berlaku[kunci] : tampilNilai(n.nilai);
+          const galat = !kunciMati && kunci in berlaku ? bacaNilaiSel(berlaku[kunci]).galat : undefined;
+          const idGalat = `rdm-sas-galat-${n.siswa_id}`;
           return (
             <Box
               component="li"
@@ -131,7 +141,7 @@ export default function NilaiSas({
               <Typography sx={{ fontSize: 14, color: w.sekunder, textAlign: 'right' }}>{i + 1}</Typography>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontSize: 15, color: w.ink, overflowWrap: 'anywhere' }}>{nama}</Typography>
-                <Typography sx={{ fontSize: 13, color: galat ? 'error.main' : w.sekunder }}>
+                <Typography id={idGalat} role={galat ? 'alert' : undefined} sx={{ fontSize: 13, color: galat ? 'error.main' : w.sekunder }}>
                   {galat ?? (murid?.nisn ? `NISN ${murid.nisn}` : 'Tanpa NISN')}
                 </Typography>
                 {kunciMati && (
@@ -152,6 +162,7 @@ export default function NilaiSas({
                   'data-baris': i,
                   'aria-label': `Nilai SAS ${nama}${kunciMati ? ', terkunci' : ''}`,
                   'aria-invalid': galat ? 'true' : undefined,
+                  'aria-describedby': galat ? idGalat : undefined,
                 }}
               />
             </Box>

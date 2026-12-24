@@ -11,9 +11,14 @@ export const kunciRdm = (kelasId) => [...kunciLad.daftarKelas, kelasId, 'rdm'];
 export const kunciNilaiSas = (kelasId) => [...kunciLad.daftarKelas, kelasId, 'nilai-sas'];
 
 export const bacaRdm = (kelasId) => ambil(axiosInstance.get(`${dasar(kelasId)}/rdm`));
-export const simpanPengaturanRdm = (kelasId, badan) => ambil(axiosInstance.put(`${dasar(kelasId)}/rdm/pengaturan`, badan));
+// `sesiMasihSama` diperiksa interceptor sesaat sebelum token ditempel: isian satu akun tidak terkirim sebagai akun lain.
+export const simpanPengaturanRdm = (kelasId, badan, sesiMasihSama) => ambil(
+  axiosInstance.put(`${dasar(kelasId)}/rdm/pengaturan`, badan, { sesiMasihSama }),
+);
 export const bacaNilaiSas = (kelasId) => ambil(axiosInstance.get(`${dasar(kelasId)}/nilai-sas`));
-export const simpanNilaiSas = (kelasId, sel) => ambil(axiosInstance.put(`${dasar(kelasId)}/nilai-sas`, { sel }));
+export const simpanNilaiSas = (kelasId, sel, sesiMasihSama) => ambil(
+  axiosInstance.put(`${dasar(kelasId)}/nilai-sas`, { sel }, { sesiMasihSama }),
+);
 
 // ---- berkas. Templat dan ekspor berisi data murid: hanya ada di memori, tidak disimpan di mana pun.
 

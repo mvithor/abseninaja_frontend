@@ -81,8 +81,8 @@ function KartuLembar({
             disabled={sibuk}
             galat={galat[kunciKktp]}
             inputMode="numeric"
-            placeholder={String(kktpKelas)}
-            bantuan={`Kosong berarti ${kktpKelas}`}
+            placeholder={String(kktpKelas ?? '')}
+            bantuan={`Kosong berarti ${kktpKelas ?? 'KKTP kelas'}`}
           />
         )}
       </Box>
@@ -116,6 +116,13 @@ export default function PengaturanRdm({
   const jumlahKotor = Object.keys(berlaku).length;
   const nilai = (k) => berlaku[k] ?? server[k] ?? '';
   const ubah = (k, v) => setEdit((lama) => ubahIsian(lama, server, k, v));
+  // Data server baru: draf yang tidak berlaku lagi dibuang dari state, supaya tidak muncul kembali kemudian.
+  useEffect(() => {
+    setEdit((lama) => {
+      const sisa = isianBerlaku(lama, server);
+      return Object.keys(sisa).length === Object.keys(lama).length ? lama : sisa;
+    });
+  }, [server]);
 
   useTahanTutup(jumlahKotor > 0);
   useEffect(() => { onKotor(jumlahKotor); }, [jumlahKotor, onKotor]);
@@ -131,10 +138,11 @@ export default function PengaturanRdm({
     const masihSah = rekamSesi();
     const kunci = kunciRdm(kelasId);
     try {
-      const jawaban = await simpanPengaturanRdm(kelasId, badan);
+      const jawaban = await simpanPengaturanRdm(kelasId, badan, masihSah);
       if (!masihSah()) return;
       // Jawabannya sama dengan GET /rdm. Bacaan lama yang masih terbang dibatalkan dulu supaya tidak menimpanya.
       await qc.cancelQueries({ queryKey: kunci });
+      if (!masihSah()) return;
       qc.setQueryData(kunci, jawaban);
       setEdit({});
       setPesan({ jenis: 'success', teks: 'Pengaturan rapor disimpan.' });

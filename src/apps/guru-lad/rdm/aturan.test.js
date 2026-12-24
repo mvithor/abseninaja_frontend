@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  jumlahDikosongkan, namaMurid, nilaiServer, pakaiSemuaSaran, petaNilaiSas, selSas, siapUntuk, susunBadan, tampilRdm,
+  isianSasBerlaku, jumlahDikosongkan, namaMurid, nilaiServer, pakaiSemuaSaran, petaNilaiSas, selSas, siapUntuk, susunBadan, tampilRdm,
   terkunciSas, ubahIsian, ubahSelSas,
 } from './aturan.js';
 
@@ -55,6 +55,12 @@ describe('pengaturan', () => {
     assert.deepEqual(susunBadan({ sumatif: '', sas: '' }, ada).badan, { bobot: null });
   });
 
+  it('spasi tambahan pada bobot tidak dikirim', () => {
+    assert.deepEqual(susunBadan(isi(['sumatif', ' ']), server).badan, {});
+    const ada = nilaiServer({ ...RDM, pengaturan: { bobot: { sumatif: 40, sas: 60 }, remedial: 'KKTP', susunan: 'TP' } });
+    assert.deepEqual(susunBadan({ sumatif: '40 ' }, ada).badan, {});
+  });
+
   it('KKTP 1 sampai 97 dan kalimat paling panjang 100 huruf', () => {
     for (const salah of ['0', '98', '7,5', 'x']) assert.ok(susunBadan(isi(['tp:31:kktp', salah]), server).galat['tp:31:kktp'], salah);
     assert.ok(susunBadan(isi(['tp:31:ringkasan', 'a'.repeat(101)]), server).galat['tp:31:ringkasan']);
@@ -88,6 +94,11 @@ describe('nilai SAS', () => {
   it('sel terkunci, tidak sah, dan asing tidak pernah dikirim', () => {
     const sel = selSas({ 1: '90', 2: '0', 3: 'abc', 9: '50' }, server, terkunci);
     assert.deepEqual(sel, [{ siswa_id: 2, nilai: 0 }]);
+  });
+
+  it('isian untuk murid yang sudah keluar, atau yang sudah sama dengan server, tidak berlaku', () => {
+    assert.deepEqual(isianSasBerlaku({ 9: '999', 2: 'abc', 3: '70,0' }, server), { 2: 'abc' });
+    assert.deepEqual(selSas({ 9: '50', 3: '70' }, server, terkunci), []);
   });
 
   it('isian yang sama dengan server dibuang, kosong berarti dikosongkan', () => {

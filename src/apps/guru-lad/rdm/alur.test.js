@@ -11,7 +11,7 @@ before(async () => {
   globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
   m = await muatModulUji(
     {
-      alur: 'src/apps/guru-lad/rdm/AlurBerkas.jsx', banding: 'src/apps/guru-lad/rdm/Bandingkan.jsx',
+      kunci: 'src/utils/hasilTidakPasti.js', alur: 'src/apps/guru-lad/rdm/AlurBerkas.jsx', banding: 'src/apps/guru-lad/rdm/Bandingkan.jsx',
       cocok: 'src/apps/guru-lad/rdm/CocokkanMurid.jsx',
     },
     {
@@ -96,6 +96,19 @@ describe('AlurBerkas', () => {
       berkas: ['Sumatif VII E.xlsx'],
     });
     assert.deepEqual(globalThis.__unduh, [{ blob, nama: 'Sumatif VII E.xlsx' }]);
+  });
+
+  it('akun berganti saat berkas sedang diisi: tidak ada unduhan maupun pesan', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return { data: pratinjau({ keadaan: 'COCOK' }) };
+      m.kunci.penyimpanKunciHasilTidakPasti.bersihkan();
+      return { data: new Blob(['isi']) };
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.deepEqual(globalThis.__unduh, []);
+    assert.equal(cariSemua(p.r.render(), (e) => e.props.severity === 'error').length, 0);
   });
 
   it('galat berkas menyebut nama berkas yang ditunjuk `indeks`', async () => {

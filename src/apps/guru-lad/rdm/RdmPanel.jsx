@@ -6,6 +6,7 @@ import {
   Alert, Box, Button, CircularProgress,
 } from '@mui/material';
 import { IconRefresh } from '@tabler/icons-react';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import JudulTab from '../komponen/JudulTab';
 import { pesanGalat } from '../api';
 import { muatUlangKelas, segarkanNilaiAplikasi } from '../nilai-aplikasi/api';
@@ -39,9 +40,10 @@ export default function RdmPanel({
     queryKey: ['lad-rdm-segar', userId, kelasId],
     queryFn: async () => {
       if (!bolehNilaiAplikasi(kelas, kemampuan) || kelasLepas(kelas)) return { catatan: null, berubah: false };
+      const masihSah = rekamSesi();
       const hasil = await segarkanDulu({ kunci: `${userId}:${kelasId}`, kirim: () => segarkanNilaiAplikasi(kelasId) });
-      // Nilai TP di tab lain ikut berubah.
-      if (hasil.berubah) await muatUlangKelas(qc, kelasId);
+      // Nilai TP di tab lain ikut berubah. Jawaban milik akun sebelumnya tidak menyentuh cache akun yang sekarang.
+      if (hasil.berubah && masihSah()) await muatUlangKelas(qc, kelasId);
       return hasil;
     },
     gcTime: 0,
@@ -72,7 +74,7 @@ export default function RdmPanel({
         judul="Rapor (RDM)"
         keterangan="Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri."
         aksi={(
-          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || rdm.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Periksa ulang
           </Button>
         )}

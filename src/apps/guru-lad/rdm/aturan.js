@@ -95,7 +95,9 @@ export function susunBadan(edit, server) {
   if ('sumatif' in berlaku || 'sas' in berlaku) {
     const sumatif = (berlaku.sumatif ?? server.sumatif).trim();
     const sas = (berlaku.sas ?? server.sas).trim();
-    if (sumatif === '' && sas === '') badan.bobot = null;
+    // Spasi tambahan saja: tidak ada yang berubah.
+    if (sumatif === server.sumatif && sas === server.sas) { /* tidak dikirim */ }
+    else if (sumatif === '' && sas === '') badan.bobot = null;
     else if (!bulat(sumatif, 0, 100)) galat.sumatif = 'Isi angka bulat 0 sampai 100';
     else if (!bulat(sas, 0, 100)) galat.sas = 'Isi angka bulat 0 sampai 100';
     else if (Number(sumatif) + Number(sas) === 0) galat.sas = 'Jumlah kedua bobot harus lebih dari 0';
@@ -140,9 +142,17 @@ export function ubahSelSas(edit, server, siswaId, isi) {
   return lanjut;
 }
 
+/** Isian yang masih berlaku: murid yang sudah tidak ada di daftar, atau yang nilainya sudah sama di server, dibuang. */
+export const isianSasBerlaku = (edit, server) => Object.fromEntries(
+  Object.entries(edit).filter(([k, isi]) => {
+    const baca = bacaNilaiSel(isi);
+    return server.has(k) && (Boolean(baca.galat) || baca.nilai !== (server.get(k) ?? null));
+  }),
+);
+
 /** Sel yang dikirim: hanya yang berubah, sah, ada di daftar server, dan tidak terkunci. */
-export const selSas = (edit, server, terkunci) => Object.entries(edit)
-  .filter(([k, isi]) => server.has(k) && !terkunci.has(k) && !bacaNilaiSel(isi).galat)
+export const selSas = (edit, server, terkunci) => Object.entries(isianSasBerlaku(edit, server))
+  .filter(([k, isi]) => !terkunci.has(k) && !bacaNilaiSel(isi).galat)
   .map(([k, isi]) => ({ siswa_id: Number(k), nilai: bacaNilaiSel(isi).nilai }));
 
 export const jumlahDikosongkan = (sel, server) => sel.filter(

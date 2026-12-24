@@ -11,6 +11,7 @@ before(async () => {
   const server = 'export default { get: (u) => globalThis.__server("get", u), put: (u, b) => globalThis.__server("put", u, b), post: (u, b) => globalThis.__server("post", u, b) };';
   m = await muatModulUji(
     {
+      kunci: 'src/utils/hasilTidakPasti.js',
       panel: 'src/apps/guru-lad/rdm/RdmPanel.jsx',
       sas: 'src/apps/guru-lad/rdm/NilaiSas.jsx',
       pengaturan: 'src/apps/guru-lad/rdm/PengaturanRdm.jsx',
@@ -138,21 +139,72 @@ describe('tab sesudah parameter kelas disimpan', () => {
 });
 
 describe('NilaiSas', () => {
-  const pasang = (balas = async () => ({ data: {} })) => {
+  const DAFTAR = [{ siswa_id: 1, nilai: 80, terkunci: true }, { siswa_id: 2, nilai: null, terkunci: false }];
+  const pasang = (balas = async () => ({ data: {} }), daftar = DAFTAR) => {
     const kiriman = [];
     const klien = klienTiruan();
     globalThis.__uji = { queryClient: klien };
     globalThis.__server = async (metode, url, badan) => { kiriman.push({ metode, url, badan }); return balas(); };
-    const r = renderDangkal(m.sas.default, {
+    const props = (nilai) => ({
       kelasId: '30',
-      sas: { penilaian_tertaut: 1, nilai_sas: [{ siswa_id: 1, nilai: 80, terkunci: true }, { siswa_id: 2, nilai: null, terkunci: false }] },
+      sas: { penilaian_tertaut: 1, nilai_sas: nilai },
       petaMurid: new Map([[1, { nama: 'Dimas', nisn: '01' }], [2, { nama: 'Sari', nisn: null }]]),
       onKotor: () => {},
     });
+    const r = renderDangkal(m.sas.default, props(daftar));
+    const muatUlang = (nilai) => r.render(props(nilai));
+    const ketik = (i, value) => isian()[i].props.onChange({ target: { value } });
     const isian = () => cariSemua(r.render(), (e) => e.props.inputProps?.['data-baris'] !== undefined);
     const bilah = () => cariNama(r.render(), 'BilahSimpan').props;
-    return { r, isian, bilah, kiriman, klien };
+    return {
+      r, isian, bilah, kiriman, klien, muatUlang, ketik,
+    };
   };
+
+  const DUA = [{ siswa_id: 1, nilai: null, terkunci: false }, { siswa_id: 2, nilai: null, terkunci: false }];
+  const satu = (siswaId, nilai) => [{ siswa_id: siswaId, nilai, terkunci: false }];
+
+  it('isian tidak sah milik murid yang sudah keluar tidak mengunci simpan', async () => {
+    const p = pasang(undefined, DUA);
+    p.ketik(0, '999');
+    p.ketik(1, '85');
+    assert.equal(p.bilah().adaGalat, true);
+    p.muatUlang(satu(2, null));
+    assert.equal(p.bilah().adaGalat, false);
+    assert.equal(p.bilah().jumlahKotor, 1);
+    p.bilah().onSimpan();
+    await tunggu();
+    assert.deepEqual(p.kiriman.map((k) => k.badan), [{ sel: [{ siswa_id: 2, nilai: 85 }] }]);
+  });
+
+  it('isian murid yang sudah keluar tidak tersisa sebagai belum disimpan', () => {
+    const p = pasang(undefined, DUA);
+    p.ketik(0, '85');
+    p.muatUlang(satu(2, null));
+    assert.equal(p.bilah().jumlahKotor, 0);
+  });
+
+  it('isian yang ternyata sudah tersimpan tidak terhitung, dan tidak muncul lagi saat server berubah', async () => {
+    const p = pasang(async () => { throw Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }); }, satu(2, null));
+    p.ketik(0, '85');
+    p.bilah().onSimpan();
+    await tunggu();
+    assert.equal(p.bilah().jumlahKotor, 1);
+    p.muatUlang(satu(2, 85));
+    assert.equal(p.bilah().jumlahKotor, 0);
+    p.muatUlang(satu(2, 90));
+    assert.equal(p.bilah().jumlahKotor, 0);
+    assert.equal(p.isian()[0].props.value, '90');
+  });
+
+  it('jawaban yang tiba sesudah akun berganti tidak menyentuh cache', async () => {
+    const p = pasang(async () => { m.kunci.penyimpanKunciHasilTidakPasti.bersihkan(); return { data: {} }; });
+    p.ketik(1, '85');
+    p.bilah().onSimpan();
+    await tunggu();
+    assert.deepEqual(p.klien.catatan, []);
+    assert.equal(p.klien.cache.size, 0);
+  });
 
   it('sel terkunci mati, dan isiannya tidak pernah terkirim', async () => {
     const p = pasang();
@@ -216,5 +268,21 @@ describe('PengaturanRdm', () => {
       badan: { bobot: { sumatif: 40, sas: 60 }, tp: [{ id: 31, ringkasan: 'mengidentifikasi teks' }] },
     }]);
     assert.deepEqual(klien.cache.get('lad/kelas/30/rdm'), { jawaban: true });
+  });
+
+  it('draf lama tidak bangkit sesudah server berisi nilai yang sama lalu berubah', () => {
+    globalThis.__uji = { queryClient: klienTiruan() };
+    const props = (ringkasan) => ({
+      kelasId: '30', petaMurid: new Map(), onKotor: () => {},
+      rdm: { ...RDM, lembar: [{ ...RDM.lembar[0], ringkasan }] },
+    });
+    const r = renderDangkal(m.pengaturan.default, props(null));
+    const kolom = () => cariSemua(r.render(), (e) => e.type?.name === 'KartuLembar')[0].props;
+    kolom().onUbah('tp:31:ringkasan', 'membaca');
+    assert.equal(cariNama(r.render(), 'BilahSimpan').props.jumlahKotor, 1);
+    r.render(props('membaca'));
+    r.render(props('menulis'));
+    assert.equal(cariNama(r.render(), 'BilahSimpan').props.jumlahKotor, 0);
+    assert.equal(kolom().nilai('tp:31:ringkasan'), 'menulis');
   });
 });
