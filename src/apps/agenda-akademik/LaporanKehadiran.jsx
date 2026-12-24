@@ -12,7 +12,7 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, PER_HALAMAN_MURID, ambilKehadiran, kunciKehadiran,
 } from './apiLaporanKalender';
 import {
-  PERAN, cakupanMurid, formatPersen, hadirTepatWaktu, keteranganTanpaPemindaian, namaKelas, pilihanKelas,
+  KETERANGAN_HARI_INI_MENUNGGU, PERAN, cakupanMurid, formatPersen, hadirTepatWaktu, keteranganTanpaPemindaian, namaKelas, pilihanKelas,
 } from './aturanLaporanKalender';
 import { formatTanggal } from './aturanAgenda';
 
@@ -144,8 +144,12 @@ const LaporanKehadiran = ({
           });
           return (
             <>
-              {waktu.sementara && (
-                <Alert severity="info">{`Semester masih berjalan. Angka dihitung sampai ${formatTanggal(waktu.sampai)} dan masih dapat berubah.`}</Alert>
+              {(waktu.sementara || waktu.hari_ini_menunggu === true) && (
+                <Alert severity="info">
+                  {waktu.hari_ini_menunggu === true
+                    ? `Semester masih berjalan dan angka masih dapat berubah. ${KETERANGAN_HARI_INI_MENUNGGU}`
+                    : `Semester masih berjalan. Angka dihitung sampai ${formatTanggal(waktu.sampai)} dan masih dapat berubah.`}
+                </Alert>
               )}
               {wali && data.kelas_wali && (
                 <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>

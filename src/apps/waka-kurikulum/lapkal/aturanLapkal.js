@@ -120,7 +120,9 @@ export function susunKolom({ semester, pekan, kalender, agenda, tenggat }) {
 // Lapisan angka (realisasi mengajar, kehadiran murid): dari kalender-harian, diolah dengan aturan kepala sekolah
 // ---------------------------------------------------------------------------------------------
 
-function kotakAngka(h, lapisan, hariIni, tanda) {
+export const KET_MENUNGGU = 'dihitung sesudah jam pulang';
+
+function kotakAngka(h, lapisan, hariIni, tanda, menunggu) {
   const tenggat = h.luar ? [] : tanda.get(h.tanggal) ?? [];
   if (h.luar) {
     return {
@@ -138,6 +140,7 @@ function kotakAngka(h, lapisan, hariIni, tanda) {
     ket = `${lapisan === 'hadir' ? 'hadir' : 'terlaksana'} ${persenTeks(persen)}`;
   } else if (jenis === 'tidak') ket = 'libur';
   else if (jenis === 'lain') ket = 'tanpa jadwal mengajar';
+  else if (menunggu && lapisan === 'hadir' && h.tanggal === hariIni && !h.kehadiran) ket = KET_MENUNGGU;
   // Hari ini yang sudah punya baris kehadiran tetapi belum ada yang hadir: sudah berjalan, hanya belum ada angkanya.
   else ket = h.tanggal < hariIni || (lapisan === 'hadir' && h.kehadiran) ? 'belum ada angka' : 'belum berjalan';
   return {
@@ -154,10 +157,12 @@ function kotakAngka(h, lapisan, hariIni, tanda) {
 }
 
 /** `kolom` dari `susunKolomPekan` (kepala sekolah). */
-export function susunKolomAngka({ kolom, lapisan, hariIni, tenggat }) {
+export function susunKolomAngka({
+  kolom, lapisan, hariIni, tenggat, menunggu,
+}) {
   const tanda = petaTenggat(tenggat);
   return kolom.map((k) => ({
-    n: k.n, mulai: k.mulai, selesai: k.selesai, hari: k.hari.map((h) => kotakAngka(h, lapisan, hariIni, tanda)),
+    n: k.n, mulai: k.mulai, selesai: k.selesai, hari: k.hari.map((h) => kotakAngka(h, lapisan, hariIni, tanda, menunggu)),
   }));
 }
 

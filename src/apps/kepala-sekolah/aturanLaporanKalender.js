@@ -158,6 +158,8 @@ export function susunKalender(badan) {
     arsip: badan.arsip === true,
     belumMulai: badan.belum_mulai === true,
     hariIni: teks(badan.hari_ini),
+    // Jam pulang belum lewat: `kehadiran` hari ini dikirim null. Server lama tidak mengirim kuncinya.
+    hariIniMenunggu: badan.hari_ini_menunggu === true,
     dari: teks(badan.dari),
     sampai: teks(badan.sampai),
     peringatan: (Array.isArray(badan.peringatan) ? badan.peringatan : []).filter((k) => typeof k === 'string'),

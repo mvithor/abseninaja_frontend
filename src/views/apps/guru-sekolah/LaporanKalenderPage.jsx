@@ -143,9 +143,13 @@ export const LaporanKalenderPage = () => {
   const hariIni = kalender?.hariIni ?? hariIniPengguna ?? null;
 
   const kolom = kalender && pekanBadan ? susunKolomPekan(pekanBadan, kalender) : [];
-  const tanpaData = Boolean(kalender) && ((lapisanAktif === 'hadir' && !kalender.hari.some((h) => h.kehadiran))
+  // Kosong karena hari ini menunggu jam pulang bukan "belum ada data": kalender tetap tampil dengan keterangannya.
+  const tanpaData = Boolean(kalender) && ((lapisanAktif === 'hadir' && !kalender.hariIniMenunggu && !kalender.hari.some((h) => h.kehadiran))
     || (lapisanAktif === 'meng' && !kalender.hari.some((h) => h.realisasi)));
   const kosong = kalenderKosongGuru(lapisanAktif, tingkatId, wali);
+  // Keterangan hanya saat angka kehadiran terlihat.
+  const menunggu = Boolean(wali) && perluKelas
+    && [kelasKueri.data?.hari_ini_menunggu, muridKueri.data?.hari_ini_menunggu, kalender?.hariIniMenunggu].includes(true);
 
   const kueriTile = { efektif: pekanKueri, hadir: kelasKueri, meng: guruKueri }[lapisanAktif];
   const sumberTile = sumberDari(kueriTile, { tertahan, sisa, aktif: true });
@@ -242,6 +246,7 @@ export const LaporanKalenderPage = () => {
           namaTingkat={namaTingkat}
           berjalan={kalender.semester.aktif && !kalender.belumMulai && !kalender.arsip}
           hariIni={hariIni}
+          menunggu={menunggu}
           namaData={wali ? undefined : 'realisasi'}
           peringatan={kalender.arsip ? [PESAN_ARSIP, ...peringatan] : peringatan}
         />

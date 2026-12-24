@@ -1,10 +1,11 @@
 // Catatan di atas kartu kalender: cakupan agenda (tingkat), semester berjalan, dan peringatan dari server.
 import PropTypes from 'prop-types';
+import { KETERANGAN_HARI_INI_MENUNGGU } from '../../../agenda-akademik/aturanLaporanKalender';
 import { PESAN_CAKUPAN_SEKOLAH, tanggalHariPanjang } from '../../aturanLaporanKalender';
 import IkonLaporan from '../IkonLaporan';
 
 const CatatanKalender = ({
-  namaTingkat, berjalan, hariIni, peringatan, namaData = 'realisasi dan kehadiran',
+  namaTingkat, berjalan, hariIni, peringatan, namaData = 'realisasi dan kehadiran', menunggu = false,
 }) => (
   <div className="lk-nts">
     <div className="lk-nt i">
@@ -25,6 +26,9 @@ const CatatanKalender = ({
         </span>
       </div>
     )}
+    {menunggu && (
+      <div className="lk-nt i"><IkonLaporan nama="clock" s={18} w={1.9} /><span>{KETERANGAN_HARI_INI_MENUNGGU}</span></div>
+    )}
     {peringatan.map((kalimat) => (
       <div className="lk-nt w" key={kalimat}><IkonLaporan nama="alr" s={18} w={1.9} /><span>{kalimat}</span></div>
     ))}
@@ -37,6 +41,7 @@ CatatanKalender.propTypes = {
   hariIni: PropTypes.string,
   peringatan: PropTypes.arrayOf(PropTypes.string).isRequired,
   namaData: PropTypes.string,
+  menunggu: PropTypes.bool,
 };
 
 export default CatatanKalender;

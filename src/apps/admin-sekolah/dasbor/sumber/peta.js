@@ -12,32 +12,38 @@ export function petakanPeta(badan) {
   const hari = data.hari.slice(-7).map((h) => ({ tanggal: h.tanggal, lengkap: h.lengkap !== false }));
   const kelas = data.kelas.map((k) => {
     const perTanggal = new Map(larik(k.harian).map((h) => [h.tanggal, h]));
+    let adaBelum = false;
+    // Urutan sel mengikuti `hari`, bukan urutan larik server.
+    const harian = hari.map(({ tanggal, lengkap }) => {
+      const h = perTanggal.get(tanggal);
+      // Server baru mengirim `murid_wajib` dan `belum_tercatat` per sel. Murid wajib 0 = hari itu tidak dihitung (tanpa
+      // pemindaian), null = kelas libur; semua murid wajib belum tercatat = belum ada yang diketahui.
+      const belum = h?.murid_wajib > 0 && h.belum_tercatat === h.murid_wajib;
+      if (belum) adaBelum = true;
+      const tanpaHitungan = h?.murid_wajib === 0 || belum;
+      const angka = (nilai) => (tanpaHitungan ? null : angkaAtauNull(nilai));
+      const tidakHadir = h && h.kbm !== false ? angka(h.tidak_hadir) : null;
+      return {
+        tanggal,
+        lengkap,
+        // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
+        kbm: h ? h.kbm !== false : null,
+        tidakHadir,
+        sakit: angka(h?.sakit),
+        izin: angka(h?.izin),
+        tanpaKeterangan: angka(h?.tanpa_keterangan),
+        ...(h?.murid_wajib !== undefined && { muridWajib: angkaAtauNull(h.murid_wajib) }),
+      };
+    });
     return {
       id: k.kelas_id,
       nama: String(k.nama_kelas ?? '-'),
       tingkatId: k.tingkat_id ?? null,
       tingkat: String(k.tingkat ?? ''),
       jumlahMurid: angkaAtauNull(k.jumlah_murid),
-      total: angkaAtauNull(k.total),
-      // Urutan sel mengikuti `hari`, bukan urutan larik server.
-      harian: hari.map(({ tanggal, lengkap }) => {
-        const h = perTanggal.get(tanggal);
-        // Server baru mengirim `murid_wajib` per sel: 0 = hari itu tidak dihitung (tanpa pemindaian), null = kelas libur.
-        const tanpaHitungan = h?.murid_wajib === 0;
-        const angka = (nilai) => (tanpaHitungan ? null : angkaAtauNull(nilai));
-        const tidakHadir = h && h.kbm !== false ? angka(h.tidak_hadir) : null;
-        return {
-          tanggal,
-          lengkap,
-          // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
-          kbm: h ? h.kbm !== false : null,
-          tidakHadir,
-          sakit: angka(h?.sakit),
-          izin: angka(h?.izin),
-          tanpaKeterangan: angka(h?.tanpa_keterangan),
-          ...(h?.murid_wajib !== undefined && { muridWajib: angkaAtauNull(h.murid_wajib) }),
-        };
-      }),
+      // Tanpa satu pun hari berangka karena belum tercatat, total 0 dari server bukan "tidak ada yang absen".
+      total: adaBelum && harian.every((s) => s.tidakHadir === null) ? null : angkaAtauNull(k.total),
+      harian,
     };
   });
   // `tanggal`: hari ini menurut server (zona sekolah); server lama belum mengirimnya.

@@ -116,6 +116,9 @@ export const keteranganTanpaPemindaian = (data) => (
   data?.hari_tanpa_pemindaian > 0 ? `, ${data.hari_tanpa_pemindaian} tanpa pemindaian` : ''
 );
 
+/** Jawaban dengan `hari_ini_menunggu`: persen rentang belum memuat hari ini. */
+export const KETERANGAN_HARI_INI_MENUNGGU = 'Hari ini dihitung sesudah jam pulang.';
+
 const ANGKA_PERSEN = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
 
 /** "87,5%"; null (penyebut nol) menjadi "Belum ada". Angka di bawah 100 tidak pernah dibulatkan menjadi 100. */

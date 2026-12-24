@@ -1,0 +1,329 @@
+// Hari ini baru masuk persen rentang sesudah jam pulang (`hari_ini_menunggu`), dan sel peta yang belum punya satu pun catatan
+// (`belum_tercatat` = `murid_wajib`). Tiap bagian diuji dua bentuk jawaban: server baru dan server lama (tanpa kunci baru).
+import { after, afterEach, before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariSemua, muatModulUji, renderDangkal as renderAsli, teksPohon } from './ujiKomponen.js';
+
+import { delapanTeratas, petakanPeta, saringKelas } from '../apps/admin-sekolah/dasbor/sumber/peta.js';
+import { detailHari, kelasKotak, susunKalender } from '../apps/kepala-sekolah/aturanLaporanKalender.js';
+import { susunKalenderGuru } from '../apps/guru-sekolah/laporan/aturanLaporanGuru.js';
+import { susunKolomAngka } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
+
+const KETERANGAN = /Hari ini dihitung sesudah jam pulang/;
+
+let m;
+const documentAsli = globalThis.document;
+before(async () => {
+  globalThis.document = { getElementById: () => null };
+  m = await muatModulUji({
+    kepsek: 'src/views/apps/kepala-sekolah/LaporanKalenderPage.jsx',
+    guru: 'src/views/apps/guru-sekolah/LaporanKalenderPage.jsx',
+    waka: 'src/views/apps/waka-kurikulum/LaporanKalenderPage.jsx',
+    catatan: 'src/apps/kepala-sekolah/laporan/kalender/CatatanKalender.jsx',
+    kartuWaka: 'src/apps/waka-kurikulum/lapkal/KartuKalender.jsx',
+    laporan: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
+    peta: 'src/apps/admin-sekolah/dasbor/blok/PetaPanas.jsx',
+  }, {
+    tiruan: {
+      '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
+      'useSemesterTerpilih(\\.js)?$': "export const labelSemester = (s) => String(s?.id ?? ''); export const useSemesterTerpilih = () => globalThis.__semester;",
+      'akses/useAksesWaka(\\.js)?$': 'export default () => globalThis.__akses;',
+    },
+  });
+});
+after(() => { globalThis.document = documentAsli; });
+
+// Komponen dibongkar sesudah tiap uji supaya pewaktunya tidak menahan proses uji.
+let terpasang = [];
+const renderDangkal = (komponen, props) => {
+  const r = renderAsli(komponen, props);
+  terpasang.push(r.bongkar);
+  return r;
+};
+afterEach(() => {
+  terpasang.forEach((bongkar) => bongkar());
+  terpasang = [];
+});
+
+const semua = (pohon, nama) => cariSemua(pohon, (_el, n) => n === nama);
+const satu = (pohon, nama) => semua(pohon, nama)[0];
+
+const HARI_INI = '2026-12-16';
+const hari = (tanggal, ubah = {}) => ({
+  tanggal, hari_ke: 3, pekan_ke: 1, status: 'TATAP_MUKA', agenda: [], kehadiran: null, realisasi: null, sebagian_kelas_masuk: false, ...ubah,
+});
+/** `menunggu` undefined = server lama (kunci tidak dikirim). */
+const harian = (menunggu, daftar = [hari('2026-12-15'), hari(HARI_INI)]) => ({
+  semester: { id: 'S1', semester: 'ganjil', tahun_ajaran: '2026/2027', tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-19', aktif: true },
+  arsip: false,
+  belum_mulai: false,
+  hari_ini: HARI_INI,
+  kelas_wali: { kelas_id: 71, nama_kelas: 'VII A', tingkat_id: 7 },
+  peringatan: [],
+  hari: daftar,
+  pola_hari: [],
+  hari_terendah: { kehadiran: null, realisasi: null },
+  agenda_mendatang: [],
+  ...(menunggu === undefined ? {} : { hari_ini_menunggu: menunggu }),
+});
+const PEKAN = {
+  semester: { id: 'S1', tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-19', aktif: true },
+  hari_ini: HARI_INI,
+  peringatan: [],
+  pekan: [{ mulai: '2026-12-14', selesai: '2026-12-20', dari: '2026-12-14', sampai: '2026-12-19', efektif: true, nomor_pekan_efektif: 1, hari_efektif: 6, penggunaan: 'TATAP_MUKA', keterangan: [], status: 'BERJALAN' }],
+  bulan: [],
+  total: { pekan: 1, pekan_efektif: 1, pekan_tidak_efektif: 0, pekan_tatap_muka: 1, hari_efektif: 6, penggunaan: {} },
+};
+const kehadiran = (menunggu) => ({
+  peringatan: [],
+  sementara: true,
+  sampai: HARI_INI,
+  hari_sekolah: 3,
+  total: { jumlah_siswa: 30, hari_wajib: 60, hadir: 57, izin: 1, sakit: 1, alpa: 1, persen_hadir: 95 },
+  kelas: [],
+  murid: { total_data: 0, data: [] },
+  ...(menunggu === undefined ? {} : { hari_ini_menunggu: menunggu }),
+});
+
+describe('jawaban kalender-harian', () => {
+  it('hari_ini_menunggu dibaca; server lama false; guru ikut membawanya', () => {
+    assert.equal(susunKalender(harian(true)).hariIniMenunggu, true);
+    assert.equal(susunKalender(harian(false)).hariIniMenunggu, false);
+    assert.equal(susunKalender(harian(undefined)).hariIniMenunggu, false);
+    assert.equal(susunKalenderGuru(harian(true)).hariIniMenunggu, true);
+  });
+
+  it('kotak hari ini tanpa kehadiran: netral, tanpa 0% dan tanpa baris hadir', () => {
+    const [, ini] = susunKalender(harian(true)).hari;
+    assert.equal(kelasKotak(ini, 'hadir'), 'belum');
+    assert.equal(detailHari({ ...ini, luar: false }, { n: 1 }).hadir, null);
+  });
+});
+
+describe('kalender Waka: keterangan kotak hari ini', () => {
+  const kotak = (h) => ({ ...h, wd: 2, luar: false });
+  const ket = (menunggu, ubah = {}, lapisan = 'hadir') => {
+    const baris = susunKalender(harian(true, [hari(HARI_INI, ubah)])).hari[0];
+    return susunKolomAngka({
+      kolom: [{ n: 1, mulai: '2026-12-14', selesai: '2026-12-20', hari: [kotak(baris)] }], lapisan, hariIni: HARI_INI, menunggu,
+    })[0].hari[0];
+  };
+
+  it('menunggu jam pulang: bukan "belum berjalan" atau "tanpa angka"', () => {
+    assert.equal(ket(true).ket, 'dihitung sesudah jam pulang');
+    assert.equal(ket(true).jenis, 'belum');
+  });
+
+  it('server lama, lapisan mengajar, dan hari libur tidak berubah', () => {
+    assert.equal(ket(undefined).ket, 'belum berjalan');
+    assert.equal(ket(true, {}, 'meng').ket, 'belum berjalan');
+    assert.equal(ket(true, { status: 'LIBUR' }).ket, 'libur');
+  });
+
+  it('legenda menyebut kotak itu belum berjalan atau tanpa angka', () => {
+    const h = ket(true);
+    const props = {
+      semester: { tanggal_mulai: '2026-12-14', tanggal_selesai: '2026-12-19' }, lapisan: 'hadir', onLapisan: () => {}, tile: { daftar: [] },
+      harian: { kolom: [{ n: 1, mulai: '2026-12-14', selesai: '2026-12-20', hari: [h] }], pola: [] }, onBukaTenggat: () => {},
+    };
+    const kartu = renderDangkal(m.kartuWaka.default, props);
+    const sumber = semua(kartu.render(), 'Sumber').map((s) => s.props).find((s) => s.sumber === props.harian);
+    const isi = sumber.children();
+    const dalam = renderDangkal(isi.type, isi.props).render();
+    const legenda = satu(dalam, 'Legenda');
+    assert.match(teksPohon(renderDangkal(legenda.type, legenda.props).render()), /Belum berjalan atau tanpa angka/);
+  });
+});
+
+/** Halaman kepala sekolah atau guru dengan jawaban per jenis kueri (bagian kunci ke-4). */
+function halaman(modul, { kalender, rekap }) {
+  const jawab = { harian: kalender, pekan: PEKAN, kehadiran: rekap, semester: [], 'semester-kartu': [], tingkat: [] };
+  globalThis.__uji = {
+    state: { user: { userId: 7, timezone_sekolah: 'Asia/Jakarta' } },
+    location: { pathname: '/p', search: '' },
+    queryClient: { getQueryData: () => undefined },
+    useQuery: (o) => ({
+      data: o.enabled === false ? undefined : jawab[o.queryKey[3]], error: null, isError: false, isLoading: false, isFetching: false, refetch: () => {},
+    }),
+  };
+  const r = renderDangkal(modul.default);
+  return { render: () => r.render() };
+}
+
+for (const [nama, ambil, susun] of [
+  ['kepala sekolah', () => m.kepsek, susunKalender],
+  ['guru wali kelas', () => m.guru, susunKalenderGuru],
+]) {
+  describe(`halaman ${nama}`, () => {
+    const buka = (menunggu, rekap = kehadiran(menunggu), daftar = undefined) => halaman(ambil(), { kalender: susun(harian(menunggu, daftar)), rekap });
+    const menunggu = (p) => satu(p, 'CatatanKalender').props.menunggu;
+    const lapisan = (h, id) => { satu(h.render(), 'KartuKalender').props.onLapisan(id); return h.render(); };
+
+    it('keterangan tampil hanya saat angka kehadiran terlihat', () => {
+      const h = buka(true);
+      assert.ok(!menunggu(h.render()), 'lapisan hari efektif');
+      assert.equal(menunggu(lapisan(h, 'hadir')), true);
+      assert.ok(!menunggu(lapisan(h, 'meng')), 'lapisan mengajar');
+      satu(h.render(), 'RincianKalender').props.onTab('kelas');
+      assert.equal(menunggu(h.render()), true);
+    });
+
+    it('cukup salah satu jawaban yang menandai', () => {
+      const h = buka(false, kehadiran(true));
+      assert.equal(menunggu(lapisan(h, 'hadir')), true);
+    });
+
+    it('server lama atau sudah lewat jam pulang: tanpa keterangan', () => {
+      for (const nilai of [undefined, false]) assert.ok(!menunggu(lapisan(buka(nilai), 'hadir')), String(nilai));
+    });
+
+    it('belum ada angka karena menunggu jam pulang: bukan "data belum tersedia"', () => {
+      const h = buka(true);
+      const p = lapisan(h, 'hadir');
+      assert.equal(satu(p, 'KartuKalender').props.tanpaData, false);
+      assert.equal(satu(p, 'CatatanKalender').props.menunggu, true);
+    });
+
+    it('server lama tanpa angka tetap "data belum tersedia"', () => {
+      assert.equal(satu(lapisan(buka(undefined), 'hadir'), 'KartuKalender').props.tanpaData, true);
+    });
+  });
+}
+
+describe('halaman kepala sekolah: tab kelas saat menunggu', () => {
+  it('tanpa angka harian, tab kelas tidak menyebut data belum tersedia; server lama tetap', () => {
+    const tab = (nilai) => {
+      const h = halaman(m.kepsek, { kalender: susunKalender(harian(nilai)), rekap: kehadiran(nilai) });
+      return satu(h.render(), 'RincianKalender').props.kelas.tanpaData;
+    };
+    assert.equal(tab(true), false);
+    assert.equal(tab(undefined), true);
+  });
+});
+
+describe('CatatanKalender', () => {
+  const teks = (props) => teksPohon(renderDangkal(m.catatan.default, { namaTingkat: null, berjalan: true, hariIni: HARI_INI, peringatan: [], ...props }).render());
+
+  it('keterangan hanya bila menunggu', () => {
+    assert.match(teks({ menunggu: true }), KETERANGAN);
+    assert.doesNotMatch(teks({}), KETERANGAN);
+    assert.doesNotMatch(teks({ menunggu: false }), KETERANGAN);
+  });
+});
+
+describe('halaman Waka', () => {
+  function waka(nilai) {
+    globalThis.__klien = { get: async () => ({ data: { data: [] } }) };
+    globalThis.__semester = {
+      options: [], semesterId: 'S1', semesterTerpilih: { id: 'S1', is_aktif: true }, setSemesterId: () => {}, isLoading: false, isError: false, error: null, refetch: () => {},
+    };
+    globalThis.__akses = { didukung: true, memeriksa: false, galat: null, ulang: () => {} };
+    const jawab = { pekan: PEKAN, tingkat: [], kehadiran: kehadiran(nilai), harian: susunKalender(harian(nilai)) };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      searchParams: [new URLSearchParams(), () => {}],
+      useQuery: (o) => ({
+        data: o.enabled === false ? undefined : jawab[o.queryKey.find((k) => Object.hasOwn(jawab, k))], error: null, isError: false, refetch: () => {},
+      }),
+      useInfiniteQuery: () => ({ data: undefined, error: null, isError: false, refetch: () => {}, hasNextPage: false }),
+    };
+    const r = renderDangkal(m.waka.default);
+    const catatan = () => teksPohon(cariSemua(r.render(), (el) => el.props?.className === 'lk-nt')[0]);
+    const kartu = () => satu(r.render(), 'KartuKalender').props;
+    return { r, catatan, kartu };
+  }
+
+  it('keterangan pada lapisan kehadiran dan tab kelas; tidak pada lapisan lain', () => {
+    const h = waka(true);
+    assert.doesNotMatch(h.catatan(), KETERANGAN, 'lapisan hari efektif');
+    h.kartu().onLapisan('hadir');
+    assert.match(h.catatan(), KETERANGAN);
+    assert.equal(h.kartu().harian.kolom[0].hari[2].ket, 'dihitung sesudah jam pulang');
+    h.kartu().onLapisan('meng');
+    assert.doesNotMatch(h.catatan(), KETERANGAN);
+    satu(h.r.render(), 'KartuRincian').props.onTab('kelas');
+    assert.match(h.catatan(), KETERANGAN);
+  });
+
+  it('server lama: catatan dan kotak seperti sebelumnya', () => {
+    const h = waka(undefined);
+    h.kartu().onLapisan('hadir');
+    assert.doesNotMatch(h.catatan(), KETERANGAN);
+    assert.equal(h.kartu().harian.kolom[0].hari[2].ket, 'belum berjalan');
+  });
+});
+
+describe('Laporan Kehadiran (halaman per semester)', () => {
+  const peringatan = (menunggu) => {
+    globalThis.__uji = { state: { user: { userId: 7 } }, useQuery: () => ({ data: undefined, isError: false }) };
+    const pohon = renderDangkal(m.laporan.default, { peran: 'kepala-sekolah', userId: 7 }).render();
+    const data = kehadiran(menunggu);
+    return semua(satu(pohon, 'KerangkaLaporan').props.children(data), 'Alert').map(teksPohon).join(' | ');
+  };
+
+  it('menunggu: menyebut hari ini dihitung sesudah jam pulang, bukan "dihitung sampai" hari ini', () => {
+    assert.match(peringatan(true), KETERANGAN);
+    assert.doesNotMatch(peringatan(true), /Angka dihitung sampai/);
+  });
+
+  it('server lama atau sudah dihitung: kalimat lama', () => {
+    for (const nilai of [undefined, false]) {
+      assert.match(peringatan(nilai), /^Semester masih berjalan\. Angka dihitung sampai .+16 Des 2026 dan masih dapat berubah\./);
+      assert.doesNotMatch(peringatan(nilai), KETERANGAN);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Peta tidak hadir per kelas: `belum_tercatat` per sel
+// ---------------------------------------------------------------------------------------------
+
+const sel = (tanggal, ubah) => ({ tanggal, kbm: true, sakit: 0, izin: 0, tanpa_keterangan: 0, tidak_hadir: 0, murid_wajib: 30, ...ubah });
+const kelasPeta = (id, nama, total, harianSel) => ({ kelas_id: id, nama_kelas: nama, tingkat_id: 10, tingkat: 'X', jumlah_murid: 30, total, harian: harianSel });
+const badanPeta = (belum) => {
+  const kosong = belum ? { belum_tercatat: 30 } : {};
+  const terisi = belum ? { belum_tercatat: 0 } : {};
+  return {
+    data: {
+      tanggal: '2026-12-16',
+      hari: [{ tanggal: '2026-12-15' }, { tanggal: '2026-12-16' }],
+      kelas: [
+        kelasPeta(1, 'X-1', 0, [sel('2026-12-15', { kbm: false, sakit: null, izin: null, tanpa_keterangan: null, tidak_hadir: null, murid_wajib: null }), sel('2026-12-16', kosong)]),
+        kelasPeta(2, 'X-2', 0, [sel('2026-12-15', terisi), sel('2026-12-16', kosong)]),
+        kelasPeta(3, 'X-3', 0, [sel('2026-12-15', terisi), sel('2026-12-16', belum ? { belum_tercatat: 29 } : {})]),
+      ],
+    },
+  };
+};
+
+describe('peta per kelas: belum satu pun tercatat', () => {
+  it('sel itu tidak diketahui, bukan 0 tidak hadir; sel yang sebagian tercatat tetap angka', () => {
+    const [x1, x2, x3] = petakanPeta(badanPeta(true)).kelas;
+    assert.deepEqual([x1.harian[1].tidakHadir, x1.harian[1].sakit, x1.harian[1].izin, x1.harian[1].tanpaKeterangan, x1.harian[1].kbm], [null, null, null, null, true]);
+    assert.deepEqual([x2.harian[0].tidakHadir, x2.harian[1].tidakHadir], [0, null]);
+    assert.equal(x3.harian[1].tidakHadir, 0);
+  });
+
+  it('total: tanpa satu pun hari berangka menjadi tidak diketahui, urut paling bawah', () => {
+    const { kelas } = petakanPeta(badanPeta(true));
+    assert.deepEqual(kelas.map((k) => k.total), [null, 0, 0]);
+    assert.deepEqual(delapanTeratas(kelas).map((k) => k.nama), ['X-3', 'X-2', 'X-1']);
+    assert.deepEqual(saringKelas(kelas).map((k) => k.nama), ['X-3', 'X-2', 'X-1']);
+  });
+
+  it('tampil "-" tanpa warna', () => {
+    const { hari: kolom, kelas } = petakanPeta(badanPeta(true));
+    const pohon = renderDangkal(m.peta.default, { hari: kolom, kelas: [kelas[1]], hariIni: '2026-12-16', judul: 'Peta', besar: true }).render();
+    const [lalu, ini] = semua(pohon, 'ButtonBase');
+    assert.equal(ini.props.children, '-');
+    assert.match(ini.props['aria-label'], /belum ada data/);
+    assert.equal(lalu.props.children, 0);
+  });
+
+  it('server lama (tanpa belum_tercatat): angka dan total seperti sebelumnya', () => {
+    const { kelas } = petakanPeta(badanPeta(false));
+    assert.deepEqual(kelas.map((k) => k.total), [0, 0, 0]);
+    assert.deepEqual(kelas.map((k) => k.harian[1].tidakHadir), [0, 0, 0]);
+    assert.deepEqual(delapanTeratas(kelas).map((k) => k.nama), ['X-1', 'X-2', 'X-3']);
+  });
+});

@@ -15,7 +15,7 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, ambilDaftarTingkat, ambilKehadiran, ambilPekanEfektif, ambilRealisasi, kunciKehadiran, kunciPekan,
   kunciRealisasi, kunciTingkatLaporan, pesanBatasLaju,
 } from 'src/apps/agenda-akademik/apiLaporanKalender';
-import { kalimatPeringatan, pilihanKelas } from 'src/apps/agenda-akademik/aturanLaporanKalender';
+import { KETERANGAN_HARI_INI_MENUNGGU, kalimatPeringatan, pilihanKelas } from 'src/apps/agenda-akademik/aturanLaporanKalender';
 import { PESAN_SIAP_COBA_LAGI } from 'src/apps/kepala-sekolah/apiKinerjaGuru';
 import { ambilKalenderHarian } from 'src/apps/kepala-sekolah/apiLaporanKalender';
 import { susunKolomPekan, tanggalSingkat } from 'src/apps/kepala-sekolah/aturanLaporanKalender';
@@ -225,7 +225,7 @@ const LaporanKalenderPage = () => {
     if (!harian.data) return { memuat: true };
     return {
       kolom: susunKolomAngka({
-        kolom: susunKolomPekan(data, harian.data), lapisan, hariIni: data.hari_ini, tenggat: tenggat.data,
+        kolom: susunKolomPekan(data, harian.data), lapisan, hariIni: data.hari_ini, tenggat: tenggat.data, menunggu: harian.data.hariIniMenunggu,
       }),
       pola: susunPolaAngka(harian.data, lapisan),
     };
@@ -272,11 +272,15 @@ const LaporanKalenderPage = () => {
   const daftarTingkat = tingkat.data ?? [];
   const namaTingkat = daftarTingkat.find((t) => t.id === tingkatId)?.nama;
   const berjalan = Boolean(masa?.aktif) && !badanPekan.belum_mulai && badanPekan.hari_ini <= masa.tanggal_selesai;
+  // Keterangan hanya saat angka kehadiran terlihat.
+  const menunggu = (lapisan === 'hadir' || tab === 'kelas' || tab === 'murid')
+    && [kelas.data?.hari_ini_menunggu, halamanMurid[0]?.hari_ini_menunggu, harian.data?.hariIniMenunggu].includes(true);
   const catatan = [
     tingkatId === null
       ? 'Hanya agenda seluruh sekolah. Pilih tingkat untuk ikut menghitung agenda khususnya.'
       : `Agenda seluruh sekolah dan khusus tingkat ${namaTingkat ?? 'terpilih'}. Agenda khusus satu kelas tidak ikut.`,
     berjalan && `Angka berjalan sampai ${tanggalSingkat(badanPekan.hari_ini)}.`,
+    menunggu && KETERANGAN_HARI_INI_MENUNGGU,
   ].filter(Boolean).join(' ');
 
   // Peringatan dari laporan yang sedang dilihat, tanpa kalimat ganda.
