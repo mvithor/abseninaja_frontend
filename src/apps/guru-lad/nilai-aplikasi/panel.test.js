@@ -39,7 +39,7 @@ before(async () => {
 
 beforeEach(() => { kirim = []; galatPut = null; });
 
-const tunggu = () => new Promise((selesai) => { setImmediate(selesai); });
+const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 0); });
 const PENILAIAN = {
   asal: 'TUGAS_MAPEL', asal_ref: 'u-1', judul: 'Tugas 1', kategori: 'HARIAN', tanggal: '2026-12-21', jumlah_dinilai: 3,
   peran_saran: null, tautan: null,

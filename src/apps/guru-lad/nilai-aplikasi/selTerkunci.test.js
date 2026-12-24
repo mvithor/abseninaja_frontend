@@ -64,7 +64,7 @@ function pasang(buat, tambahan) {
   };
   const simpan = async () => {
     await cariNama(r.render(), 'BilahSimpan').props.onSimpan();
-    await new Promise((selesai) => { setImmediate(selesai); });
+    await new Promise((selesai) => { setTimeout(selesai, 0); });
   };
   const pesan = () => cariNama(r.render(), 'AlertOtomatis')?.props.children ?? '';
   const nilai = () => input().map((e) => e.props.value);

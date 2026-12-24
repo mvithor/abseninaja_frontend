@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import {
@@ -44,6 +44,9 @@ export default function PanelNilaiAplikasi({
   const [dipilih, setDipilih] = useState(null);
   const [semua, setSemua] = useState(false);
   const bisaTulis = !readOnly && !lepas;
+  // Daftar terbaru, untuk dibaca sesudah jawaban penyegaran tiba.
+  const dataKini = useRef(aplikasi.data);
+  dataKini.current = aplikasi.data;
 
   const segarkan = async (diminta) => {
     const sisa = sisaJeda(kunci);
@@ -61,7 +64,8 @@ export default function PanelNilaiAplikasi({
       }
       const hasil = ringkasSalin(jawaban?.salin);
       setDisegarkanPada(jawaban?.disegarkan_pada ?? null);
-      if (hasil.berubah) onBerubah();
+      // Tautan yang penilaiannya sudah dihapus ikut dibuang server walau tidak ada sel yang berubah.
+      if (hasil.berubah || dataKini.current?.tautan_hilang?.length) onBerubah();
       if (diminta || hasil.penting) setCatatan({ severity: 'info', teks: `Nilai dari aplikasi diperbarui. ${hasil.teks}` });
     } catch (error) {
       const galat = galatSegarkan(error);
