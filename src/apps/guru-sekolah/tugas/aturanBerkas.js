@@ -29,6 +29,26 @@ export function sumberLampiran(l, jenisPratinjau = () => null) {
   };
 }
 
+const sidik = (b) => `${b.name}|${b.size}|${b.lastModified}`;
+
+/**
+ * Pilihan lama ditambah berkas yang baru dipilih. Berkas bernama, berukuran, dan berwaktu ubah sama tidak ditambahkan
+ * dua kali; namanya dikembalikan di `kembar` supaya guru diberi tahu.
+ */
+export function gabungPilihan(lama, pilih) {
+  const berkas = [...lama];
+  const kembar = [];
+  const ada = new Set(lama.map(sidik));
+  pilih.forEach((b) => {
+    if (ada.has(sidik(b))) kembar.push(b.name);
+    else {
+      ada.add(sidik(b));
+      berkas.push(b);
+    }
+  });
+  return { berkas, kembar };
+}
+
 /** Pesan galat berkas yang akan diunggah, atau teks kosong. `sudah` = lampiran yang sudah ada di server. */
 export function periksaBerkas(berkas, { sudah = 0, maks = 3 } = {}) {
   if (berkas.length === 0) return '';

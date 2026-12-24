@@ -7,51 +7,20 @@ import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
 export const keadaanKelas = (offeringId, id = null) => ({
-  offeringId, id, status: null, selesai: false, unggahan: null, asal: {}, ragu: [], tertinggal: [], tahap: null, galat: '',
+  offeringId, id, status: null, selesai: false, unggahan: null, asal: {}, terkirim: [], ragu: [], tertinggal: [], tahap: null, galat: '',
   jenisGalat: null, tautan: null,
 });
 
-// Sama dengan `sanitasiNama` di server: nama yang tersimpan bukan selalu nama berkas di perangkat.
-const namaTersimpan = (nama) => {
-  const dasar = String(nama ?? '').split(/[\\/]/).pop()
-    .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069"<>]/g, '') // eslint-disable-line no-control-regex
-    .replace(/^[.\s]+/, '').trimEnd();
-  return [...dasar].slice(0, 255).join('') || 'berkas';
-};
-// Gambar dikodekan ulang server sehingga ukurannya berubah: hanya namanya yang dapat dicocokkan.
-const gambar = (nama, tipe) => String(tipe ?? '').startsWith('image/') || /\.(jpe?g|png|hei[cf])$/i.test(nama);
-const kunciLampiran = (nama, ukuran, tipe) => (gambar(nama, tipe) ? nama : `${nama}|${Number(ukuran)}`);
-
-/** Catatan satu unggahan: berkas yang dikirim dan lampiran yang sudah ada sebelum itu. */
-export const catatUnggahan = (berkas, lampiran = []) => ({
-  sebelum: lampiran.map((l) => l.id),
-  berkas: berkas.map((b) => ({ berkas: b, kunci: kunciLampiran(namaTersimpan(b.name), b.size, b.type) })),
-});
-
 /**
- * Untuk unggahan yang jawabannya tidak diterima: lampiran yang muncul sesudahnya dicocokkan dengan berkas unggahan itu.
- * Berkas berkunci sama tidak dapat dibedakan, jadi semuanya menjadi calon (urutan GET rincian tidak dijamin).
- * @returns id lampiran -> objek berkas yang dapat diwakilinya
+ * `sisa`: berkas pilihan yang perlu diunggah. Tidak diunggah: objek berkas yang pasti sudah ada di server (`asal`: id
+ * lampiran -> objek berkas) dan yang sudah dikirim tanpa jawaban (`terkirim`); berkas yang dipilih ulang dianggap baru.
+ * `tertinggal`: lampiran di server yang tidak diwakili berkas pilihan dan tidak tampil di formulir (`terlihat`).
  */
-export function catatAsal(asal, unggahan, lampiran = []) {
-  if (!unggahan) return asal;
-  const hasil = { ...asal };
-  lampiran.filter((l) => !unggahan.sebelum.includes(l.id) && !hasil[l.id]).forEach((l) => {
-    const kunci = kunciLampiran(l.file_name, l.file_size, l.mime_type);
-    const calon = unggahan.berkas.filter((x) => x.kunci === kunci).map((x) => x.berkas);
-    if (calon.length > 0) hasil[l.id] = calon;
-  });
-  return hasil;
-}
-
-/**
- * `sisa`: berkas pilihan yang belum ada di server (hanya objek berkas yang sama dengan yang sudah sampai yang tidak
- * dikirim lagi; berkas yang dipilih ulang dianggap baru). `tertinggal`: lampiran di server yang tidak diwakili berkas pilihan dan tidak tampil di formulir (`terlihat`).
- */
-export function pilahUnggahan(berkas, lampiran = [], asal = {}, terlihat = []) {
+export function pilahUnggahan(berkas, lampiran = [], asal = {}, terlihat = [], terkirim = []) {
   const dipakai = new Set(terlihat);
   const sisa = berkas.filter((b) => {
-    const ada = lampiran.find((l) => !dipakai.has(l.id) && asal[l.id]?.includes(b));
+    if (terkirim.includes(b)) return false;
+    const ada = lampiran.find((l) => !dipakai.has(l.id) && asal[l.id] === b);
     if (ada) dipakai.add(ada.id);
     return !ada;
   });
@@ -88,27 +57,31 @@ export async function kirimSatuKelas({
       const rincian = await api.rincianTugas(k.id, konfig);
       k.status = rincian.status;
       lampiran = rincian.lampiran ?? [];
-      // Jawaban unggahan terakhir tidak diterima: yang muncul sesudahnya belum pasti, jadi ditampilkan ke guru dulu.
+      // Jawaban unggahan terakhir tidak diterima, tetapi sesudahnya muncul lampiran baru. Tidak dapat dipastikan lampiran
+      // mana milik berkas mana, jadi berkasnya tidak diunggah lagi dan guru yang memutuskan dari daftar di draf.
       const { unggahan } = k;
-      if (unggahan) k.ragu = [...k.ragu, ...lampiran.filter((l) => !unggahan.sebelum.includes(l.id)).map((l) => l.id)];
-      k.asal = catatAsal(k.asal, k.unggahan, lampiran);
-      k.unggahan = null;
+      const muncul = unggahan ? lampiran.filter((l) => !unggahan.sebelum.includes(l.id)).map((l) => l.id) : [];
+      if (muncul.length > 0) {
+        k.terkirim = [...k.terkirim, ...unggahan.berkas];
+        k.ragu = [...k.ragu, ...muncul];
+        k.unggahan = null;
+      }
       const data = ubah(k.offeringId);
       if (k.status === 'DRAFT' && Object.keys(data).length > 0) await api.ubahTugas(k.id, data, konfig);
     }
     if (k.status === 'DRAFT') {
-      const { sisa, tertinggal } = pilahUnggahan(berkas, lampiran, k.asal, terlihat);
-      k.tertinggal = lampiran.filter((l) => tertinggal.includes(l) || k.ragu.includes(l.id));
+      const { sisa, tertinggal } = pilahUnggahan(berkas, lampiran, k.asal, terlihat, k.terkirim);
+      k.tertinggal = tertinggal;
       if (sisa.length > 0) {
         k.tahap = 'unggah';
         // Unggahan terikat pada sesi saat dipanggil, jadi sesi akun semula diperiksa tepat sebelumnya.
         if (konfig?.sesiMasihSama?.() === false) throw galatSesiBerganti();
-        k.unggahan = catatUnggahan(sisa, lampiran);
+        k.unggahan = { sebelum: lampiran.map((l) => l.id), berkas: sisa };
         const jawaban = await unggah(k.id, sisa);
         // Server membalas ID menurut urutan unggah, jadi pasangannya pasti.
         const baru = jawaban?.data?.data;
         if (baru?.length === sisa.length) {
-          k.asal = { ...k.asal, ...Object.fromEntries(baru.map((l, i) => [l.id, [sisa[i]]])) };
+          k.asal = { ...k.asal, ...Object.fromEntries(baru.map((l, i) => [l.id, sisa[i]])) };
           k.unggahan = null;
         }
       }
@@ -116,15 +89,15 @@ export async function kirimSatuKelas({
         k.tahap = 'terbit';
         // Lampiran yang belum pernah ditampilkan tidak ikut terbit diam-diam: tampilkan dulu, guru yang memutuskan.
         const diketahui = new Set((keadaan.tertinggal ?? []).map((l) => l.id));
-        if (k.tertinggal.some((l) => !diketahui.has(l.id))) {
-          const nama = k.tertinggal.map((l) => l.file_name).join(', ');
-          const belumPasti = k.tertinggal.some((l) => k.ragu.includes(l.id));
+        if (tertinggal.some((l) => !diketahui.has(l.id))) {
+          const nama = tertinggal.map((l) => l.file_name).join(', ');
+          const belumPasti = tertinggal.some((l) => k.ragu.includes(l.id));
           return {
             ...k,
             selesai: false,
             jenisGalat: 'lampiran',
             galat: belumPasti
-              ? `Jawaban unggahan sebelumnya tidak diterima. Periksa lampiran di draf: ${nama}. Hapus yang tidak ingin ikut terbit dan batalkan pilihan berkasnya, lalu tekan Coba terbitkan lagi.`
+              ? `Jawaban unggahan sebelumnya tidak diterima, jadi berkas yang sudah dikirim tidak diunggah lagi. Periksa lampiran di draf: ${nama}. Hapus yang tidak ingin ikut terbit. Bila ada berkas yang kurang, batalkan pilihannya lalu pilih lagi. Sesudah itu tekan Coba terbitkan lagi.`
               : `Draf masih memuat lampiran di luar berkas yang dipilih: ${nama}. Hapus yang tidak ingin ikut terbit, lalu tekan Coba terbitkan lagi.`,
           };
         }

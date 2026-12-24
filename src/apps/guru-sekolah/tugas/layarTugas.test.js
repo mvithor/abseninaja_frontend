@@ -22,7 +22,7 @@ before(async () => {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': 'export default {};',
         'penilaian-bersama/apiPenilaian$': 'export const buatApiPenilaian = () => globalThis.__apiUji;',
-        '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = async () => { globalThis.__unggahUji?.(); };',
+        '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = async (o) => globalThis.__unggahUji?.(o);',
         useSchoolTimezone: 'export const useSchoolTimezone = () => "Asia/Jayapura";',
       },
     },
@@ -293,5 +293,40 @@ describe('lampiran draf di luar berkas yang dipilih', () => {
     await tunggu();
     assert.deepEqual(dihapus, [['t-9', 'l-9']]);
     assert.deepEqual(hasil().daftar[0].tertinggal, []);
+  });
+});
+
+describe('berkas yang sama dipilih lagi', () => {
+  it('tidak menjadi baris kedua dan tidak terbit ganda; pesan memberi cara menggantinya', async () => {
+    let terbit = 0;
+    const diunggah = [];
+    const api = {
+      buatTugas: async () => ({ data: { id: 't-9', status: 'DRAFT' } }),
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [{ id: 'l-1', file_name: 'soal.png' }] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async () => { terbit += 1; if (terbit === 1) throw new Error('putus'); },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    const cari = (cocok) => cariSemua(layar.render(), cocok);
+    const pilih = (b) => cari((e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [b], value: '' } });
+    const baris = () => cari((e) => e.type === 'button' && e.props.children === 'Batal' && e.props.className === 'bt tolak').length;
+    const keterangan = () => cari((e) => e.type === 'small').map((e) => e.props.children);
+    const berkas = () => ({ name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 });
+    globalThis.__unggahUji = ({ data }) => { diunggah.push(data); return { data: { data: [{ id: 'l-1' }] } }; };
+
+    pilih(berkas());
+    pilih(berkas());
+    assert.equal(baris(), 1);
+    assert.ok(keterangan().some((t) => String(t).endsWith('belum diunggah')));
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    assert.ok(keterangan().some((t) => String(t).endsWith('sudah dikirim')));
+    pilih(berkas());
+    assert.equal(baris(), 1);
+    const catatan = cari((e) => e.type === 'p' && e.props.role === 'status').map((e) => e.props.children);
+    assert.match(String(catatan), /soal\.png sudah ada di daftar pilihan.*tekan Batal/);
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.deepEqual([diunggah.length, terbit], [1, 2]);
   });
 });
