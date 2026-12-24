@@ -47,6 +47,12 @@ describe('kartu hari', () => {
     assert.equal(susunHari([], [], '2026-12-24')[6].keterangan, 'Dianggap libur');
   });
 
+  it('keterangan tersimpan hari nonaktif tetap terbaca; hari aktif dan belum diisi tanpa catatan tambahan', () => {
+    const [senin] = susunHari([hari('Senin', { is_aktif: false, deskripsi_hari: 'Dipakai saat program tertentu' })], [], '');
+    assert.deepEqual([senin.keterangan, senin.catatan], ['Dianggap tanpa KBM', 'Dipakai saat program tertentu']);
+    assert.deepEqual([satu('Senin').catatan, satu('Jumat').catatan], ['', '']);
+  });
+
   it('jam pelajaran belum diketahui ditulis "-", bukan nol', () => {
     const [senin] = susunHari(pola, null, '2026-12-24');
     assert.deepEqual([senin.rentang, senin.jumlahJam], ['-', '-']);

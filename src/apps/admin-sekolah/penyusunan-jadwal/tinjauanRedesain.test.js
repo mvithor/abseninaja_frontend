@@ -1,0 +1,566 @@
+// Temuan tinjauan redesain Penyusunan Jadwal (putaran 1): hak Admin melepas pengampu, sel kisi yang sasarannya tidak
+// pasti, versi usang di dialog, jam bukan pelajaran, ubah kode mapel sekaligus lepas kelas, rincian bentrok, dan saringan.
+import { before, beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
+} from '../../../utils/ujiKomponen.js';
+
+const AP = 'src/apps/admin-sekolah';
+const V = 'src/views/apps/admin-sekolah';
+const BERUBAH = 'Data sudah diubah orang lain';
+
+let m;
+before(async () => {
+  m = await muatModulUji({
+    susun: `${AP}/penyusunan-jadwal/susun.js`,
+    tulis: `${AP}/penyusunan-jadwal/tulisMapel.js`,
+    lepas: `${AP}/penyusunan-jadwal/DialogLepasGuru.jsx`,
+    kisi: `${AP}/penyusunan-jadwal/KisiJadwal.jsx`,
+    isi: `${AP}/penyusunan-jadwal/DialogIsiJam.jsx`,
+    mapel: `${AP}/penyusunan-jadwal/DialogMapel.jsx`,
+    guru: `${AP}/penyusunan-jadwal/DialogGuru.jsx`,
+    jam: `${AP}/penyusunan-jadwal/DialogJam.jsx`,
+    daftarGuru: `${V}/guru-mapel/GuruMapelList.jsx`,
+    daftarJadwal: `${V}/jadwal-mapel/JadwalMapelList.jsx`,
+    daftarMapel: `${V}/mata-pelajaran/MataPelajaranList.jsx`,
+  }, {
+    tiruan: {
+      '(^|/)axiosInstance(\\.js)?$': `
+        export default Object.fromEntries(['get', 'post', 'put', 'delete'].map((k) => [k, (...a) => globalThis.__api[k](...a)]));
+      `,
+    },
+  });
+});
+
+const tolak = (status, data) => Object.assign(new Error(String(status)), { response: { status, data } });
+const basi = () => tolak(409, { kode: 'DATA_BERUBAH', msg: 'basi' });
+
+let panggilan;
+beforeEach(() => { panggilan = []; });
+const pasangApi = (jawab) => {
+  globalThis.__api = Object.fromEntries(['get', 'post', 'put', 'delete'].map((metode) => [metode, async (url, badan) => {
+    panggilan.push([metode, url, metode === 'post' || metode === 'put' ? badan : undefined]);
+    const hasil = await jawab(metode, url, badan);
+    return { data: hasil ?? { data: [] } };
+  }]));
+};
+
+const tombol = (pohon, teks) => cariSemua(pohon, (el, n) => n === 'button' && teksPohon(el) === teks);
+const galatDialog = (pohon) => cariNama(pohon, 'GalatDialog')?.props.pesan ?? '';
+
+// ---------------------------------------------------------------- P1
+
+describe('melepas pengampu yang masih punya jam di jadwal', () => {
+  const baris = { id: 7, nama_guru: 'Guru Satu', nama_mapel: 'Matematika', nama_kelas: 'X A', kode_offering: 'MTK-XA' };
+  const jadwal = [{ kategori: 'KBM', kelas: 'X A', kode_offering: 'MTK-XA', nama_guru: 'Guru Satu' }];
+  const dialog = (ubah) => {
+    const dipanggil = [];
+    const pohon = renderDangkal(m.lepas.default, {
+      baris, jadwal, onTutup() {}, onHapus: () => dipanggil.push('hapus'), onLihatJadwal: () => dipanggil.push('lihat'), ...ubah,
+    }).render();
+    return { pohon, dipanggil, teks: teksPohon(cariSemua(pohon, (_el, n) => n === 'p')) };
+  };
+
+  it('Admin tetap bisa menghapus, dengan peringatan akibatnya pada jadwal', () => {
+    const { pohon, dipanggil, teks } = dialog({ waka: false });
+    assert.equal(tombol(pohon, 'Hapus').length, 1);
+    tombol(pohon, 'Hapus')[0].props.onClick();
+    assert.deepEqual(dipanggil, ['hapus']);
+    assert.match(teks, /1 jam/);
+    assert.match(teks, /tanpa guru/);
+    assert.equal(tombol(pohon, 'Lihat jadwal kelas').length, 1);
+  });
+
+  it('Waka diarahkan ke jadwal kelas, tanpa tombol Hapus', () => {
+    const { pohon } = dialog({ waka: true });
+    assert.equal(tombol(pohon, 'Hapus').length, 0);
+    assert.equal(tombol(pohon, 'Lihat jadwal kelas').length, 1);
+  });
+
+  it('jadwal belum terbaca: Admin diberi tahu akibat yang mungkin', () => {
+    const { pohon, teks } = dialog({ waka: false, jadwal: null });
+    assert.equal(tombol(pohon, 'Hapus').length, 1);
+    assert.match(teks, /belum dapat diperiksa/);
+    assert.match(teks, /tanpa guru/);
+  });
+
+  for (const [peran, konteks, waka] of [['Admin', undefined, false], ['Waka', 'waka-kurikulum', true]]) {
+    it(`daftar Guru Mapel meneruskan peran ${peran} ke dialog`, () => {
+      globalThis.__uji = {
+        konteks,
+        queryClient: { invalidateQueries() {} },
+        useQuery: (opsi) => ({
+          data: opsi.queryKey[1]?.limit === 'all' ? { rows: [baris] } : [],
+          isError: false,
+          refetch() {},
+        }),
+        useMutation: () => ({ mutate() {}, isPending: false }),
+      };
+      const r = renderDangkal(m.daftarGuru.default);
+      cariNama(r.render(), 'GuruMapelTable').props.handleDelete(7);
+      assert.equal(cariNama(r.render(), 'DialogLepasGuru').props.waka, waka);
+    });
+  }
+});
+
+// ---------------------------------------------------------------- P2: kisi dua hari bernama sama
+
+const hariGanda = () => m.susun.susunHari(
+  [
+    { id: 11, hari_id: 1, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu: 'KBM' },
+    { id: 91, hari_id: 9, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu: 'KBM' },
+    { id: 21, hari_id: 2, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu: 'KBM' },
+  ],
+  [{ id: 1, nama_hari: 'Senin' }, { id: 9, nama_hari: 'Senin' }, { id: 2, nama_hari: 'Selasa' }],
+);
+const entri = (ubah) => ({
+  id: 'a', kategori: 'KBM', kelas: 'X A', hari: 'Senin', waktu: '07:00:00 - 07:45:00', mata_pelajaran: 'Matematika',
+  nama_guru: 'Guru Satu', kode_offering: 'MTK-XA', versi: 'v1', ...ubah,
+});
+
+describe('sel kisi yang sasarannya tidak pasti', () => {
+  const pasangKisi = (jadwal, hari = hariGanda()) => {
+    const dipilih = [];
+    let ganda = 0;
+    const pohon = renderDangkal(m.kisi.default, {
+      kelas: 'X A', hari, jadwal, offering: [], guruMapel: [],
+      onPilih: (h, jam, isi) => dipilih.push([h.id, jam.id, isi?.id ?? null]),
+      onPilihGuru() {}, onGanda: () => { ganda += 1; },
+    }).render();
+    // Kisi lebar saja: satu tombol per jam KBM.
+    const tabel = cariNama(pohon, 'table');
+    const sel = cariSemua(tabel, (_el, n) => n === 'Sel').map((el) => renderDangkal(el.type, el.props).render());
+    return { sel, dipilih, ganda: () => ganda };
+  };
+
+  for (const [nama, jadwal] of [
+    ['satu entri yang harinya tidak diketahui', [entri()]],
+    ['dua entri di dua hari bernama sama', [entri(), entri({ id: 'b', mata_pelajaran: 'Bahasa', nama_guru: 'Guru Dua' })]],
+  ]) {
+    it(`${nama}: tidak dibuka untuk diubah atau dikosongkan`, () => {
+      const kisi = pasangKisi(jadwal);
+      kisi.sel.forEach((el) => el.props.onClick());
+      // Hanya Selasa (hari yang pasti) yang membuka dialog isi.
+      assert.deepEqual(kisi.dipilih, [[2, 21, null]]);
+      assert.equal(kisi.ganda(), 2);
+      for (const item of jadwal) assert.match(teksPohon(kisi.sel[0]), new RegExp(item.mata_pelajaran));
+      assert.match(teksPohon(kisi.sel[0]), /Daftar/);
+    });
+  }
+
+  it('slot kosong di hari bernama sama tetap bisa diisi lewat id jamnya', () => {
+    const kisi = pasangKisi([]);
+    kisi.sel.forEach((el) => el.props.onClick());
+    assert.deepEqual(kisi.dipilih, [[1, 11, null], [9, 91, null], [2, 21, null]]);
+  });
+
+  it('hari bernama unik tidak berubah', () => {
+    const kisi = pasangKisi([entri({ hari: 'Selasa' })]);
+    kisi.sel.forEach((el) => el.props.onClick());
+    assert.deepEqual(kisi.dipilih, [[1, 11, null], [9, 91, null], [2, 21, 'a']]);
+  });
+
+  it('hitungan jam terisi tidak kehilangan entri yang berkunci sama', () => {
+    const pohon = renderDangkal(m.kisi.Terisi, {
+      kelas: 'X A', hari: hariGanda(), jadwal: [entri(), entri({ id: 'b' })],
+    }).render();
+    assert.match(teksPohon(pohon), /^2 dari 3 jam/);
+  });
+});
+
+// ---------------------------------------------------------------- dialog isi jam
+
+const HARI = {
+  id: 1, nama: 'Senin',
+  jam: [{ id: 11, mulai: '07.00', selesai: '07.45', jenis: 'KBM' }, { id: 12, mulai: '07.45', selesai: '08.30', jenis: 'KBM' }],
+};
+const OFFERING = [
+  { id: 'o1', kode_offering: 'MTK-XA', nama_kelas: 'X A', kelas_id: 3, nama_mapel: 'Matematika' },
+  { id: 'o2', kode_offering: 'BIN-XA', nama_kelas: 'X A', kelas_id: 3, nama_mapel: 'Bahasa' },
+];
+const PENGAMPU = [{ id: 7, offering_id: 'o1', nama_guru: 'Guru Satu' }, { id: 8, offering_id: 'o2', nama_guru: 'Guru Dua' }];
+
+const pasangIsiJam = ({ isi = null, jadwalBaru = [] } = {}) => {
+  let mutasi = [];
+  const ditutup = [];
+  globalThis.__uji = {
+    queryClient: { invalidateQueries: async () => {}, fetchQuery: async () => jadwalBaru },
+    useMutation: (opsi) => { mutasi.push(opsi); return { mutate() {}, isPending: false }; },
+  };
+  const r = renderDangkal(m.isi.default, {
+    kelas: 'X A', hari: HARI, jam: HARI.jam[0], isi, jadwal: isi ? [isi] : [], offering: OFFERING, guruMapel: PENGAMPU,
+    onTutup: () => ditutup.push(true),
+  });
+  const render = () => { mutasi = []; return r.render(); };
+  render();
+  return {
+    render,
+    simpan: () => { render(); return mutasi[0]; },
+    kosongkan: () => { render(); return mutasi[1]; },
+    pilih: (mapel) => cariSemua(render(), (el, n) => n === 'button' && el.props.role === 'radio')
+      .find((el) => teksPohon(el).includes(mapel)).props.onClick(),
+    terpilih: () => teksPohon(cariSemua(render(), (el, n) => n === 'button' && el.props['aria-checked'] === true && el.props.role === 'radio')),
+  };
+};
+
+describe('dialog jam sesudah server menjawab data sudah berubah', () => {
+  const lama = entri();
+  const baru = entri({ versi: 'v2', kode_offering: 'BIN-XA', mata_pelajaran: 'Bahasa', nama_guru: 'Guru Dua' });
+
+  it('memakai baris terbaru, memberi tahu, dan kiriman berikutnya membawa versi terbaru', async () => {
+    pasangApi(() => undefined);
+    const d = pasangIsiJam({ isi: lama, jadwalBaru: [baru] });
+    assert.match(d.terpilih(), /Matematika/);
+    await d.simpan().onError(basi());
+    assert.match(galatDialog(d.render()), new RegExp(BERUBAH));
+    assert.match(d.terpilih(), /Bahasa/);
+    await d.simpan().mutationFn();
+    await d.kosongkan().mutationFn();
+    assert.deepEqual(panggilan.map(([metode, url]) => [metode, url]), [
+      ['put', '/api/v1/admin-sekolah/jadwal-mapel/a?versi=v2'],
+      ['delete', '/api/v1/admin-sekolah/jadwal-mapel/a?versi=v2'],
+    ]);
+  });
+
+  it('jamnya sudah dikosongkan orang lain: dialog menjadi isian baru', async () => {
+    const d = pasangIsiJam({ isi: lama, jadwalBaru: [] });
+    await d.kosongkan().onError(basi());
+    const pohon = d.render();
+    assert.equal(cariNama(pohon, 'DialogJadwal').props.judul, 'Isi jam pelajaran');
+    assert.match(galatDialog(pohon), new RegExp(BERUBAH));
+    assert.equal(cariNama(pohon, 'KakiDialog').props.bisa, false);
+  });
+});
+
+describe('isi jam dari kisi menyertakan jam bukan pelajaran', () => {
+  const TERPAKAI = [
+    { id: 10, jam_mulai: '06:45', kategori_waktu: 'Upacara', terpakai: true },
+    { id: 11, jam_mulai: '07:00', kategori_waktu: 'KBM', terpakai: false },
+    { id: 13, jam_mulai: '09:15', kategori_waktu: 'Istirahat', terpakai: false },
+  ];
+  const kirim = async (tersedia) => {
+    pasangApi((metode, url) => {
+      if (url.includes('/hari/tersedia')) return { data: tersedia };
+      if (url.includes('/terpakai')) return { data: TERPAKAI };
+      return {};
+    });
+    const d = pasangIsiJam();
+    d.pilih('Matematika');
+    await d.simpan().mutationFn();
+    return panggilan.find(([metode]) => metode === 'post')[2].jadwal;
+  };
+  const mapel = { hari_id: 1, waktu_id: 11, offering_id: 'o1', guru_id: 7 };
+
+  it('hari yang belum punya jadwal di kelas ini: jam bukan pelajaran yang belum tersimpan ikut terkirim', async () => {
+    assert.deepEqual(await kirim([{ id: 1, nama_hari: 'Senin' }]), [mapel, {
+      hari_id: 1, waktu_id: 13, offering_id: null, guru_id: null,
+    }]);
+    assert.deepEqual(panggilan.filter(([metode]) => metode === 'get').map(([, url]) => url), [
+      '/api/v1/admin-sekolah/dropdown/hari/tersedia?kelas_id=3',
+      '/api/v1/admin-sekolah/jadwal-mapel/terpakai?kelas_id=3&hari_id=1&includeAll=true',
+    ]);
+  });
+
+  it('hari yang sudah punya jadwal: hanya jam yang dipilih, sama seperti jalur lain', async () => {
+    assert.deepEqual(await kirim([{ id: 2, nama_hari: 'Selasa' }]), [mapel]);
+  });
+});
+
+// ---------------------------------------------------------------- P3: rincian bentrok
+
+it('rincian bentrok dari server ikut ditampilkan', () => {
+  const galat = tolak(400, {
+    msg: 'Konflik jadwal terdeteksi.',
+    detail: ['Hari Senin, 07:00-07:45: slot KBM sudah terisi untuk kelas X A.'],
+  });
+  assert.match(m.susun.pesanGalat(galat, 'gagal'), /sudah terisi untuk kelas X A/);
+});
+
+// ---------------------------------------------------------------- P2: ubah kode mapel sekaligus lepas kelas
+
+/** Server tiruan: mengubah kode mapel menulis ulang kode offering, yang termasuk bidang versi. */
+const serverMapel = ({ punyaRiwayat = [] } = {}) => {
+  const s = {
+    kode: 'MTK', nama: 'Matematika',
+    kelas: [{ id: 'oa', kelas_id: 1, nama_kelas: 'X A' }, { id: 'ob', kelas_id: 2, nama_kelas: 'X B' }],
+    punyaRiwayat: new Set(punyaRiwayat),
+    versiMapel() { return `${this.kode}|${this.nama}`; },
+    versiKelas(k) { return `${this.kode}|${k.kelas_id}`; },
+    daftar() { return this.kelas.map((k) => ({ ...k, guru: [], versi: this.versiKelas(k) })); },
+  };
+  const versi = (url) => new URLSearchParams(url.split('?')[1]).get('versi');
+  pasangApi((metode, url, badan) => {
+    if (metode === 'get') {
+      return {
+        data: {
+          id: 5, kode_mapel: s.kode, nama_mapel: s.nama, versi: s.versiMapel(),
+          kelas_terdaftar: s.daftar().map(({ id, ...k }) => ({ offering_id: id, ...k })),
+        },
+      };
+    }
+    if (metode === 'put') {
+      if (versi(url) !== s.versiMapel()) throw basi();
+      s.kode = badan.kode_mapel;
+      s.nama = badan.nama_mapel;
+      return {};
+    }
+    const id = /offering\/([^?]+)/.exec(url)[1];
+    const k = s.kelas.find((x) => x.id === id);
+    if (versi(url) !== s.versiKelas(k)) throw basi();
+    if (s.punyaRiwayat.has(id)) throw tolak(409, { msg: 'Kelas ini sudah punya absensi.' });
+    s.kelas = s.kelas.filter((x) => x !== k);
+    return {};
+  });
+  return s;
+};
+
+describe('ubah kode mapel sekaligus lepas kelas', () => {
+  it('kelas dilepas dengan versi sesudah kode berubah', async () => {
+    const s = serverMapel();
+    const dilepas = [s.daftar()[1]];
+    const hasil = await m.tulis.ubahMapel(
+      { id: 5, versi: s.versiMapel() }, { kode: 'MAT', nama: 'Matematika', kelasIds: [1] }, dilepas,
+    );
+    assert.deepEqual(hasil.gagal, []);
+    assert.equal(s.kode, 'MAT');
+    assert.deepEqual(s.kelas.map((k) => k.id), ['oa']);
+  });
+
+  it('offering yang sudah dipindah orang lain tidak ikut dilepas diam-diam', async () => {
+    const s = serverMapel();
+    const dilepas = [s.daftar()[1]];
+    s.kelas[1].kelas_id = 9;
+    const hasil = await m.tulis.ubahMapel(
+      { id: 5, versi: s.versiMapel() }, { kode: 'MAT', nama: 'Matematika', kelasIds: [1] }, dilepas,
+    );
+    assert.equal(hasil.basi, true);
+    assert.match(hasil.gagal.join(' '), new RegExp(BERUBAH));
+    assert.equal(s.kelas.length, 2);
+  });
+
+  const pasangDialog = (s) => {
+    let simpan;
+    const ditutup = [];
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: async () => {} },
+      useQuery: (opsi) => ({
+        data: opsi.queryKey[0] === 'mapelDetail' ? s.daftar() : [{ id: 1, nama_kelas: 'X A' }, { id: 2, nama_kelas: 'X B' }],
+        isError: false, refetch() {},
+      }),
+      useMutation: (opsi) => { simpan = opsi; return { mutate() {}, isPending: false }; },
+    };
+    const luar = renderDangkal(m.mapel.default, {
+      mapel: { id: 5, kode_mapel: 'MTK', nama_mapel: 'Matematika', versi: s.versiMapel() }, onTutup: () => ditutup.push(true),
+    });
+    const elemen = luar.render();
+    const dalam = renderDangkal(elemen.type, elemen.props);
+    const render = () => dalam.render({ ...elemen.props, diajarkan: s.daftar() });
+    const kirim = async () => {
+      render();
+      const opsi = simpan;
+      opsi.onMutate?.();
+      try {
+        await opsi.onSuccess(await opsi.mutationFn());
+      } catch (err) {
+        await opsi.onError(err);
+      }
+    };
+    const masukan = () => cariSemua(render(), (_el, n) => n === 'input').map((el) => el.props);
+    return {
+      ditutup, render, kirim,
+      isiKode: (v) => masukan()[0].onChange({ target: { value: v } }),
+      kode: () => masukan()[0].value,
+      lepas: (kelas) => cariSemua(render(), (el, n) => n === 'button' && teksPohon(el) === kelas)[0].props.onClick(),
+    };
+  };
+
+  it('penolakan satu kelas: Simpan ulang di dialog yang sama berhasil', async () => {
+    const s = serverMapel({ punyaRiwayat: ['ob'] });
+    const d = pasangDialog(s);
+    d.isiKode('MAT');
+    d.lepas('X B');
+    await d.kirim();
+    assert.match(galatDialog(d.render()), /sudah punya absensi/);
+    d.lepas('X B');
+    await d.kirim();
+    assert.deepEqual(d.ditutup, [true]);
+  });
+
+  it('versi usang: dialog memuat data terbaru, memberi tahu, lalu Simpan berikutnya berhasil', async () => {
+    const s = serverMapel();
+    const d = pasangDialog(s);
+    s.kode = 'MTW';
+    d.isiKode('MAT');
+    await d.kirim();
+    assert.match(galatDialog(d.render()), new RegExp(BERUBAH));
+    assert.equal(d.kode(), 'MTW');
+    assert.equal(s.kode, 'MTW');
+    d.isiKode('MAT');
+    await d.kirim();
+    assert.deepEqual(d.ditutup, [true]);
+    assert.equal(s.kode, 'MAT');
+  });
+});
+
+// ---------------------------------------------------------------- P2: pemberitahuan tetap ada sesudah dialog memuat ulang
+
+describe('dialog guru dan jam: pemberitahuan versi usang bertahan sesudah data terbaru masuk', () => {
+  const data = {
+    offering: [{ id: 'o1', nama_kelas: 'X A', nama_mapel: 'Matematika', kode_offering: 'MTK-XA' }],
+  };
+  const useQuery = (versi) => (opsi) => {
+    const [akar] = opsi.queryKey;
+    let hasil = [];
+    if (akar === 'guruMapelById') hasil = { pegawai: { id: 1 }, offering: { id: 'o1' }, versi: versi() };
+    else if (akar === 'waktu' && opsi.queryKey.length === 2) {
+      hasil = { id: 11, hari_id: 1, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu_id: 1, versi: versi() };
+    } else if (opsi.queryKey.join(' ').includes('offering')) hasil = data.offering;
+    return { data: hasil, isError: false, refetch() {} };
+  };
+
+  for (const [nama, modul, props] of [['guru', () => m.guru, { id: '7' }], ['jam', () => m.jam, { id: '11' }]]) {
+    it(`dialog ${nama}`, async () => {
+      let versi = 'v1';
+      const mutasi = [];
+      globalThis.__uji = {
+        queryClient: { invalidateQueries: async () => {} },
+        useQuery: useQuery(() => versi),
+        useMutation: (opsi) => { mutasi.push(opsi); return { mutate() {}, isPending: false }; },
+      };
+      const luar = renderDangkal(modul().default, { ...props, onTutup() {} });
+      const awal = luar.render();
+      renderDangkal(awal.type, awal.props).render();
+      await mutasi[0].onError(basi());
+      versi = 'v2';
+      const sesudah = luar.render();
+      assert.notEqual(sesudah.key, awal.key);
+      assert.match(galatDialog(renderDangkal(sesudah.type, sesudah.props).render()), new RegExp(BERUBAH));
+    });
+  }
+});
+
+// ---------------------------------------------------------------- P2 dan P3: saringan
+
+const KELAS = [{ id: 3, nama_kelas: 'VII A' }, { id: 8, nama_kelas: 'VIII B' }];
+
+const pasangJadwal = (tautan) => {
+  const data = {
+    kelas: KELAS,
+    hari: [{ id: 1, nama_hari: 'Senin' }],
+    waktu: [{ id: 11, hari_id: 1, jam_mulai: '07:00', jam_selesai: '07:45', kategori_waktu: 'KBM' }],
+    offering: [{ id: 'o1', nama_mapel: 'Matematika', nama_kelas: 'VII A' }],
+    guru: [{ id: 4, name: 'Guru Satu' }],
+  };
+  let kueri = [];
+  let pohon;
+  const uji = {
+    searchParams: [new URLSearchParams(tautan), (nilai) => { uji.searchParams[0] = new URLSearchParams(nilai); }],
+    queryClient: { invalidateQueries() {}, prefetchQuery() {} },
+    useQuery: (opsi) => {
+      kueri.push(opsi);
+      const [akar, anak] = opsi.queryKey;
+      let hasil = [];
+      if (akar === 'jadwal-mapel-paged' && typeof anak === 'object') hasil = { rows: [], meta: { total: 0 } };
+      else if (opsi.queryKey.join(' ').includes('offering')) hasil = data.offering;
+      else if (opsi.queryKey.join(' ').includes('kelas')) hasil = data.kelas;
+      else if (akar === 'hariOptions') hasil = data.hari;
+      else if (akar === 'waktu-paged') hasil = data.waktu;
+      else if (akar === 'guruOptions') hasil = data.guru;
+      return { data: hasil, isError: false, refetch() {} };
+    },
+    useMutation: () => ({ mutate() {}, isPending: false }),
+  };
+  globalThis.__uji = uji;
+  const r = renderDangkal(() => { kueri = []; pohon = m.daftarJadwal.default({}); return pohon; });
+  const render = () => { r.render(); return pohon; };
+  return {
+    data, render,
+    dropdown: (id) => cariSemua(render(), (el) => el.props.id === id)[0].props,
+    tampilan: (nilai) => { cariNama(render(), 'Segmen').props.onPilih(nilai); render(); },
+    saringan: () => { render(); return kueri.find((q) => q.queryKey[0] === 'jadwal-mapel-paged' && typeof q.queryKey[1] === 'object').queryKey[1].filters; },
+  };
+};
+
+describe('saringan daftar jadwal', () => {
+  it('mengikuti kelas di alamat sesudah kelas diganti di kisi', () => {
+    const layar = pasangJadwal('kelas_id=8');
+    layar.dropdown('kelas-jadwal').onPilih('3');
+    layar.tampilan('daftar');
+    assert.equal(layar.saringan().kelas_id, '3');
+  });
+
+  it('pilihan yang hilang dari opsi kembali ke Semua', () => {
+    const layar = pasangJadwal('');
+    layar.tampilan('daftar');
+    layar.dropdown('saring-kelas-jadwal').onPilih('8');
+    layar.dropdown('saring-hari-jadwal').onPilih('1');
+    layar.dropdown('saring-mapel-jadwal').onPilih('o1');
+    layar.dropdown('saring-guru-jadwal').onPilih('4');
+    assert.deepEqual(
+      (({ kelas_id, hari_id, offering_id, guru_id }) => [kelas_id, hari_id, offering_id, guru_id])(layar.saringan()),
+      ['8', '1', 'o1', '4'],
+    );
+    Object.assign(layar.data, { kelas: [KELAS[0]], hari: [], offering: [], guru: [] });
+    assert.deepEqual(
+      (({ kelas_id, hari_id, offering_id, guru_id }) => [kelas_id, hari_id, offering_id, guru_id])(layar.saringan()),
+      ['', '', '', ''],
+    );
+  });
+
+  it('sel ganda di kisi membuka daftar untuk kelas yang sedang tampil', () => {
+    const layar = pasangJadwal('');
+    cariNama(layar.render(), 'KisiJadwal').props.onGanda();
+    assert.equal(layar.saringan().kelas_id, '3');
+  });
+});
+
+describe('daftar mata pelajaran dengan saringan kelas', () => {
+  const pasang = () => {
+    const keadaan = { kelas: KELAS, offering: undefined, galat: true, diulang: [] };
+    globalThis.__uji = {
+      queryClient: {},
+      useQuery: (opsi) => {
+        const kunci = opsi.queryKey.join(' ');
+        const ulang = () => keadaan.diulang.push(kunci);
+        if (kunci === 'mataPelajaran') {
+          return { data: [{ id: 5, kode_mapel: 'MTK', nama_mapel: 'Matematika' }], isError: false, refetch: ulang };
+        }
+        if (kunci.includes('offering')) {
+          return { data: keadaan.offering, isError: keadaan.galat, isLoading: false, refetch: ulang };
+        }
+        return { data: kunci.includes('kelas') ? keadaan.kelas : [], isError: false, refetch: ulang };
+      },
+    };
+    const r = renderDangkal(m.daftarMapel.default);
+    const dropdown = () => cariSemua(r.render(), (el) => el.props.id === 'saring-kelas-mapel')[0].props;
+    return { keadaan, dropdown, tabel: () => cariNama(r.render(), 'MataPelajaranTable').props };
+  };
+
+  it('gagal memuat data kelas per mapel tidak ditulis sebagai hasil kosong, dan bisa dicoba lagi', () => {
+    const layar = pasang();
+    assert.equal(layar.tabel().isError, false);
+    layar.dropdown().onPilih('3');
+    assert.equal(layar.tabel().isError, true);
+    layar.tabel().onUlang();
+    assert.ok(layar.keadaan.diulang.some((k) => k.includes('offering')));
+  });
+
+  it('selagi data itu dimuat: keadaan memuat, bukan hasil kosong', () => {
+    const layar = pasang();
+    layar.keadaan.galat = false;
+    layar.dropdown().onPilih('3');
+    assert.equal(layar.tabel().isLoading, true);
+  });
+
+  it('kelas terpilih yang sudah hilang kembali ke Semua kelas', () => {
+    const layar = pasang();
+    layar.keadaan.galat = false;
+    layar.keadaan.offering = [{ id: 'o1', kelas_id: 8, mata_pelajaran_id: 5 }];
+    layar.dropdown().onPilih('3');
+    assert.equal(layar.tabel().mapel.length, 0);
+    layar.keadaan.kelas = [KELAS[1]];
+    assert.equal(layar.tabel().mapel.length, 1);
+    assert.equal(layar.dropdown().teks, 'Semua kelas');
+  });
+});
