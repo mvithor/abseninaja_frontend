@@ -2,6 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  lewatBatasTunjuk,
   angkaRingkasan, badanTunjuk, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, guruBerizin, periksaAlasan, pesanDilewati, rentangJam, susunBarisPiket, teksKosong, teksTutup,
   uraiGalatPiket,
 } from './aturanPiket.js';
@@ -583,5 +584,32 @@ describe('label izin guru asal (jenis_izin)', () => {
       penggantian: [ganti({ jadwal_ids: ['j1'], jam_selesai: '07:55:00', alasan_jenis: 'IZIN', jenis_izin: 'Sakit' })],
     });
     assert.deepEqual(pecah.map((b) => b.izin), ['Sakit', 'Sakit']);
+  });
+});
+
+describe('urutan baris dan batas penunjukan', () => {
+  const jam = (id, kelas, mulai = '07:00:00', selesai = '07:45:00') => ({
+    kelompok_kunci: id, jadwal_ids: [id], kelas, mata_pelajaran: 'Matematika', jam_mulai: mulai, jam_selesai: selesai,
+    guru_asal: { pegawai_id: 1, nama: 'Guru Satu' }, kebutuhan: 'IZIN', terisi: false, penggantian: null,
+  });
+
+  it('pada jam yang sama kelas urut menurut tingkat lalu rombel; jam tetap didahulukan', () => {
+    const sesi = [jam('a', 'VIII B'), jam('b', 'VIII A'), jam('c', 'VII B'), jam('d', 'VII A'), jam('e', 'IX A'), jam('f', 'IX B'),
+      jam('g', 'VII A', '08:00:00', '08:45:00')];
+    assert.deepEqual(susunBarisPiket({ sesi }).map((b) => `${b.kelas} ${b.jamMulai.slice(0, 5)}`),
+      ['VII A 07:00', 'VII B 07:00', 'VIII A 07:00', 'VIII B 07:00', 'IX A 07:00', 'IX B 07:00', 'VII A 08:00']);
+  });
+
+  it('batas: yang lebih lambat antara 19.00 dan jam selesai tambah 10 menit, menurut zona sekolah', () => {
+    const lewat = (jamSelesai, utc, zona = 'Asia/Jakarta') => lewatBatasTunjuk({ jamSelesai }, { tanggal: '2026-12-16', zona, sekarang: new Date(utc) });
+    assert.equal(lewat('17:44:00', '2026-12-16T12:00:00Z'), false, 'tepat 19.00 WIB masih diterima');
+    assert.equal(lewat('17:44:00', '2026-12-16T12:00:01Z'), true);
+    assert.equal(lewat('19:00:00', '2026-12-16T12:09:00Z'), false, 'jam selesai 19.00: batas 19.10');
+    assert.equal(lewat('19:00:00', '2026-12-16T12:11:00Z'), true);
+    assert.equal(lewat('17:44', '2026-12-16T10:30:00Z', 'Asia/Jayapura'), true, '19.30 WIT');
+    assert.equal(lewat('07:45:00', '2026-12-17T00:00:00Z'), true, 'tanggal sudah berganti');
+    // Data tidak terbaca: tombol dibiarkan, server yang menolak.
+    assert.equal(lewat(undefined, '2026-12-16T13:00:00Z'), false);
+    assert.equal(lewatBatasTunjuk({ jamSelesai: '07:45:00' }, { tanggal: undefined, zona: 'Asia/Jakarta', sekarang: new Date() }), false);
   });
 });

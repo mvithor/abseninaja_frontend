@@ -1,5 +1,5 @@
 // Halaman "Piket" guru. Dasbor hanya dibaca bila server menyatakan akun ini sedang piket; tanpa polling.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
@@ -18,7 +18,7 @@ import useStatusPiket from 'src/apps/guru-sekolah/piket/useStatusPiket';
 import useTindakanPiket from 'src/apps/guru-sekolah/piket/useTindakanPiket';
 import { hormatiJeda, useSisaJedaPiket } from 'src/apps/guru-sekolah/piket/jedaPiket';
 import { ambilDasborPiket, kunciPiket } from 'src/apps/guru-sekolah/piket/apiPiket';
-import { teksTutup, ulangiPiket, uraiGalatPiket } from 'src/apps/guru-sekolah/piket/aturanPiket';
+import { jamServer, teksTutup, ulangiPiket, uraiGalatPiket } from 'src/apps/guru-sekolah/piket/aturanPiket';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
 import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -73,6 +73,16 @@ const PiketPage = () => {
   const rekan = (data?.piket?.rekan ?? status.data?.rekan ?? []).map((r) => r.nama).filter(Boolean);
   const hasil = tindakan.hasil?.tempat === 'halaman' ? tindakan.hasil : null;
   const tutup = () => { setAksi(null); tindakan.tutupDialog(); };
+  // Pesan hasil ada di puncak halaman, jauh dari baris yang ditekan. Digulirkan sesudah dialog tertutup, karena penutupan
+  // mengembalikan fokus ke tombol pembuka dan menggulir kembali ke sana.
+  const petakHasil = useRef(null);
+  const sudahDigulirkan = useRef(null);
+  const dialogTampil = Boolean(aksi && data);
+  useEffect(() => {
+    if (!hasil || dialogTampil || !petakHasil.current || sudahDigulirkan.current === hasil) return;
+    sudahDigulirkan.current = hasil;
+    petakHasil.current.scrollIntoView?.({ block: 'center' });
+  }, [hasil, dialogTampil]);
   // Keadaan tertutup juga dapat dibaca ulang: status disimpan beberapa menit.
   const memuat = bertugas ? dasbor.isFetching : status.isFetching;
   const muatUlang = () => (bertugas ? dasbor.refetch() : status.refetch());
@@ -92,7 +102,7 @@ const PiketPage = () => {
       <>
         {dasbor.isError && <div className="kx-er" role="alert">{`${PESAN_TERSIMPAN} ${uraiGalatPiket(dasbor.error).pesan}`}</div>}
         <DasborPiket
-          dasbor={data} onAksi={(jenis, baris) => setAksi({ jenis, baris })}
+          dasbor={data} onAksi={(jenis, baris) => setAksi({ jenis, baris })} sekarang={jamServer(data, dasbor.dataUpdatedAt)}
           terkunci={dasbor.isError || dasbor.isFetching || tindakan.mengirim || sisa > 0}
         />
       </>
@@ -123,10 +133,10 @@ const PiketPage = () => {
           )}
         </div>
         {hasil?.jenis === 'berhasil' && (
-          <div className="gp-note strong" role="status"><p>{hasil.pesan}{hasil.catatan ? ` ${hasil.catatan}` : ''}</p></div>
+          <div ref={petakHasil} className="gp-note strong" role="status"><p>{hasil.pesan}{hasil.catatan ? ` ${hasil.catatan}` : ''}</p></div>
         )}
         {hasil?.jenis === 'galat' && (
-          <div className="kx-er" role="alert">{`${hasil.pesan}${sisa > 0 ? ` Coba lagi dalam ${sisa} detik.` : ''}`}</div>
+          <div ref={petakHasil} className="kx-er" role="alert">{`${hasil.pesan}${sisa > 0 ? ` Coba lagi dalam ${sisa} detik.` : ''}`}</div>
         )}
         {/* Dialog sudah ditutup selagi jeda berjalan: alasan tombol terkunci tetap terbaca. */}
         {sisa > 0 && !aksi && hasil?.jenis !== 'galat' && (

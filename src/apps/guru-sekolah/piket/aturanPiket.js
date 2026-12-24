@@ -1,5 +1,7 @@
 // Aturan murni layar Piket: susunan baris sesi, alasan, teks keadaan, dan galat. Data yang tidak ada ditulis "-".
 import { adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import { bandingkanKelas } from '../../admin-sekolah/guru-piket/aturan.js';
+import { hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 import { titikJam } from '../dasbor/presensiDasbor.js';
 import { jamMenit } from '../isi-absensi/aturanRiwayat.js';
 
@@ -178,14 +180,16 @@ function pecahSesi(s, kelompok, kunci, kebutuhan, ragu = false) {
 }
 
 /**
- * Baris daftar sesi. Penggantian aktif yang tidak menempel pada sesi mana pun tetap ditampilkan sebagai baris sendiri,
+ * Baris daftar sesi. Sesi diurutkan menurut jam, lalu kelas (tingkat, rombel); server mengurutkan jam yang sama menurut id jadwal. Penggantian aktif yang tidak menempel pada sesi mana pun tetap ditampilkan sebagai baris sendiri,
  * supaya masih dapat diganti atau dibatalkan. Angka ringkasan tidak dihitung ulang di sini: sumbernya satu, yaitu server.
  */
 export function susunBarisPiket(dasbor) {
   const atas = (dasbor?.penggantian ?? []).filter((e) => e && typeof e === 'object');
   const tercakup = new Set();
   const perKelompok = new Map(atas.filter((e) => e.kelompok_id && aktifAtas(e)).map((e) => [e.kelompok_id, e]));
-  const sesi = (dasbor?.sesi ?? []).flatMap((s) => {
+  const terurut = [...(dasbor?.sesi ?? [])]
+    .sort((x, y) => String(x.jam_mulai).localeCompare(String(y.jam_mulai)) || bandingkanKelas(x.kelas, y.kelas));
+  const sesi = terurut.flatMap((s) => {
     const kunci = s.kelompok_kunci ?? (s.jadwal_ids ?? []).join();
     const kebutuhan = s.kebutuhan ?? null;
     const sendiri = aktif(s.penggantian);
@@ -222,6 +226,28 @@ export const bolehTunjuk = (b) => !b.penggantian && b.jadwalIds.length > 0 && !(
 export const bolehUbah = (b) => Boolean(b.penggantian) && b.penggantian.fase !== 'TERISI';
 // Mengganti memuat kandidat menurut jam baris; tanpa jam tombol Ganti tidak ditawarkan (Batalkan hanya butuh kelompok).
 export const bolehGanti = (b) => bolehUbah(b) && b.jadwalIds.length > 0;
+
+// Batas server untuk menunjuk (hitungJendela): yang lebih lambat antara pukul 19.00 dan jam selesai ditambah 10 menit.
+const BATAS_HARI_MENIT = 19 * 60;
+const KELONGGARAN_MENIT = 10;
+
+/** Jam server saat ini: `meta.server_time` ditambah lamanya data dipegang; tanpa itu jam perangkat. */
+export function jamServer(dasbor, diterimaPada, jamPerangkat = Date.now()) {
+  const server = Date.parse(dasbor?.meta?.server_time);
+  return new Date(Number.isFinite(server) && diterimaPada ? server + (jamPerangkat - diterimaPada) : jamPerangkat);
+}
+
+/** Benar bila server pasti menolak penunjukan baru (`SESI_LEWAT_JENDELA`). Jam atau tanggal tak terbaca dianggap belum. */
+export function lewatBatasTunjuk(b, { tanggal, zona, sekarang }) {
+  const selesai = menit(b.jamSelesai);
+  if (!tanggal || !Number.isFinite(selesai)) return false;
+  const hariKini = hariIniDiZona(zona, sekarang);
+  if (hariKini !== tanggal) return hariKini > tanggal;
+  const [j, m, d] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zona, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).format(sekarang).split(':').map(Number);
+  return j * 3600 + m * 60 + d > Math.max(BATAS_HARI_MENIT, selesai + KELONGGARAN_MENIT) * 60;
+}
 
 /** `guru_asal` dari jawaban kandidat menentukan; server lama tidak mengirimnya, jadi dipakai kebutuhan baris. */
 export const guruBerizin = (b, guruAsal) => (typeof guruAsal?.berizin === 'boolean' ? guruAsal.berizin : b.kebutuhan === 'IZIN');

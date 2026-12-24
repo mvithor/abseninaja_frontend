@@ -218,7 +218,7 @@ const uraiKelas = (nama) => {
 };
 
 /** Menurut tingkat (I sampai XII atau 1 sampai 12), lalu rombel; nama tanpa tingkat di belakang. */
-function bandingkanKelas(a, b) {
+export function bandingkanKelas(a, b) {
   const [tingkatA, rombelA] = uraiKelas(a);
   const [tingkatB, rombelB] = uraiKelas(b);
   return tingkatA - tingkatB || rombelA.localeCompare(rombelB, 'id', { numeric: true });

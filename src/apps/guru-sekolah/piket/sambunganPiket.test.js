@@ -363,6 +363,7 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
   const antre = [...berikut];
   const opsi = {};
   const hitung = { dasbor: 0, status: 0 };
+  const saatMuat = { fn: () => {} };
   globalThis.__uji = {
     state,
     useQuery: (o) => {
@@ -372,8 +373,8 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
       if (jenis === 'kandidat') return { ...dasar, data: { daftar: KANDIDAT, guruAsal: null }, refetch: () => {} };
       if (jenis === 'status') return { ...dasar, data: status, refetch: async () => { hitung.status += 1; } };
       return {
-        ...dasar, data: isiKini, isError: Boolean(galatKini), error: galatKini, errorUpdatedAt: galatKini ? 1 : 0,
-        refetch: async () => { hitung.dasbor += 1; if (antre.length) isiKini = { ...antre.shift(), hariKlien: hariIni() }; },
+        ...dasar, data: isiKini, isError: Boolean(galatKini), error: galatKini, errorUpdatedAt: galatKini ? 1 : 0, dataUpdatedAt: Date.now(),
+        refetch: async () => { hitung.dasbor += 1; if (antre.length) isiKini = { ...antre.shift(), hariKlien: hariIni() }; saatMuat.fn(); },
       };
     },
   };
@@ -400,7 +401,7 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
   const isiAlert = () => cariSemua(isiDialog, (e) => e.props.role === 'alert').map(teksPohon).join(' ');
   const susunBaris = (d) => m.aturan.susunBarisPiket(d);
   return {
-    opsi, hitung, buka, gambar, barisKe, tombol, isiAlert,
+    opsi, hitung, saatMuat, buka, gambar, barisKe, tombol, isiAlert,
     pohon: () => pohon,
     halamanAlert: () => cariSemua(pohon, (e) => e.props.role === 'alert').map(teksPohon).join(' '),
     muatUlang: () => cariSemua(pohon, (e) => e.type === 'button' && e.props.className === 'btn-s')[0],
@@ -499,5 +500,108 @@ describe('jeda server dari halaman sampai dialog', () => {
     const tertutup = utuh({ dasbor: duaSesi(), status: { sedang_piket: false, alasan_tutup: 'LIBUR' } });
     tertutup.muatUlang().props.onClick();
     assert.deepEqual(tertutup.hitung, { dasbor: 0, status: 1 });
+  });
+});
+
+describe('pesan terlihat tanpa menggulir sendiri', () => {
+  const petakGalat = (pohon) => cariSemua(pohon, (e) => e.props.role === 'alert')[0];
+  const catatGulir = () => { const daftar = []; return { daftar, simpul: { scrollIntoView: (o) => daftar.push(o) } }; };
+
+  it('dialog: galat validasi digulirkan ke dalam pandangan, juga saat ditekan ulang', async () => {
+    const d = dialog(m.dialog.DialogPilih, { jenis: 'tunjuk', baris: baris(), userId: 7 });
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    const gulir = catatGulir();
+    petakGalat(d.pohon()).props.ref.current = gulir.simpul;
+    await d.tekan('Tugaskan');
+    assert.deepEqual(gulir.daftar, [{ block: 'nearest' }]);
+    d.tulis('a');
+    assert.equal(gulir.daftar.length, 1, 'mengetik tidak menggulir');
+  });
+
+  it('dialog: galat server pada elemen yang sama ikut digulirkan, juga di dialog batalkan', async () => {
+    jawab.post = galat(409, { kode: 'PENGGANTI_BENTROK', message: 'Guru pengganti berhalangan' });
+    const d = dialog(m.dialog.DialogPilih, { jenis: 'tunjuk', baris: baris({ kebutuhan: 'IZIN' }), userId: 7 });
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    const gulir = catatGulir();
+    petakGalat(d.pohon()).props.ref.current = gulir.simpul;
+    await d.tekan('Tugaskan');
+    assert.equal(gulir.daftar.length, 1);
+
+    jawab.delete = galat(400, { kode: 'ISIAN_TIDAK_SAH', message: 'Alasan tidak sah' });
+    const b = dialog(m.dialog.DialogBatal, { baris: baris({ penggantian }) });
+    await b.tekan('Batalkan penggantian');
+    const gulirBatal = catatGulir();
+    petakGalat(b.pohon()).props.ref.current = gulirBatal.simpul;
+    await b.tekan('Batalkan penggantian');
+    assert.deepEqual(gulirBatal.daftar, [{ block: 'nearest' }]);
+  });
+
+  it('halaman: hasil digulirkan sesudah dialog tertutup, sekali saja, termasuk "Belum dapat dipastikan"', async () => {
+    const h = utuh({ dasbor: duaSesi() });
+    const gulir = catatGulir();
+    const petakHalaman = () => cariSemua(h.pohon(), (e) => e.props.role === 'status' || e.props.role === 'alert')[0];
+    h.buka('tunjuk', 0);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    petakHalaman().props.ref.current = gulir.simpul;
+
+    jawab.post = new Error('putus');
+    h.saatMuat.fn = () => h.gambar();
+    h.buka('tunjuk', 1);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    assert.match(h.halamanAlert(), /Belum dapat dipastikan/);
+    assert.deepEqual(gulir.daftar, [{ block: 'center' }]);
+
+    h.buka('tunjuk', 1);
+    h.tutup();
+    assert.equal(gulir.daftar.length, 1, 'menutup dialog lain tidak menggulir lagi ke pesan lama');
+  });
+
+  it('halaman: selagi dialog masih terbuka belum digulirkan', async () => {
+    const h = utuh({ dasbor: duaSesi() });
+    const gulir = catatGulir();
+    h.buka('tunjuk', 0);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    cariSemua(h.pohon(), (e) => e.props.role === 'status')[0].props.ref.current = gulir.simpul;
+    let selagiTerbuka = null;
+    h.saatMuat.fn = () => { h.gambar(); selagiTerbuka = gulir.daftar.length; };
+    h.buka('tunjuk', 1);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    assert.equal(selagiTerbuka, 0);
+    assert.equal(gulir.daftar.length, 1);
+  });
+});
+
+describe('jam yang batasnya sudah lewat', () => {
+  it('halaman meneruskan batas ke dasbor memakai jam server, dan tombol Pilih pengganti hilang', (t) => {
+    // 19.30 WIB menurut server, walau jam perangkat lain.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T01:00:00Z') });
+    const h = utuh({ dasbor: isiDasbor({ zona: ZONA, meta: { alasan_kosong: null, server_time: '2026-12-16T12:30:00Z' } }) });
+    const sekarang = cariNama(h.pohon(), 'DasborPiket').props.sekarang;
+    assert.equal(sekarang.toISOString(), '2026-12-16T12:30:00.000Z');
+    globalThis.__uji = { state };
+    let pohon;
+    renderDangkal(() => {
+      pohon = m.dasbor.default({ dasbor: { ...isiDasbor({ zona: ZONA }) }, terkunci: false, onAksi: () => {}, sekarang });
+      return null;
+    });
+    assert.equal(cariNama(pohon, 'BarisSesi').props.lewat, true);
+  });
+
+  it('baris yang lewat tidak menawarkan Pilih pengganti; Ganti dan Batalkan tidak diubah', () => {
+    const tombol = (b, lewat) => {
+      globalThis.__uji = { state };
+      let pohon;
+      renderDangkal(() => { pohon = m.dasbor.BarisSesi({ b, terkunci: false, onAksi: () => {}, lewat }); return null; });
+      return cariSemua(pohon, (e) => e.type === 'button').map(teksPohon);
+    };
+    assert.deepEqual(tombol(baris(), true), []);
+    assert.deepEqual(tombol(baris(), false), ['Pilih pengganti']);
+    assert.deepEqual(tombol(baris({ penggantian }), true), ['Ganti', 'Batalkan']);
   });
 });
