@@ -1,0 +1,27 @@
+/* Menu Penilaian guru: daftar, formulir sesi, dan jawaban murid. Komponen dan variabel desain guru, dibatasi ke .kp.
+   Daftar nilai murid memakai ../penilaian-bersama/penilaian.css. */
+.kp .pn-tab{align-self:flex-start}
+.kp .pn-baris{list-style:none;margin:0;padding:0}
+.kp .pn-baris li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:16px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .pn-baris li:first-child{border-top:0;padding-top:0}
+.kp .pn-info{display:flex;flex-direction:column;gap:2px;flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
+.kp .pn-info b{font:600 15px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.kp .pn-info small{font-size:13px;line-height:1.5;color:var(--t5)}
+.kp .pn-tindak{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
+.kp .pn-lagi{display:flex;justify-content:center;margin-top:12px}
+
+.kp .pn-form{display:flex;flex-direction:column;gap:16px;min-width:0}
+.kp .pn-bidang{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kp .pn-bidang>span{font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7)}
+.kp .pn-bidang small{font-size:13px;color:var(--t5)}
+.kp .pn-bidang small.pn-salah,.kp .pn-info small.pn-salah{color:var(--alpa-t)}
+
+.kp .pn-jawab{margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t9)}
+.kp .pn-tautan{font-size:14px;color:var(--m600);overflow-wrap:anywhere}
+.kp .pn-nm .bt{font-size:13px}
+
+@media (max-width:600px){
+  .kp .pn-tindak{flex:1 1 100%;justify-content:flex-start}
+  .kp .pn-tab{align-self:stretch}
+  .kp .pn-tab button{flex:1;justify-content:center}
+}
