@@ -67,6 +67,14 @@ export const ALASAN = {
   NISN_MURID_LAIN: 'NISN menunjuk satu murid, nama menunjuk murid lain. Betulkan NISN di data murid lebih dulu.',
 };
 
+/** Peta murid ditambah yang baru dikenal pratinjau, mis. murid yang masuk kelas sesudah keadaan rapor dibaca. */
+export function lengkapiPeta(peta, pratinjau) {
+  const baru = [...(pratinjau?.murid_belum_berpasangan ?? []), ...(pratinjau?.murid ?? [])]
+    .filter((m) => m.siswa_id && m.nama && !peta.has(m.siswa_id));
+  if (baru.length === 0) return peta;
+  return new Map([...peta, ...baru.map((m) => [m.siswa_id, { siswa_id: m.siswa_id, nama: m.nama, nisn: m.nisn }])]);
+}
+
 // ---- persetujuan
 
 /** Butir yang harus dicentang. Kuncinya ikut isi masalah, jadi centang lama gugur bila jumlah atau muridnya berubah. */
@@ -82,16 +90,18 @@ export function butirSetuju(pratinjau) {
   });
 }
 
-/** Alasan tombol unduh belum bisa ditekan; string kosong berarti boleh. */
+/** Alasan tombol unduh belum bisa ditekan; string kosong berarti boleh. `gagal`: pemeriksaan terakhir ditolak. */
 export function halanganUnduh({
-  pratinjau, usang, adaDraf, centang,
+  pratinjau, usang, adaDraf, centang, gagal,
 }) {
+  if (usang && gagal) return 'Pemeriksaan terakhir gagal, jadi berkas belum dapat diunduh. Tekan Periksa lagi.';
   if (usang || !pratinjau) return 'Tunggu pemeriksaan templat selesai.';
   if (adaDraf) return 'Simpan atau batalkan dulu isian yang belum disimpan.';
   if ((pratinjau.masalah ?? []).some((m) => m.tingkat === 'menghalangi')) return 'Lengkapi dulu yang masih menghalangi.';
   if ((pratinjau.murid ?? []).some((b) => ['PERLU_KONFIRMASI', 'TIDAK_ADA', 'BERTENTANGAN'].includes(b.keadaan))) {
     return 'Pilih atau lewati dulu semua baris yang belum pasti.';
   }
+  if (pratinjau.boleh_diisi === false) return 'Templat ini belum boleh diisi. Periksa catatan di langkah 3.';
   if (butirSetuju(pratinjau).some((b) => !centang.has(b.kunci))) return 'Centang dulu semua persetujuan.';
   return '';
 }

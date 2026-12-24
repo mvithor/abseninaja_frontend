@@ -55,20 +55,30 @@ function pasang(balas) {
     return balas(nama, kiriman.length);
   };
   const dasar = [];
-  const r = renderDangkal(m.alur.default, {
+  const props = {
     kelasId: '12', rdm: { kelas: { semester: 'Ganjil', tahun_ajaran: '2026/2027' }, lembar: [{ ke: 1 }] }, dasar,
     petaMurid: new Map(), adaDraf: false, onUsang: () => { usang += 1; },
-  });
+  };
+  const r = renderDangkal(m.alur.default, props);
   const tombol = (teks) => cariSemua(r.render(), (e) => e.props.onClick && teksPohon(e).includes(teks))[0];
   const mulai = async () => {
     cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
     tombol('Periksa templat').props.onClick();
     await giliran();
   };
+  /** Bagian "n. ..." pada pohon yang sekarang, untuk memeriksa apa yang tampil di langkah itu. */
+  const langkah = (n) => cariSemua(r.render(), (e) => String(e.props.judul ?? '').startsWith(`${n}.`))[0];
+  const teksDi = (n, severity) => teksPohon(cariSemua(langkah(n), (e) => e.props.severity === severity));
+  const tombolDi = (n, teks) => cariSemua(langkah(n), (e) => e.props.onClick && teksPohon(e).includes(teks))[0];
   return {
-    r, kiriman, tombol, mulai, cocok: () => cariNama(r.render(), 'CocokkanMurid').props, usang: () => usang,
+    r, props, kiriman, tombol, mulai, langkah, teksDi, tombolDi, cocok: () => cariNama(r.render(), 'CocokkanMurid').props, usang: () => usang,
   };
 }
+
+/** Penolakan HTTP seperti dari axios; `blob` untuk rute yang jawabannya berkas. */
+const tolakan = (status, badan, { blob = false, headers = {} } = {}) => Object.assign(new Error(String(status)), {
+  response: { status, data: blob ? new Blob([JSON.stringify(badan)]) : badan, headers },
+});
 
 describe('AlurBerkas', () => {
   it('pilihan murid memeriksa ulang, dan unduhan memakai pratinjau terakhir dengan nama berkas asli', async () => {
@@ -139,6 +149,172 @@ describe('AlurBerkas', () => {
     mock.timers.tick(1200);
     await giliran();
     assert.deepEqual(p.kiriman.map((k) => k.nama), ['pratinjau', 'isi', 'pratinjau']);
+  });
+});
+
+describe('pesan tampil di langkah tempat guru berada', () => {
+  const cocokSemua = () => ({ data: pratinjau({ keadaan: 'COCOK' }) });
+
+  it('penolakan unduhan tampil di langkah 4', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return cocokSemua();
+      throw tolakan(429, { kode: 'TERLALU_BANYAK_PERMINTAAN', msg: 'Terlalu sering. Tunggu satu menit.' }, { blob: true });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.ok(p.teksDi(4, 'error').includes('Terlalu sering. Tunggu satu menit.'));
+    assert.equal(p.teksDi(2, 'error'), '');
+    p.r.bongkar();
+  });
+
+  it('catatan PRATINJAU_USANG tampil di langkah 4, dan hilang pada tindakan guru berikutnya', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return cocokSemua();
+      throw tolakan(409, { kode: 'PRATINJAU_USANG', msg: 'Data sudah berubah.' }, { blob: true });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.ok(p.teksDi(4, 'warning').includes('Data sudah berubah. Templat diperiksa ulang.'));
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    p.cocok().onPilih('k1', 881);
+    assert.ok(!p.teksDi(4, 'warning').includes('Templat diperiksa ulang.'));
+    p.r.bongkar();
+  });
+
+  it('jeda ulang 503 saat mengisi berkas tampil di langkah 4', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return cocokSemua();
+      throw tolakan(503, { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, { blob: true, headers: { 'retry-after': '7' } });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    assert.match(p.teksDi(4, 'info'), /7 detik/);
+    p.r.bongkar();
+  });
+
+  it('pratinjau ulang otomatis gagal: galat dan "Periksa lagi" ada di langkah 3 dan 4, tidak lagi menyuruh menunggu', async () => {
+    const p = pasang((nama, ke) => {
+      if (ke === 2) throw tolakan(429, { kode: 'TERLALU_BANYAK_PERMINTAAN', msg: 'Terlalu sering.' });
+      return { data: pratinjau(ke === 1 ? {} : { keadaan: 'DIKONFIRMASI' }) };
+    });
+    await p.mulai();
+    p.cocok().onPilih('k1', 881);
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    for (const n of [3, 4]) {
+      assert.ok(p.teksDi(n, 'error').includes('Terlalu sering.'), `langkah ${n}`);
+      assert.ok(p.tombolDi(n, 'Periksa lagi'), `langkah ${n}`);
+    }
+    assert.equal(p.cocok().kabarDi, 'k1', 'menempel pada baris yang baru diubah');
+    assert.ok(!p.teksDi(4, 'warning').includes('Tunggu pemeriksaan'));
+    assert.ok(p.teksDi(4, 'warning').includes('Pemeriksaan terakhir gagal'));
+
+    p.tombolDi(4, 'Periksa lagi').props.onClick();
+    await giliran();
+    assert.equal(p.kiriman.length, 3);
+    assert.equal(p.teksDi(4, 'error'), '');
+    assert.equal(p.tombol('Unduh berkas Sumatif').props.disabled, false);
+    p.r.bongkar();
+  });
+
+  it('unduhan yang ditolak tidak menghentikan pratinjau ulang saat nilai berubah', async () => {
+    const p = pasang((nama) => {
+      if (nama !== 'isi') return cocokSemua();
+      throw tolakan(429, { msg: 'Terlalu sering.' }, { blob: true });
+    });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    p.r.render({ ...p.props, dasar: ['baru'] });
+    mock.timers.tick(1200);
+    await giliran();
+    assert.deepEqual(p.kiriman.map((k) => k.nama), ['pratinjau', 'isi', 'pratinjau']);
+    p.r.bongkar();
+  });
+
+  it('JENIS_GANDA memakai kalimat server', async () => {
+    const msg = 'Kedua berkas sama jenisnya. Unggah satu templat Sumatif dan satu templat SAS.';
+    const p = pasang(() => { throw tolakan(422, { kode: 'JENIS_GANDA', msg, indeks: 1 }); });
+    cariNama(p.r.render(), 'PemilihBerkas').props.onTambah([XLSX, new File(['PK'], 'Sumatif lain.xlsx')]);
+    p.tombol('Periksa templat').props.onClick();
+    await giliran();
+    assert.equal(p.teksDi(2, 'error'), `Sumatif lain.xlsx: ${msg}`);
+    p.r.bongkar();
+  });
+});
+
+describe('murid yang baru dikenal pratinjau', () => {
+  it('namanya dipakai di langkah 3 dan pada persetujuan di langkah 4', async () => {
+    const p = pasang(() => ({
+      data: {
+        ...pratinjau({ keadaan: 'TIDAK_ADA', siswa_id: null, boleh_pilih_lain: true }),
+        murid_belum_berpasangan: [{ siswa_id: 902, nama: 'Nur Baru', nisn: '33' }],
+        masalah: [{ kode: 'TIDAK_DI_TEMPLAT', tingkat: 'perlu_setuju', pesan: '1 murid tidak ada di templat.', siswa_ids: [902] }],
+        perlu_setuju: ['TIDAK_DI_TEMPLAT'],
+      },
+    }));
+    await p.mulai();
+    assert.equal(p.cocok().petaMurid.get(902)?.nama, 'Nur Baru');
+    const centang = cariSemua(p.langkah(4), (e) => String(e.props.label ?? '').startsWith('Saya tahu'))[0];
+    assert.match(centang.props.label, /\(Nur Baru\)/);
+    p.r.bongkar();
+  });
+});
+
+describe('kabar pemeriksaan pada daftar murid', () => {
+  const pasangDaftar = (kabarDi, pilihan = {}) => {
+    globalThis.__uji = {};
+    const r = renderDangkal(m.cocok.default, {
+      pratinjau: { ...pratinjau(), murid: [baris(), baris({ kunci: 'k2', baris: [8] })] },
+      pilihan, petaMurid: new Map(), kabar: 'KABAR', kabarDi, onPilih: () => {}, onUbah: () => {},
+    });
+    const pohon = r.render();
+    return {
+      r, diKartu: cariSemua(pohon, (e) => e.props.baris && e.props.kabar).map((e) => e.props.baris.kunci), di: () => teksPohon(r.render()),
+    };
+  };
+
+  it('menempel pada kartu baris yang diubah saja; bila kartunya tidak tampil, di atas daftar', () => {
+    const pada = pasangDaftar('k2');
+    assert.deepEqual(pada.diKartu, ['k2']);
+    assert.ok(!pada.di().includes('KABAR'));
+    const tanpa = pasangDaftar(null);
+    assert.deepEqual(tanpa.diKartu, []);
+    assert.ok(tanpa.di().includes('KABAR'));
+  });
+});
+
+describe('halaman ditinggalkan saat server sibuk', () => {
+  const sibuk = () => tolakan(503, { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, { headers: { 'retry-after': '7' } });
+  const lewatiJeda = async () => {
+    mock.timers.tick(30_000);
+    await giliran();
+  };
+
+  it('pemeriksaan templat tidak dikirim ulang', async () => {
+    const p = pasang(() => { throw sibuk(); });
+    await p.mulai();
+    p.r.bongkar();
+    await lewatiJeda();
+    assert.equal(p.kiriman.length, 1);
+  });
+
+  it('perbandingan tidak dikirim ulang', async () => {
+    let kiriman = 0;
+    globalThis.__server = async () => { kiriman += 1; throw sibuk(); };
+    const r = renderDangkal(m.banding.default, { kelasId: '12', konfirmasi: [], petaMurid: new Map() });
+    cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
+    cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
+    await giliran();
+    r.bongkar();
+    await lewatiJeda();
+    assert.equal(kiriman, 1);
   });
 });
 

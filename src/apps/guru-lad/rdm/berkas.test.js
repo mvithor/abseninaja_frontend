@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  butirSetuju, halanganUnduh, pesanBerkas, ringkasBanding, susunKonfirmasi, tambahBerkas, tindakanBaris,
+  butirSetuju, halanganUnduh, lengkapiPeta, pesanBerkas, ringkasBanding, susunKonfirmasi, tambahBerkas, tindakanBaris,
 } from './berkas.js';
 
 const berkas = (name, size = 10) => ({ name, size });
@@ -84,6 +84,28 @@ describe('persetujuan dan tombol unduh', () => {
     assert.ok(halanganUnduh({ ...boleh, adaDraf: true }));
     assert.ok(halanganUnduh({ ...boleh, pratinjau: { ...p, masalah: [...p.masalah, { tingkat: 'menghalangi' }] } }));
     assert.ok(halanganUnduh({ ...boleh, pratinjau: { ...p, murid: [{ keadaan: 'TIDAK_ADA' }] } }));
+  });
+
+  it('pemeriksaan yang gagal tidak menyuruh menunggu', () => {
+    const p = pratinjau('x');
+    const usang = { pratinjau: p, usang: true, adaDraf: false, centang: new Set() };
+    assert.match(halanganUnduh(usang), /^Tunggu/);
+    assert.match(halanganUnduh({ ...usang, gagal: true }), /^Pemeriksaan terakhir gagal.*Periksa lagi/);
+  });
+
+  it('`boleh_diisi: false` dari server menahan unduhan', () => {
+    const p = { boleh_diisi: false, masalah: [], murid: [], perlu_setuju: [] };
+    assert.ok(halanganUnduh({ pratinjau: p, usang: false, adaDraf: false, centang: new Set() }));
+  });
+
+  it('peta murid dilengkapi dari pratinjau tanpa menimpa yang sudah ada', () => {
+    const peta = new Map([[1, { siswa_id: 1, nama: 'Lama', nisn: '1' }]]);
+    const lengkap = lengkapiPeta(peta, {
+      murid: [{ siswa_id: 1, nama: 'Lain', nisn: '9' }, { siswa_id: 2, nama: 'Dari baris', nisn: '2' }, { siswa_id: null, nama: null }],
+      murid_belum_berpasangan: [{ siswa_id: 3, nama: 'Belum berpasangan', nisn: null }],
+    });
+    assert.deepEqual([...lengkap].map(([id, m]) => [id, m.nama]), [[1, 'Lama'], [3, 'Belum berpasangan'], [2, 'Dari baris']]);
+    assert.equal(lengkapiPeta(peta, undefined), peta);
   });
 
   it('pesan penolakan diambil dari server, dengan cadangan', () => {

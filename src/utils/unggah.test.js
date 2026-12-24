@@ -407,6 +407,30 @@ describe('kirimUnggah', () => {
   });
 });
 
+describe('galat di dalam Blob pada jawaban berupa berkas', () => {
+  const kirim = (klien) => kirimUnggah({
+    url: '/api/v1/lad/kelas/1/rdm/isi', data: new FormData(), responseType: 'blob', klien, tunda: async () => {},
+  });
+
+  it('503 UNGGAHAN_SIBUK di dalam Blob dikenali dan diulang', async () => {
+    let hitungan = 0;
+    const res = await kirim({
+      async request() {
+        hitungan += 1;
+        if (hitungan === 1) throw galatHttp(503, new Blob([JSON.stringify({ kode: 'UNGGAHAN_SIBUK' })]), { 'retry-after': '1' });
+        return { status: 200, data: new Blob(['isi']) };
+      },
+    });
+    assert.equal(hitungan, 2);
+    assert.equal(res.status, 200);
+  });
+
+  it('badan bukan JSON dibiarkan sebagai Blob', async () => {
+    const badan = new Blob(['<html>502</html>']);
+    await assert.rejects(kirim({ async request() { throw galatHttp(502, badan); } }), (err) => err.response.data === badan);
+  });
+});
+
 describe('tundaDenganSinyal', () => {
   it('selesai normal bila tidak dibatalkan dan langsung menolak saat dibatalkan', async (t) => {
     // Pewaktu tiruan: hanya majunya pewaktu atau pembatalan yang dapat menyelesaikan janji.

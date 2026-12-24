@@ -68,7 +68,7 @@ function NilaiBaris({ baris, adaSumatif, adaSas }) {
 NilaiBaris.propTypes = { baris: PropTypes.object.isRequired, adaSumatif: PropTypes.bool, adaSas: PropTypes.bool };
 
 function BarisMurid({
-  baris, belum, pilihan, petaMurid, adaSumatif, adaSas, sibuk, onPilih, onUbah,
+  baris, belum, pilihan, petaMurid, adaSumatif, adaSas, sibuk, kabar, onPilih, onUbah,
 }) {
   const w = warnaRingkasan(useTheme());
   const dipilih = baris.kunci in pilihan;
@@ -138,6 +138,7 @@ function BarisMurid({
           </Button>
         )}
       </Box>
+      {kabar && <Box sx={{ mt: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>{kabar}</Box>}
     </Box>
   );
 }
@@ -149,17 +150,24 @@ BarisMurid.propTypes = {
   adaSumatif: PropTypes.bool,
   adaSas: PropTypes.bool,
   sibuk: PropTypes.bool,
+  kabar: PropTypes.node,
   onPilih: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
 };
 
-/** Pencocokan murid per baris templat, urut seperti di berkas. Tidak ada yang dipilih tanpa tindakan guru. */
-export default function CocokkanMurid({ pratinjau, ...sisa }) {
+/**
+ * Pencocokan murid per baris templat, urut seperti di berkas. Tidak ada yang dipilih tanpa tindakan guru.
+ * `kabar` (status atau galat pemeriksaan) menempel pada kartu baris `kabarDi`; bila kartunya tidak tampil, di atas daftar.
+ */
+export default function CocokkanMurid({
+  pratinjau, kabar, kabarDi, ...sisa
+}) {
   const [hanyaPerlu, setHanyaPerlu] = useState(false);
   const semua = pratinjau.murid ?? [];
   const perlu = semua.filter((b) => perluDipilih(b, sisa.pilihan));
   const tampil = hanyaPerlu ? perlu : semua;
   const jenis = new Set((pratinjau.berkas ?? []).map((b) => b.jenis));
+  const diKartu = tampil.some((b) => b.kunci === kabarDi);
   return (
     <>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'center', justifyContent: 'space-between' }}>
@@ -171,6 +179,7 @@ export default function CocokkanMurid({ pratinjau, ...sisa }) {
           label="Tampilkan yang perlu dipilih saja"
         />
       </Box>
+      {!diKartu && kabar}
       <Box component="ul" sx={{ m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {tampil.map((b) => (
           <BarisMurid
@@ -179,6 +188,7 @@ export default function CocokkanMurid({ pratinjau, ...sisa }) {
             belum={pratinjau.murid_belum_berpasangan}
             adaSumatif={jenis.has('SUMATIF')}
             adaSas={jenis.has('SAS')}
+            kabar={b.kunci === kabarDi ? kabar : null}
             {...sisa}
           />
         ))}
@@ -192,6 +202,8 @@ CocokkanMurid.propTypes = {
   pilihan: PropTypes.object.isRequired,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   sibuk: PropTypes.bool,
+  kabar: PropTypes.node,
+  kabarDi: PropTypes.string,
   onPilih: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
 };

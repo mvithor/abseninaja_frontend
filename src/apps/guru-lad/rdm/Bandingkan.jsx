@@ -63,9 +63,14 @@ export default function Bandingkan({ kelasId, konfirmasi, petaMurid }) {
   const berjalan = useRef(false);
   const generasi = useRef(0);
   const terpasang = useRef(true);
+  const pengontrol = useRef(null);
+  // Halaman ditinggalkan: kiriman yang berjalan dibatalkan, termasuk yang sedang menunggu dikirim ulang.
   useEffect(() => {
     terpasang.current = true;
-    return () => { terpasang.current = false; };
+    return () => {
+      terpasang.current = false;
+      pengontrol.current?.abort();
+    };
   }, []);
 
   const ganti = (daftar) => {
@@ -86,11 +91,14 @@ export default function Bandingkan({ kelasId, konfirmasi, petaMurid }) {
     const milik = generasi.current;
     const masihSah = rekamSesi();
     const sah = () => terpasang.current && masihSah() && generasi.current === milik;
+    const kendali = new AbortController();
+    pengontrol.current = kendali;
     setSibuk(true);
     setGalat(null);
     setHasil(null);
     try {
       const jawaban = await cocokkanRdm(kelasId, berkas, dipakai, {
+        signal: kendali.signal,
         onStatus: (s) => { if (sah()) setStatus(s.tahap === 'menunggu_ulang' ? s.pesan : ''); },
       });
       if (sah()) setHasil(jawaban);

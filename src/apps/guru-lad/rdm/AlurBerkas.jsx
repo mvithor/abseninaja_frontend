@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Typography,
@@ -8,7 +8,7 @@ import { rekamSesi } from 'src/utils/cacheSesi';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { isiRdm, pratinjauRdm } from './api';
 import {
-  NAMA_JENIS, butirSetuju, halanganUnduh, pesanBerkas, susunKonfirmasi, tambahBerkas, tandaPilihan,
+  NAMA_JENIS, butirSetuju, halanganUnduh, lengkapiPeta, pesanBerkas, susunKonfirmasi, tambahBerkas, tandaPilihan,
 } from './berkas';
 import { namaMurid } from './aturan';
 import Bagian from './Bagian';
@@ -43,22 +43,30 @@ export default function AlurBerkas({
   const [hasil, setHasil] = useState(null); // { data, tanda, dasar }
   const [sibuk, setSibuk] = useState(null); // 'periksa' atau 'isi'
   const [status, setStatus] = useState('');
-  const [galat, setGalat] = useState('');
+  const [galat, setGalat] = useState(''); // pemeriksaan templat; menghentikan periksa ulang otomatis
+  const [galatUnduh, setGalatUnduh] = useState('');
   const [catatan, setCatatan] = useState('');
+  const [barisTerakhir, setBarisTerakhir] = useState(null); // baris yang terakhir diubah guru
   const [centang, setCentang] = useState(() => new Set());
   const [diunduh, setDiunduh] = useState(false);
   const berjalan = useRef(false);
   // Naik setiap kali berkas diganti: jawaban untuk berkas lama dibuang.
   const generasi = useRef(0);
   const terpasang = useRef(true);
+  const pengontrol = useRef(null);
+  // Halaman ditinggalkan: kiriman yang berjalan dibatalkan, termasuk yang sedang menunggu dikirim ulang.
   useEffect(() => {
     terpasang.current = true;
-    return () => { terpasang.current = false; };
+    return () => {
+      terpasang.current = false;
+      pengontrol.current?.abort();
+    };
   }, []);
 
   const tanda = tandaPilihan(pilihan);
   const usang = !hasil || hasil.tanda !== tanda || hasil.dasar !== dasar;
   const pratinjau = hasil?.data;
+  const peta = useMemo(() => lengkapiPeta(petaMurid, pratinjau), [petaMurid, pratinjau]);
 
   const ganti = (daftar) => {
     generasi.current += 1;
@@ -68,8 +76,10 @@ export default function AlurBerkas({
     setCentang(new Set());
     setDiunduh(false);
     setGalat('');
+    setGalatUnduh('');
     setCatatan('');
     setStatus('');
+    setBarisTerakhir(null);
   };
   const tambah = (baru) => {
     const hasilPilih = tambahBerkas(berkas, baru);
@@ -84,10 +94,16 @@ export default function AlurBerkas({
     const milik = generasi.current;
     const masihSah = rekamSesi();
     const sah = () => terpasang.current && masihSah() && generasi.current === milik;
+    const kendali = new AbortController();
+    pengontrol.current = kendali;
     setSibuk(jenis);
     setGalat('');
+    setGalatUnduh('');
     try {
-      const jawaban = await permintaan({ onStatus: (s) => { if (sah()) setStatus(s.tahap === 'menunggu_ulang' ? s.pesan : ''); } });
+      const jawaban = await permintaan({
+        signal: kendali.signal,
+        onStatus: (s) => { if (sah()) setStatus(s.tahap === 'menunggu_ulang' ? s.pesan : ''); },
+      });
       if (sah()) terima(jawaban);
     } catch (error) {
       if (sah() && !error.infoUnggah?.dibatalkan) tolak(error);
@@ -115,6 +131,11 @@ export default function AlurBerkas({
         setGalat(pesanBerkas(error, 'Templat belum dapat diperiksa. Coba lagi.', berkas.map((f) => f.name)));
       },
     );
+  };
+
+  const periksaUlang = () => {
+    setCatatan('');
+    return periksa();
   };
 
   // Sesudah pemeriksaan pertama, setiap perubahan pilihan atau nilai memeriksa ulang sendiri. Gagal: menunggu guru.
@@ -151,15 +172,22 @@ export default function AlurBerkas({
           onUsang();
           return;
         }
-        setGalat(pesan);
+        setGalatUnduh(pesan);
       },
     );
   };
 
-  const pilih = (kunci, siswaId) => { setGalat(''); setDiunduh(false); setPilihan((p) => ({ ...p, [kunci]: siswaId })); };
-  const ubah = (kunci) => {
+  /** Keputusan baru atas satu baris: pesan lama gugur, dan pemeriksaan ulang berjalan lagi. */
+  const sesudahMemilih = (kunci) => {
     setGalat('');
+    setGalatUnduh('');
+    setCatatan('');
     setDiunduh(false);
+    setBarisTerakhir(kunci);
+  };
+  const pilih = (kunci, siswaId) => { sesudahMemilih(kunci); setPilihan((p) => ({ ...p, [kunci]: siswaId })); };
+  const ubah = (kunci) => {
+    sesudahMemilih(kunci);
     setPilihan((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== kunci)));
   };
   const centangkan = (kunci, nyala) => setCentang((lama) => {
@@ -169,8 +197,21 @@ export default function AlurBerkas({
   });
 
   const halangan = halanganUnduh({
-    pratinjau, usang, adaDraf, centang,
+    pratinjau, usang, adaDraf, centang, gagal: Boolean(galat),
   });
+  // Diulang di langkah 3 dan 4: langkah 2 bisa berada beberapa layar di atas tempat guru sedang bekerja.
+  // `role="note"` supaya pembaca layar tidak mengumumkan pesan yang sama tiga kali.
+  const tunggu = sibuk === 'periksa' ? status : '';
+  const kabarPeriksa = (galat || tunggu) ? (
+    <>
+      {tunggu && <Alert severity="info" role="note">{tunggu}</Alert>}
+      {galat && (
+        <Alert severity="error" role="note" action={<Button color="inherit" size="small" onClick={periksaUlang}>Periksa lagi</Button>}>
+          {galat}
+        </Alert>
+      )}
+    </>
+  ) : null;
   const jumlahKolom = (rdm.lembar ?? []).filter((l) => l.ke).length;
   const semester = `${rdm.kelas?.semester ?? ''} ${rdm.kelas?.tahun_ajaran ?? ''}`.trim();
 
@@ -190,7 +231,7 @@ export default function AlurBerkas({
         />
         {pesanPilih && <Alert severity="warning">{pesanPilih}</Alert>}
         <Box>
-          <Button variant="contained" disabled={berkas.length === 0 || Boolean(sibuk) || (!usang && !galat)} onClick={periksa}>
+          <Button variant="contained" disabled={berkas.length === 0 || Boolean(sibuk) || (!usang && !galat && !galatUnduh)} onClick={periksaUlang}>
             {hasil ? 'Periksa lagi' : 'Periksa templat'}
           </Button>
         </Box>
@@ -200,8 +241,7 @@ export default function AlurBerkas({
             <Typography sx={{ fontSize: 14 }}>Memeriksa templat...</Typography>
           </Box>
         )}
-        {status && <Alert severity="info">{status}</Alert>}
-        {catatan && <Alert severity="warning">{catatan}</Alert>}
+        {sibuk !== 'isi' && status && <Alert severity="info">{status}</Alert>}
         {galat && <Alert severity="error">{galat}</Alert>}
         {(pratinjau?.berkas ?? []).map((b) => (
           <Alert key={b.indeks} severity={b.kelas_sama === false || b.mapel_sama === false ? 'warning' : 'success'} icon={false}>
@@ -218,12 +258,14 @@ export default function AlurBerkas({
       {pratinjau?.murid && (
         <Bagian judul="3. Cocokkan murid" keterangan="Periksa nama di RDM, nama di Abseninaja, NISN, dan nilai yang akan ditulis.">
           {usang && !sibuk && <Alert severity="info">Ada perubahan yang belum diperiksa. Tampilan di bawah berasal dari pemeriksaan sebelumnya.</Alert>}
-          <DaftarMasalah masalah={pratinjau.masalah} petaMurid={petaMurid} />
+          <DaftarMasalah masalah={pratinjau.masalah} petaMurid={peta} />
           <CocokkanMurid
             pratinjau={pratinjau}
             pilihan={pilihan}
-            petaMurid={petaMurid}
+            petaMurid={peta}
             sibuk={sibuk === 'isi'}
+            kabar={kabarPeriksa}
+            kabarDi={barisTerakhir}
             onPilih={pilih}
             onUbah={ubah}
           />
@@ -237,10 +279,11 @@ export default function AlurBerkas({
               key={b.kunci}
               sx={{ alignItems: 'flex-start', m: 0, '& .MuiCheckbox-root': { pt: 0 } }}
               control={<Checkbox checked={centang.has(b.kunci)} onChange={(e) => centangkan(b.kunci, e.target.checked)} />}
-              label={`Saya tahu: ${b.pesan}${b.siswaIds.length ? ` (${namaMurid(petaMurid, b.siswaIds)})` : ''}`}
+              label={`Saya tahu: ${b.pesan}${b.siswaIds.length ? ` (${namaMurid(peta, b.siswaIds)})` : ''}`}
             />
           ))}
           {halangan && <Alert severity="warning">{halangan}</Alert>}
+          {kabarPeriksa}
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
             {(pratinjau.berkas ?? []).map((b) => (
               <Button
@@ -255,6 +298,9 @@ export default function AlurBerkas({
             ))}
           </Box>
           {sibuk === 'isi' && <Typography role="status" sx={{ fontSize: 14 }}>Mengisi berkas...</Typography>}
+          {sibuk === 'isi' && status && <Alert severity="info">{status}</Alert>}
+          {catatan && <Alert severity="warning">{catatan}</Alert>}
+          {galatUnduh && <Alert severity="error">{galatUnduh}</Alert>}
           {diunduh && (
             <Alert severity="success" icon={false}>
               <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Berkas sudah diunduh. Langkah berikutnya di RDM:</Typography>
@@ -266,7 +312,7 @@ export default function AlurBerkas({
         </Bagian>
       )}
 
-      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} petaMurid={petaMurid} />
+      <Bandingkan kelasId={kelasId} konfirmasi={susunKonfirmasi(pilihan)} petaMurid={peta} />
     </>
   );
 }
