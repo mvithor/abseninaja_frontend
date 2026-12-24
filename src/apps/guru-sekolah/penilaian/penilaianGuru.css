@@ -18,6 +18,7 @@
 
 .kp .pn-jawab{margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t9)}
 .kp .pn-tautan{font-size:14px;color:var(--m600);overflow-wrap:anywhere}
+.kp a.bt.pn-taut-berkas{display:inline-flex;align-items:center;text-decoration:none}
 .kp .pn-nm .bt{font-size:13px}
 
 @media (max-width:600px){

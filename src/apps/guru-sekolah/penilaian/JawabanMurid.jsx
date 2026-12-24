@@ -10,13 +10,18 @@ const BarisLampiran = ({ lampiran }) => {
   const { sibuk, galat, unduh } = useUnduhLampiran();
   const sumber = pilihSumberBerkas(lampiran.berkas, lampiran.file_url);
   const berkas = sumber?.jenis === 'berkas' ? sumber : null;
-  const nama = berkas?.nama ?? lampiran.berkas?.nama ?? 'Berkas';
+  // Lampiran lama belum punya `berkas`: hanya alamat http atau https yang dibuka.
+  const warisan = sumber?.jenis === 'warisan' ? sumber.url : null;
+  const nama = berkas?.nama ?? lampiran.berkas?.nama ?? lampiran.file_name ?? 'Berkas';
+  let keterangan = 'Berkas belum dapat dibuka di web';
+  if (berkas) keterangan = formatUkuranBerkas(berkas.ukuran);
+  else if (warisan) keterangan = 'Berkas lama';
 
   return (
     <li>
       <div className="pn-info">
         <b>{nama}</b>
-        <small>{berkas ? formatUkuranBerkas(berkas.ukuran) : 'Berkas belum dapat dibuka di web'}</small>
+        <small>{keterangan}</small>
         {galat && <small className="pn-salah" role="alert">{galat}</small>}
       </div>
       {berkas && (
@@ -24,11 +29,14 @@ const BarisLampiran = ({ lampiran }) => {
           {sibuk ? 'Mengunduh...' : 'Unduh'}
         </button>
       )}
+      {warisan && <a className="bt pn-taut-berkas" href={warisan} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${nama}`}>Buka</a>}
     </li>
   );
 };
 
-BarisLampiran.propTypes = { lampiran: PropTypes.shape({ berkas: PropTypes.object, file_url: PropTypes.string }).isRequired };
+BarisLampiran.propTypes = {
+  lampiran: PropTypes.shape({ berkas: PropTypes.object, file_url: PropTypes.string, file_name: PropTypes.string }).isRequired,
+};
 
 const JawabanMurid = ({ murid, zona, onTutup }) => {
   const tautan = tautanAman(murid.jawaban_link);
