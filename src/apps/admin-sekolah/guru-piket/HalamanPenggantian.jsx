@@ -45,15 +45,15 @@ PilihanRentang.propTypes = {
   onSampai: PropTypes.func.isRequired, galat: PropTypes.string,
 };
 
-const IsiHalaman = () => {
+const IsiHalaman = ({ tanggalAwal }) => {
   const userId = useSelector((state) => state.user?.userId);
   const zona = useSchoolTimezone();
   const hariIni = hariIniSekolah(zona);
   // Berdetak tiap menit: tombol Ganti dan Pilih pengganti hilang saat batas server lewat, tanpa memuat ulang.
   const sekarang = useSekarang();
   const lewat = (p) => lewatBatas(p.tanggal, p.jam_selesai, zonaSah(zona), sekarang);
-  const [dari, setDari] = useState(hariIni);
-  const [sampai, setSampai] = useState(hariIni);
+  const [dari, setDari] = useState(tanggalAwal ?? hariIni);
+  const [sampai, setSampai] = useState(tanggalAwal ?? hariIni);
   const galat = galatRentang(dari, sampai);
   const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
   const toast = useToast();
@@ -163,14 +163,18 @@ const IsiHalaman = () => {
 };
 
 // Akun atau sekolah berganti: halaman dipasang ulang, sehingga dialog, rentang, dan pemberitahuan lama ikut hilang.
-const HalamanPenggantian = () => {
+// `tanggalAwal` (tautan notifikasi): rentang awal satu tanggal itu; tanpanya hari ini.
+const HalamanPenggantian = ({ tanggalAwal }) => {
   const userId = useSelector((state) => state.user?.userId);
   const sekolahId = useSelector((state) => state.user?.sekolahId);
   return (
     <PenyediaToast key={`${userId}:${sekolahId}`}>
-      <IsiHalaman />
+      <IsiHalaman tanggalAwal={tanggalAwal} />
     </PenyediaToast>
   );
 };
+
+IsiHalaman.propTypes = { tanggalAwal: PropTypes.string };
+HalamanPenggantian.propTypes = { tanggalAwal: PropTypes.string };
 
 export default HalamanPenggantian;

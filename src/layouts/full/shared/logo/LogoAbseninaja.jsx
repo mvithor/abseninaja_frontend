@@ -33,7 +33,11 @@ const LogoAbseninaja = ({ ciut = false, diBilah = false, putih = false }) => {
         <img
           src={logoTerang}
           alt=""
-          style={{ display: 'block', height: tulisan, width: 'auto', maxWidth: '100%', filter: putih ? 'brightness(0) invert(1)' : undefined }}
+          // Di bilah sempit (ponsel 320px dengan lonceng) tulisannya mengecil utuh, tidak menimpa tombol di sebelahnya.
+          style={{
+            display: 'block', height: tulisan, width: 'auto', minWidth: 0, maxWidth: '100%', objectFit: 'contain', objectPosition: 'left center',
+            filter: putih ? 'brightness(0) invert(1)' : undefined,
+          }}
         />
       )}
     </Wadah>
