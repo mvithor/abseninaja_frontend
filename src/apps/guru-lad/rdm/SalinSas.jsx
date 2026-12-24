@@ -35,6 +35,8 @@ export default function SalinSas({
   if (ruteBelumAda(galat)) return null;
   const sumber = data?.sumber ?? [];
   const p = data?.permintaan ?? null;
+  // `guru_nama` null bila kelas guru lama sudah dihapus.
+  const dari = p?.guru_nama ?? 'kelas guru sebelumnya';
   const gagalBaca = galat && !data;
   if (!gagalBaca && !pesan && !p && sumber.length === 0) return null;
 
@@ -79,12 +81,12 @@ export default function SalinSas({
       )}
       {p?.status === 'MENUNGGU' && (
         <Alert severity="info">
-          {`Menunggu persetujuan admin sekolah. Diminta ${tanggalSimpan(p.diminta_pada, zona)}: ${p.jumlah_nilai} nilai SAS dari ${p.guru_nama}.`}
+          {`Menunggu persetujuan admin sekolah. Diminta ${tanggalSimpan(p.diminta_pada, zona)}: ${p.jumlah_nilai} nilai SAS dari ${dari}.`}
         </Alert>
       )}
       {p?.status === 'DISETUJUI' && (
         <Alert severity="success">
-          {`Disetujui admin. Salinan dari ${p.guru_nama}.`}
+          {`Disetujui admin. Salinan dari ${dari}.`}
           {p.hasil && (
             <>
               <Box sx={{ mt: 0.5 }}>{`Dari ${jumlahHasil(p.hasil)} nilai SAS yang terisi di kelas guru sebelumnya:`}</Box>
@@ -97,7 +99,7 @@ export default function SalinSas({
       )}
       {p?.status === 'DITOLAK' && (
         <Alert severity="warning">
-          {`Permintaan salin dari ${p.guru_nama} ditolak admin.${p.alasan_tolak ? ` Alasan: ${p.alasan_tolak}` : ''}`}
+          {`Permintaan salin dari ${dari} ditolak admin.${p.alasan_tolak ? ` Alasan: ${p.alasan_tolak}` : ''}`}
         </Alert>
       )}
       {pesan && <Alert severity={pesan.jenis} onClose={() => setPesan(null)}>{pesan.teks}</Alert>}
