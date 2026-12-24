@@ -129,6 +129,19 @@ for (const [judul, kolom, id, buat] of TABEL) {
   });
 }
 
+describe('Penolakan 409 tanpa sisa isian', () => {
+  it('tidak menyuruh menyimpan lagi', async () => {
+    const p = pasang(TABEL[0][3], {});
+    p.ketik(1, '20');
+    tolak = Object.assign(new Error('409'), {
+      response: { status: 409, data: { kode: 'TERKUNCI_ABSENIN', galat: [{ kolom: 'sel[0]', indeks: 0 }] } },
+      potonganGagal: [{ siswa_id: 2, tp_id: 50 }],
+    });
+    await p.simpan();
+    assert.match(p.pesan(), /tidak dipakai\.$/);
+  });
+});
+
 describe('Tabel Nilai TP memberi tahu panel soal isian belum disimpan', () => {
   it('jumlah isian diteruskan ke atas', () => {
     const jumlah = [];

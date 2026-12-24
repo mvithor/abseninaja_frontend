@@ -1,6 +1,7 @@
 import { Fragment, useState, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import {
   Alert, Box, Button, CircularProgress, Tab, Tabs, Typography,
 } from '@mui/material';
@@ -36,6 +37,7 @@ import PerangkatAjarKelas from 'src/apps/guru-lad/perangkat/PerangkatAjarKelas';
 import PanelNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/PanelNilaiAplikasi';
 import useNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi';
 import { kelasLepas } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
+import { muatUlangKelas } from 'src/apps/guru-lad/nilai-aplikasi/api';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -77,6 +79,7 @@ export default function LadKelas() {
   const navigate = useNavigate();
   const lokasi = useLocation();
   const qc = useQueryClient();
+  const userId = useSelector((state) => state.user?.userId);
   const akses = useAksesLad();
   const w = warnaRingkasan(useTheme());
   const [tabPilihan, setTabPilihan] = useState(null);
@@ -97,6 +100,7 @@ export default function LadKelas() {
     setTabPilihan(null);
     setSorotTp(null);
     setRemedialAwal(null);
+    setGridKotor(0);
     tabAwalRef.current = null;
   }
 
@@ -298,6 +302,7 @@ export default function LadKelas() {
             )}
             {tab === 'nilai' && aplikasi.tersedia && (
               <PanelNilaiAplikasi
+                key={userId}
                 kelasId={kelasId}
                 aplikasi={aplikasi}
                 lm={lm}
@@ -305,7 +310,7 @@ export default function LadKelas() {
                 readOnly={readOnly}
                 lepas={kelasLepas(kelas)}
                 kotor={gridKotor > 0}
-                onBerubah={muatUlang}
+                onBerubah={() => muatUlangKelas(qc, kelasId)}
                 onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
               />
             )}
@@ -337,6 +342,8 @@ export default function LadKelas() {
                 onBerubah={muatUlang}
                 terkunci={aplikasi.terkunciProyek}
                 memeriksaKunci={aplikasi.memuat}
+                galatKunci={aplikasi.galat}
+                onMuatKunci={aplikasi.muatUlang}
               />
             )}
             {tab === 'remedial' && (

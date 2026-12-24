@@ -55,7 +55,7 @@ export function butirTautan({
     case PILIHAN.SAS:
       return { butir: { ...dasar, peran: 'SAS' }, galat: null };
     case PILIHAN.SATU:
-      return tpId.length === 1 ? sumatif(tpId) : gagal('Pilih satu TP.');
+      return tpId.length === 1 && tpId[0] ? sumatif(tpId) : gagal('Pilih satu TP.');
     case PILIHAN.BANYAK:
       if (cara === CARA.SENDIRI) return { butir: { ...dasar, peran: 'TIDAK_DIHITUNG' }, galat: null };
       if (tpId.length < 2) return gagal('Pilih dua TP atau lebih.');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, FormHelperText,
@@ -38,6 +38,8 @@ export default function DialogTautan({
   const [isian, setIsian] = useState(() => isianDariTautan(lama));
   const [galat, setGalat] = useState('');
   const [sibuk, setSibuk] = useState(false);
+  // Kunci sinkron: klik ganda sebelum `sibuk` sampai ke layar tidak mengirim dua kali.
+  const mengirim = useRef(false);
   // Jumlah isian guru yang akan tertimpa; lebih dari 0 berarti sedang menunggu persetujuan.
   const [timpa, setTimpa] = useState(0);
   const { pilihan, tpId, cara } = isian;
@@ -53,11 +55,13 @@ export default function DialogTautan({
   const ubah = (bagian) => { setIsian((s) => ({ ...s, ...bagian })); setGalat(''); setTimpa(0); };
 
   const kirim = async (konfirmasiTimpa) => {
+    if (mengirim.current) return;
     const { butir, galat: salah } = butirTautan({
       asal: penilaian.asal, asalRef: penilaian.asal_ref, pilihan, tpId, cara, lama,
     });
     if (salah) { setGalat(salah); return; }
     if (!butir && !lama) { onTutup(); return; }
+    mengirim.current = true;
     setSibuk(true);
     setGalat('');
     try {
@@ -68,6 +72,7 @@ export default function DialogTautan({
       if (error?.response?.data?.kode === 'NILAI_MANUAL_ADA') setTimpa(error.response.data.jumlah ?? 1);
       else setGalat(pesanTautanGagal(error));
     } finally {
+      mengirim.current = false;
       setSibuk(false);
     }
   };

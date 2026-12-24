@@ -36,6 +36,7 @@ const kunci = (siswaId, proyekId) => `${siswaId}:${proyekId}`;
 
 export default function ProyekPanel({
   kelasId, siswa, proyek, nilaiProyek, readOnly, kelolaMurid = true, onBerubah, terkunci: terkunciServer, memeriksaKunci = false,
+  galatKunci = null, onMuatKunci,
 }) {
   const w = warnaRingkasan(useTheme());
   const server = useMemo(() => {
@@ -154,8 +155,10 @@ export default function ProyekPanel({
         const ditolak = kunciDariGalat(error, 'proyek_id');
         tandai(ditolak);
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !ditolak.includes(k))));
-        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0) });
-        onBerubah();
+        const adaSisa = sel.length > sudah.size + ditolak.length;
+        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0, adaSisa) });
+        // Potongan yang sudah tersimpan di atas sudah memicu muat ulang.
+        if (sudah.size === 0) onBerubah();
         return;
       }
       const peta = {};
@@ -241,6 +244,11 @@ export default function ProyekPanel({
           ...(readOnly ? [] : ['Menu titik tiga di kepala kolom berisi Ubah dan Hapus proyek.']),
         ]}
       />
+      {galatKunci && !readOnly && (
+        <Alert severity="warning" action={<Button color="inherit" onClick={onMuatKunci}>Coba lagi</Button>}>
+          {`Daftar sel dari aplikasi belum dapat dimuat, jadi tanda gembok bisa belum lengkap. ${pesanGalat(galatKunci)}`}
+        </Alert>
+      )}
       {pesan && <AlertOtomatis severity={pesan.jenis} pemicu={pesan} tombolTutup onTutup={() => setPesan(null)}>{pesan.teks}</AlertOtomatis>}
       {adaGalatLokal && !pesan && (
         <Alert severity="warning">Ada sel dengan isian tidak sah (ditandai !). Perbaiki dulu sebelum menyimpan.</Alert>
@@ -371,4 +379,6 @@ ProyekPanel.propTypes = {
   onBerubah: PropTypes.func.isRequired,
   terkunci: PropTypes.instanceOf(Set),
   memeriksaKunci: PropTypes.bool,
+  galatKunci: PropTypes.object,
+  onMuatKunci: PropTypes.func,
 };

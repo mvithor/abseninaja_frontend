@@ -1,9 +1,11 @@
 // Penyegaran nilai aplikasi satu kelas, dengan jeda 15 detik per kelas seperti di server. Tanpa React dan axios.
+import { daftarkanPendengarGenerasi } from '../../../utils/cacheSesi.js';
 import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
 
 export const JEDA_MS = 15_000;
 /** Waktu kirim terakhir per (akun, kelas), bertahan walau tab ditutup lalu dibuka lagi. */
 const terakhir = new Map();
+daftarkanPendengarGenerasi(() => terakhir.clear());
 
 /** Sisa jeda dalam detik; 0 berarti boleh mengirim. */
 export function sisaJeda(kunci, sekarang = Date.now()) {

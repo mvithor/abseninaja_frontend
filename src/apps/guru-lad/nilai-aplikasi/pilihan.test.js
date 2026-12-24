@@ -18,6 +18,8 @@ describe('Terjemahan pilihan guru ke peran dan TP (kontrak bagian 8)', () => {
   it('satu TP menjadi SUMATIF_TP; tanpa TP ditolak', () => {
     assert.deepEqual(butir({ pilihan: PILIHAN.SATU, tpId: [7] }).butir, badan({ peran: 'SUMATIF_TP', tp: [{ tp_id: 7 }] }));
     assert.ok(butir({ pilihan: PILIHAN.SATU }).galat);
+    assert.ok(butir({ pilihan: PILIHAN.SATU, tpId: [null] }).galat);
+    assert.ok(butir({ pilihan: PILIHAN.SATU, tpId: [''] }).galat);
   });
 
   it('dua TP atau lebih: isi sendiri (bawaan) atau angka gabungan 2 sampai 10 TP', () => {

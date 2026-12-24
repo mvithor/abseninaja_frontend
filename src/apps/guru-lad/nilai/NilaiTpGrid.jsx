@@ -174,8 +174,10 @@ export default function NilaiTpGrid({
         const ditolak = kunciDariGalat(error, 'tp_id');
         tandai(ditolak);
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !ditolak.includes(k))));
-        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0) });
-        onTersimpan();
+        const adaSisa = sel.length > sudah.size + ditolak.length;
+        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0, adaSisa) });
+        // Potongan yang sudah tersimpan di atas sudah memicu muat ulang.
+        if (sudah.size === 0) onTersimpan();
         return;
       }
       const peta = {};

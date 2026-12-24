@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { bacaNilaiAplikasi, kunciNilaiAplikasi } from './api';
 import { TANPA_KUNCI, bolehNilaiAplikasi, kelasLepas, petaTerkunci } from './aturan';
 
@@ -10,6 +10,7 @@ import { TANPA_KUNCI, bolehNilaiAplikasi, kelasLepas, petaTerkunci } from './atu
 export default function useNilaiAplikasi({
   kelasId, kelas, kemampuan, aktif,
 }) {
+  const qc = useQueryClient();
   const tersedia = bolehNilaiAplikasi(kelas, kemampuan);
   const dibaca = tersedia && !kelasLepas(kelas);
   const kueri = useQuery({
@@ -26,7 +27,11 @@ export default function useNilaiAplikasi({
     data: dibaca ? kueri?.data : undefined,
     memuat: Boolean(aktif && dibaca && kueri?.isLoading),
     galat: dibaca ? kueri?.error : null,
-    muatUlang: () => kueri?.refetch?.(),
+    // Bacaan pertama yang masih terbang dibatalkan dulu; tanpa ini `refetch` hanya ikut menunggu jawaban lamanya.
+    muatUlang: async () => {
+      await qc.cancelQueries({ queryKey: kunciNilaiAplikasi(kelasId) });
+      return kueri?.refetch?.();
+    },
     terkunciTp,
     terkunciProyek,
   };

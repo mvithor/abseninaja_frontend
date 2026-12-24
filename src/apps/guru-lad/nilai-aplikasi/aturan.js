@@ -44,10 +44,10 @@ export const terkunciAbsenin = (error) => (
 );
 
 /** `sebagian`: potongan sebelumnya (kiriman lebih dari 1500 sel) sudah tersimpan. */
-export const teksDitolakTerkunci = (jumlah, sebagian = false) => (
+export const teksDitolakTerkunci = (jumlah, sebagian = false, adaSisa = true) => (
   `${jumlah > 0 ? `${jumlah} sel` : 'Sebagian sel'} berasal dari aplikasi dan terkunci, `
   + `jadi ${sebagian ? 'sisa kiriman belum tersimpan' : 'tidak ada yang tersimpan'}. `
-  + 'Isian pada sel terkunci tidak dipakai; isian sel lain masih ada di layar. Simpan sekali lagi.'
+  + `Isian pada sel terkunci tidak dipakai${adaSisa ? '; isian sel lain masih ada di layar. Simpan sekali lagi.' : '.'}`
 );
 
 /** Keterangan hasil tempel: berapa masuk, berapa dilewati karena terkunci, berapa di luar tabel. */

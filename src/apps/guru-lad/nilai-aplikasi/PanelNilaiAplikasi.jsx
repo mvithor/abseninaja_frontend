@@ -10,6 +10,7 @@ import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { jamDiZona } from '../../presensi-pegawai/aturanPresensi';
 import { adalahHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import { pesanGalat } from '../api';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import { lepasTautan, segarkanNilaiAplikasi, simpanTautan } from './api';
@@ -28,7 +29,8 @@ const baruSaja = (detik) => ({ severity: 'info', teks: `Baru saja diperbarui. Co
 
 /**
  * Panel "Nilai dari aplikasi" di tab Nilai TP. Terpasang berarti tab terbuka: nilai aplikasi disegarkan sekali saat itu
- * (jeda 15 detik per kelas). `kotor`: tabel di bawah punya isian belum disimpan, sehingga Perbarui dan Atur tautan mati.
+ * (jeda 15 detik per kelas). `kotor`: tabel di bawah punya isian belum disimpan, sehingga Perbarui dan Atur tautan mati
+ * dan penyegaran otomatis menunggu. Jawaban yang tiba sesudah sesi akun berganti dibuang seluruhnya.
  */
 export default function PanelNilaiAplikasi({
   kelasId, aplikasi, lm, proyek, readOnly, lepas, kotor, onBerubah, onAksesBerubah,
@@ -47,17 +49,23 @@ export default function PanelNilaiAplikasi({
   // Daftar terbaru, untuk dibaca sesudah jawaban penyegaran tiba.
   const dataKini = useRef(aplikasi.data);
   dataKini.current = aplikasi.data;
+  // Kunci sinkron: klik kedua sebelum `memuat` sampai ke layar tidak memunculkan "Baru saja diperbarui".
+  const menyegarkan = useRef(false);
 
   const segarkan = async (diminta) => {
+    if (menyegarkan.current) return;
     const sisa = sisaJeda(kunci);
     if (sisa > 0) {
       if (diminta) setCatatan(baruSaja(sisa));
       return;
     }
+    menyegarkan.current = true;
     setMemuat(true);
     if (diminta) setCatatan(null);
+    const masihSah = rekamSesi();
     try {
       const jawaban = await segarkanSekali({ kunci, kirim: () => segarkanNilaiAplikasi(kelasId) });
+      if (!masihSah()) return;
       if (jawaban?.dilewati === true) {
         if (diminta) setCatatan(baruSaja(jawaban.coba_lagi_detik));
         return;
@@ -66,32 +74,45 @@ export default function PanelNilaiAplikasi({
       setDisegarkanPada(jawaban?.disegarkan_pada ?? null);
       // Tautan yang penilaiannya sudah dihapus ikut dibuang server walau tidak ada sel yang berubah.
       if (hasil.berubah || dataKini.current?.tautan_hilang?.length) onBerubah();
+      // Daftar pertama belum tiba dan bisa membawa keadaan sebelum penyegaran ini: dibaca ulang.
+      else if (!dataKini.current) aplikasi.muatUlang();
       if (diminta || hasil.penting) setCatatan({ severity: 'info', teks: `Nilai dari aplikasi diperbarui. ${hasil.teks}` });
     } catch (error) {
+      if (!masihSah()) return;
       const galat = galatSegarkan(error);
       setCatatan(galat.catatan);
       if (galat.henti) setHenti(true);
       if (galat.muatUlang) onBerubah();
       if (error?.response?.status === 403) onAksesBerubah();
     } finally {
+      menyegarkan.current = false;
       setMemuat(false);
     }
   };
 
+  // Sekali tiap tab dibuka atau kelas tersambung lagi. Selama ada isian belum disimpan, ditunda sampai tabel bersih.
+  const sudahOtomatis = useRef(null);
   useEffect(() => {
-    if (bisaTulis) segarkan(false);
-    // Hanya saat tab dibuka; fungsi `segarkan` baru tiap render tidak boleh memicu kiriman lagi.
+    if (!bisaTulis) { sudahOtomatis.current = null; return; }
+    if (kotor || sudahOtomatis.current === kunci) return;
+    sudahOtomatis.current = kunci;
+    segarkan(false);
+    // Fungsi `segarkan` baru tiap render tidak boleh memicu kiriman lagi.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kunci, bisaTulis]);
+  }, [kunci, bisaTulis, kotor]);
 
   // Ubah tautan lalu muat ulang. Bila hasilnya tidak pasti atau kelasnya terputus, keadaan server juga dibaca ulang.
   const tulisTautan = async (kirim, awalan) => {
+    const masihSah = rekamSesi();
     try {
       const jawaban = await kirim();
+      if (!masihSah()) return;
       setCatatan({ severity: 'success', teks: `${awalan} ${ringkasSalin(jawaban?.salin).teks}` });
       onBerubah();
     } catch (error) {
+      if (!masihSah()) return;
       if (adalahHasilTidakPasti(error) || error?.response?.data?.kode === 'KELAS_LEPAS') onBerubah();
+      if (error?.response?.status === 403) onAksesBerubah();
       throw error;
     }
   };
