@@ -109,7 +109,7 @@ describe('RdmPanel: kelas lepas dan salin SAS', () => {
     assert.deepEqual(kiriman, ['get /api/v1/lad/kelas/30/salin-sas']);
   });
 
-  it('DISETUJUI memuat ulang data kelas sekali; MENUNGGU tidak, dan diteruskan ke isian', async () => {
+  it('DISETUJUI memuat ulang data kelas sekali; MENUNGGU tidak', async () => {
     const sas = { hanya_baca: false, nilai_sas: MURID };
     const setuju = pasang({ sas, salin: { sumber: [], permintaan: permintaan('DISETUJUI') } });
     setuju.r.render();
@@ -117,7 +117,7 @@ describe('RdmPanel: kelas lepas dan salin SAS', () => {
     await tunggu();
     assert.equal(setuju.klien.catatan.filter((k) => k === 'lad/kelas/30').length, 1);
     const menunggu = pasang({ sas, salin: { sumber: [], permintaan: permintaan('MENUNGGU') } });
-    assert.equal(cariNama(menunggu.r.render(), 'NilaiSas').props.salinMenunggu, true);
+    menunggu.r.render();
     await tunggu();
     assert.deepEqual(menunggu.klien.catatan, []);
   });
@@ -201,7 +201,7 @@ describe('SalinSas', () => {
       'Disalin ke kelas ini: 27',
       'Murid sudah punya nilai di kelas ini, dibiarkan: 2',
       'Murid tidak ditemukan atau tidak aktif di kelas ini, tidak disalin: 1',
-      'Dari aplikasi, tidak disalin: 3',
+      'Nilai dari penilaian aplikasi di kelas lama, tidak disalin: 3',
     ]) {
       assert.ok(teksPohon(setuju).includes(bagian), bagian);
     }
@@ -275,58 +275,219 @@ describe('SalinSas', () => {
 });
 
 describe('draf nilai SAS terhadap nilai salinan', () => {
-  const pasang = ({ salinMenunggu = false, bacaBaru } = {}) => {
+  // `hanyaBaca` undefined meniru server lama. Isian tidak diberi tahu apa pun tentang status permintaan salin.
+  const pasang = ({ hanyaBaca = false, bacaBaru, galatBaca, awal = MURID } = {}) => {
     const kiriman = [];
     const klien = klienTiruan();
     globalThis.__uji = { queryClient: klien };
     globalThis.__server = async (metode, url, badan) => {
       kiriman.push({ metode, url, badan });
-      return { data: metode === 'get' ? bacaBaru : {} };
+      if (metode === 'get' && galatBaca) throw galatBaca;
+      return { data: metode === 'get' ? (bacaBaru ?? { hanya_baca: false, nilai_sas: awal }) : {} };
     };
     const props = (daftar) => ({
-      kelasId: '30', sas: { nilai_sas: daftar }, petaMurid: new Map(), onKotor: () => {}, salinMenunggu,
+      kelasId: '30', sas: { hanya_baca: hanyaBaca, nilai_sas: daftar }, petaMurid: new Map(), onKotor: () => {},
     });
-    const r = renderDangkal(m.sas.default, props(MURID));
+    const r = renderDangkal(m.sas.default, props(awal));
     const ketik = (i, value) => cariSemua(r.render(), (e) => e.props.inputProps?.['data-baris'] === i)[0].props.onChange({ target: { value } });
     const bilah = () => cariNama(r.render(), 'BilahSimpan').props;
+    const simpan = async () => { bilah().onSimpan(); await tunggu(); };
+    const setujui = async (label) => { tombol(r.render(), label).props.onClick(); await tunggu(); };
+    const dialog = () => cariNama(r.render(), 'Dialog').props.open;
+    const metode = () => kiriman.map((k) => k.metode);
     return {
-      r, props, ketik, bilah, kiriman, klien,
+      r, props, ketik, bilah, simpan, setujui, dialog, metode, kiriman, klien,
     };
   };
   const DISALIN = [MURID[0], { ...MURID[1], nilai: 90 }];
 
   it('nilai yang masuk di bawah draf diberi tahu dan diganti hanya sesudah konfirmasi', async () => {
-    const p = pasang();
+    const p = pasang({ bacaBaru: { hanya_baca: false, nilai_sas: DISALIN } });
     p.ketik(1, '75');
     p.r.render(p.props(DISALIN));
     assert.equal(p.bilah().jumlahKotor, 1, 'draf tidak hilang');
     assert.match(teksPohon(p.r.render()), /Tersimpan sekarang: 90/);
-    p.bilah().onSimpan();
-    await tunggu();
-    assert.equal(p.kiriman.length, 0);
-    assert.equal(cariNama(p.r.render(), 'Dialog').props.open, true);
-    tombol(p.r.render(), 'Ganti dan simpan').props.onClick();
-    await tunggu();
-    assert.deepEqual(p.kiriman.map((k) => k.badan), [{ sel: [{ siswa_id: 2, nilai: 75 }] }]);
+    await p.simpan();
+    assert.deepEqual(p.metode(), []);
+    assert.equal(p.dialog(), true);
+    await p.setujui('Ganti dan simpan');
+    assert.deepEqual(p.metode(), ['get', 'put']);
+    assert.deepEqual(p.kiriman[1].badan, { sel: [{ siswa_id: 2, nilai: 75 }] });
   });
 
-  it('selagi salinan menunggu, simpan membaca nilai dulu dan berhenti bila sudah bergeser', async () => {
-    const p = pasang({ salinMenunggu: true, bacaBaru: { hanya_baca: false, nilai_sas: DISALIN } });
+  it('simpan membaca nilai dulu walau status permintaan belum terbaca, dan berhenti bila sudah bergeser', async () => {
+    const p = pasang({ bacaBaru: { hanya_baca: false, nilai_sas: DISALIN } });
     p.ketik(1, '75');
-    p.bilah().onSimpan();
-    await tunggu();
-    assert.deepEqual(p.kiriman.map((k) => k.metode), ['get']);
+    await p.simpan();
+    assert.deepEqual(p.metode(), ['get']);
     assert.equal(p.klien.cache.get('lad/kelas/30/nilai-sas').nilai_sas[1].nilai, 90);
     p.r.render(p.props(DISALIN));
     assert.equal(p.bilah().jumlahKotor, 1);
     assert.match(teks(p.r.render()), /berbeda dengan nilai yang baru masuk/);
   });
 
-  it('selagi salinan menunggu, nilai yang tidak bergeser tetap tersimpan', async () => {
-    const p = pasang({ salinMenunggu: true, bacaBaru: { hanya_baca: false, nilai_sas: MURID } });
+  it('nilai yang tidak bergeser tersimpan dengan tepat satu GET per simpan', async () => {
+    const p = pasang();
     p.ketik(1, '75');
-    p.bilah().onSimpan();
-    await tunggu();
-    assert.deepEqual(p.kiriman.map((k) => k.metode), ['get', 'put']);
+    await p.simpan();
+    assert.deepEqual(p.metode(), ['get', 'put']);
+    assert.deepEqual(p.kiriman[1].badan, { sel: [{ siswa_id: 2, nilai: 75 }] }, 'tanpa kunci baru');
+  });
+
+  it('baca ulang yang gagal menahan simpan', async () => {
+    const p = pasang({ galatBaca: putus() });
+    p.ketik(1, '75');
+    await p.simpan();
+    assert.deepEqual(p.metode(), ['get']);
+    assert.match(teks(p.r.render()), /isian belum disimpan/);
+    assert.equal(p.bilah().jumlahKotor, 1);
+  });
+
+  it('server lama tanpa hanya_baca langsung menyimpan seperti semula', async () => {
+    const p = pasang({ hanyaBaca: null });
+    p.ketik(1, '75');
+    await p.simpan();
+    assert.deepEqual(p.metode(), ['put']);
+  });
+
+  // Kosongkan A, isi B yang kosong, buka konfirmasi, lalu B terisi dari salinan selagi dialog terbuka.
+  it('konfirmasi lama tidak berlaku bila nilai asal berubah selagi dialog terbuka', async () => {
+    const p = pasang({ bacaBaru: { hanya_baca: false, nilai_sas: DISALIN } });
+    p.ketik(0, '');
+    p.ketik(1, '75');
+    await p.simpan();
+    assert.equal(p.dialog(), true);
+    p.r.render(p.props(DISALIN));
+    await p.setujui('Kosongkan dan simpan');
+    assert.deepEqual(p.metode(), [], 'tidak ada yang dikirim');
+    assert.equal(p.dialog(), false);
+    assert.match(teks(p.r.render()), /berubah sesudah konfirmasi dibuka/);
+    assert.equal(p.bilah().jumlahKotor, 2, 'draf tidak hilang');
+    // Konfirmasi baru menghitung keduanya.
+    await p.simpan();
+    assert.match(teksPohon(p.r.render()), /1 nilai SAS berubah sesudah isian diketik/);
+    assert.match(teksPohon(p.r.render()), /1 nilai SAS yang sudah tersimpan akan dikosongkan/);
+    await p.setujui('Ganti dan simpan');
+    assert.deepEqual(p.metode(), ['get', 'put']);
+  });
+
+  it('konfirmasi tetap berlaku bila yang berubah bukan sel yang dikirim', async () => {
+    const tiga = [...MURID, { siswa_id: 3, nama: 'Ayu', nilai: null, terkunci: false }];
+    const berubah = [...MURID, { ...tiga[2], nilai: 60 }];
+    const p = pasang({ awal: tiga, bacaBaru: { hanya_baca: false, nilai_sas: berubah } });
+    p.ketik(0, '');
+    await p.simpan();
+    p.r.render(p.props(berubah));
+    await p.setujui('Kosongkan dan simpan');
+    assert.deepEqual(p.metode(), ['get', 'put']);
   });
 });
+
+describe('pemeriksaan nilai_sebelum di server', () => {
+  const AWAL = [
+    { siswa_id: 1, nama: 'Dimas', nilai: 80, terkunci: false },
+    { siswa_id: 2, nama: 'Sari', nilai: null, terkunci: false },
+    { siswa_id: 3, nama: 'Ayu', nilai: 70, terkunci: false },
+  ];
+  // Server tiruan memberi jawaban PUT berurutan; sisanya berhasil. `layar()` meneruskan isi cache ke komponen.
+  const pasang = ({ cek = true, jawabanPut = [] } = {}) => {
+    const kiriman = [];
+    const data = { hanya_baca: false, nilai_sas: AWAL, ...(cek === null ? {} : { cek_nilai_sebelum: cek }) };
+    const klien = klienTiruan({ 'lad/kelas/30/nilai-sas': data });
+    globalThis.__uji = { queryClient: klien };
+    globalThis.__server = async (metode, url, badan) => {
+      kiriman.push({ metode, url, badan });
+      if (metode === 'get') return { data };
+      const galat = jawabanPut.shift();
+      if (galat) throw galat;
+      return { data: {} };
+    };
+    const props = () => ({
+      kelasId: '30', sas: klien.cache.get('lad/kelas/30/nilai-sas'), petaMurid: new Map(), onKotor: () => {},
+    });
+    const r = renderDangkal(m.sas.default, props());
+    const layar = () => r.render(props());
+    const isian = (i) => cariSemua(layar(), (e) => e.props.inputProps?.['data-baris'] === i)[0];
+    const ketik = (i, value) => isian(i).props.onChange({ target: { value } });
+    const bilah = () => cariNama(layar(), 'BilahSimpan').props;
+    const simpan = async () => { bilah().onSimpan(); await tunggu(); };
+    const setujui = async (label) => { tombol(layar(), label).props.onClick(); await tunggu(); };
+    const dialog = () => cariNama(layar(), 'Dialog').props.open;
+    return {
+      kiriman, klien, layar, isian, ketik, bilah, simpan, setujui, dialog,
+    };
+  };
+  const bentrok = (galat) => Object.assign(new Error('409'), {
+    response: { status: 409, data: { kode: 'NILAI_BERUBAH', msg: 'Nilai berubah', galat } },
+  });
+
+  it('flag true: tiap sel memuat nilai tersimpan di layar, angka atau null, tanpa baca ulang', async () => {
+    const p = pasang();
+    p.ketik(1, '75');
+    p.ketik(2, '72,5');
+    await p.simpan();
+    assert.deepEqual(p.kiriman.map((k) => k.metode), ['put']);
+    assert.deepEqual(p.kiriman[0].badan, {
+      sel: [{ siswa_id: 2, nilai: 75, nilai_sebelum: null }, { siswa_id: 3, nilai: 72.5, nilai_sebelum: 70 }],
+    });
+  });
+
+  it('flag tidak ada atau bukan true tegas: tanpa kunci asing, baca ulang dulu', async () => {
+    for (const cek of [null, false, 'ya']) {
+      const p = pasang({ cek });
+      p.ketik(1, '75');
+      await p.simpan();
+      assert.deepEqual(p.kiriman.map((k) => k.metode), ['get', 'put'], String(cek));
+      assert.deepEqual(p.kiriman[1].badan, { sel: [{ siswa_id: 2, nilai: 75 }] }, String(cek));
+    }
+  });
+
+  it('409 beberapa sel: draf tetap, nilai terbaru tampil, lalu simpan ulang sesudah konfirmasi', async () => {
+    const p = pasang({
+      jawabanPut: [bentrok([
+        { kolom: 'sel[0]', indeks: 0, pesan: 'berubah', nilai_sekarang: 90 },
+        { kolom: 'sel[2]', indeks: 2, pesan: 'berubah', nilai_sekarang: null },
+      ])],
+    });
+    p.ketik(0, '85');
+    p.ketik(1, '75');
+    p.ketik(2, '72');
+    await p.simpan();
+    assert.equal(p.bilah().jumlahKotor, 3, 'draf tidak hilang');
+    assert.deepEqual([0, 1, 2].map((i) => p.isian(i).props.value), ['85', '75', '72']);
+    assert.deepEqual(p.klien.cache.get('lad/kelas/30/nilai-sas').nilai_sas.map((n) => n.nilai), [90, null, null]);
+    const isi = teksPohon(p.layar());
+    assert.match(isi, /Tersimpan sekarang: 90/);
+    assert.match(isi, /Tersimpan sekarang: kosong/);
+    assert.match(teks(p.layar()), /2 nilai SAS sudah berubah sejak tampil di layar, jadi belum ada yang disimpan/);
+    assert.ok(p.klien.catatan.includes('lad/kelas/30'));
+
+    await p.simpan();
+    assert.equal(p.kiriman.length, 1, 'menunggu konfirmasi');
+    assert.equal(p.dialog(), true);
+    assert.match(teksPohon(p.layar()), /2 nilai SAS berubah sesudah isian diketik/);
+    await p.setujui('Ganti dan simpan');
+    assert.deepEqual(p.kiriman[1].badan, {
+      sel: [
+        { siswa_id: 1, nilai: 85, nilai_sebelum: 90 }, { siswa_id: 2, nilai: 75, nilai_sebelum: null },
+        { siswa_id: 3, nilai: 72, nilai_sebelum: null },
+      ],
+    });
+    assert.equal(p.bilah().jumlahKotor, 0);
+  });
+
+  it('nilai yang berbalik ke nilai saat diketik tetap meminta konfirmasi ganti', async () => {
+    const p = pasang({ jawabanPut: [bentrok([{ kolom: 'sel[0]', indeks: 0, pesan: 'berubah', nilai_sekarang: null }])] });
+    p.ketik(1, '75');
+    // Layar sempat menampilkan 90, guru menyetujui penggantian, lalu di server sel itu sudah kosong lagi.
+    const data = p.klien.cache.get('lad/kelas/30/nilai-sas');
+    p.klien.cache.set('lad/kelas/30/nilai-sas', { ...data, nilai_sas: data.nilai_sas.map((n) => (n.siswa_id === 2 ? { ...n, nilai: 90 } : n)) });
+    await p.simpan();
+    await p.setujui('Ganti dan simpan');
+    assert.equal(p.kiriman[0].badan.sel[0].nilai_sebelum, 90);
+    await p.simpan();
+    assert.equal(p.kiriman.length, 1);
+    assert.equal(p.dialog(), true);
+  });
+});
+

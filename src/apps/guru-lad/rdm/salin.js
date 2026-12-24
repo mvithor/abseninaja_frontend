@@ -17,6 +17,6 @@ export const HASIL_SALIN = [
   ['disalin', 'Disalin ke kelas ini'],
   ['sudah_terisi', 'Murid sudah punya nilai di kelas ini, dibiarkan'],
   ['tanpa_pasangan', 'Murid tidak ditemukan atau tidak aktif di kelas ini, tidak disalin'],
-  ['dari_aplikasi', 'Dari aplikasi, tidak disalin'],
+  ['dari_aplikasi', 'Nilai dari penilaian aplikasi di kelas lama, tidak disalin'],
 ];
 export const jumlahHasil = (hasil) => HASIL_SALIN.reduce((jumlah, [kunci]) => jumlah + (hasil[kunci] ?? 0), 0);

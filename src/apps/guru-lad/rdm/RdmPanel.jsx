@@ -184,9 +184,7 @@ export default function RdmPanel({
           {bisaSalin && (
             <SalinSas key={userId} kelasId={kelasId} userId={userId} data={salin.data} galat={salin.error} onMuatLagi={salin.refetch} />
           )}
-          {sas.data && (
-            <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} salinMenunggu={permintaan?.status === 'MENUNGGU'} />
-          )}
+          {sas.data && <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} />}
           <AlurBerkas
             kelasId={kelasId}
             rdm={rdm.data}
