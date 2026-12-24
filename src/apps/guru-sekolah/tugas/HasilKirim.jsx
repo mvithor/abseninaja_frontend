@@ -2,6 +2,8 @@
 // perlu keputusan guru.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
+import { RUTE_TUGAS_RINCIAN } from 'src/theme/admin/rute';
 import KartuGuru from 'src/apps/guru-sekolah/desain/KartuGuru';
 import DialogPemakaian from '../penilaian-bersama/DialogPemakaian';
 import { perluTindakan, ringkasKelas } from './kirimKelas.js';
@@ -16,7 +18,7 @@ const teksTautan = (t) => {
   return '';
 };
 
-const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertaut, onBuka }) => {
+const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertaut }) => {
   const [atur, setAtur] = useState(null);
   return (
     <KartuGuru id="tg-hasil" judul="Hasil kirim">
@@ -30,7 +32,8 @@ const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertau
             </span>
             <span className="rt">
               {perluTindakan(k) && <button type="button" className="bt" disabled={sibuk} onClick={() => setAtur(k)}>Atur pemakaian</button>}
-              {k.id && !sibuk && <button type="button" className="bt tolak" onClick={() => onBuka(k.id)}>Buka tugas</button>}
+              {/* Tautan, bukan navigate: penahan pergi menangkapnya bila masih ada kelas yang belum terkirim. */}
+              {k.id && !sibuk && <Link className="bt tolak tg-taut" to={`${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(k.id)}`}>Buka tugas</Link>}
             </span>
           </li>
         ))}
@@ -55,7 +58,6 @@ HasilKirim.propTypes = {
   pemakaian: PropTypes.object.isRequired,
   sibuk: PropTypes.bool.isRequired,
   onTertaut: PropTypes.func.isRequired,
-  onBuka: PropTypes.func.isRequired,
 };
 
 export default HasilKirim;

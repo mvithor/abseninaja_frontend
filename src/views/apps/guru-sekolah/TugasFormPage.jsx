@@ -1,7 +1,7 @@
 // Membuat atau mengubah tugas (?id=). Permintaan: baru = list-jadwal; ubah draf = rincian, prefill, list-jadwal; ubah
 // tugas terbit = rincian saja. Daftar TP diminta sekali per kelas pertama yang dipilih, daftar murid hanya bila perlu.
 import { useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import HalamanPenilaian, { Kepala, Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
@@ -40,8 +40,7 @@ const TugasFormPage = () => {
 
   const mode = !id ? 'baru' : status === 'DRAFT' ? 'draf' : 'terbit';
   const judul = mode === 'baru' ? 'Buat tugas' : mode === 'draf' ? 'Ubah draf' : 'Ubah tugas';
-  const kembali = () => navigate(id ? `${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(id)}` : RUTE_TUGAS);
-  const bukaRincian = (tujuan) => navigate(`${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(tujuan)}`);
+  const kembali = id ? `${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(id)}` : RUTE_TUGAS;
   const selesai = (tujuan, pesan) => navigate(
     tujuan ? `${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(tujuan)}` : RUTE_TUGAS,
     { replace: true, state: pesan ? { pesan } : null },
@@ -70,7 +69,7 @@ const TugasFormPage = () => {
     isi = (
       <FormulirTugas
         key={id ?? 'baru'} api={api} userId={userId} hariIni={hariIni} awal={awal} mode={mode} tugas={rincian.data ?? null}
-        kelasList={kelasList} onSelesai={selesai} onBuka={bukaRincian}
+        kelasList={kelasList} onSelesai={selesai}
       />
     );
   }
@@ -80,7 +79,8 @@ const TugasFormPage = () => {
       <Kepala
         judul={judul}
         sub={mode === 'terbit' && rincian.data ? ['Tugas terbit: judul, instruksi, batas waktu, dan nilai maksimal yang masih bisa diubah.'] : []}
-        aksi={<button type="button" className="btn-s" onClick={kembali}>Kembali</button>}
+        // Tautan, bukan navigate: penahan pergi menangkapnya bila ada isian yang belum dikirim.
+        aksi={<Link className="btn-s" to={kembali}>Kembali</Link>}
       />
       {isi}
     </HalamanPenilaian>

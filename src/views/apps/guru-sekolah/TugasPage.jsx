@@ -1,6 +1,6 @@
 // Daftar tugas guru pada semester aktif. Saringan di alamat halaman. Permintaan per halaman: list-jadwal (pilihan kelas)
 // dan satu halaman daftar (20 baris); jumlah permintaan tidak mengikuti jumlah baris.
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -33,7 +33,6 @@ const TugasPage = () => {
   const status = STATUS_TUGAS[alamat.get('status')] ? alamat.get('status') : '';
   const q = (alamat.get('q') ?? '').slice(0, 100);
   const halaman = Math.max(1, Math.trunc(Number(alamat.get('hal'))) || 1);
-  const [ketik, setKetik] = useState(q);
 
   const ubahSaringan = (perubahan) => {
     const baru = new URLSearchParams(alamat);
@@ -71,7 +70,7 @@ const TugasPage = () => {
       />
       {kiriman?.pesan && <div className="gp-note strong" role="status"><p>{kiriman.pesan}</p></div>}
 
-      <form className="tg-saring" role="search" onSubmit={(e) => { e.preventDefault(); ubahSaringan({ q: ketik.trim() }); }}>
+      <form className="tg-saring" role="search" onSubmit={(e) => { e.preventDefault(); ubahSaringan({ q: e.currentTarget.elements.q.value.trim() }); }}>
         <select className="sel" aria-label="Kelas" value={offering} onChange={(e) => ubahSaringan({ offering: e.target.value })}>
           <option value="">Semua kelas</option>
           {kelasList.map((k) => <option key={k.offeringId} value={k.offeringId}>{`${k.mapel} ${k.kelas}`}</option>)}
@@ -82,7 +81,7 @@ const TugasPage = () => {
         </select>
         <label className="kq">
           <IkonGuru nama="search" s={16} w={2} />
-          <input className="inp" type="search" maxLength={100} placeholder="Cari judul" aria-label="Cari judul" value={ketik} onChange={(e) => setKetik(e.target.value)} />
+          <input key={q} name="q" className="inp" type="search" maxLength={100} placeholder="Cari judul" aria-label="Cari judul" defaultValue={q} />
         </label>
         <button type="submit" className="btn-s">Cari</button>
       </form>

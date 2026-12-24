@@ -8,7 +8,6 @@ import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { kirimUnggah } from 'src/utils/unggah';
-import axiosInstance from 'src/utils/axiosInstance';
 import { formatUkuranBerkas } from 'src/utils/berkas';
 import PemakaianPenilaian from '../penilaian-bersama/PemakaianPenilaian';
 import DialogTinggalkan from '../penilaian-bersama/DialogTinggalkan';
@@ -29,7 +28,7 @@ import HasilKirim from './HasilKirim';
 const unggah = (tugasId, berkas) => {
   const data = new FormData();
   berkas.forEach((b) => data.append('files', b));
-  return kirimUnggah({ metode: 'post', url: jalurLampiran(tugasId), data, klien: axiosInstance });
+  return kirimUnggah({ metode: 'post', url: jalurLampiran(tugasId), data });
 };
 
 const Bidang = ({ label, galat, ket, children, lebar = false }) => (
@@ -55,7 +54,7 @@ Pilihan.propTypes = {
   galat: PropTypes.bool,
 };
 
-const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasList = [], onSelesai, onBuka }) => {
+const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasList = [], onSelesai }) => {
   const terbit = mode === 'terbit';
   const baru = mode === 'baru';
   const klien = useQueryClient();
@@ -88,17 +87,15 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const galatBerkas = periksaBerkas(berkas, { sudah: lampiranLama.length, maks: maksLampiran });
 
   const ubah = (perubahan) => {
-    setIsian((lama) => {
-      const hasil = { ...lama, ...perubahan };
-      // Murid tertentu hanya untuk satu kelas.
-      if (sasaranAkhir(hasil) === 'SELECTED' && hasil.offeringIds.length > 1) hasil.offeringIds = hasil.offeringIds.slice(0, 1);
-      // Murid dan TP milik kelas pertama; ganti kelas berarti dipilih ulang.
-      if (hasil.offeringIds[0] !== lama.offeringIds[0]) {
-        hasil.murid = [];
-        setPemakaian((p) => (p.tp.length ? { ...p, tp: [] } : p));
-      }
-      return hasil;
-    });
+    const hasil = { ...isian, ...perubahan };
+    // Murid tertentu hanya untuk satu kelas.
+    if (sasaranAkhir(hasil) === 'SELECTED' && hasil.offeringIds.length > 1) hasil.offeringIds = hasil.offeringIds.slice(0, 1);
+    // Murid dan TP milik kelas pertama; ganti kelas berarti dipilih ulang.
+    if (hasil.offeringIds[0] !== isian.offeringIds[0]) {
+      hasil.murid = [];
+      if (pemakaian.tp.length) setPemakaian({ ...pemakaian, tp: [] });
+    }
+    setIsian(hasil);
     setPesan(null);
   };
 
@@ -170,7 +167,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
         terbitkan,
         pemakaian,
         konfig: { sesiMasihSama: masihSah },
-      }), setDaftarKelas);
+      }), (kemajuan) => masihSah() && setDaftarKelas(kemajuan));
       if (masihSah()) sesudahKirim(hasil, terbitkan);
     } catch (e) {
       setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
@@ -333,7 +330,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
 
       {daftarKelas && !(selesai && !daftarKelas.some(perluTindakan)) && (
         <HasilKirim
-          daftar={daftarKelas} namaKelas={namaKelas} api={api} userId={userId} pemakaian={pemakaian} sibuk={sibuk} onBuka={onBuka}
+          daftar={daftarKelas} namaKelas={namaKelas} api={api} userId={userId} pemakaian={pemakaian} sibuk={sibuk}
           onTertaut={(offeringId, tautan) => setDaftarKelas((d) => d.map((k) => (k.offeringId === offeringId ? { ...k, tautan } : k)))}
         />
       )}
@@ -375,7 +372,6 @@ FormulirTugas.propTypes = {
   tugas: PropTypes.object,
   kelasList: PropTypes.array,
   onSelesai: PropTypes.func.isRequired,
-  onBuka: PropTypes.func.isRequired,
 };
 
 export default FormulirTugas;
