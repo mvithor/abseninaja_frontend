@@ -22,7 +22,7 @@ before(async () => {
       tiruan: {
         '(^|/)axiosInstance(\\.js)?$': 'export default {};',
         'penilaian-bersama/apiPenilaian$': 'export const buatApiPenilaian = () => globalThis.__apiUji;',
-        '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = async () => {};',
+        '(^|/)utils/unggah(\\.js)?$': 'export const kirimUnggah = async () => { globalThis.__unggahUji?.(); };',
         useSchoolTimezone: 'export const useSchoolTimezone = () => "Asia/Jayapura";',
       },
     },
@@ -256,5 +256,42 @@ describe('semester terkunci saat formulir terbuka', () => {
     await tunggu();
     assert.equal(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, PESAN);
     assert.equal(jumlah, 1);
+  });
+});
+
+describe('lampiran draf di luar berkas yang dipilih', () => {
+  it('tampil di hasil kirim dan dapat dihapus dari draf kelas itu', async () => {
+    const tersimpan = [];
+    const dihapus = [];
+    let terbit = 0;
+    const api = {
+      buatTugas: async () => ({ data: { id: 't-9', status: 'DRAFT' } }),
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [...tersimpan] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async () => { terbit += 1; if (terbit === 1) throw new Error('putus'); },
+      hapusLampiran: async (tugasId, lampiranId) => { dihapus.push([tugasId, lampiranId]); },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    const cari = (cocok) => cariSemua(layar.render(), cocok);
+    const hasil = () => cariNama(layar.render(), 'HasilKirim').props;
+    const berkas = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
+    cari((e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [berkas], value: '' } });
+    // Unggahan sampai, penerbitan gagal; lalu guru membatalkan berkasnya.
+    const unggahSampai = () => tersimpan.push({ id: 'l-9', file_name: 'soal.png', file_size: 5 });
+    globalThis.__unggahUji = unggahSampai;
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    cari((e) => e.type === 'button' && e.props.children === 'Batal' && e.props.className === 'bt tolak')[0].props.onClick();
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.equal(terbit, 1);
+    const [k] = hasil().daftar;
+    assert.deepEqual(k.tertinggal.map((l) => l.id), ['l-9']);
+    hasil().onHapus(k, { id: 'l-9', nama: 'soal.png' });
+    const konfirmasi = cari((e) => e.type === 'button' && e.props.children === 'Hapus' && e.props.className === 'btn-p')[0];
+    await konfirmasi.props.onClick();
+    await tunggu();
+    assert.deepEqual(dihapus, [['t-9', 'l-9']]);
+    assert.deepEqual(hasil().daftar[0].tertinggal, []);
   });
 });

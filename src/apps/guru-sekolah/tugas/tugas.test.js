@@ -5,7 +5,7 @@ import {
   badanBuat, badanUbah, ISIAN_TUGAS_AWAL, isianDari, kelasDariJadwal, periksaTugas,
 } from './aturanTugas.js';
 import { periksaBerkas, sumberLampiran, tautanAman } from './aturanBerkas.js';
-import { belumTerunggah, keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, ringkasKelas } from './kirimKelas.js';
+import { catatAsal, catatUnggahan, keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, pilahUnggahan, ringkasKelas } from './kirimKelas.js';
 import { buatApiPenilaian } from '../penilaian-bersama/apiPenilaian.js';
 
 const HARI_INI = '2026-12-24';
@@ -80,21 +80,32 @@ describe('berkas dan tautan', () => {
     assert.equal(periksaBerkas([b], { sudah: 0, maks: 3 }), '');
   });
 
-  it('sesudah unggahan yang tidak pasti, hanya berkas yang belum ada di server dikirim', () => {
-    const sisa = belumTerunggah([{ name: 'a', size: 1 }, { name: 'a', size: 1 }, { name: 'b', size: 2 }], [{ file_name: 'a', file_size: 1 }]);
-    assert.deepEqual(sisa.map((b) => b.name), ['a', 'b']);
+  it('berkas dikenali hanya bila sidik lokalnya sama persis dengan yang pernah dikirim', () => {
+    const a = { name: 'a.pdf', size: 1, lastModified: 10 };
+    const asal = { l1: 'a.pdf|1|10' };
+    const lampiran = [{ id: 'lama', file_name: 'b.pdf' }, { id: 'l1', file_name: 'a.pdf' }];
+    const pilah = (berkas) => {
+      const { sisa, tertinggal } = pilahUnggahan(berkas, lampiran, asal, ['lama']);
+      return [sisa.length, tertinggal.map((l) => l.id)];
+    };
+    assert.deepEqual(pilah([a]), [0, []]);
+    assert.deepEqual(pilah([{ ...a, lastModified: 11 }]), [1, ['l1']]);
+    assert.deepEqual(pilah([{ ...a, size: 2 }]), [1, ['l1']]);
+    assert.deepEqual(pilah([a, a]), [1, []], 'satu lampiran hanya mewakili satu berkas');
+    assert.deepEqual(pilah([]), [0, ['l1']]);
   });
 
-  it('gambar dikodekan ulang server (ukuran berubah) dan namanya dibersihkan: tetap dikenali; dokumen tetap menurut ukuran', () => {
+  it('lampiran baru dipatok ke berkas yang dikirim: gambar menurut nama yang dibersihkan, dokumen menurut nama dan ukuran', () => {
     const berkas = [
-      { name: ' .foto "1".JPG', size: 5000, type: 'image/jpeg' },
-      { name: 'papan.heic', size: 900, type: '' },
-      { name: 'soal.pdf', size: 20, type: 'application/pdf' },
+      { name: ' .foto "1".JPG', size: 5000, type: 'image/jpeg', lastModified: 1 },
+      { name: 'papan.heic', size: 900, type: '', lastModified: 2 },
+      { name: 'soal.pdf', size: 20, type: 'application/pdf', lastModified: 3 },
     ];
-    const sisa = belumTerunggah(berkas, [
-      { file_name: 'foto 1.JPG', file_size: 100 }, { file_name: 'papan.heic', file_size: 77 }, { file_name: 'soal.pdf', file_size: 10 },
+    const asal = catatAsal({}, catatUnggahan(berkas, [{ id: 'lama', file_name: 'foto 1.JPG' }]), [
+      { id: 'lama', file_name: 'foto 1.JPG', file_size: 100 }, { id: 'f', file_name: 'foto 1.JPG', file_size: 100 },
+      { id: 'h', file_name: 'papan.heic', file_size: 77 }, { id: 'p', file_name: 'soal.pdf', file_size: 10 },
     ]);
-    assert.deepEqual(sisa.map((b) => b.name), ['soal.pdf']);
+    assert.deepEqual(asal, { f: ' .foto "1".JPG|5000|1', h: 'papan.heic|900|2' });
   });
 });
 
@@ -154,14 +165,14 @@ describe('kirim per kelas', () => {
     assert.deepEqual([k2.selesai, k2.status], [true, 'PUBLISHED']);
   });
 
-  it('kunci buat yang sama sudah sampai: isi terbaru ditulis dulu, lampiran yang sudah ada tidak dikirim lagi', async () => {
-    const s = server({ sudahAda: { id: 'lama', status: 'DRAFT' }, rincian: { lampiran: [{ file_name: 'a.pdf', file_size: 1 }] } });
+  it('kunci buat yang sama sudah sampai: isi terbaru ditulis dulu, lalu berkas yang belum pernah dikirim diunggah', async () => {
+    const s = server({ sudahAda: { id: 'lama', status: 'DRAFT' } });
     const k = await kirim(s, keadaanKelas('o1'), { berkas, terbitkan: true });
-    assert.deepEqual(s.nama(), ['buat', 'rincian', 'ubah', 'terbit']);
+    assert.deepEqual(s.nama(), ['buat', 'rincian', 'ubah', 'unggah', 'terbit']);
     assert.equal(k.id, 'lama');
   });
 
-  const foto = [{ name: 'image.jpg', size: 5000, type: 'image/jpeg' }];
+  const foto = [{ name: 'image.jpg', size: 5000, type: 'image/jpeg', lastModified: 1 }];
 
   it('gambar sudah tersimpan tetapi jawabannya hilang: ulang tidak mengunggah gambar yang sama lagi', async () => {
     const tersimpan = [];
@@ -182,6 +193,55 @@ describe('kirim per kelas', () => {
     const k2 = await kirim(s, k, { berkas: foto });
     assert.equal(s.nama().filter((n) => n === 'unggah').length, 2);
     assert.equal(k2.selesai, true);
+  });
+
+  // Server tiruan yang menyimpan unggahan; `gagalTerbit` sekali membuat penerbitan pertama tidak sampai.
+  const gudang = ({ gagalTerbit = false } = {}) => {
+    const s = server({ gagal: gagalTerbit ? { terbit: new Error('putus') } : {} });
+    const tersimpan = [];
+    const dikirim = [];
+    s.api.rincianTugas = async () => ({ status: 'DRAFT', lampiran: [...tersimpan] });
+    s.unggah = async (_id, daftar) => {
+      daftar.forEach((b) => {
+        dikirim.push(b);
+        tersimpan.push({ id: `l-${tersimpan.length + 1}`, file_name: b.name, file_size: 77 });
+      });
+    };
+    return { s, dikirim, nama: () => s.nama() };
+  };
+  const gambarA = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
+  const gambarB = { name: 'soal.png', size: 250, type: 'image/png', lastModified: 2 };
+
+  it('gambar diganti dengan gambar lain bernama sama: diunggah, lampiran lama ditampilkan, terbit menunggu guru', async () => {
+    const g = gudang({ gagalTerbit: true });
+    const k1 = await kirim(g.s, keadaanKelas('o1'), { berkas: [gambarA], terbitkan: true });
+    const k2 = await kirim(g.s, k1, { berkas: [gambarB], terbitkan: true });
+    assert.deepEqual(g.dikirim, [gambarA, gambarB]);
+    assert.deepEqual([k2.selesai, k2.status, k2.tertinggal.map((l) => l.id)], [false, 'DRAFT', ['l-1']]);
+    assert.match(ringkasKelas(k2), /Belum terbit.*soal\.png/);
+    assert.equal(g.nama().filter((n) => n === 'terbit').length, 1);
+    const k3 = await kirim(g.s, k2, { berkas: [gambarB], terbitkan: true });
+    assert.deepEqual([k3.selesai, k3.status, g.dikirim.length], [true, 'PUBLISHED', 2]);
+  });
+
+  it('pilihan berkas dibatalkan sesudah terunggah: tidak diterbitkan tanpa diketahui', async () => {
+    const g = gudang({ gagalTerbit: true });
+    const k1 = await kirim(g.s, keadaanKelas('o1'), { berkas: [gambarA], terbitkan: true });
+    const k2 = await kirim(g.s, k1, { berkas: [], terbitkan: true });
+    assert.deepEqual([k2.status, k2.tertinggal.map((l) => l.id), g.dikirim.length], ['DRAFT', ['l-1'], 1]);
+  });
+
+  it('kembali ke gambar pertama yang tidak pernah sampai: tetap diunggah, bukan diwakili gambar pengganti', async () => {
+    const g = gudang();
+    const unggahAsli = g.s.unggah;
+    g.s.unggah = async () => { throw new Error('putus'); };
+    const k1 = await kirim(g.s, keadaanKelas('o1'), { berkas: [gambarA] });
+    g.s.unggah = async (...a) => { await unggahAsli(...a); throw new Error('putus'); };
+    const k2 = await kirim(g.s, k1, { berkas: [gambarB] });
+    g.s.unggah = unggahAsli;
+    const k3 = await kirim(g.s, k2, { berkas: [gambarA] });
+    assert.deepEqual(g.dikirim, [gambarB, gambarA]);
+    assert.deepEqual(k3.tertinggal.map((l) => l.id), ['l-1']);
   });
 
   it('kelas gagal tidak menghentikan kelas lain; hanya yang belum selesai diulang', async () => {
