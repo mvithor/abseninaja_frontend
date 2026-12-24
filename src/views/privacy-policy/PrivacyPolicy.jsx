@@ -241,18 +241,6 @@ export default function PrivacyPolicySection() {
         <Typography variant="body1" sx={{ mb: 2 }}>
           Kami <b>tidak menjual</b> data pribadi. Kami dapat membagikan data kepada penyedia hosting/CDN/bucket, gateway
           pesan (server-side), Sentry untuk pemantauan galat dan kinerja (data diproses di Amerika Serikat, lihat 2.6), sekolah (berbasis peran dengan isolasi)
-          <Box
-            component="code"
-            sx={{
-              px: 0.75,
-              py: 0.25,
-              borderRadius: 1,
-              bgcolor: "action.hover",
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            }}
-          >
-          </Box>
-       
         </Typography>
 
         {/* 7. Keamanan, Retensi & Transfer */}
