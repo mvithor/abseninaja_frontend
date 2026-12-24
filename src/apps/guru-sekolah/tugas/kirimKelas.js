@@ -140,12 +140,17 @@ export const perluDilihat = (k) => perluTindakan(k) || adaTertinggal(k);
 
 export const TAHAP = Object.freeze({ simpan: 'menyimpan', unggah: 'mengunggah lampiran', terbit: 'menerbitkan' });
 
+/** Jawaban tidak diterima atau server galat: permintaannya bisa saja sudah berhasil. */
+const jawabanBelumPasti = (k) => ['jaringan', 'server'].includes(k.jenisGalat);
+
 /** Satu kalimat keadaan kelas untuk panel hasil. */
 export function ringkasKelas(k) {
   if (k.selesai) return k.status === 'PUBLISHED' ? 'Terbit.' : 'Tersimpan sebagai draf.';
   if (!k.galat) return 'Belum dikirim.';
-  if (k.tahap === 'unggah') return `Lampiran gagal diunggah. Tugas tersimpan sebagai draf. ${k.galat}`;
-  if (k.tahap === 'terbit') return `Belum terbit. Tugas tersimpan sebagai draf. ${k.galat}`;
+  const belumPasti = jawabanBelumPasti(k);
+  if (k.tahap === 'unggah') return `Lampiran ${belumPasti ? 'belum pasti terunggah' : 'gagal diunggah'}. Tugas tersimpan sebagai draf. ${k.galat}`;
+  if (k.tahap === 'terbit') return `${belumPasti ? 'Belum pasti sudah terbit.' : 'Belum terbit. Tugas tersimpan sebagai draf.'} ${k.galat}`;
+  if (belumPasti) return `Belum pasti tersimpan. ${k.galat}`;
   return `Gagal ${TAHAP[k.tahap] ?? 'mengirim'}. ${k.galat}`;
 }
 
@@ -160,8 +165,11 @@ export function keteranganBerkas(berkas, daftar = []) {
   const tanpaJawaban = daftar.filter((k) => k.terkirim.includes(berkas) && !diterima.includes(k));
   const periksa = tanpaJawaban.filter((k) => k.ragu.length > 0).length;
   const dihapus = tanpaJawaban.length - periksa;
+  // Jawaban unggahan hilang dan belum diperiksa ulang.
+  const tertunda = daftar.filter((k) => jawabanBelumPasti(k) && k.unggahan?.berkas.includes(berkas)).length;
   const bagian = [];
   if (diterima.length > 0) bagian.push(jumlah === 1 ? 'sudah dikirim' : `sudah diterima ${diterima.length} dari ${jumlah} kelas`);
+  if (tertunda > 0) bagian.push(`belum pasti sampai${jumlah === 1 ? '' : ` di ${tertunda} kelas`}, diperiksa saat dikirim lagi`);
   if (periksa > 0) bagian.push(`belum pasti sampai${jumlah === 1 ? '' : ` di ${periksa} kelas`}, periksa lampiran di draf`);
   if (dihapus > 0) bagian.push(`lampirannya sudah dihapus${jumlah === 1 ? '' : ` di ${dihapus} kelas`}, batalkan lalu pilih lagi untuk mengirim ulang`);
   return bagian.join('; ') || 'belum diunggah';
