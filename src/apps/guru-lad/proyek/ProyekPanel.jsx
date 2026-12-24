@@ -5,7 +5,7 @@ import {
   Stack, Tooltip,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconLock, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import AddButton from 'src/components/button-group/AddButton';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import JudulTab from '../komponen/JudulTab';
@@ -27,11 +27,15 @@ import {
 } from './proyek';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
+import useSelTerkunci from '../nilai-aplikasi/useSelTerkunci';
+import {
+  kunciDariGalat, pesanTempel, teksDitolakTerkunci, terkunciAbsenin,
+} from '../nilai-aplikasi/aturan';
 
 const kunci = (siswaId, proyekId) => `${siswaId}:${proyekId}`;
 
 export default function ProyekPanel({
-  kelasId, siswa, proyek, nilaiProyek, readOnly, kelolaMurid = true, onBerubah,
+  kelasId, siswa, proyek, nilaiProyek, readOnly, kelolaMurid = true, onBerubah, terkunci: terkunciServer, memeriksaKunci = false,
 }) {
   const w = warnaRingkasan(useTheme());
   const server = useMemo(() => {
@@ -50,6 +54,10 @@ export default function ProyekPanel({
   const wadah = useRef(null);
 
   const jumlahKotor = Object.keys(edit).length;
+  // Sel hasil salinan nilai aplikasi: tidak bisa diketik, dilewati saat tempel, dan tidak pernah ikut terkirim.
+  const { terkunci, tandai } = useSelTerkunci({
+    dariServer: terkunciServer, edit, setEdit, setPesan,
+  });
   const jenisProyek = useMemo(() => hitungJenis(proyek), [proyek]);
 
   useEffect(() => {
@@ -85,19 +93,20 @@ export default function ProyekPanel({
 
   const tempel = (e, r, c) => {
     const data = uraiTempel(e.clipboardData.getData('text'));
-    if (data.length === 0 || (data.length === 1 && data[0].length === 1)) return;
+    const satu = data.length === 1 && data[0].length === 1;
+    if (data.length === 0 || (satu && !terkunci.has(kunci(siswa[r].id, proyek[c].id)))) return;
     e.preventDefault();
     const { perubahan, terpotong } = terapkanTempel({
       data, mulaiBaris: r, mulaiKolom: c, jumlahBaris: siswa.length, jumlahKolom: proyek.length,
     });
-    setEdit((prev) => perubahan.reduce(
+    const bebas = perubahan.filter((p) => !terkunci.has(kunci(siswa[p.baris].id, proyek[p.kolom].id)));
+    const dilewati = perubahan.length - bebas.length;
+    setEdit((prev) => bebas.reduce(
       (acc, p) => terapkanSel(acc, kunci(siswa[p.baris].id, proyek[p.kolom].id), p.teks),
       prev,
     ));
     setGalatServer({});
-    setPesan(terpotong > 0
-      ? { jenis: 'warning', teks: `${perubahan.length} sel ditempel. ${terpotong} sel di luar tabel diabaikan.` }
-      : { jenis: 'info', teks: `${perubahan.length} sel ditempel. Periksa lalu klik Simpan.` });
+    setPesan(pesanTempel({ ditempel: bebas.length, dilewati, terpotong }));
   };
 
   const tombol = (e, r, c) => {
@@ -108,16 +117,21 @@ export default function ProyekPanel({
   const adaGalatLokal = Object.values(edit).some((t) => bacaNilaiSel(t).galat);
 
   const mintaSimpan = () => {
+    if (memeriksaKunci) {
+      setPesan({ jenis: 'info', teks: 'Masih memeriksa sel dari aplikasi. Tekan Simpan nilai sekali lagi sebentar.' });
+      return;
+    }
     const kosong = hitungPengosongan(edit, server);
     if (kosong > 0) setKonfirmasiKosong(kosong); else simpan();
   };
 
   const simpan = async () => {
     setKonfirmasiKosong(0);
-    const sel = Object.entries(edit).map(([k, teks]) => {
+    const sel = Object.entries(edit).filter(([k]) => !terkunci.has(k)).map(([k, teks]) => {
       const [siswaId, proyekId] = k.split(':').map(Number);
       return { siswa_id: siswaId, proyek_id: proyekId, nilai: bacaNilaiSel(teks).nilai };
     });
+    if (sel.length === 0) return;
     setSibuk(true);
     setPesan(null);
     setGalatServer({});
@@ -134,6 +148,15 @@ export default function ProyekPanel({
       if (sudah.size > 0) {
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !sudah.has(k))));
         onBerubah();
+      }
+      // Ada sel yang sudah disalin dari aplikasi: server menolak seluruh kiriman. Hanya isian sel itu yang dibuang.
+      if (terkunciAbsenin(error)) {
+        const ditolak = kunciDariGalat(error, 'proyek_id');
+        tandai(ditolak);
+        setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !ditolak.includes(k))));
+        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0) });
+        onBerubah();
+        return;
       }
       const peta = {};
       (error.response?.data?.galat ?? []).forEach((g) => {
@@ -214,6 +237,7 @@ export default function ProyekPanel({
           `Nilai proyek (Latihan Materi): ${jenisProyek.individu} individu, ${jenisProyek.kelompok} kelompok. Sel kosong berarti belum dinilai.`,
           <>Pada proyek <b>individu</b>, nilai <b>0</b> berarti tidak dikumpulkan dan menjadi dasar penanda &quot;Proyek individu tidak dikumpulkan&quot;.</>,
           'Proyek kelompok tidak dipakai penanda.',
+          ...(terkunci.size > 0 ? ['Sel bergembok diisi dari aplikasi. Untuk mengubahnya, ubah nilai di Tugas atau Penilaian asalnya.'] : []),
           ...(readOnly ? [] : ['Menu titik tiga di kepala kolom berisi Ubah dan Hapus proyek.']),
         ]}
       />
@@ -263,15 +287,20 @@ export default function ProyekPanel({
                 <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                 {proyek.map((p, c) => {
                   const k = kunci(s.id, p.id);
-                  const diEdit = k in edit;
+                  const dikunci = terkunci.has(k);
+                  const diEdit = !dikunci && k in edit;
                   const teks = diEdit ? edit[k] : tampilNilai(server.get(k));
                   const baca = bacaNilaiSel(teks);
-                  const galat = (diEdit && baca.galat) || galatServer[k];
+                  const galat = !dikunci && ((diEdit && baca.galat) || galatServer[k]);
                   const nol = !galat && tidakDikumpulkan(p.jenis, baca.nilai);
                   let kelasSel = 'sel';
                   if (galat) kelasSel += ' salah'; else if (diEdit) kelasSel += ' kotor'; else if (nol) kelasSel += ' nol';
                   let judulSel;
                   if (galat) judulSel = galat; else if (diEdit) judulSel = 'Belum disimpan'; else if (nol) judulSel = 'Tidak dikumpulkan (nilai 0)';
+                  if (dikunci) {
+                    kelasSel += ' terkunci';
+                    judulSel = `${nol ? 'Tidak dikumpulkan (nilai 0). ' : ''}Dari aplikasi. Ubah angkanya di nilai asalnya.`;
+                  }
                   return (
                     <td key={p.id} className={kelasSel} title={judulSel}>
                       <div className="isi">
@@ -280,8 +309,8 @@ export default function ProyekPanel({
                           data-r={r}
                           data-c={c}
                           inputMode="decimal"
-                          readOnly={readOnly}
-                          aria-label={`Nilai ${s.nama}, ${labelProyek(p)}${nol ? ' (tidak dikumpulkan)' : ''}`}
+                          readOnly={readOnly || dikunci}
+                          aria-label={`Nilai ${s.nama}, ${labelProyek(p)}${nol ? ' (tidak dikumpulkan)' : ''}${dikunci ? ', dari aplikasi, terkunci' : ''}`}
                           aria-invalid={galat ? 'true' : undefined}
                           onChange={(e) => ubahSel(k, e.target.value)}
                           onPaste={(e) => !readOnly && tempel(e, r, c)}
@@ -291,6 +320,7 @@ export default function ProyekPanel({
                           {galat && <span aria-hidden="true">!</span>}
                         </span>
                         {!galat && nol && <span className="cap">tidak dikumpulkan</span>}
+                        {dikunci && <span className="gembok" aria-hidden="true"><IconLock size={14} /></span>}
                       </div>
                     </td>
                   );
@@ -339,4 +369,6 @@ ProyekPanel.propTypes = {
   readOnly: PropTypes.bool,
   kelolaMurid: PropTypes.bool,
   onBerubah: PropTypes.func.isRequired,
+  terkunci: PropTypes.instanceOf(Set),
+  memeriksaKunci: PropTypes.bool,
 };

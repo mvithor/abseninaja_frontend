@@ -33,6 +33,9 @@ import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSink
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
 import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
 import PerangkatAjarKelas from 'src/apps/guru-lad/perangkat/PerangkatAjarKelas';
+import PanelNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/PanelNilaiAplikasi';
+import useNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi';
+import { kelasLepas } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -84,6 +87,8 @@ export default function LadKelas() {
   // Tab awal ditentukan sekali, dari keadaan kelas saat pertama dibuka. Bila dihitung ulang setiap data
   // berubah, menambah siswa pada kelas kosong melempar guru ke tab lain sebelum ia sempat melihat hasilnya.
   const tabAwalRef = useRef(null);
+  // Jumlah isian tabel Nilai TP yang belum disimpan; panel nilai aplikasi dimatikan selama lebih dari 0.
+  const [gridKotor, setGridKotor] = useState(0);
   // Berpindah kelas lewat tautan tidak membongkar halaman ini, jadi pilihan di atas diatur ulang di sini, sedangkan
   // panel dan dialog di bawah diberi `key={kelasId}`: tidak ada isian, pesan, atau pilihan kelas lama yang terbawa.
   const [kelasDibuka, setKelasDibuka] = useState(kelasId);
@@ -118,6 +123,12 @@ export default function LadKelas() {
   // Awalan daftar kelas sudah mencakup masukan, ringkasan, dan evaluasi. Satu panggilan, supaya tiap bacaan dikirim
   // tepat sekali: panggilan kedua atas kueri yang sama membatalkan yang berjalan lalu mengirim ulang.
   const muatUlang = () => { qc.invalidateQueries({ queryKey: kunciLad.daftarKelas }); };
+
+  // Sel terkunci hanya dibaca saat tab yang memakainya terbuka. Tab dihitung sama seperti di bawah.
+  const tabKini = tabPilihan ?? tabAwalRef.current ?? lokasi.state?.tab;
+  const aplikasi = useNilaiAplikasi({
+    kelasId, kelas: data?.kelas, kemampuan: akses.kemampuan, aktif: akses.boleh && (tabKini === 'nilai' || tabKini === 'proyek'),
+  });
 
   if (akses.memuat || (akses.boleh && isLoading)) {
     return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
@@ -285,6 +296,19 @@ export default function LadKelas() {
                 kelolaMurid={kelolaMurid || readOnly}
               />
             )}
+            {tab === 'nilai' && aplikasi.tersedia && (
+              <PanelNilaiAplikasi
+                kelasId={kelasId}
+                aplikasi={aplikasi}
+                lm={lm}
+                proyek={proyek}
+                readOnly={readOnly}
+                lepas={kelasLepas(kelas)}
+                kotor={gridKotor > 0}
+                onBerubah={muatUlang}
+                onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
+              />
+            )}
             {tab === 'nilai' && (
               <NilaiTpGrid
                 kelasId={kelasId}
@@ -297,6 +321,9 @@ export default function LadKelas() {
                 onTersimpan={muatUlang}
                 sorot={sorotTp}
                 onHapusSorot={() => setSorotTp(null)}
+                terkunci={aplikasi.terkunciTp}
+                memeriksaKunci={aplikasi.memuat}
+                onKotor={setGridKotor}
               />
             )}
             {tab === 'proyek' && (
@@ -308,6 +335,8 @@ export default function LadKelas() {
                 readOnly={readOnly}
                 kelolaMurid={kelolaMurid || readOnly}
                 onBerubah={muatUlang}
+                terkunci={aplikasi.terkunciProyek}
+                memeriksaKunci={aplikasi.memuat}
               />
             )}
             {tab === 'remedial' && (
