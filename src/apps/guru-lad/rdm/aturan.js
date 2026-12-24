@@ -3,8 +3,6 @@
 import { bacaNilaiSel, tampilNilai } from '../nilai/tempel.js';
 
 export const tampilRdm = (kelas) => kelas?.rapor === 'RDM';
-/** Server tidak memberi `rapor` pada kelas lepas, padahal nilai SAS-nya masih boleh dibaca. */
-export const tampilSasLepas = (kelas) => kelas?.sumber === 'ABSENIN' && Boolean(kelas?.sambungan?.lepas_pada);
 
 export const MAKS_KALIMAT = 100;
 export const PILIHAN_REMEDIAL = [

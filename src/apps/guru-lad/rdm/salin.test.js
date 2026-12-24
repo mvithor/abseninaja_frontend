@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
-import { tampilSasLepas } from './aturan.js';
 import { PESAN_SALIN, ruteBelumAda } from './salin.js';
 
 let m;
@@ -137,15 +136,6 @@ describe('RdmPanel: kelas lepas dan salin SAS', () => {
   });
 });
 
-describe('tab nilai SAS kelas lepas', () => {
-  it('muncul walau server tidak memberi `rapor`, hanya untuk kelas Abseninaja yang lepas', () => {
-    assert.equal(tampilSasLepas({ sumber: 'ABSENIN', sambungan: { lepas_pada: '2026-12-01T00:00:00+07:00' } }), true);
-    for (const kelas of [{ sumber: 'ABSENIN', sambungan: { lepas_pada: null } }, { sumber: 'MANUAL' }, undefined]) {
-      assert.equal(tampilSasLepas(kelas), false);
-    }
-  });
-});
-
 describe('NilaiSasBacaSaja', () => {
   it('nama murid dan nilai tampil tanpa isian dan tombol', () => {
     const pohon = renderDangkal(m.baca.default, { daftar: MURID }).render();
@@ -205,8 +195,14 @@ describe('SalinSas', () => {
     const menunggu = tampil(permintaan('MENUNGGU'));
     assert.match(teks(menunggu), /Menunggu persetujuan admin sekolah\. Diminta 24 Desember 2026: 30 nilai SAS dari Bu Rina/);
     assert.equal(tombol(menunggu, 'Minta persetujuan admin'), undefined);
-    const setuju = tampil(permintaan('DISETUJUI', { hasil: { disalin: 27, sudah_terisi: 2, tanpa_pasangan: 1, dari_aplikasi: 0 } }));
-    for (const bagian of ['Disalin: 27', 'Sudah terisi: 2', 'Tanpa pasangan murid: 1', 'Dari aplikasi: 0']) {
+    const setuju = tampil(permintaan('DISETUJUI', { hasil: { disalin: 27, sudah_terisi: 2, tanpa_pasangan: 1, dari_aplikasi: 3 } }));
+    for (const bagian of [
+      'Dari 33 nilai SAS yang terisi di kelas guru sebelumnya:',
+      'Disalin ke kelas ini: 27',
+      'Murid sudah punya nilai di kelas ini, dibiarkan: 2',
+      'Murid tidak ditemukan atau tidak aktif di kelas ini, tidak disalin: 1',
+      'Dari aplikasi, tidak disalin: 3',
+    ]) {
       assert.ok(teksPohon(setuju).includes(bagian), bagian);
     }
     assert.equal(tombol(setuju, 'Minta persetujuan admin'), undefined);

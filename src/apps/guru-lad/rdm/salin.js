@@ -12,9 +12,11 @@ export const PESAN_SALIN = {
   ISIAN_TIDAK_SAH: 'Sumber salinan tidak dikenali. Pilih sumbernya lagi, lalu minta ulang.',
 };
 
+/** Empat angka tidak tumpang tindih: jumlahnya sama dengan banyak nilai SAS terisi di kelas guru sebelumnya. */
 export const HASIL_SALIN = [
-  ['disalin', 'Disalin'],
-  ['sudah_terisi', 'Sudah terisi'],
-  ['tanpa_pasangan', 'Tanpa pasangan murid'],
-  ['dari_aplikasi', 'Dari aplikasi'],
+  ['disalin', 'Disalin ke kelas ini'],
+  ['sudah_terisi', 'Murid sudah punya nilai di kelas ini, dibiarkan'],
+  ['tanpa_pasangan', 'Murid tidak ditemukan atau tidak aktif di kelas ini, tidak disalin'],
+  ['dari_aplikasi', 'Dari aplikasi, tidak disalin'],
 ];
+export const jumlahHasil = (hasil) => HASIL_SALIN.reduce((jumlah, [kunci]) => jumlah + (hasil[kunci] ?? 0), 0);

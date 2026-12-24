@@ -265,11 +265,11 @@ describe('tab di halaman kelas', () => {
     return { r, punya: cariSemua(r.render(), (e) => e.props.value === 'rdm' && e.props.label === 'Rapor (RDM)').length };
   };
 
-  it('kelas lepas memakai tab "Nilai SAS" dan membuka panel yang sama', () => {
+  const lepas = (rapor) => {
     globalThis.__akses = { boleh: true, izin: {}, kemampuan: [] };
     const data = {
       kelas: {
-        id: 30, nama_kelas: 'VII E', mapel: 'Fikih', jenis: 'NYATA', sumber: 'ABSENIN', sambungan: { lepas_pada: '2026-12-01T00:00:00+07:00' },
+        id: 30, nama_kelas: 'VII E', mapel: 'Fikih', jenis: 'NYATA', sumber: 'ABSENIN', rapor, sambungan: { lepas_pada: '2026-12-01T00:00:00+07:00' },
       },
       siswa: [{ id: 1 }], lm: [{ id: 1, tp: [] }], nilai_tp: [], proyek: [], nilai_proyek: [], remedial: [], pertemuan: [], kehadiran: [],
     };
@@ -279,9 +279,19 @@ describe('tab di halaman kelas', () => {
       useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, isLoading: false, refetch: () => {} }),
     };
     const r = renderDangkal(m.halaman.default);
-    assert.equal(cariSemua(r.render(), (e) => e.props.value === 'rdm' && e.props.label === 'Nilai SAS').length, 1);
+    return { r, label: cariSemua(r.render(), (e) => e.props.value === 'rdm').map((e) => e.props.label) };
+  };
+
+  it('kelas lepas madrasah memakai tab "Nilai SAS" dan membuka panel yang sama', () => {
+    const { r, label } = lepas('RDM');
+    assert.deepEqual(label, ['Nilai SAS']);
     cariNama(r.render(), 'Tabs').props.onChange(null, 'rdm');
     assert.ok(cariNama(r.render(), 'RdmPanel'));
+  });
+
+  it('kelas lepas sekolah lain, atau dari server lama tanpa `rapor`, tidak punya tab itu', () => {
+    assert.deepEqual(lepas(null).label, []);
+    assert.deepEqual(lepas(undefined).label, []);
   });
 
   it('hanya ada bila kelas memakai RDM, dan membuka panelnya', () => {

@@ -13,7 +13,9 @@ import { KEPASTIAN, kepastianSimpan } from '../kepastian';
 import { tanggalSimpan } from '../saran/saran';
 import { muatUlangKelas } from '../nilai-aplikasi/api';
 import { kunciSalinSas, mintaSalinSas } from './api';
-import { HASIL_SALIN, PESAN_SALIN, ruteBelumAda } from './salin';
+import {
+  HASIL_SALIN, PESAN_SALIN, jumlahHasil, ruteBelumAda,
+} from './salin';
 import Bagian from './Bagian';
 
 /**
@@ -84,9 +86,12 @@ export default function SalinSas({
         <Alert severity="success">
           {`Disetujui admin. Salinan dari ${p.guru_nama}.`}
           {p.hasil && (
-            <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
-              {HASIL_SALIN.map(([kunci, label]) => <li key={kunci}>{`${label}: ${p.hasil[kunci] ?? 0}`}</li>)}
-            </Box>
+            <>
+              <Box sx={{ mt: 0.5 }}>{`Dari ${jumlahHasil(p.hasil)} nilai SAS yang terisi di kelas guru sebelumnya:`}</Box>
+              <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
+                {HASIL_SALIN.map(([kunci, label]) => <li key={kunci}>{`${label}: ${p.hasil[kunci] ?? 0}`}</li>)}
+              </Box>
+            </>
           )}
         </Alert>
       )}
