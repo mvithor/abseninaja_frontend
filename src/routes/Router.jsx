@@ -247,6 +247,7 @@ const UserSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/us
 const UserGuruList = Loadable(lazy(() => import('../views/apps/admin-sekolah/user-guru/UserGuruList')));
 // User Wali Siswa
 const UserWaliSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/user-wali-siswa/UserWaliSiswaList')));
+const SalinSasList = Loadable(lazy(() => import('../views/apps/admin-sekolah/salin-sas/SalinSasList')));
 const PersonaPenugasanList = Loadable(lazy(() => import('../views/apps/admin-sekolah/persona-penugasan/PersonaPenugasanList')));
 const PersonaPenugasanAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/persona-penugasan/PersonaPenugasanAdd')));
 const AdminKantinList = Loadable(lazy(() => import('../views/apps/admin-sekolah/admin-kantin/AdminKantinList')));
@@ -655,6 +656,7 @@ const Router = [
                     { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
                     // Beban Mengajar
                     { path: 'beban-mengajar', element: <AdminSekolahBebanMengajar /> },
+                    { path: 'salin-sas', element: <SalinSasList /> },
 
                     // Guru piket
                     { path: 'guru-piket', element: <JadwalGuruPiketPage/> },

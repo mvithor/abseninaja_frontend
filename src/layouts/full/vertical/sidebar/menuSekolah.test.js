@@ -199,7 +199,9 @@ describe('menu admin sekolah: pengaturan presensi tidak bergantung pada fitur ak
     [FITUR_NYALA, FITUR_MATI, [], null, undefined].forEach((nilai) => {
       const menu = susunMenuSekolah(admin, { fiturAktif: nilai });
       assert.ok(cari(menu, 'Presensi pegawai'), String(nilai));
-      assert.deepEqual(judulSemua(menu), judulSemua(admin), 'tidak ada item yang berkurang');
+      // Satu-satunya butir admin sekolah yang menuntut fitur: Salin nilai SAS (fitur LAD).
+      const harap = judulSemua(admin).filter((j) => j !== 'Salin nilai SAS' || (nilai ?? []).includes('lad'));
+      assert.deepEqual(judulSemua(menu), harap, 'tidak ada item lain yang berkurang');
     });
   });
 

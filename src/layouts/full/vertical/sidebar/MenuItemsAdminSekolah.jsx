@@ -81,6 +81,7 @@ const MenuitemsAdminSekolah = [
       { id: uniqueId(), title: 'Beban mengajar', icon: IconPoint, href: '/dashboard/admin-sekolah/beban-mengajar' },
       { id: uniqueId(), title: 'Guru piket', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-piket' },
       { id: uniqueId(), title: 'Guru pengganti', icon: IconPoint, href: '/dashboard/admin-sekolah/guru-pengganti' },
+      { id: uniqueId(), title: 'Salin nilai SAS', icon: IconPoint, href: '/dashboard/admin-sekolah/salin-sas', requiredFiturAktif: 'lad' },
       { id: uniqueId(), title: 'Jadwal kelas', icon: IconPoint, href: '#' },
       { id: uniqueId(), title: 'Jadwal ujian', icon: IconPoint, href: '#' },
     ],
