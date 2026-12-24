@@ -41,7 +41,7 @@ const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertau
       </ul>
       {daftar.filter(adaTertinggal).map((k) => (
         <div key={k.offeringId}>
-          <p className="pn-ket">{`Lampiran di draf ${namaKelas(k.offeringId)} di luar berkas yang dipilih:`}</p>
+          <p className="pn-ket">{`Lampiran di draf ${namaKelas(k.offeringId)} yang perlu diperiksa:`}</p>
           <BerkasGuru lampiran={k.tertinggal} mati={sibuk} onHapus={(b) => onHapus(k, b)} />
         </div>
       ))}
