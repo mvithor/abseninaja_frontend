@@ -48,6 +48,13 @@ const akhirBulan = (zona) => {
   return new Date(now.getFullYear(), now.getMonth() + 1, 0);
 };
 
+const JALUR_MUAT = {
+  laporan: '/api/v1/admin-sekolah/rekap/laporan',
+  absensi: '/api/v1/admin-sekolah/rekap/generate-absensi-tanggal',
+};
+const LAPORAN_KOSONG = { siswa: [], namaSekolah: '' };
+const ABSENSI_KOSONG = { tanggalArray: [], rekap: [] };
+
 const statusColor = (v) => {
   if (v === '✔') return 'green';     // Hadir
   if (v === 'T')  return '#1976d2';  // Terlambat
@@ -63,9 +70,9 @@ const RekapAbsensiList = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const user = useSelector((state) => state.user); 
   const [modalType, setModalType] = useState('');
-  const [siswaData, setSiswaData] = useState([]);
-  const [namaSekolah, setNamaSekolah] = useState('');
-  const [tanggalArray, setTanggalArray] = useState([]);
+  // Data tiap jenis dialog terpisah: jawaban satu jenis tidak pernah mengisi yang lain.
+  const [laporan, setLaporan] = useState(LAPORAN_KOSONG);
+  const [absensi, setAbsensi] = useState(ABSENSI_KOSONG);
   const [startDate, setStartDate] = useState(getStartOfMonth()); 
   const [endDate, setEndDate] = useState(getEndOfMonth()); 
   const [page, setPage] = useState(0);
@@ -73,6 +80,9 @@ const RekapAbsensiList = () => {
   const [kelasId, setKelasId] = useState(null);
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState('');
+  const [galatMuat, setGalatMuat] = useState('');
+  // Nomor permintaan yang berlaku: jawaban bernomor lama (kelas, rentang, atau dialog sebelumnya) dibuang.
+  const nomorMuat = useRef(0);
   const [downloadFormat, setDownloadFormat] = useState('pdf');
   // Pustaka PDF dimuat saat tombol ditekan (bukan di entri aplikasi); tombol dinonaktifkan selama memuat.
   const [isMemuatPdf, setIsMemuatPdf] = useState(false);
@@ -89,71 +99,56 @@ const RekapAbsensiList = () => {
   };
 
   useEffect(() => () => {
+    nomorMuat.current += 1;
     if (eksporAktif.current) eksporAktif.current.dibatalkan = true;
   }, []);
 
   // Fetch data kelas
   const { data: kelasRekap = [], isLoading, isError } = useQuery(opsiRekapKelas(axiosInstance));
 
-  // Fetch laporan saat modal dibuka
-  const fetchLaporan = async (kelasId, startDate, endDate) => {
-    if (!kelasId || !startDate || !endDate) return;
-    setIsFetching(true);
+  // Memuat data dialog yang terbuka saja: satu permintaan, dipanggil dari aksi pengguna.
+  const muat = async (jenis, idKelas, mulai, akhir) => {
+    const nomor = ++nomorMuat.current;
+    setLaporan(LAPORAN_KOSONG);
+    setAbsensi(ABSENSI_KOSONG);
+    setGalatMuat('');
+    setGalatEkspor(null);
+    const lengkap = Boolean(idKelas && mulai && akhir);
+    setIsFetching(lengkap);
+    if (!lengkap) return;
     try {
-      const params = { 
-        kelasId, 
-        startDate: startDate instanceof Date ? format(startDate, 'yyyy-MM-dd') : '', 
-        endDate: endDate instanceof Date ? format(endDate, 'yyyy-MM-dd') : '' 
-      };
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/rekap/laporan', { params });
-      setSiswaData(response.data.data || []);
-      setNamaSekolah(response.data.namaSekolah || "Nama Sekolah Tidak Diketahui");
+      const params = { kelasId: idKelas, startDate: format(mulai, 'yyyy-MM-dd'), endDate: format(akhir, 'yyyy-MM-dd') };
+      const { data } = await axiosInstance.get(JALUR_MUAT[jenis], { params });
+      if (nomor !== nomorMuat.current) return;
+      if (jenis === 'laporan') {
+        setLaporan({ siswa: data.data || [], namaSekolah: data.namaSekolah || 'Nama Sekolah Tidak Diketahui' });
+      } else {
+        setAbsensi({ tanggalArray: data?.tanggalArray || [], rekap: data?.rekap || [] });
+      }
     } catch {
-      setError('Gagal mengambil data laporan.');
-      setTimeout(() => setError(''), 3000);
-    } finally {
-      setIsFetching(false);
+      if (nomor !== nomorMuat.current) return;
+      setGalatMuat(jenis === 'laporan' ? 'Gagal mengambil data laporan.' : 'Gagal mengambil data absensi.');
     }
-  };
-  
-  // Fetch absensi per tanggal
-  const fetchAbsensiPerTanggal = async (kelasId, startDate = '', endDate = '') => {
-    if (!kelasId || !startDate || !endDate) return;
-    setIsFetching(true);
-    try {
-      const params = { 
-        kelasId, 
-        startDate: startDate instanceof Date ? format(startDate, 'yyyy-MM-dd') : '', 
-        endDate: endDate instanceof Date ? format(endDate, 'yyyy-MM-dd') : '' 
-      };
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/rekap/generate-absensi-tanggal', { params });
-      setTanggalArray(response.data?.tanggalArray || []);
-      setSiswaData(response.data?.rekap || []);
-    } catch {
-      setError('Gagal mengambil data absensi.');
-      setTimeout(() => setError(''), 3000);
-    } finally {
-      setIsFetching(false);
-    }
+    setIsFetching(false);
   };
 
-  useEffect(() => {
-    if (kelasId) {
-      fetchLaporan(kelasId, startDate, endDate);
-      fetchAbsensiPerTanggal(kelasId, startDate, endDate);
-    }
-  }, [kelasId, startDate, endDate]); 
+  const muatUlang = () => muat(modalType, kelasId, startDate, endDate);
 
-  // Open modal and fetch data
+  const ubahMulai = (tanggal) => {
+    setStartDate(tanggal);
+    muat(modalType, kelasId, tanggal, endDate);
+  };
+
+  const ubahAkhir = (tanggal) => {
+    setEndDate(tanggal);
+    muat(modalType, kelasId, startDate, tanggal);
+  };
+
   const handleOpenModal = (type, id) => {
     setModalType(type);
     setKelasId(id);
     setModalOpen(true);
-    if (type === 'laporan') {
-      fetchLaporan(id, startDate, endDate);
-    } else if (type === 'absensi') {
-      fetchAbsensiPerTanggal(id, startDate, endDate);
-    }
+    muat(type, id, startDate, endDate);
   };
 
   const handleFilter = () => {
@@ -162,13 +157,12 @@ const RekapAbsensiList = () => {
       setTimeout(() => setError(''), 3000);
       return;
     }
-    fetchLaporan(kelasId, startDate, endDate);
-    fetchAbsensiPerTanggal(kelasId, startDate, endDate);
+    muatUlang();
   };
 
   // Unduh laporan
   const handleDownload = () => {
-    if (siswaData.length === 0) {
+    if (laporan.siswa.length === 0) {
       setGalatEkspor({ tahap: 'data', pesan: 'Tidak ada data untuk diunduh', tawarkanMuatUlang: false });
       return;
     }
@@ -184,7 +178,7 @@ const RekapAbsensiList = () => {
   const downloadCSV = () => {
     const fileName = `Laporan_Absensi_${formatDate(startDate)}_sampai_${formatDate(endDate)}.csv`;
     const header = `No, Nama Murid, Total Hadir, Total Terlambat, Total Sakit, Total Izin, Total Tanpa Keterangan\n`;
-    const rows = siswaData.map((siswa, index) => {
+    const rows = laporan.siswa.map((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
       const sakit = siswa.sakit ?? 0;
@@ -210,7 +204,7 @@ const RekapAbsensiList = () => {
     const ekspor = { dibatalkan: false };
     eksporAktif.current = ekspor;
     const berlaku = () => !ekspor.dibatalkan && masihSahSesi();
-    const potret = { siswaData, namaSekolah, startDate, endDate, adminName: user?.name };
+    const potret = { siswaData: laporan.siswa, namaSekolah: laporan.namaSekolah, startDate, endDate, adminName: user?.name };
     setGalatEkspor(null);
     setIsMemuatPdf(true);
     try {
@@ -307,7 +301,7 @@ const RekapAbsensiList = () => {
     printWindow.document.write('<table border="1" cellspacing="0" cellpadding="5">');
     printWindow.document.write('<tr><th>No</th><th>Nama Murid</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
 
-    siswaData.forEach((siswa, index) => {
+    laporan.siswa.forEach((siswa, index) => {
       const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
       const terlambat = siswa.terlambat ?? 0;
       const sakit = siswa.sakit ?? 0;
@@ -330,23 +324,34 @@ const RekapAbsensiList = () => {
   };
 
   // Tutup modal
-  const handleCloseModal = () => {
+  const bersihkanModal = () => {
     batalkanEkspor();
+    nomorMuat.current += 1;
+    setIsFetching(false);
+    setGalatMuat('');
     setModalOpen(false);
-    setSiswaData([]);
-    setTanggalArray([]);
-    setStartDate(getStartOfMonth()); 
-    setEndDate(getEndOfMonth()); 
+    setLaporan(LAPORAN_KOSONG);
+    setAbsensi(ABSENSI_KOSONG);
   };
-  
-  const closeModal = () => {
-    batalkanEkspor();
-    setModalOpen(false);
-    setSiswaData([]);
-    setTanggalArray([]);
+
+  const handleCloseModal = () => {
+    bersihkanModal();
     setStartDate(getStartOfMonth());
     setEndDate(getEndOfMonth());
   };
+
+  const closeModal = () => {
+    bersihkanModal();
+    setStartDate(getStartOfMonth());
+    setEndDate(getEndOfMonth());
+  };
+
+  // Galat muat tampil di dalam dialog, menggantikan tabel, supaya tidak terbaca sebagai data kosong.
+  const galatDialog = (
+    <Alert severity="error" role="alert" action={<Button color="inherit" size="small" onClick={muatUlang}>Coba lagi</Button>}>
+      {galatMuat}
+    </Alert>
+  );
 
   return (
     <PageContainer title="Rekap Absensi" description="Lihat data laporan dan absensi murid berdasarkan kelas.">
@@ -376,11 +381,11 @@ const RekapAbsensiList = () => {
               <Grid container spacing={2} alignItems="center" mb={4} mt={2}>
                 <Grid size={{ xs: 12, sm: 3 , md: 3 }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Tanggal Mulai</CustomFormLabel>
-                  <PemilihTanggal value={startDate} onChange={setStartDate} />
+                  <PemilihTanggal value={startDate} onChange={ubahMulai} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 3 , md: 3 }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Tanggal Akhir</CustomFormLabel>
-                  <PemilihTanggal value={endDate} onChange={setEndDate} />
+                  <PemilihTanggal value={endDate} onChange={ubahAkhir} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 2 , md: 2 }} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <CustomFormLabel sx={{ mt: 1 }}>Pilih Format</CustomFormLabel>
@@ -396,7 +401,7 @@ const RekapAbsensiList = () => {
                   </CustomSelect>
                 </Grid>
                 <Grid size={{ xs: 12, sm: 2 , md: 2 }} mt={4} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                  <Button variant="contained" color="primary" onClick={handleDownload} disabled={isMemuatPdf} fullWidth>
+                  <Button variant="contained" color="primary" onClick={handleDownload} loading={isFetching} disabled={isMemuatPdf} fullWidth>
                     {isMemuatPdf ? 'Menyiapkan PDF...' : 'Unduh Laporan'}
                   </Button>
                 </Grid>
@@ -427,7 +432,9 @@ const RekapAbsensiList = () => {
               )}
 
               {/* Tabel Laporan */}
-              {isFetching ? (
+              {galatMuat ? (
+                galatDialog
+              ) : isFetching ? (
                 <CircularProgress />
               ) : (
                 <>
@@ -445,7 +452,7 @@ const RekapAbsensiList = () => {
                         </TableRow>
                       </TableHead>
                       <TableBody>
-                        {siswaData.map((siswa, index) => {
+                        {laporan.siswa.map((siswa, index) => {
                           const hadir = siswa.hadir ?? siswa.kehadiran ?? 0;
                           const terlambat = siswa.terlambat ?? 0;
                           const sakit = siswa.sakit ?? 0;
@@ -490,11 +497,11 @@ const RekapAbsensiList = () => {
               <Grid container spacing={2} mb={2}>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <CustomFormLabel>Tanggal Mulai</CustomFormLabel>
-                  <PemilihTanggal value={startDate} onChange={setStartDate} />
+                  <PemilihTanggal value={startDate} onChange={ubahMulai} />
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <CustomFormLabel>Tanggal Akhir</CustomFormLabel>
-                  <PemilihTanggal value={endDate} onChange={setEndDate} />
+                  <PemilihTanggal value={endDate} onChange={ubahAkhir} />
                 </Grid>
                 <Grid size={{ xs: 12, md: 4 }}>
                   <Button
@@ -509,18 +516,20 @@ const RekapAbsensiList = () => {
                 </Grid>
               </Grid>
 
-              {isFetching ? (
+              {galatMuat ? (
+                galatDialog
+              ) : isFetching ? (
                 <CircularProgress />
               ) : (
                 <div style={{ height: 500, width: '100%' }}>
                   <DataGrid
                     localeText={LOCALE_TEKS_DATAGRID}
-                    rows={(siswaData || []).map((siswa, idx) => {
+                    rows={absensi.rekap.map((siswa, idx) => {
                       const row = { id: idx, nama_siswa: siswa.nama_siswa };
-                      const absensi = Array.isArray(siswa.absensi) ? siswa.absensi : [];
-                      (tanggalArray || []).forEach((tanggal, i) => {
+                      const tanda = Array.isArray(siswa.absensi) ? siswa.absensi : [];
+                      absensi.tanggalArray.forEach((tanggal, i) => {
                         // '' = tidak ada catatan (tampil kosong); '-' = Tanpa Keterangan.
-                        row[`tanggal_${i}`] = absensi[i] ?? "-";
+                        row[`tanggal_${i}`] = tanda[i] ?? "-";
                       });
                       return row;
                     })}
@@ -535,7 +544,7 @@ const RekapAbsensiList = () => {
                           </Typography>
                         ),
                       },
-                      ...(tanggalArray || []).map((tanggal, idx) => ({
+                      ...absensi.tanggalArray.map((tanggal, idx) => ({
                         field: `tanggal_${idx}`,
                         headerName: tanggal,
                         width: 100,
