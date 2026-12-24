@@ -1,6 +1,6 @@
 // Satu kelas dan satu kategori: satu permintaan `GET /nilai/roster` (semua kolom dan murid sekaligus), lalu simpan per
 // kolom. Dipasang ulang tiap pilihan berganti, sehingga isian tidak terbawa ke kelas lain.
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -10,12 +10,14 @@ import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/ga
 import { Kosong, Memuat } from '../penilaian-bersama/HalamanPenilaian';
 import { pesanLayar } from '../penilaian/aturanSesi';
 import { badanKolom, kolomDari, labelKategori } from './aturanMatriks';
+import DialogTempel from './DialogTempel';
 import SimpanNilai from './SimpanNilai';
 import TabelNilai from './TabelNilai';
 import useIsianMatriks from './useIsianMatriks';
 
 const KelasNilai = ({ api, userId, offeringId, kategori, zona, pergiRef }) => {
   const kotorRef = useRef(false);
+  const [tempel, setTempel] = useState(false);
   const kueri = useQuery({
     queryKey: ['guru-nilai-roster', userId, offeringId, kategori],
     queryFn: () => api.rosterNilai({ offering_id: offeringId, kategori }, { sesiMasihSama: rekamSesi() }),
@@ -66,8 +68,20 @@ const KelasNilai = ({ api, userId, offeringId, kategori, zona, pergiRef }) => {
     <section className="kt gr-card">
       {semesterTerkunci && <div className="gp-note mute" role="status"><p>Semester ini sudah dikunci, nilai hanya bisa dibaca.</p></div>}
       {galat && <div className="kx-er" role="alert">{`Tabel belum bisa dimuat ulang. ${pesanLayar(galat)}`}</div>}
+      {!semesterTerkunci && (
+        <button type="button" className="btn-t pn-buka" disabled={Boolean(isian.mengirim)} onClick={() => setTempel(true)}>Tempel dari Excel</button>
+      )}
       <TabelNilai kolom={kolom} baris={data.data} isian={isian} zona={zona} semesterTerkunci={semesterTerkunci} onBuka={buka} />
       <SimpanNilai isian={isian} />
+      {tempel && (
+        <DialogTempel
+          kolom={kolom} baris={data.data} onTutup={() => setTempel(false)}
+          onTerapkan={(isi) => {
+            isi.forEach((s) => isian.ubah(s.kolomId, s.muridId, String(s.baru)));
+            setTempel(false);
+          }}
+        />
+      )}
     </section>
   );
 };

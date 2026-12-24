@@ -26,6 +26,11 @@
 .kp .pn-kaki.pn-kaki-kolom{flex-direction:column;align-items:stretch}
 .kp .pn-kaki-kolom>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px}
 
+.kp .pn-tempel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.kp .pn-tempel textarea{width:100%;font-variant-numeric:tabular-nums}
+.kp .pn-tempel p{margin:0;font-size:13px;line-height:1.5;color:var(--t7)}
+.kp .pn-salah-daftar{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--alpa-t);overflow-wrap:anywhere}
+
 @media (max-width:720px){
   .kp .pn-saring label{flex:1 1 100%;max-width:none}
   .kp .pn-kaki-kolom .btn-p,.kp .pn-kaki-kolom .btn-t{flex:1}
