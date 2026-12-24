@@ -81,6 +81,12 @@ export const AKAR_GURU_ARSIP = '/dashboard/guru-arsip';
 export const AKAR_GURU_LAD = '/dashboard/guru-lad';
 export const RUTE_RIWAYAT_JURNAL = `${AKAR_GURU}/riwayat-jurnal`;
 export const RUTE_PIKET = `${AKAR_GURU}/piket`;
+export const RUTE_TUGAS = `${AKAR_GURU}/tugas`;
+export const RUTE_TUGAS_FORM = `${RUTE_TUGAS}/form`;
+export const RUTE_TUGAS_RINCIAN = `${RUTE_TUGAS}/rincian`;
+export const RUTE_PENILAIAN = `${AKAR_GURU}/penilaian`;
+export const RUTE_PENILAIAN_ISI = `${RUTE_PENILAIAN}/isi`;
+export const RUTE_NILAI = `${AKAR_GURU}/nilai`;
 const AKAR_PORTAL_GURU = Object.freeze([AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI]);
 /** `bolehGuru`: akun ini punya portal guru sekolah atau Arsip (registri portal, sama dengan penjaga rutenya). */
 export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
@@ -90,12 +96,13 @@ export const pakaiKerangkaGuru = (jalur, bolehGuru) => {
 };
 /**
  * Halaman guru yang ISINYA berdesain baru: Dashboard, Perangkat Ajar, Arsip, Presensi, Unduh presensi, Laporan Kalender,
- * Notifikasi, Piket, dan Pengumuman (daftar serta rincian). Halaman lain berisi lama.
+ * Notifikasi, Piket, Tugas, Penilaian, Nilai, dan Pengumuman (daftar serta rincian). Halaman lain berisi lama.
  */
 export const RUTE_ISI_DESAIN_GURU = Object.freeze([
   AKAR_GURU, `${AKAR_GURU}/perangkat-ajar`, `${AKAR_GURU}/arsip`, `${AKAR_GURU}/pengumuman`, AKAR_GURU_ARSIP,
   AKAR_PRESENSI_PEGAWAI, `${AKAR_PRESENSI_PEGAWAI}/riwayat`, RUTE_UNDUH_PRESENSI, `${AKAR_GURU}/laporan-kalender`,
   `${AKAR_GURU}/notifikasi`, `${AKAR_GURU_ARSIP}/notifikasi`, `${AKAR_GURU}/isi-absensi`, RUTE_RIWAYAT_JURNAL, RUTE_PIKET,
+  RUTE_TUGAS, RUTE_TUGAS_FORM, RUTE_TUGAS_RINCIAN, RUTE_PENILAIAN, RUTE_PENILAIAN_ISI, RUTE_NILAI,
 ]);
 /** Rincian pengumuman guru: satu ruas id di bawah daftar, tanpa rute lebih dalam. */
 const RINCIAN_PENGUMUMAN_GURU = `${AKAR_GURU}/pengumuman/`;

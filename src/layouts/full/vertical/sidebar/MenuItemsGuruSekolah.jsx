@@ -1,4 +1,6 @@
-import { IconArchive, IconCalendarStats, IconDashboard, IconFileText, IconSpeakerphone } from '@tabler/icons-react';
+import {
+  IconArchive, IconCalendarStats, IconChecklist, IconClipboardList, IconDashboard, IconFileText, IconSpeakerphone, IconTable,
+} from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -19,6 +21,24 @@ const MenuitemsGuruSekolah = [
     title: 'Perangkat Ajar',
     icon: IconFileText,
     href: '/dashboard/guru-sekolah/perangkat-ajar',
+  },
+  {
+    id: uniqueId(),
+    title: 'Tugas',
+    icon: IconClipboardList,
+    href: '/dashboard/guru-sekolah/tugas',
+  },
+  {
+    id: uniqueId(),
+    title: 'Penilaian',
+    icon: IconChecklist,
+    href: '/dashboard/guru-sekolah/penilaian',
+  },
+  {
+    id: uniqueId(),
+    title: 'Nilai',
+    icon: IconTable,
+    href: '/dashboard/guru-sekolah/nilai',
   },
   {
     id: uniqueId(),
