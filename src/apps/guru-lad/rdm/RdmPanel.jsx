@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
+import {
+  Alert, Box, Button, CircularProgress,
+} from '@mui/material';
+import { IconRefresh } from '@tabler/icons-react';
+import JudulTab from '../komponen/JudulTab';
+import { pesanGalat } from '../api';
+import { muatUlangKelas, segarkanNilaiAplikasi } from '../nilai-aplikasi/api';
+import { bolehNilaiAplikasi, kelasLepas } from '../nilai-aplikasi/aturan';
+import {
+  bacaNilaiSas, bacaRdm, kunciNilaiSas, kunciRdm,
+} from './api';
+import { segarkanDulu } from './segar';
+import KesiapanRdm from './KesiapanRdm';
+import PengaturanRdm from './PengaturanRdm';
+import NilaiSas from './NilaiSas';
+
+/**
+ * Tab "Rapor (RDM)". Urutannya: segarkan nilai dari aplikasi, baru baca keadaan rapor dan nilai SAS, supaya nilai
+ * terbaru ikut. Tiga permintaan saat tab dibuka, tidak bertambah menurut jumlah murid atau TP.
+ */
+export default function RdmPanel({
+  kelasId, kelas, kemampuan, onAksesBerubah,
+}) {
+  const qc = useQueryClient();
+  const userId = useSelector((state) => state.user?.userId);
+  const [kotorPengaturan, setKotorPengaturan] = useState(0);
+  const [kotorSas, setKotorSas] = useState(0);
+  const simpanKotorPengaturan = useCallback((n) => setKotorPengaturan(n), []);
+  const simpanKotorSas = useCallback((n) => setKotorSas(n), []);
+
+  // Di luar awalan kunci kelas: muat ulang kelas tidak boleh mengirim penyegaran lagi.
+  const segar = useQuery({
+    queryKey: ['lad-rdm-segar', userId, kelasId],
+    queryFn: async () => {
+      if (!bolehNilaiAplikasi(kelas, kemampuan) || kelasLepas(kelas)) return { catatan: null, berubah: false };
+      const hasil = await segarkanDulu({ kunci: `${userId}:${kelasId}`, kirim: () => segarkanNilaiAplikasi(kelasId) });
+      // Nilai TP di tab lain ikut berubah.
+      if (hasil.berubah) await muatUlangKelas(qc, kelasId);
+      return hasil;
+    },
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const rdm = useQuery({
+    queryKey: kunciRdm(kelasId), queryFn: () => bacaRdm(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
+  });
+  const sas = useQuery({
+    queryKey: kunciNilaiSas(kelasId), queryFn: () => bacaNilaiSas(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
+  });
+
+  const petaMurid = useMemo(() => new Map((rdm.data?.murid ?? []).map((m) => [m.siswa_id, m])), [rdm.data?.murid]);
+  const galat = rdm.error ?? sas.error;
+  const status = galat?.response?.status;
+  useEffect(() => { if (status === 403) onAksesBerubah(); }, [status, onAksesBerubah]);
+  // Selama belum ada bacaan baru sejak tab dibuka, data lama tidak ditampilkan untuk diisi.
+  const memuat = !segar.isFetched || !rdm.isFetchedAfterMount || !sas.isFetchedAfterMount;
+  const muatLagi = () => { rdm.refetch(); sas.refetch(); };
+
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
+      <JudulTab
+        judul="Rapor (RDM)"
+        keterangan="Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri."
+        aksi={(
+          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || rdm.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+            Periksa ulang
+          </Button>
+        )}
+      />
+      {segar.data?.catatan && <Alert severity={segar.data.catatan.severity}>{segar.data.catatan.teks}</Alert>}
+      {memuat && (
+        <Box sx={{ py: 4, textAlign: 'center' }} role="status" aria-label="Memuat keadaan rapor">
+          <CircularProgress size={28} />
+        </Box>
+      )}
+      {!memuat && galat && (
+        <Alert severity="error" action={<Button color="inherit" onClick={muatLagi}>Coba lagi</Button>}>
+          {pesanGalat(galat, 'Keadaan rapor tidak dapat dibaca.')}
+        </Alert>
+      )}
+      {!memuat && rdm.data && (
+        <>
+          <KesiapanRdm rdm={rdm.data} petaMurid={petaMurid} />
+          {kotorPengaturan + kotorSas > 0 && (
+            <Alert severity="info">Ada isian belum disimpan. Pemeriksaan di atas memakai data yang sudah tersimpan.</Alert>
+          )}
+          <PengaturanRdm kelasId={kelasId} rdm={rdm.data} petaMurid={petaMurid} onKotor={simpanKotorPengaturan} />
+          {sas.data && <NilaiSas kelasId={kelasId} sas={sas.data} petaMurid={petaMurid} onKotor={simpanKotorSas} />}
+        </>
+      )}
+    </Box>
+  );
+}
+
+RdmPanel.propTypes = {
+  kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  kelas: PropTypes.object.isRequired,
+  kemampuan: PropTypes.arrayOf(PropTypes.string),
+  onAksesBerubah: PropTypes.func.isRequired,
+};

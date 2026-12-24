@@ -1,4 +1,4 @@
-import { Fragment, useState, useRef } from 'react';
+import { Fragment, useCallback, useState, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
@@ -38,6 +38,8 @@ import PanelNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/PanelNilaiAplik
 import useNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi';
 import { kelasLepas } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
 import { muatUlangKelas } from 'src/apps/guru-lad/nilai-aplikasi/api';
+import RdmPanel from 'src/apps/guru-lad/rdm/RdmPanel';
+import { tampilRdm } from 'src/apps/guru-lad/rdm/aturan';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -127,6 +129,7 @@ export default function LadKelas() {
   // Awalan daftar kelas sudah mencakup masukan, ringkasan, dan evaluasi. Satu panggilan, supaya tiap bacaan dikirim
   // tepat sekali: panggilan kedua atas kueri yang sama membatalkan yang berjalan lalu mengirim ulang.
   const muatUlang = () => { qc.invalidateQueries({ queryKey: kunciLad.daftarKelas }); };
+  const segarkanAkses = useCallback(() => { qc.invalidateQueries({ queryKey: kunciLad.akses }); }, [qc]);
 
   // Sel terkunci hanya dibaca saat tab yang memakainya terbuka. Tab dihitung sama seperti di bawah.
   const tabKini = tabPilihan ?? tabAwalRef.current ?? lokasi.state?.tab;
@@ -171,7 +174,9 @@ export default function LadKelas() {
     else if (lm.length === 0 && !readOnly) tabAwalRef.current = 'struktur';
     else tabAwalRef.current = 'ringkasan';
   }
-  const tab = tabPilihan ?? tabAwalRef.current;
+  // Tab Rapor hanya ada pada kelas yang memakai RDM.
+  const tabDiminta = tabPilihan ?? tabAwalRef.current;
+  const tab = tabDiminta === 'rdm' && !tampilRdm(kelas) ? 'ringkasan' : tabDiminta;
 
   const pindah = (tujuan, opsi = {}) => {
     setTabPilihan(tujuan);
@@ -274,6 +279,7 @@ export default function LadKelas() {
             <Tab value="perhatian" label={<LabelPerhatian n={lencanaPerhatian(ringkasan.data)} />} />
             <Tab value="struktur" label={`Struktur (${lm.length})`} />
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
+            {tampilRdm(kelas) && <Tab value="rdm" label="Rapor (RDM)" />}
           </Tabs>
 
           {/* Satu pasangan per kelas: tombolnya di tab Struktur dan pada kelas kosong, pesan hasilnya bertahan antar tab. */}
@@ -384,6 +390,9 @@ export default function LadKelas() {
             )}
             {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
             {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
+            {tab === 'rdm' && (
+              <RdmPanel key={userId} kelasId={kelasId} kelas={kelas} kemampuan={akses.kemampuan} onAksesBerubah={segarkanAkses} />
+            )}
           </Fragment>
         </KartuHalaman>
 
