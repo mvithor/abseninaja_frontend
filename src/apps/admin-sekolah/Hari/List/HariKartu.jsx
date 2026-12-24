@@ -25,7 +25,7 @@ const HariKartu = ({ hari, bacaSaja = false, onEdit, onHapus }) => {
           </span>
         )}
       </div>
-      <p className="hr-pk"><b className={gayaKategori}>{hari.kategori}</b><small>{hari.keterangan}</small></p>
+      <p className="hr-pk"><b className={gayaKategori}>{hari.kategori}</b><small>{hari.keterangan}{hari.catatan && <><br />{`Keterangan tersimpan: ${hari.catatan}`}</>}</small></p>
       <dl className="hr-dl">
         {isi.map(([judul, nilai]) => <div key={judul}><dt>{judul}</dt><dd>{nilai}</dd></div>)}
       </dl>
@@ -37,7 +37,7 @@ HariKartu.propTypes = {
   /** Satu entri dari `susunHari`; `baris` null = hari belum diisi. */
   hari: PropTypes.shape({
     nama: PropTypes.string, baris: PropTypes.object, aktif: PropTypes.bool, kini: PropTypes.bool,
-    kategori: PropTypes.string, keterangan: PropTypes.string, rentang: PropTypes.string,
+    kategori: PropTypes.string, keterangan: PropTypes.string, catatan: PropTypes.string, rentang: PropTypes.string,
     jumlahJam: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), tipe: PropTypes.string, status: PropTypes.string,
   }).isRequired,
   bacaSaja: PropTypes.bool,
