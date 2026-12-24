@@ -189,7 +189,7 @@ describe('tabel sesi', () => {
   it('label status, termasuk guru berhalangan', () => {
     assert.deepEqual(
       ['belum_diisi', 'berlangsung', 'belum_mulai', 'sudah_diisi', 'guru_nonaktif', 'guru_berhalangan'].map((s) => label(s)),
-      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru izin'],
+      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru izin atau sakit'],
     );
     assert.equal(label('guru_berhalangan', 'sakit'), 'Guru sakit');
   });

@@ -141,8 +141,10 @@ describe('status', () => {
 
   it('label satu sesi: guru berhalangan disebut menurut guru.alasan', () => {
     assert.equal(labelSesi('guru_berhalangan', 'sakit'), 'Guru sakit');
+    // Waka tidak menerima alasan: jenisnya tidak diketahui, jadi tidak ditebak "izin".
+    for (const kosong of [null, undefined, '']) assert.equal(labelSesi('guru_berhalangan', kosong), 'Guru izin atau sakit');
     assert.equal(labelSesi('guru_berhalangan', 'Sakit'), 'Guru sakit');
-    for (const alasan of ['izin', 'Izin', '', null, undefined, 'cuti']) assert.equal(labelSesi('guru_berhalangan', alasan), 'Guru izin');
+    for (const alasan of ['izin', 'Izin', 'cuti']) assert.equal(labelSesi('guru_berhalangan', alasan), 'Guru izin');
     assert.equal(labelSesi('guru_nonaktif', 'sakit'), 'Guru nonaktif');
     assert.equal(labelSesi('belum_diisi'), 'Belum diisi');
   });
