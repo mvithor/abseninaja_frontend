@@ -13,7 +13,7 @@ before(async () => {
     samping: 'src/apps/waka-kurikulum/dasbor/KartuSamping.jsx',
   }, {
     tiruan: {
-      '(^|/)axiosInstance(\\.js)?$': 'export default { get: async (url, opsi) => { globalThis.__uji.panggil.push([url, opsi?.params]); return { data: { data: [], meta: { total: 0 } } }; } };',
+      '(^|/)axiosInstance(\\.js)?$': 'export default { get: async (url, opsi) => { globalThis.__uji.panggil.push([url, opsi?.params]); if (globalThis.__uji.jawab) return globalThis.__uji.jawab(url, opsi?.params); return { data: { data: [], meta: { total: 0 } } }; } };',
       'useSemesterTerpilih(\\.js)?$': 'export const useSemesterTerpilih = () => globalThis.__uji.semester; export const labelSemester = (s) => s?.label ?? "";',
       'useSchoolTimezone$': 'export const useSchoolTimezone = () => "Asia/Jakarta";',
       'kanalValidasi(\\.js)?$': 'export const bukaTabValidasi = (...a) => globalThis.__uji.tab.push(a); export const useDengarValidasi = () => {};',
@@ -28,9 +28,10 @@ const AKAR = '/dashboard/waka-kurikulum';
 const r = (lain = {}) => ({ total: 4, disetujui: 1, menunggu_validasi: 1, perlu_revisi: 1, belum_unggah: 1, terlambat: 1, ...lain });
 const RINGKASAN = { total_guru: 2, ringkasan: r(), kelengkapan_persen: 75, per_jenis: [{ jenis: { kode: 'cp', label: 'Capaian', label_singkat: 'CP' }, ringkasan: r() }], guru_belum_lengkap: [] };
 
-const kueri = (tab, ringkasan = r()) => {
+const kueri = (tab, ringkasan = r(), jawab = undefined) => {
   const daftar = [];
   globalThis.__uji = {
+    jawab,
     panggil: [],
     useQuery: (o) => { daftar.push(o); return { data: o.queryKey.length === 2 ? { ringkasan } : undefined }; },
   };
@@ -48,13 +49,32 @@ describe('permintaan dasbor', () => {
     assert.deepEqual(panggil[3][1], { semester_ajaran_id: 's1', page: 1, limit: 20 });
   });
 
-  it('daftar guru diminta hanya untuk tab yang dibuka, dengan saringannya', async () => {
-    for (const [tab, status] of [['L', 'terlambat'], ['R', 'perlu_revisi']]) {
-      const panggil = await jalan(kueri(tab));
-      assert.equal(panggil.length, 4, tab);
-      assert.deepEqual(panggil[3], [`${BASE}/guru`, { semester_ajaran_id: 's1', status, page: 1, limit: 20 }]);
-    }
+  it('daftar diminta hanya untuk tab yang dibuka', async () => {
+    const lewat = await jalan(kueri('L'));
+    assert.equal(lewat.length, 4);
+    assert.deepEqual(lewat[3], [`${BASE}/lewat-tenggat`, { semester_ajaran_id: 's1', page: 1, limit: 20 }]);
     assert.equal((await jalan(kueri('K'))).length, 3);
+  });
+
+  it('server lama: lewat tenggat dan perlu revisi jatuh ke daftar guru dengan saringannya', async () => {
+    const lama = (url) => {
+      if (url.endsWith('/lewat-tenggat')) throw { response: { status: 404, data: {} } };
+      // Antrean lama mengabaikan `status`: butirnya yang menunggu validasi, tanpa kunci `status`.
+      if (url.endsWith('/validasi/antrean')) return { data: { data: [{ dokumen_id: 'd1' }], meta: { total: 1 } } };
+      return { data: { data: [], meta: { total: 0 } } };
+    };
+    for (const [tab, status] of [['L', 'terlambat'], ['R', 'perlu_revisi']]) {
+      const panggil = await jalan(kueri(tab, r(), lama));
+      assert.equal(panggil.length, 5, tab);
+      assert.deepEqual(panggil[4], [`${BASE}/guru`, { semester_ajaran_id: 's1', status, page: 1, limit: 20 }]);
+    }
+  });
+
+  it('server baru: perlu revisi per dokumen dari antrean, tanpa daftar guru', async () => {
+    const baru = () => ({ data: { data: [{ dokumen_id: 'd1', status: 'perlu_revisi' }], meta: { total: 1 } } });
+    const daftar = kueri('R', r(), baru);
+    const panggil = await jalan(daftar);
+    assert.deepEqual(panggil.slice(3), [[`${BASE}/validasi/antrean`, { semester_ajaran_id: 's1', status: 'perlu_revisi', page: 1, limit: 20 }]]);
   });
 
   it('tab berjumlah nol tidak meminta daftarnya', async () => {

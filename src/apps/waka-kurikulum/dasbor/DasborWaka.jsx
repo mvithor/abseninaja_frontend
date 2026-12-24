@@ -21,6 +21,7 @@ import {
   URL_WAKA, jenisBawaan, susunJenis, tanggalPanjang, urlDaftarGuru, waktuDiperbarui,
 } from './aturanDasborWaka.js';
 import useDasborWaka from './useDasborWaka.js';
+import { useIngatkan } from '../pengingat/useIngatkan.js';
 import KartuProgres from './KartuProgres.jsx';
 import KartuKerja from './KartuKerja.jsx';
 import { KartuKelengkapan, KartuTenggat } from './KartuSamping.jsx';
@@ -54,6 +55,7 @@ const DasborWaka = () => {
   } = useDasborWaka({ semesterId, tab });
 
   useDengarValidasi((pesan) => pesan && toast({ judul: pesan }));
+  const pengingat = useIngatkan(semesterId);
 
   const data = ringkasan.data;
   const semester = semesterTerpilih ? labelSemester(semesterTerpilih) : '';
@@ -128,6 +130,7 @@ const DasborWaka = () => {
               guruRevisi={guruRevisi}
               arsip={isArsip}
               diperbarui={diperbarui}
+              pengingat={pengingat}
               onPeriksa={periksa}
               onSetujui={(butir) => setKeputusan({ mode: 'setujui', butir })}
               onTolak={(butir) => setKeputusan({ mode: 'tolak', butir })}
@@ -142,6 +145,7 @@ const DasborWaka = () => {
               kueri={tenggat}
               arsip={isArsip}
               diperbarui={diperbarui}
+              pengingat={pengingat}
               onSemua={() => bukaLain('deadline')}
             />
             <KartuKelengkapan data={data} diperbarui={diperbarui} onBukaStatus={bukaDaftar} />

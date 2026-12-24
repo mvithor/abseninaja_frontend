@@ -66,6 +66,7 @@
 .wk .whit span{font:600 16px 'Poppins',sans-serif}
 .wk .wnj{margin:6px 0 0;font-size:13px;line-height:1.75;color:var(--t5)}
 .wk .wnj b{color:var(--t9)}
+.wk .wnext .wnj+.dabt{margin-top:16px}
 
 /* kelengkapan */
 .wk .wkl{display:flex;align-items:center;justify-content:center;gap:24px}

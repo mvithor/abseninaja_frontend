@@ -7,6 +7,7 @@ import { labelSemester, useSemesterTerpilih } from "src/components/perangkat-aja
 import { WAKA_API } from "src/components/perangkat-ajar/perangkatAjarConfig";
 import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import { opsiRingkasan } from "src/apps/waka-kurikulum/deadline/kueriTenggat";
+import DaftarKeputusan from "src/apps/waka-kurikulum/perangkat-ajar/PermintaanBukaKunci/DaftarKeputusan";
 import DaftarPermintaan from "src/apps/waka-kurikulum/perangkat-ajar/PermintaanBukaKunci/DaftarPermintaan";
 import DialogSetujui from "src/apps/waka-kurikulum/perangkat-ajar/PermintaanBukaKunci/DialogSetujui";
 import DialogTolak from "src/apps/waka-kurikulum/perangkat-ajar/PermintaanBukaKunci/DialogTolak";
@@ -30,6 +31,7 @@ import {
 import KepalaHalaman from "src/apps/waka-kurikulum/tampilan/KepalaHalaman";
 import PemilihSemesterWaka from "src/apps/waka-kurikulum/tampilan/PemilihSemesterWaka";
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
+import useDebouncedValue from "src/hooks/useDebouncedValue";
 import axiosInstance from "src/utils/axiosInstance";
 import { hariIniSekolah } from "src/utils/waktuSekolah";
 
@@ -48,6 +50,11 @@ export const IsiPermintaan = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [search, setSearch] = useState("");
+  const [keadaan, setKeadaan] = useState("menunggu");
+  // Server yang mengirim `meta.hitungan` juga mencari sendiri dan mempunyai daftar yang sudah diputuskan.
+  const [serverBaru, setServerBaru] = useState(false);
+  const kataTertunda = useDebouncedValue(search.trim(), 300);
+  const q = serverBaru ? kataTertunda : "";
   const [setujui, setSetujui] = useState(null);
   const [tolak, setTolak] = useState(null);
 
@@ -64,8 +71,11 @@ export const IsiPermintaan = () => {
   } = useSemesterTerpilih(WAKA_API);
 
   const antrean = useQuery({
-    queryKey: [KUNCI_ANTREAN, semesterId, page, rowsPerPage],
-    queryFn: () => ambilAntrean(axiosInstance, paramsAntrean({ semesterId, page, rowsPerPage })),
+    queryKey: [KUNCI_ANTREAN, semesterId, page, rowsPerPage, keadaan, q],
+    queryFn: async () => ({
+      ...(await ambilAntrean(axiosInstance, paramsAntrean({ semesterId, page, rowsPerPage, keadaan, q }))),
+      keadaan,
+    }),
     enabled: !!semesterId,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
@@ -76,14 +86,20 @@ export const IsiPermintaan = () => {
   const total = antrean.data?.total ?? 0;
   const halamanAkhir = Math.max(0, Math.ceil(total / rowsPerPage) - 1);
   if (antrean.data && !antrean.isPlaceholderData && page > halamanAkhir) setPage(halamanAkhir);
+  const hitungan = antrean.data?.hitungan;
+  if (antrean.data && !antrean.isPlaceholderData && Boolean(hitungan) !== serverBaru) setServerBaru(Boolean(hitungan));
+  // Sedang berpindah tab: baris yang masih di layar milik tab sebelumnya.
+  const bedaTab = Boolean(antrean.data?.keadaan) && antrean.data.keadaan !== keadaan;
+  const diputuskan = keadaan === "diputuskan";
 
   // Antrean kosong bisa berarti belum ada penugasan sama sekali; baru saat itu ringkasan ditanyakan.
-  const antreanKosong = Boolean(antrean.data) && !antrean.isPlaceholderData && total === 0;
+  const antreanKosong = Boolean(antrean.data) && !antrean.isPlaceholderData && !diputuskan && !q && total === 0;
   const ringkasan = useQuery({ ...opsiRingkasan(semesterId), enabled: !!semesterId && antreanKosong });
   const tanpaPenugasan = antreanKosong && ringkasan.data?.total_guru === 0;
 
   const daftar = antrean.data?.list || [];
-  const daftarTampil = daftar.filter((butir) => cocokCari(butir, search));
+  // Server lama tidak menerima kata kunci: saring baris halaman yang sudah dimuat.
+  const daftarTampil = serverBaru ? daftar : daftar.filter((butir) => cocokCari(butir, search));
 
   // Luring: kueri ditahan tanpa galat. Tanpa ini daftar terbaca kosong, atau masih menampilkan data semester
   // atau halaman sebelumnya (keepPreviousData).
@@ -110,16 +126,34 @@ export const IsiPermintaan = () => {
     setPage(0);
   };
 
+  const pilihKeadaan = (nilai) => {
+    setKeadaan(nilai);
+    setPage(0);
+  };
+
+  const ubahCari = (kata) => {
+    setSearch(kata.slice(0, 100));
+    if (serverBaru) setPage(0);
+  };
+
   const isiDaftar = () => {
+    if (bedaTab) return <KeadaanMuat teks="Memuat permintaan buka kunci" />;
     if (daftarTampil.length === 0) {
       if (daftar.length === 0) {
+        if (q) return kartuKosong("Tidak ada yang cocok", "Coba kata lain.");
+        if (diputuskan) {
+          return kartuKosong("Belum ada keputusan", "Permintaan yang sudah disetujui atau ditolak tampil di sini.");
+        }
         return kartuKosong("Tidak ada permintaan yang menunggu", "Guru yang dokumennya terkunci bisa meminta dibuka kembali.");
       }
-      // Pencarian hanya menyaring halaman yang dimuat: rute antrean tidak menerima kata kunci.
+      // Server lama: pencarian hanya menyaring halaman yang dimuat.
       return kartuKosong(
         "Tidak ada yang cocok",
         total > daftar.length ? "Tidak ada permintaan yang cocok di halaman ini. Coba kata lain." : "Coba kata lain.",
       );
+    }
+    if (diputuskan) {
+      return <DaftarKeputusan daftar={daftarTampil} timezone={timezone} usang={antrean.isPlaceholderData} />;
     }
     return (
       <DaftarPermintaan
@@ -156,14 +190,23 @@ export const IsiPermintaan = () => {
         <div className="bk-alat">
           <Segmen
             label="Tampilkan permintaan"
-            nilai="tunggu"
-            onPilih={() => {}}
-            opsi={[{ nilai: "tunggu", label: "Menunggu", jumlah: total }]}
+            nilai={keadaan}
+            onPilih={pilihKeadaan}
+            opsi={[
+              { nilai: "menunggu", label: "Menunggu", jumlah: hitungan?.menunggu ?? total },
+              ...(serverBaru ? [{ nilai: "diputuskan", label: "Sudah diputuskan", jumlah: hitungan?.diputuskan }] : []),
+            ]}
           />
-          <KolomCari nilai={search} onUbah={setSearch} petunjuk="Cari guru, mapel, atau jenis" label="Cari permintaan" kelas="bk-cari" />
+          <KolomCari
+            nilai={search}
+            onUbah={ubahCari}
+            petunjuk={serverBaru ? "Cari guru, mapel, atau kelas" : "Cari guru, mapel, atau jenis"}
+            label="Cari permintaan"
+            kelas="bk-cari"
+          />
         </div>
         {isiDaftar()}
-        {total > PILIHAN_BARIS[0] && (
+        {!bedaTab && total > PILIHAN_BARIS[0] && (
           <TablePagination
             component="div"
             rowsPerPageOptions={PILIHAN_BARIS}

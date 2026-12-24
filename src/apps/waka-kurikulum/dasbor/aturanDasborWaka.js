@@ -92,6 +92,8 @@ export const susunJenis = ({ perJenis = [], deadline, zona, kini = new Date() })
           jam: String(d.jam_deadline ?? '').replace(':', '.'),
           lewat: new Date(d.deadline).getTime() < kini.getTime(),
           sisaHari: selisihHari(hariIni, d.tanggal_deadline),
+          // Hanya server dengan pengingat yang mengirim hitungan ini.
+          ...(d.guru_belum_diingatkan === undefined ? {} : { belumDiingatkan: d.guru_belum_diingatkan }),
         }
         : null;
     }

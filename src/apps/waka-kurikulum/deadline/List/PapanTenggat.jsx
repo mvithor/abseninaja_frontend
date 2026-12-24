@@ -7,7 +7,7 @@ import KalenderTenggat from './KalenderTenggat.jsx';
 import SampingTenggat from './RincianTenggat.jsx';
 import '../tenggat.css';
 
-const PapanTenggat = ({ baris, hariIni, bacaSaja, unggahan, minta, onTambah, onUbah, onHapus, onBukaKunci }) => {
+const PapanTenggat = ({ baris, hariIni, bacaSaja, unggahan, minta, pengingat, onTambah, onUbah, onHapus, onBukaKunci }) => {
   // Kosong = belum dipilih pengguna: ikuti data yang termuat.
   const [dipilih, setDipilih] = useState(null);
   const [cari, setCari] = useState('');
@@ -25,7 +25,7 @@ const PapanTenggat = ({ baris, hariIni, bacaSaja, unggahan, minta, onTambah, onU
         />
         <SampingTenggat
           ref={sampingRef} baris={baris} tanggal={pilihan.tgl} kode={pilihan.kode} hariIni={hariIni}
-          unggahan={unggahan} minta={minta} bacaSaja={bacaSaja} onPilihJenis={(kode) => ubah({ kode })}
+          unggahan={unggahan} minta={minta} bacaSaja={bacaSaja} pengingat={pengingat} onPilihJenis={(kode) => ubah({ kode })}
           onTambah={onTambah} onUbah={onUbah} onHapus={onHapus} onBukaKunci={onBukaKunci}
         />
       </div>
@@ -47,6 +47,7 @@ PapanTenggat.propTypes = {
   bacaSaja: PropTypes.bool.isRequired,
   unggahan: PropTypes.instanceOf(Map).isRequired,
   minta: PropTypes.instanceOf(Map).isRequired,
+  pengingat: PropTypes.object,
   onTambah: PropTypes.func.isRequired,
   onUbah: PropTypes.func.isRequired,
   onHapus: PropTypes.func.isRequired,

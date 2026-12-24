@@ -87,3 +87,7 @@
  .wk .wsum .wlg2 li{min-width:0}
  .wk .wsum-p b{font-size:28px}
 }
+
+@media (max-width:720px){
+ .wk .wsum .dabt{width:100%}
+}

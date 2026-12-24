@@ -98,6 +98,21 @@ export const unggahanPerJenis = (ringkasan) => new Map((ringkasan?.per_jenis ?? 
   return [jenis.kode, { ada, total: r.total, belum: r.belum_unggah, persen: r.total ? Math.round((ada / r.total) * 100) : 0 }];
 }));
 
+/**
+ * Server baru menyertakan angkanya di baris tenggat; itu menggantikan hitungan dari ringkasan dan antrean. Baris tanpa
+ * kuncinya (server lama) membiarkan nilai yang sudah ada.
+ */
+export const lengkapiUnggahan = (peta, deadlineList) => deadlineList.reduce((hasil, d) => {
+  if (d.total_dokumen === undefined) return hasil;
+  const { total_dokumen: total, sudah_diunggah: ada } = d;
+  return hasil.set(d.jenis?.kode, { ada, total, belum: total - ada, persen: total ? Math.round((ada / total) * 100) : 0 });
+}, new Map(peta));
+
+export const lengkapiMinta = (peta, deadlineList) => deadlineList.reduce(
+  (hasil, d) => (d.permintaan_menunggu === undefined ? hasil : hasil.set(d.jenis?.kode, d.permintaan_menunggu)),
+  new Map(peta),
+);
+
 /** Guru yang menunggu buka kunci per jenis. Antrean yang terpotong tidak dihitung: angkanya akan kurang. */
 export const mintaPerJenis = (antrean) => {
   if (!antrean || antrean.total > antrean.list.length) return new Map();

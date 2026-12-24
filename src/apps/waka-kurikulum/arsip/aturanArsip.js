@@ -32,8 +32,16 @@ export const paramLingkup = (lingkup) => {
 /** Ukuran berkas berkoma, seperti pada rancangan. */
 export const formatUkuran = (byte) => formatUkuranFile(byte).replace('.', ',');
 
-export const ukuranTotal = (dokumen) => dokumen.reduce((n, d) => n + (d.file?.ukuran || 0), 0);
-export const hitungan = (dokumen) => `${dokumen.length} dokumen · ${formatUkuran(ukuranTotal(dokumen))}`;
+/** PDF ditambah lampiran Word bila ada. */
+export const ukuranDokumen = (d) => (d.file?.ukuran || 0) + (d.word?.ukuran || 0);
+export const ukuranTotal = (dokumen) => dokumen.reduce((n, d) => n + ukuranDokumen(d), 0);
+export const jumlahWord = (dokumen) => dokumen.filter((d) => d.word).length;
+export const hitungan = (dokumen) => {
+  const word = jumlahWord(dokumen);
+  return [`${dokumen.length} dokumen`, word && `${word} Word`, formatUkuran(ukuranTotal(dokumen))].filter(Boolean).join(' · ');
+};
+/** Server yang mendukung Word mengirim kunci `word` di tiap baris, walau null. */
+export const dukungWord = (dokumen) => dokumen.some((d) => 'word' in d);
 
 /** Server menolak ZIP di atas batas (409); tombolnya dimatikan lebih dulu. */
 export const zipTerlaluBesar = (dokumen) => ukuranTotal(dokumen) > MAX_ZIP_SIZE;
@@ -110,6 +118,7 @@ export const peristiwaRiwayat = (riwayat, namaGuru, zona) => {
       keterangan: `${namaGuru || '-'} · ${formatTanggalWaktu(v.diunggah_pada, zona)}`,
       terlambat: Boolean(v.terlambat),
       berkas: { nama: v.nama_file || '-', ukuran: formatUkuran(v.ukuran) },
+      ...(v.word ? { word: { nama: v.word.nama || '-', ukuran: formatUkuran(v.word.ukuran) } } : {}),
     });
     return hasil;
   });

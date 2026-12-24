@@ -10,12 +10,15 @@ import DeadlinePerangkatAjarEditForm from "src/apps/waka-kurikulum/deadline/Edit
 import PapanTenggat from "src/apps/waka-kurikulum/deadline/List/PapanTenggat";
 import {
   jamTitik,
+  lengkapiMinta,
+  lengkapiUnggahan,
   mintaPerJenis,
   susunBaris,
   tglTampil,
   unggahanPerJenis,
 } from "src/apps/waka-kurikulum/deadline/aturanTenggat.js";
 import { opsiMintaBuka, opsiRingkasan } from "src/apps/waka-kurikulum/deadline/kueriTenggat";
+import { useIngatkan } from "src/apps/waka-kurikulum/pengingat/useIngatkan";
 import { GalatDialog } from "src/apps/waka-kurikulum/deadline/IsianTenggat";
 import DialogWaka from "src/apps/waka-kurikulum/tampilan/DialogWaka";
 import HalamanWaka from "src/apps/waka-kurikulum/tampilan/HalamanWaka";
@@ -81,8 +84,15 @@ export const IsiTenggat = ({ dialogRute }) => {
     () => susunBaris({ jenisList: jenis.data ?? [], deadlineList, hariIni, isArsip }),
     [jenis.data, deadlineList, hariIni, isArsip],
   );
-  const unggahan = useMemo(() => unggahanPerJenis(ringkasan.data), [ringkasan.data]);
-  const mintaBuka = useMemo(() => mintaPerJenis(isArsip ? null : minta.data), [minta.data, isArsip]);
+  const unggahan = useMemo(
+    () => lengkapiUnggahan(unggahanPerJenis(ringkasan.data), deadlineList),
+    [ringkasan.data, deadlineList],
+  );
+  const mintaBuka = useMemo(
+    () => (isArsip ? new Map() : lengkapiMinta(mintaPerJenis(minta.data), deadlineList)),
+    [minta.data, isArsip, deadlineList],
+  );
+  const pengingat = useIngatkan(semesterId);
 
   // Tambah selalu ke semester yang bisa ditulis: alamat tambah bisa membawa semester arsip.
   const semesterTulis = isArsip ? options.find((s) => s.is_aktif) : options.find((s) => s.id === semesterId);
@@ -165,6 +175,7 @@ export const IsiTenggat = ({ dialogRute }) => {
         bacaSaja={isArsip}
         unggahan={unggahan}
         minta={mintaBuka}
+        pengingat={isArsip ? undefined : pengingat}
         onTambah={bukaTambah}
         onUbah={(deadline) => setDialog({ mode: "ubah", id: deadline.id })}
         onHapus={(deadline) => setDialog({ mode: "hapus", id: deadline.id })}

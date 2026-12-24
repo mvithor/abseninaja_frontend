@@ -1,5 +1,5 @@
-// "Perlu ditindak" (.wkerja): empat antrean dalam tab. Validasi dan buka kunci punya baris per dokumen; lewat tenggat dan
-// perlu revisi dirangkum per guru dari daftar guru (server tidak menyediakan daftar per dokumen lintas guru).
+// "Perlu ditindak" (.wkerja): empat antrean dalam tab. Validasi, buka kunci, dan perlu revisi punya baris per dokumen;
+// lewat tenggat per guru. Server lama tidak punya daftar lewat tenggat dan perlu revisi: keduanya dirangkum dari daftar guru.
 import { useRef } from 'react';
 import PropTypes from 'prop-types';
 import { waktuRelatif } from 'src/components/pengaduan-bk/pengaduanConfig';
@@ -11,6 +11,8 @@ import { uraiGalatAntrean } from '../perangkat-ajar/PermintaanBukaKunci/antreanB
 import {
   TAB_KERJA, jenisGuru, jumlahGuru, rincianTerlambat,
 } from './aturanDasborWaka.js';
+import { dukungPengingat } from '../pengingat/pengingat.js';
+import TombolIngatkan from '../pengingat/TombolIngatkan.jsx';
 
 const kelasMapel = (b) => [b.mapel?.nama, b.kelas?.nama].filter(Boolean).join(' ');
 
@@ -49,7 +51,7 @@ const Panel = ({ jumlah, kueri, judulGagal, galat, kosong, children }) => {
   }
   const baris = kueri.data.baris ?? kueri.data.list;
   if (baris.length === 0) return <KeadaanKosong {...kosong} />;
-  return children(baris, kueri.data.total);
+  return children(baris, kueri.data.total, kueri.data);
 };
 Panel.propTypes = {
   jumlah: PropTypes.number, kueri: PropTypes.object.isRequired, judulGagal: PropTypes.string.isRequired,
@@ -159,38 +161,83 @@ BukaKunci.propTypes = {
   onSetujui: PropTypes.func.isRequired, onTolak: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired,
 };
 
-const LewatTenggat = ({ jumlah, kueri, daftar, onGuru, onSemua }) => (
+const singkatJenis = (daftar, jenis) => daftar.find((q) => q.kode === jenis?.kode)?.singkat ?? jenis?.label;
+
+/** Baris dari rute `lewat-tenggat`: satu guru, dokumen yang belum diunggah disebut satu per satu. */
+const barisLewat = (b, { daftar, arsip, pengingat, onGuru }) => {
+  const guru = b.guru ?? {};
+  const belum = b.belum_unggah || 0;
+  const bisaIngatkan = !arsip && belum > 0 && pengingat && dukungPengingat(b);
+  return (
+    <Baris
+      key={guru.id}
+      nama={guru.nama}
+      keterangan={(b.dokumen ?? []).map((d) => [singkatJenis(daftar, d.jenis), d.kelas?.nama].filter(Boolean).join(' ')).join(', ')
+        || 'Diunggah lewat tenggat'}
+      kanan={(
+        <>
+          {belum > 0 && <LabelStatus nada="l" teks={`${belum} belum`} />}
+          {b.unggah_terlambat > 0 && <small>{b.unggah_terlambat} diunggah terlambat</small>}
+        </>
+      )}
+    >
+      {bisaIngatkan ? (
+        <TombolIngatkan
+          kelas="dabt lunak tetap"
+          ikon=""
+          label={`Ingatkan ${guru.nama}`}
+          terkirim={Boolean(b.diingatkan_pada) || pengingat.sudahGuru(guru.id)}
+          sibuk={Boolean(pengingat.sedang)}
+          onKirim={() => pengingat.kirim({ guruId: guru.id, nama: guru.nama })}
+        />
+      ) : (
+        <button type="button" className="dabt polos tetap" aria-label={`Rincian ${guru.nama}`} onClick={() => onGuru(guru.id)}>
+          Rincian
+        </button>
+      )}
+    </Baris>
+  );
+};
+
+/** Baris rangkuman dari daftar guru (server lama). */
+const barisLewatGuru = (g, { daftar, onGuru }) => {
+  const r = rincianTerlambat(g, daftar);
+  return (
+    <Baris
+      key={g.guru_id}
+      nama={g.nama}
+      keterangan={r.jenis}
+      kanan={(
+        <>
+          {r.belum === null && <LabelStatus nada="l" teks={`${r.total} terlambat`} />}
+          {r.belum > 0 && <LabelStatus nada="l" teks={`${r.belum} belum`} />}
+          {r.diunggahTerlambat > 0 && <small>{r.diunggahTerlambat} diunggah terlambat</small>}
+        </>
+      )}
+    >
+      <button type="button" className="dabt polos tetap" aria-label={`Rincian ${g.nama}`} onClick={() => onGuru(g.guru_id)}>
+        Rincian
+      </button>
+    </Baris>
+  );
+};
+
+const LewatTenggat = ({ jumlah, kueri, daftar, arsip, pengingat, onGuru, onSemua }) => (
   <Panel
     jumlah={jumlah}
     kueri={kueri}
     judulGagal="Daftar lewat tenggat belum bisa dimuat"
     kosong={{ judul: 'Tidak ada yang lewat tenggat', teks: 'Semua dokumen masuk tepat waktu.' }}
   >
-    {(baris, total) => (
+    {(baris, total, { rute }) => (
       <>
-        <p className="wcat">Dikelompokkan per guru.</p>
+        <p className="wcat">
+          {rute === 'lewat' && !arsip ? 'Dikelompokkan per guru supaya cukup satu pengingat.' : 'Dikelompokkan per guru.'}
+        </p>
         <ul className="wls">
-          {baris.map((g) => {
-            const r = rincianTerlambat(g, daftar);
-            return (
-              <Baris
-                key={g.guru_id}
-                nama={g.nama}
-                keterangan={r.jenis}
-                kanan={(
-                  <>
-                    {r.belum === null && <LabelStatus nada="l" teks={`${r.total} terlambat`} />}
-                    {r.belum > 0 && <LabelStatus nada="l" teks={`${r.belum} belum`} />}
-                    {r.diunggahTerlambat > 0 && <small>{r.diunggahTerlambat} diunggah terlambat</small>}
-                  </>
-                )}
-              >
-                <button type="button" className="dabt polos tetap" aria-label={`Rincian ${g.nama}`} onClick={() => onGuru(g.guru_id)}>
-                  Rincian
-                </button>
-              </Baris>
-            );
-          })}
+          {baris.map((b) => (rute === 'lewat'
+            ? barisLewat(b, { daftar, arsip, pengingat, onGuru })
+            : barisLewatGuru(b, { daftar, onGuru })))}
         </ul>
         <div className="wsisa">
           <p>{total > baris.length ? `Menampilkan ${baris.length} dari ${total} guru.` : `${total} guru.`}</p>
@@ -201,42 +248,67 @@ const LewatTenggat = ({ jumlah, kueri, daftar, onGuru, onSemua }) => (
   </Panel>
 );
 LewatTenggat.propTypes = {
-  jumlah: PropTypes.number, kueri: PropTypes.object.isRequired, daftar: PropTypes.array.isRequired,
-  onGuru: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired,
+  jumlah: PropTypes.number, kueri: PropTypes.object.isRequired, daftar: PropTypes.array.isRequired, arsip: PropTypes.bool,
+  pengingat: PropTypes.object, onGuru: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired,
 };
 
-const PerluRevisi = ({ jumlah, kueri, daftar, onGuru, onSemua }) => (
+const PerluRevisi = ({ jumlah, kueri, daftar, onGuru, onPeriksa, onSemua }) => (
   <Panel
     jumlah={jumlah}
     kueri={kueri}
     judulGagal="Daftar perlu revisi belum bisa dimuat"
     kosong={{ judul: 'Tidak ada yang perlu revisi', teks: 'Tidak ada dokumen yang dikembalikan ke guru.' }}
   >
-    {(baris, total) => (
+    {(baris, total, { rute }) => (
       <>
         <ul className="wls">
-          {baris.map((g) => (
+          {baris.map((b) => (rute === 'antrean' ? (
             <Baris
-              key={g.guru_id}
-              nama={g.nama}
-              keterangan={jenisGuru(g, daftar, 'perlu_revisi')}
-              kanan={<LabelStatus nada="r" teks={`${jumlahGuru(g, 'perlu_revisi')} revisi`} />}
+              key={b.dokumen_id}
+              nama={b.guru?.nama}
+              keterangan={[singkatJenis(daftar, b.jenis), kelasMapel(b)].filter(Boolean).join(' · ')}
+              kanan={(
+                <>
+                  {b.terlambat && <LabelStatus nada="l" teks="Terlambat" />}
+                  {!b.terlambat && b.versi > 1 && <LabelStatus nada="b" teks={`Versi ${b.versi}`} />}
+                  {b.diunggah_pada && <small>{waktuRelatif(b.diunggah_pada)}</small>}
+                </>
+              )}
             >
-              <button type="button" className="dabt polos" aria-label={`Lihat catatan ${g.nama}`} onClick={() => onGuru(g.guru_id)}>
+              <button
+                type="button"
+                className="dabt polos tetap"
+                aria-label={`Lihat catatan ${b.jenis?.label} ${kelasMapel(b)} dari ${b.guru?.nama}`}
+                onClick={() => onPeriksa(b)}
+              >
                 Lihat catatan
               </button>
             </Baris>
-          ))}
+          ) : (
+            <Baris
+              key={b.guru_id}
+              nama={b.nama}
+              keterangan={jenisGuru(b, daftar, 'perlu_revisi')}
+              kanan={<LabelStatus nada="r" teks={`${jumlahGuru(b, 'perlu_revisi')} revisi`} />}
+            >
+              <button type="button" className="dabt polos" aria-label={`Lihat catatan ${b.nama}`} onClick={() => onGuru(b.guru_id)}>
+                Lihat catatan
+              </button>
+            </Baris>
+          )))}
         </ul>
-        <Sisanya tampil={baris.length} total={total} satuan="guru" onBuka={onSemua} />
+        <Sisanya tampil={baris.length} total={total} satuan={rute === 'antrean' ? 'dokumen' : 'guru'} onBuka={onSemua} />
       </>
     )}
   </Panel>
 );
-PerluRevisi.propTypes = LewatTenggat.propTypes;
+PerluRevisi.propTypes = {
+  jumlah: PropTypes.number, kueri: PropTypes.object.isRequired, daftar: PropTypes.array.isRequired,
+  onGuru: PropTypes.func.isRequired, onPeriksa: PropTypes.func.isRequired, onSemua: PropTypes.func.isRequired,
+};
 
 const KartuKerja = ({
-  tab, onTab, ringkasan, daftar, antrean, kunci, guruLewat, guruRevisi, arsip, diperbarui,
+  tab, onTab, ringkasan, daftar, antrean, kunci, guruLewat, guruRevisi, arsip, diperbarui, pengingat,
   onPeriksa, onSetujui, onTolak, onGuru, onBukaStatus, onBukaKunci,
 }) => {
   const tombol = useRef({});
@@ -304,10 +376,16 @@ const KartuKerja = ({
           <BukaKunci kueri={kunci} daftar={daftar} arsip={arsip} onSetujui={onSetujui} onTolak={onTolak} onSemua={onBukaKunci} />
         )}
         {tab === 'L' && (
-          <LewatTenggat jumlah={jumlah.L} kueri={guruLewat} daftar={daftar} onGuru={onGuru} onSemua={() => onBukaStatus('terlambat')} />
+          <LewatTenggat
+            jumlah={jumlah.L} kueri={guruLewat} daftar={daftar} arsip={arsip} pengingat={pengingat} onGuru={onGuru}
+            onSemua={() => onBukaStatus('terlambat')}
+          />
         )}
         {tab === 'R' && (
-          <PerluRevisi jumlah={jumlah.R} kueri={guruRevisi} daftar={daftar} onGuru={onGuru} onSemua={() => onBukaStatus('perlu_revisi')} />
+          <PerluRevisi
+            jumlah={jumlah.R} kueri={guruRevisi} daftar={daftar} onGuru={onGuru} onPeriksa={onPeriksa}
+            onSemua={() => onBukaStatus('perlu_revisi')}
+          />
         )}
       </div>
     </Kartu>
@@ -325,6 +403,7 @@ KartuKerja.propTypes = {
   guruRevisi: PropTypes.object.isRequired,
   arsip: PropTypes.bool,
   diperbarui: PropTypes.string,
+  pengingat: PropTypes.object,
   onPeriksa: PropTypes.func.isRequired,
   onSetujui: PropTypes.func.isRequired,
   onTolak: PropTypes.func.isRequired,

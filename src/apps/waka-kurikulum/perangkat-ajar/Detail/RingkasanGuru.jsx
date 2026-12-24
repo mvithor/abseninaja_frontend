@@ -4,7 +4,7 @@ import LabelStatus from '../../tampilan/LabelStatus.jsx';
 import { BatangLengkap, LegendaSegmen, Segmen } from '../List/SegmenStatus.jsx';
 import { ringkasPenugasan } from './detailGuru.js';
 
-const RingkasanGuru = ({ persen, ringkasan, penugasanList, dipilih, onPilih }) => {
+const RingkasanGuru = ({ persen, ringkasan, penugasanList, dipilih, onPilih, aksi }) => {
   const r = ringkasan || {};
   const ada = (r.total || 0) - (r.belum_unggah || 0);
   const mapel = [...new Set(penugasanList.map((p) => p.mapel?.nama).filter(Boolean))];
@@ -30,6 +30,7 @@ const RingkasanGuru = ({ persen, ringkasan, penugasanList, dipilih, onPilih }) =
             </div>
           </div>
         )}
+        {aksi}
       </section>
 
       {penugasanList.length > 0 && (
@@ -69,6 +70,7 @@ RingkasanGuru.propTypes = {
   penugasanList: PropTypes.array.isRequired,
   dipilih: PropTypes.number,
   onPilih: PropTypes.func.isRequired,
+  aksi: PropTypes.node,
 };
 
 export default RingkasanGuru;

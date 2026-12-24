@@ -9,8 +9,9 @@ export const urlTolak = (id) => `${URL_ANTREAN}/${id}/tolak`;
 export const KUNCI_ANTREAN = 'waka-permintaan-buka-kunci';
 export const CATATAN_MAKS = 1000;
 
-export const paramsAntrean = ({ semesterId, page, rowsPerPage }) => ({
-  semester_ajaran_id: semesterId, page: page + 1, limit: rowsPerPage,
+// `keadaan` dan `q` diabaikan server lama.
+export const paramsAntrean = ({ semesterId, page, rowsPerPage, keadaan, q }) => ({
+  semester_ajaran_id: semesterId, page: page + 1, limit: rowsPerPage, ...(keadaan ? { keadaan } : {}), ...(q ? { q } : {}),
 });
 
 export const ambilAntrean = async (http, params) => {
@@ -18,6 +19,8 @@ export const ambilAntrean = async (http, params) => {
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
     total: res.data?.meta?.total ?? 0,
+    // Hanya server yang mengenal `keadaan` yang mengirimnya; tanpa kunci ini tab "Sudah diputuskan" tidak ada.
+    ...(res.data?.meta?.hitungan ? { hitungan: res.data.meta.hitungan } : {}),
   };
 };
 

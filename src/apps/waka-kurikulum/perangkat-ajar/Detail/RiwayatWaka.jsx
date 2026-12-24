@@ -29,20 +29,40 @@ const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
   });
   const peristiwa = peristiwaRiwayat(riwayat || []);
 
-  const unduh = async (item) => {
-    if (berjalanRef.current.has(item.versi)) return;
-    berjalanRef.current.add(item.versi);
-    setMengunduh(item.versi);
+  const unduh = async (item, berkas) => {
+    const kunci = `${item.versi}-${berkas || 'pdf'}`;
+    if (berjalanRef.current.has(kunci)) return;
+    berjalanRef.current.add(kunci);
+    setMengunduh(kunci);
     setGalatUnduh('');
+    const lampiran = berkas ? `&berkas=${berkas}` : '';
     try {
-      await unduhFile(`${WAKA_API}/perangkat-ajar/dokumen/${dokumenId}/file?versi=${item.versi}`, item.nama_file);
+      await unduhFile(
+        `${WAKA_API}/perangkat-ajar/dokumen/${dokumenId}/file?versi=${item.versi}${lampiran}`,
+        berkas ? item.word.nama : item.nama_file,
+      );
     } catch (err) {
       setGalatUnduh(await pesanGalatFile(err, 'File gagal diunduh. Silakan coba lagi.'));
     } finally {
-      berjalanRef.current.delete(item.versi);
+      berjalanRef.current.delete(kunci);
       setMengunduh(null);
     }
   };
+
+  const barisBerkas = (nama, ukuran, label, kunci, onUnduh) => (
+    <div className="wte-f">
+      <span className="wte-fn">
+        <IkonWaka nama="buku" />
+        <span>
+          <b>{nama || '-'}</b>
+          <small>{formatUkuranFile(ukuran)}</small>
+        </span>
+      </span>
+      <button type="button" className="wib" onClick={onUnduh} disabled={mengunduh === kunci} aria-label={label}>
+        <IkonWaka nama="unduh" />
+      </button>
+    </div>
+  );
 
   let isi;
   if (isLoading) {
@@ -76,25 +96,13 @@ const RiwayatWaka = ({ dokumenId, sub, namaGuru, timezone, onTutup }) => {
                 {(e.jenis === 'D' || e.jenis === 'R') && `${e.oleh || '-'} · ${formatTanggalWaktu(e.pada, timezone)}`}
               </p>
               {e.catatan && <p className="wte-q">{e.catatan}</p>}
-              {e.jenis === 'U' && (
-                <div className="wte-f">
-                  <span className="wte-fn">
-                    <IkonWaka nama="buku" />
-                    <span>
-                      <b>{e.item.nama_file || '-'}</b>
-                      <small>{formatUkuranFile(e.item.ukuran)}</small>
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    className="wib"
-                    onClick={() => unduh(e.item)}
-                    disabled={mengunduh === e.versi}
-                    aria-label={`Unduh versi ${e.versi}`}
-                  >
-                    <IkonWaka nama="unduh" />
-                  </button>
-                </div>
+              {e.jenis === 'U' && barisBerkas(
+                e.item.nama_file, e.item.ukuran, `Unduh versi ${e.versi}`, `${e.versi}-pdf`, () => unduh(e.item),
+              )}
+              {/* Lampiran Word hanya dikirim server yang mendukungnya. */}
+              {e.jenis === 'U' && e.item.word && barisBerkas(
+                e.item.word.nama, e.item.word.ukuran, `Unduh Word versi ${e.versi}`, `${e.versi}-word`,
+                () => unduh(e.item, 'word'),
               )}
             </div>
           </li>

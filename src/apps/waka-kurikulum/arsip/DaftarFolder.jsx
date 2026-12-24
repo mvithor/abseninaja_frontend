@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { inisial } from '../../../layouts/admin-sekolah/gayaBersama.js';
 import { STATUS_PERANGKAT } from '../../../components/perangkat-ajar/perangkatAjarConfig.js';
 import IkonWaka from '../tampilan/IkonWaka.jsx';
-import { hitungan } from './aturanArsip.js';
+import { hitungan, jumlahWord } from './aturanArsip.js';
 
 /** `denganKemajuan` dimatikan saat daftar disaring menurut status: perbandingannya tidak lagi bermakna. */
 const DaftarFolder = ({ folder, denganKemajuan = true, onBuka }) => (
@@ -11,6 +11,7 @@ const DaftarFolder = ({ folder, denganKemajuan = true, onBuka }) => (
     {folder.map((f) => {
       const n = f.dokumen.length;
       const setuju = f.dokumen.filter((d) => d.status === STATUS_PERANGKAT.DISETUJUI).length;
+      const word = jumlahWord(f.dokumen);
       return (
         <li key={f.kunci}>
           <button type="button" className="ar-fd" data-fokus={f.kunci} onClick={() => onBuka(f.kunci)}>
@@ -19,7 +20,12 @@ const DaftarFolder = ({ folder, denganKemajuan = true, onBuka }) => (
             </span>
             <b>{f.judul}</b>
             <small>{n ? hitungan(f.dokumen) : 'Belum ada berkas'}</small>
-            {n > 0 && <span className="ar-jf"><span className="ar-cp">{`PDF ${n}`}</span></span>}
+            {n > 0 && (
+              <span className="ar-jf">
+                <span className="ar-cp">{`PDF ${n}`}</span>
+                {word > 0 && <span className="ar-cp word">{`Word ${word}`}</span>}
+              </span>
+            )}
             {denganKemajuan && (
               <span className="ar-pr" aria-hidden="true"><i style={{ width: `${n ? (setuju / n) * 100 : 0}%` }} /></span>
             )}
