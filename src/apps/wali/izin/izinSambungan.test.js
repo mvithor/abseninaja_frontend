@@ -346,12 +346,16 @@ describe('formulir pengajuan', () => {
   it('tanggal selesai tidak boleh sebelum mulai; tanggal mulai mendorong tanggal selesai', async () => {
     const f = formulir({ tanggalAwal: '2026-12-08', siswaAwal: 's1' });
     f.pilihan('Jenis').onUbah(5);
-    const [mulai, selesai] = f.isian('date');
-    selesai.props.onChange({ target: { value: '2026-12-07' } });
+    // Isian tanggal memakai kalender bersama: nilai dan pilihannya string 'YYYY-MM-DD'.
+    const tanggal = () => bernama(f.layar.render(), 'TombolTanggal');
+    const [mulai, selesai] = tanggal();
+    assert.equal(tanggal().length, 2);
+    assert.equal(selesai.props.min, '2026-12-08');
+    selesai.props.onChange('2026-12-07');
     await f.kirim();
     assert.equal(globalThis.__uji.terkirim.length, 0);
-    mulai.props.onChange({ target: { value: '2026-12-10' } });
-    assert.equal(f.isian('date')[1].props.value, '2026-12-10');
+    mulai.props.onChange('2026-12-10');
+    assert.equal(tanggal()[1].props.nilai, '2026-12-10');
   });
 
   it('galat server tampil dan isian tetap ada', async () => {

@@ -211,7 +211,7 @@ const DialogValidasi = ({
       slotProps={{
         backdrop: { sx: { backgroundColor: LATAR_GELAP_DIALOG } },
         paper: {
-          className: 'wk wk-val',
+          className: 'ui wk wk-val',
           style: VARIABEL,
           sx: {
             m: 0,

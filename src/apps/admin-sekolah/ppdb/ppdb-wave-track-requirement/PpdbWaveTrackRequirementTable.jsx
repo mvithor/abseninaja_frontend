@@ -314,7 +314,7 @@ const PpdbWaveTrackTestRequirementsTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={12}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}

@@ -151,7 +151,7 @@ const PerangkatAjarGuruList = () => {
           <KartuTanpaPenugasan />
         ) : (
           <section className="kt wdg" aria-labelledby="wq-judul">
-            <div className="wkh">
+            <div className="kpkartu">
               <div>
                 <h2 id="wq-judul">Kelengkapan per guru</h2>
                 <p>

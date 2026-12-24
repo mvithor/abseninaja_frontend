@@ -37,7 +37,7 @@ const MenuUnduh = ({ butir, catatan, sedang = false }) => {
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
           paper: {
-            className: 'wk ar-menu',
+            className: 'ui wk ar-menu',
             style: VARIABEL,
             sx: {
               width: ponsel ? jangkar?.offsetWidth : 300, mt: '6px', p: '6px', borderRadius: '12px',

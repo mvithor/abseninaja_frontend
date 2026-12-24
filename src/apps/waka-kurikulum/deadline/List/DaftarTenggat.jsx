@@ -8,7 +8,7 @@ const DaftarTenggat = ({ baris, terpilih, cari, onCari, bacaSaja, onPilih, onTam
   const tampil = baris.filter((b) => cocokJenis(b, cari));
   return (
     <section className="kt tg-sm">
-      <div className="wkh">
+      <div className="kpkartu">
         <div>
           <h2>Semua tenggat semester ini</h2>
           <p>Ketuk satu jenis untuk membuka tanggalnya di kalender.</p>

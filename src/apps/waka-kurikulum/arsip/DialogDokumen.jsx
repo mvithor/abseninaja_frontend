@@ -126,7 +126,7 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
       slotProps={{
         backdrop: { sx: { backgroundColor: LATAR_GELAP_DIALOG } },
         paper: {
-          className: 'wk ar-dlg',
+          className: 'ui wk ar-dlg',
           style: VARIABEL,
           sx: {
             m: 0, width: 'calc(100vw - 32px)', maxWidth: 'none', height: 'calc(100dvh - 32px)', maxHeight: 'none',

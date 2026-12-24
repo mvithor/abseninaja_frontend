@@ -1,31 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { DatePicker, LocalizationProvider, TimePicker } from '@mui/x-date-pickers';
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
+import dayjs from 'dayjs';
 import 'dayjs/locale/id';
-import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
+import PemilihJam from 'src/components/forms/pemilih/PemilihJam';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { gabungSlotProps } from 'src/components/forms/pemilih/formatPemilih';
 import { LOCALE_TEKS_INDONESIA } from 'src/components/forms/pemilih/localeTeksIndonesia';
-import { FORMAT_JAM_DAYJS, FORMAT_TANGGAL_DAYJS, LOCALE_DAYJS } from './formatPemilihDayjs';
 
-// Pemilih PPDB dengan adapter Dayjs. Nilai tetap Dayjs (sama seperti sebelum migrasi); yang disamakan
-// adalah tampilannya dengan PemilihTanggal dan PemilihJam bersama: format dd/MM/yyyy dan HH:mm, bagian
-// bahasa Indonesia, isian CustomTextField ukuran medium, dan jam 24 jam dengan dialog mode ponsel.
+// Pemilih PPDB: pemilih bersama semua dashboard dengan nilai Dayjs (tipe nilai form PPDB). Yang ditambahkan di sini hanya
+// penahanan isian yang belum sah dan batas tahun.
 
-// Penyedia lokal karena adapter Dayjs berbeda dari penyedia global (date-fns) di PenyediaPemilih (FullLayout).
-export const PenyediaTanggalDayjs = ({ children }) => (
-  <LocalizationProvider
-    dateAdapter={AdapterDayjs}
-    adapterLocale={LOCALE_DAYJS}
-    localeText={LOCALE_TEKS_INDONESIA}
-  >
-    {children}
-  </LocalizationProvider>
-);
+// Dipertahankan untuk form pemakai; pemilih bersama tidak memerlukan penyedia lokalisasi.
+export const PenyediaTanggalDayjs = ({ children }) => children ?? null;
 
 PenyediaTanggalDayjs.propTypes = { children: PropTypes.node };
 
-// error hanya diteruskan bila benar, supaya validasi bawaan MUI (minDate, minTime, nilai tidak sah) tetap tampil.
+const keDate = (nilai) => {
+  if (!nilai) return undefined;
+  return nilai.isValid() ? nilai.toDate() : new Date(NaN);
+};
+
+const TanggalDayjs = ({ value, onChange, minDate, maxDate, ...lainnya }) => (
+  <PemilihTanggal
+    {...lainnya}
+    value={keDate(value) ?? null}
+    minDate={keDate(minDate)}
+    maxDate={keDate(maxDate)}
+    onChange={(baru) => onChange(baru ? dayjs(baru) : null, { source: 'unknown' })}
+  />
+);
+
+const JamDayjs = ({ value, onChange, minTime, maxTime, ...lainnya }) => (
+  <PemilihJam
+    {...lainnya}
+    value={keDate(value) ?? null}
+    minTime={keDate(minTime)}
+    maxTime={keDate(maxTime)}
+    onChange={(baru) => onChange(baru ? dayjs(baru) : null, { source: 'unknown' })}
+  />
+);
+
+TanggalDayjs.propTypes = {
+  value: PropTypes.object, onChange: PropTypes.func, minDate: PropTypes.object, maxDate: PropTypes.object,
+};
+JamDayjs.propTypes = {
+  value: PropTypes.object, onChange: PropTypes.func, minTime: PropTypes.object, maxTime: PropTypes.object,
+};
+
+// error hanya diteruskan bila benar, supaya validasi bawaan pemilih (minDate, minTime, nilai tidak sah) tetap tampil.
 const slotIsian = (slotProps, error, onClickCapture) => gabungSlotProps(
   { textField: { fullWidth: true, size: 'medium', error: error || undefined }, actionBar: { onClickCapture } },
   slotProps,
@@ -95,15 +117,12 @@ export const PemilihTanggalDayjs = ({ value, onChange, error, slotProps, ...lain
     value, onChange, lainnya.onClose, TAHUN_TERKECIL,
   );
   return (
-    <DatePicker
+    <TanggalDayjs
       {...lainnya}
-      format={FORMAT_TANGGAL_DAYJS}
-      enableAccessibleFieldDOMStructure={false}
       value={nilai ?? null}
       onChange={ubah}
       onClose={tutup}
       inputRef={inputRef}
-      slots={{ textField: CustomTextField, ...lainnya.slots }}
       slotProps={slotIsian(slotProps, error, tandaiBatal)}
     />
   );
@@ -119,17 +138,12 @@ export const PemilihJamDayjs = ({ value, onChange, error, slotProps, ...lainnya 
     value, onChange, lainnya.onClose,
   );
   return (
-    <TimePicker
+    <JamDayjs
       {...lainnya}
-      ampm={false}
-      format={FORMAT_JAM_DAYJS}
-      desktopModeMediaQuery="@media (min-width:9999px)"
-      enableAccessibleFieldDOMStructure={false}
       value={nilai ?? null}
       onChange={ubah}
       onClose={tutup}
       inputRef={inputRef}
-      slots={{ textField: CustomTextField, ...lainnya.slots }}
       slotProps={slotIsian(slotProps, error, tandaiBatal)}
     />
   );

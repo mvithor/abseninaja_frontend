@@ -1,6 +1,6 @@
 /* Daftar Guru dan Perangkat Ajar (rancangan dasbor-waka-kurikulum.html): alat, saringan, dan kartu guru. */
 .wk .wdg{display:flex;flex-direction:column;gap:24px;min-width:0;max-width:100%}
-.wk .wdg .wkh{margin:0}
+.wk .wdg .kpkartu{margin:0}
 .wk #wlist{display:flex;flex-direction:column;gap:20px;min-width:0;max-width:100%}
 /* pemilih urutan: dropdown bersama, selebar ini */
 .wk .wurut{flex:0 0 232px;min-width:0}

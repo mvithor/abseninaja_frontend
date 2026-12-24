@@ -141,7 +141,7 @@ const GuruStaffWali = () => {
                           const w = warnaDesain(theme);
                           return {
                             flex: { xs: '0 0 auto', sm: '1 1 260px' }, display: 'flex', alignItems: 'center', gap: '10px', minHeight: 48, px: '14px', borderRadius: '12px',
-                            border: `1px solid ${w.garis}`, bgcolor: w.kertas, color: w.redup, '&:focus-within': { borderColor: w.merek, boxShadow: `0 0 0 3px ${w.merek100}` },
+                            border: `1px solid ${w.garis}`, bgcolor: w.kertas, color: w.redup, '&:focus-within': { borderColor: w.merek },
                           };
                         }}
                       >

@@ -117,7 +117,7 @@
 .iz .izdua label{display:block;margin:0 0 6px;font:600 13px/1.4 'Open Sans',sans-serif}
 .iz .inp,.iz .txa{width:100%;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font-weight:400;font-size:15px;line-height:1.5}
 .iz .txa{display:block;padding:10px 12px;min-height:96px;resize:vertical}
-.iz .inp:focus,.iz .txa:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
+.iz .inp:focus,.iz .txa:focus{outline:0;border-color:var(--m500);box-shadow:none}
 .iz .fld.bad .inp,.iz .fld.bad .txa{border-color:var(--alpa-t)}
 .iz .izhit,.iz .izwarn{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:14px;line-height:1.6;color:var(--t7)}
 .iz .izhit svg,.iz .izwarn svg{flex:0 0 auto;margin-top:3px}

@@ -4,13 +4,13 @@
 import PropTypes from 'prop-types';
 import PageContainer from '../../../components/container/PageContainer.jsx';
 import { PenyediaToast } from '../../admin-sekolah/dasbor/umum/Toast.jsx';
-import { VARIABEL } from '../../kepala-sekolah/desain/variabel.js';
+import { VARIABEL } from '../../../theme/admin/variabel.js';
 import './waka.css';
 
 const HalamanWaka = ({ judul, keterangan, kelas = '', children }) => (
   <PageContainer title={judul} description={keterangan}>
     <PenyediaToast>
-      <div className={`wk ${kelas}`.trim()} style={VARIABEL}>
+      <div className={`ui wk ${kelas}`.trim()} style={VARIABEL}>
         <div className="wk-ct">{children}</div>
       </div>
     </PenyediaToast>

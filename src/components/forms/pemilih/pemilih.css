@@ -1,0 +1,63 @@
+/* Panel pemilih tanggal, jam, dan bulan menurut rancangan (.jm-* dan .ip-*), dipakai semua dashboard. Warna lewat variabel
+   token yang dipasang pada panel. */
+.pm-kotak.MuiPaper-root{display:flex;flex-direction:column;gap:8px;width:176px;max-height:calc(100% - 16px);padding:10px;border:1px solid var(--gr);border-radius:12px;background:var(--kp);color:var(--t9);box-shadow:0 12px 32px rgba(23,19,43,.16);font:400 14px/1.5 'Open Sans',system-ui,sans-serif;outline:0}
+.pm-kotak.MuiPaper-root.lebar{width:272px}
+.pm-kotak *{box-sizing:border-box}
+.pm-kotak button{font-family:inherit;cursor:pointer}
+.pm-kotak button:disabled{cursor:default}
+.pm-kotak button:focus-visible{outline:2px solid var(--m500);outline-offset:-2px}
+/* roda jam */
+.pm-roda{position:relative;display:flex;align-items:center;justify-content:center;gap:8px}
+.pm-roda::before{content:"";position:absolute;left:0;right:0;top:44px;height:44px;border-radius:12px;background:var(--m100)}
+.pm-roda>i{position:relative;font:600 18px/1 'Poppins',sans-serif;font-style:normal;color:var(--t5)}
+.pm-r{position:relative;width:56px;height:132px;padding:44px 0;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
+.pm-r::-webkit-scrollbar{display:none}
+.pm-ro{display:block;width:100%;height:44px;margin:0;padding:0;border:0;scroll-snap-align:center;border-radius:12px;background:transparent;font:500 15px/1 'Poppins',sans-serif;font-variant-numeric:tabular-nums;color:var(--t5)}
+.pm-kotak .pm-ro{font-family:'Poppins',sans-serif}
+.pm-ro[aria-checked=true]{font-weight:600;font-size:18px;color:var(--m800)}
+/* kaki */
+.pm-kaki{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid var(--gr)}
+.pm-kaki span,.pm-kosong{min-width:0;font:400 13px/1.3 'Open Sans',sans-serif;color:var(--t5)}
+.pm-kosong,.pm-ok{position:relative;flex:none;height:36px;margin:0;border:0}
+.pm-kosong::after,.pm-ok::after{content:"";position:absolute;inset:-4px}
+.pm-kosong{padding:0;background:transparent}
+.pm-kosong:hover{color:var(--t9)}
+.pm-ok{margin-left:auto;padding:0 16px;border-radius:12px;background:var(--m500);font:600 14px/1 'Open Sans',sans-serif;color:var(--kp)}
+.pm-ok:hover{background:var(--m800)}
+.pm-kotak>.pm-kosong{align-self:flex-start}
+/* kalender */
+.pm-bln{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pm-judul{min-height:36px;padding:0 8px;border:0;border-radius:12px;background:transparent;font:600 14px/1.3 'Poppins',sans-serif;color:var(--t9)}
+.pm-kotak .pm-judul{font-family:'Poppins',sans-serif}
+button.pm-judul:hover{background:var(--kb)}
+.pm-gs{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:var(--t7)}
+.pm-gs::after{content:"";position:absolute;inset:-4px}
+.pm-gs:hover{background:var(--kb)}
+.pm-gs:disabled{color:var(--t4);background:transparent}
+.pm-grid{display:grid;grid-template-columns:repeat(7,36px);justify-content:center}
+.pm-kh{display:flex;align-items:center;justify-content:center;height:24px;font:600 12px/1 'Open Sans',sans-serif;color:var(--t5)}
+.pm-hr{display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;font:500 14px/1 'Open Sans',sans-serif;font-variant-numeric:tabular-nums;color:var(--t9)}
+.pm-hr:hover{background:var(--m100)}
+.pm-hr.libur{color:var(--alpa-t)}
+.pm-hr:disabled{color:var(--t4);background:transparent}
+.pm-hr[aria-checked=true]{background:var(--m500);color:var(--kp)}
+/* bulan dan tahun */
+.pm-bls{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.pm-bl{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:48px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;font:500 13px/1.2 'Open Sans',sans-serif;color:var(--t9)}
+.pm-bl small{font-size:11px;color:var(--t5)}
+.pm-bl:hover{background:var(--m100)}
+.pm-bl.kini{box-shadow:inset 0 0 0 1px var(--m500)}
+.pm-bl[aria-pressed=true]{background:var(--m500);color:var(--kp)}
+.pm-bl[aria-pressed=true] small{color:var(--kp)}
+.pm-bl:disabled{color:var(--t4);background:transparent}
+.pm-bl:disabled small{color:var(--t4)}
+/* tombol pemicu rancangan (.jm-f), untuk tombol tanggal halaman dan isian tanpa MUI */
+.pm-f{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--t4);border-radius:12px;background:var(--kp);font:400 14px/1.5 'Open Sans',system-ui,sans-serif;color:var(--t9);font-variant-numeric:tabular-nums;text-align:left;cursor:pointer;container-type:inline-size;box-sizing:border-box}
+.pm-f:hover{border-color:var(--t7)}
+.pm-f:disabled{background:var(--kb);color:var(--t5);cursor:default}
+.pm-f>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pm-f>svg{flex:none;color:var(--t5)}
+.pm-f[aria-invalid=true]{border-color:var(--alpa-t)}
+.pm-f:focus-visible{outline:0;border-color:var(--m500)}
+@container (max-width:200px){.pm-hk{display:none}}
+@container (max-width:150px){.pm-f>svg{display:none}}

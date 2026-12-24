@@ -100,6 +100,6 @@
 .wk .wk-isian input{box-sizing:content-box}
 
 @media (max-width:720px){
- .wk-tenggat.wk .wk-kanan .dabt{flex:1 1 100%}
+ .wk-tenggat.wk .kpl-kanan .dabt{flex:1 1 100%}
  .wk.wk-tg .inp,.wk .wk-isian .MuiInputBase-root{font-size:16px}
 }

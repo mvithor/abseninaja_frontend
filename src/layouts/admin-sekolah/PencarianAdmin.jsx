@@ -33,7 +33,7 @@ const Kolom = styled('div')(({ theme }) => {
     borderRadius: 12,
     color: w.tinta500,
     transition: transisiCepat,
-    '&:focus-within': { borderColor: w.fokus, boxShadow: `0 0 0 3px ${w.cincinIsian}` },
+    '&:focus-within': { borderColor: w.fokus },
     '& svg': { flexShrink: 0 },
     '& input': { fontSize: '0.875rem', color: w.tinta900, textOverflow: 'ellipsis' },
     '& input::placeholder': { color: w.tinta500, opacity: 1 },

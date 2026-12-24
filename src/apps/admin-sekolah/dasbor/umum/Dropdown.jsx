@@ -189,7 +189,7 @@ const Dropdown = ({
               sx={(t) => ({
                 display: 'flex', alignItems: 'center', gap: '8px', m: '2px 2px 6px', p: '0 12px',
                 border: `1px solid ${t.admin.warna.garisKontrol}`, borderRadius: '6px', color: t.admin.warna.tinta500,
-                '&:focus-within': { borderColor: t.admin.warna.fokus, boxShadow: `0 0 0 3px ${t.admin.warna.cincinIsian}` },
+                '&:focus-within': { borderColor: t.admin.warna.fokus },
               })}
             >
               <IconSearch size={16} stroke={1.6} aria-hidden="true" />

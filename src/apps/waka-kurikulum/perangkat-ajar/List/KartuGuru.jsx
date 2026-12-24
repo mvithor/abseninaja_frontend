@@ -57,11 +57,11 @@ const KartuGuru = ({ guru, petaJenis, bisaValidasi, onBuka }) => {
       </div>
       <div className="wgk-f">
         {validasi && (
-          <button type="button" className="dabt lunak wkc" onClick={buka} aria-label={`Validasi ${r.menunggu_validasi} dokumen ${guru.nama}`}>
+          <button type="button" className="dabt lunak tetap" onClick={buka} aria-label={`Validasi ${r.menunggu_validasi} dokumen ${guru.nama}`}>
             Validasi {r.menunggu_validasi}
           </button>
         )}
-        <button type="button" className="dabt polos wkc" onClick={buka} aria-label={`Rincian ${guru.nama}`}>Rincian</button>
+        <button type="button" className="dabt polos tetap" onClick={buka} aria-label={`Rincian ${guru.nama}`}>Rincian</button>
       </div>
     </li>
   );

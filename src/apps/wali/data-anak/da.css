@@ -100,14 +100,14 @@
 .da .daer svg{flex:0 0 auto}
 .da .inp,.da .txa{width:100%;min-width:0;height:48px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 15px/1.5 'Open Sans',sans-serif}
 .da .txa{height:auto;min-height:96px;padding:10px 12px;resize:vertical}
-.da .inp:focus,.da .txa:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
+.da .inp:focus,.da .txa:focus{outline:0;border-color:var(--m500);box-shadow:none}
 .da .daf.bad .inp,.da .daf.bad .txa,.da .daf.bad .daang{border-color:var(--alpa-t)}
 .da .daf.bad .dalagi .inp{border-color:var(--t4)}
 .da .dalain{margin-top:8px}
 .da .dalagi{display:flex;gap:8px;margin-top:8px}
 .da .dalagi .btn-s{min-height:48px}
 .da .daang{display:flex;align-items:stretch;height:48px;border:1px solid var(--t4);border-radius:var(--r-btn);overflow:hidden}
-.da .daang:focus-within{outline:2px solid var(--m500);outline-offset:1px}
+.da .daang:focus-within{border-color:var(--m500)}
 .da .daang button{display:inline-flex;flex:0 0 48px;align-items:center;justify-content:center;padding:0;border:0;background:var(--kb);color:var(--m800)}
 .da .daang button:hover{background:var(--m100)}
 .da .daang button:disabled{color:var(--t4);background:var(--kb)}

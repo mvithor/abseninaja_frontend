@@ -97,7 +97,7 @@ const Validasi = ({ jumlah, kueri, daftar, arsip, onPeriksa, onSemua }) => (
               >
                 <button
                   type="button"
-                  className="dabt lunak wkc"
+                  className="dabt lunak tetap"
                   aria-label={`${arsip ? 'Lihat' : 'Periksa'} ${d.jenis?.label} ${kelasMapel(d)} dari ${d.guru?.nama}`}
                   onClick={() => onPeriksa(d)}
                 >
@@ -185,7 +185,7 @@ const LewatTenggat = ({ jumlah, kueri, daftar, onGuru, onSemua }) => (
                   </>
                 )}
               >
-                <button type="button" className="dabt polos wkc" aria-label={`Rincian ${g.nama}`} onClick={() => onGuru(g.guru_id)}>
+                <button type="button" className="dabt polos tetap" aria-label={`Rincian ${g.nama}`} onClick={() => onGuru(g.guru_id)}>
                   Rincian
                 </button>
               </Baris>

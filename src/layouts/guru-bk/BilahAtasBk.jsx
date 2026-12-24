@@ -46,7 +46,7 @@ const Bilah = styled('header')(({ theme }) => {
       '& [role="search"]': {
         position: 'relative', height: UKURAN.cariTinggi, boxSizing: 'border-box', padding: '0 6px 0 14px', gap: 10,
         border: `1px solid ${w.garis}`, borderRadius: 12,
-        '&:focus-within': { borderColor: w.fokus, boxShadow: `0 0 0 3px ${w.cincinIsian}` },
+        '&:focus-within': { borderColor: w.fokus },
       },
       '& [role="search"] > div:first-of-type': { height: 'auto', padding: 0, border: 0, boxShadow: 'none' },
       '& [role="search"] > button': {
