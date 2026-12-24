@@ -313,6 +313,34 @@ describe('halaman berdesain Data Sekolah', () => {
   });
 });
 
+describe('saringan satu baris', () => {
+  const kelasBerisi = (pohon, kelas) => cariSemua(pohon, (el) => String(el.props?.className ?? '').split(' ').includes(kelas))[0];
+
+  it('izin: status, jenis, jabatan, dan bulan satu deret dengan pencarian, status menyebut jumlah', async () => {
+    const { halaman } = await pasangDesain('izin', WAKA);
+    const deret = kelasBerisi(halaman, 'ds-saring-izin');
+    assert.deepEqual(
+      cariSemua(deret, (_el, n) => ['KolomCari', 'PilihSatu', 'PemilihBulan'].includes(n)).map((el) => el.props.label),
+      ['Cari nama pegawai', 'Status izin', 'Jenis izin', 'Jabatan', 'Bulan izin'],
+    );
+    const status = cariSemua(deret, (_el, n) => n === 'PilihSatu')[0].props;
+    assert.deepEqual(status.opsi, [
+      ['', 'Semua status'], ['Menunggu', 'Menunggu (0)'], ['Disetujui', 'Disetujui (1)'], ['Ditolak', 'Ditolak (0)'],
+    ]);
+    assert.equal(cariNama(halaman, 'Segmen'), null);
+  });
+
+  it('kelas: pencarian, jurusan, lalu tingkat dalam satu bilah; tanpa fitur jurusan tinggal dua', async () => {
+    const isi = async (aktif) => {
+      const { halaman } = await pasangDesain('kelas', WAKA, { ...DATA_DESAIN, 'jurusan-fitur-status': { enabled: aktif } });
+      const bilah = kelasBerisi(halaman, 'ds-saring');
+      return cariSemua(bilah, (_el, n) => ['KolomCari', 'PilihSatu', 'Segmen'].includes(n)).map((el) => el.props.label);
+    };
+    assert.deepEqual(await isi(true), ['Cari kelas atau wali kelas', 'Jurusan', 'Tingkat']);
+    assert.deepEqual(await isi(false), ['Cari kelas atau wali kelas', 'Tingkat']);
+  });
+});
+
 describe('semester dan pratinjau salin di portal Waka', () => {
   it('daftar: hanya tombol pratinjau per baris', async () => {
     const { halaman, catatan } = await pasangLayar('semester', WAKA);

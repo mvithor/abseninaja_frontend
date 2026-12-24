@@ -2,8 +2,8 @@
 import PropTypes from 'prop-types';
 import Dropdown from '../dasbor/umum/Dropdown.jsx';
 
-const PilihSatu = ({ id, label, nilai, opsi, onPilih, sedang = false }) => (
-  <div className={sedang ? 'ds-pilih sedang' : 'ds-pilih'}>
+const PilihSatu = ({ id, label, nilai, opsi, onPilih }) => (
+  <div className="ds-pilih">
     <Dropdown
       id={id}
       label={label}
@@ -21,7 +21,6 @@ PilihSatu.propTypes = {
   nilai: PropTypes.string.isRequired,
   opsi: PropTypes.arrayOf(PropTypes.array).isRequired,
   onPilih: PropTypes.func.isRequired,
-  sedang: PropTypes.bool,
 };
 
 export default PilihSatu;

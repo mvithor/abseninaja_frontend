@@ -8,15 +8,6 @@
 .ui.ds .ds-gelar{white-space:nowrap}
 .ui.ds .ds-bahaya{color:var(--alpa-t)}
 
-/* empat angka */
-.ui.ds .ds-empat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
-.ui.ds .ds-angka{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:20px 22px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
-.ui.ds .ds-angka>span{font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t5)}
-.ui.ds .ds-angka>b{font:600 28px/1.15 'Poppins',sans-serif;color:var(--t9)}
-.ui.ds .ds-angka>small{font-size:13px;line-height:1.5;color:var(--t7)}
-@media (max-width:960px){.ui.ds .ds-empat{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:720px){.ui.ds .ds-empat{gap:12px}.ui.ds .ds-angka{padding:14px 16px}.ui.ds .ds-angka>b{font-size:24px}}
-
 /* kartu daftar */
 .ui.ds .kt.ds-daftar{display:flex;flex-direction:column;gap:20px;container-type:inline-size}
 .ui.ds .ds-judul{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
@@ -26,7 +17,6 @@
 .ui.ds .ds-alat{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .ui.ds .ds-alat>.wcari{flex:1 1 220px;max-width:340px}
 .ui.ds .ds-pilih{flex:0 0 260px;width:260px}
-.ui.ds .ds-pilih.sedang{flex-basis:200px;width:200px}
 .ui.ds .ds-pilih>.ds-pilih{width:100%}
 
 /* segmen rancangan .cp-seg */
@@ -61,9 +51,8 @@
  .ui.ds .ds-kls .ds-aksi{justify-content:flex-end}
 }
 @media (max-width:720px){
- .ui.ds .ds-alat>.wcari,.ui.ds .ds-pilih,.ui.ds .ds-pilih.sedang{flex:1 1 100%;width:100%;max-width:none}
+ .ui.ds .ds-alat>.wcari,.ui.ds .ds-pilih{flex:1 1 100%;width:100%;max-width:none}
  .ui.ds .kt.ds-daftar{padding:18px}
- .ui.ds .kt.ds-daftar .wseg-pilih{display:grid;grid-template-columns:1fr 1fr;width:100%}
 }
 
 /* kartu tingkat dan jurusan */
@@ -102,13 +91,14 @@
  .ui.ds .ds-jurusan .ds-atas{min-height:0}
 }
 
-/* kartu wali kelas */
+/* saringan satu baris Kelas dan Wali Kelas, lalu kartu wali kelas */
 .ui.ds .ds-bilah{position:relative;z-index:5;container-type:inline-size}
 .ui.ds .ds-saring{display:grid;grid-template-columns:minmax(0,1fr) 260px auto;grid-template-areas:"q dd sg";align-items:center;gap:12px}
 .ui.ds .ds-saring.tanpa-jurusan{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q sg"}
 .ui.ds .ds-saring>.wcari{grid-area:q;min-width:0}
 .ui.ds .ds-saring>.ds-pilih{grid-area:dd;width:100%;min-width:0}
 .ui.ds .ds-saring>.wseg-pilih{grid-area:sg;align-self:center;min-height:44px;padding:3px}
+.ui.ds .ds-saring [role=combobox]{min-height:44px}
 .ui.ds .ds-wali{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .ui.ds .ds-wali>li{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
 .ui.ds .ds-wali p{margin:0;padding-top:12px;border-top:1px solid var(--gr);font-size:13px;line-height:1.6;color:var(--t7)}
@@ -121,6 +111,9 @@
 @container (max-width:520px){
  .ui.ds .ds-saring,.ui.ds .ds-saring.tanpa-jurusan{grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "dd" "sg"}
  .ui.ds .ds-saring.tanpa-jurusan{grid-template-areas:"q" "sg"}
+ /* Selebar isi dan boleh turun baris: kolom sama lebar tidak muat untuk "Semua" di ponsel atau enam tingkat. */
+ .ui.ds .ds-saring>.wseg-pilih{display:flex;flex-wrap:wrap}
+ .ui.ds .ds-saring>.wseg-pilih button{flex:1 1 auto;padding:0 8px}
 }
 
 /* Izin Pegawai (rancangan .ip-*) dan rincian dalam dialog */
@@ -128,10 +121,28 @@
 .ui.ds .ds-st.disetujui,.ui.ui-dlg .ds-st.disetujui{color:var(--hadir-t)}
 .ui.ds .ds-st.menunggu,.ui.ui-dlg .ds-st.menunggu{color:var(--terlambat-t)}
 .ui.ds .ds-st.ditolak,.ui.ui-dlg .ds-st.ditolak{color:var(--alpa-t)}
-.ui.ds .ds-alat>.ds-pilih.sedang.sempit{flex-basis:176px;width:176px}
-.ui.ds .ds-alat>.pm-f{flex:0 0 200px;width:200px}
+/* saringan satu baris: cari, status, jenis, jabatan, bulan (mengikuti lebar kartu) */
+.ui.ds .ds-saring-izin{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr)) minmax(0,1.15fr);align-items:center;gap:12px}
+.ui.ds .ds-saring-izin>.wcari{width:auto;max-width:none;min-width:0}
+.ui.ds .ds-saring-izin>.ds-pilih,.ui.ds .ds-saring-izin>.pm-f{width:100%;min-width:0}
+.ui.ds .ds-saring-izin [role=combobox]{gap:6px;padding:0 10px 0 12px;min-height:44px}
+.ui.ds .ds-saring-izin>.pm-f{gap:6px;padding:0 10px 0 12px}
+.ui.ds .ds-saring-izin>.pm-f>svg{display:block}
+@container (max-width:860px){
+ .ui.ds .ds-saring-izin{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .ui.ds .ds-saring-izin>.wcari{grid-column:1/-1}
+}
+@container (max-width:620px){.ui.ds .ds-saring-izin{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:310px){.ui.ds .ds-saring-izin>:nth-child(4),.ui.ds .ds-saring-izin>.pm-f{grid-column:1/-1}}
+@container (max-width:270px){.ui.ds .ds-saring-izin{grid-template-columns:minmax(0,1fr)}}
 .ui.ds .ds-izin thead th,.ui.ds .ds-izin td{padding-left:10px;padding-right:10px}
 .ui.ds .ds-izin td.c-nm{text-align:left}
+/* Admin punya kolom Aksi tambahan: di lebar sedang nama, jabatan, dan tanggal boleh turun baris supaya tabel tidak keluar
+   kartu. */
+@container (max-width:960px){
+ .ui.ds .ds-izin:has(.c-aksi) thead th,.ui.ds .ds-izin:has(.c-aksi) td{padding-left:8px;padding-right:8px}
+ .ui.ds .ds-izin:has(.c-aksi) td:nth-child(-n+2),.ui.ds .ds-izin:has(.c-aksi) td:nth-child(4){white-space:normal}
+}
 .ui.ds .ds-izin tbody tr{cursor:pointer}
 .ui.ds .ds-izin tbody tr:hover td{background:var(--kb)}
 .ui.ds .ds-nama{position:relative;min-height:28px;padding:0;border:0;background:transparent;text-align:left;font:600 14px/1.45 'Open Sans',sans-serif;color:var(--t9)}
@@ -147,10 +158,6 @@
  .ui.ds .ds-izin td.c-st{display:block;grid-area:st;align-self:start;padding-top:8px}
  .ui.ds .ds-izin td.c-rk{display:block;grid-area:rk;padding-left:48px;text-align:left;white-space:normal;font-size:13px;line-height:1.5;color:var(--t7)}
  .ui.ds .ds-izin td.c-aksi{display:block;grid-area:kl;width:auto;text-align:right}
-}
-@media (max-width:720px){
- .ui.ds .ds-alat>.pm-f{flex:1 1 100%;width:100%}
- .ui.ds .ds-alat>.ds-pilih.sedang.sempit{flex:1 1 calc(50% - 6px);width:auto}
 }
 .ui.ui-dlg .ds-subjek{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .ui.ui-dlg .ds-subjek>span:last-child{display:flex;flex-direction:column;min-width:0}
