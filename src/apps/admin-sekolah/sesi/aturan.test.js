@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  KEADAAN, OPSI_STATUS, SARINGAN_AWAL, hitungStatus, jumlahSaringanAktif, labelSesi, labelTidakHadir, opsiGuru, opsiKelas, opsiMapel,
+  KEADAAN, OPSI_STATUS, SARINGAN_AWAL, hitungStatus, jumlahSaringanAktif, labelSesi, labelTidakHadir, opsiGuru, opsiKelas, opsiMapel, cocokStatus, teksPengganti,
   petakanDaftar, petakanIngatkan, petakanRincian, petakanSesi, ringkasPengganti, rupaStatus, saringLingkup, saringSesi,
   semuaSudahDiisi,
 } from './aturan.js';
@@ -252,5 +252,45 @@ describe('saringan', () => {
   it('guru ditandai nonaktif bila salah satu sesinya nonaktif, apa pun urutan barisnya', () => {
     const l = daftar([baris({ sesi_id: 'p', status: 'sudah_diisi' }), baris({ sesi_id: 'q', status: 'guru_nonaktif' })]).daftar;
     assert.deepEqual(opsiGuru(l).map((o) => o.sub), ['nonaktif']);
+  });
+});
+
+describe('penunjukan pengganti pada sesi', () => {
+  const tunjuk = (lengkap, ...nama) => ({ penggantian: { lengkap, pengganti: nama.map((n, i) => ({ pegawai_id: 40 + i, nama: n, jadwal_ids: ['s1'] })) } });
+  const izin = (id, ubah = {}) => baris({ sesi_id: id, status: 'guru_berhalangan', ...ubah });
+
+  it('dipetakan bila ada; server lama atau tanpa penunjukan tidak menambah apa pun', () => {
+    assert.deepEqual(petakanSesi(baris(tunjuk(false, 'Budi', 'Sari'))).penggantian, {
+      lengkap: false, pengganti: [{ pegawaiId: 40, nama: 'Budi' }, { pegawaiId: 41, nama: 'Sari' }],
+    });
+    for (const ubah of [{}, { penggantian: null }, { penggantian: { lengkap: true, pengganti: [] } }]) {
+      assert.equal('penggantian' in petakanSesi(baris(ubah)), false);
+    }
+  });
+
+  it('teks pengganti menyebut semua nama dan jam yang belum berpengganti', () => {
+    assert.equal(teksPengganti(petakanSesi(baris(tunjuk(true, 'Budi')))), 'Pengganti: Budi');
+    assert.equal(teksPengganti(petakanSesi(baris(tunjuk(false, 'Budi', 'Sari')))), 'Pengganti: Budi, Sari (sebagian jam belum berpengganti)');
+    assert.equal(teksPengganti(petakanSesi(baris())), '');
+  });
+
+  it('"Menunggu pengganti" tidak memuat sesi yang penunjukannya lengkap', () => {
+    const { daftar: sesi } = daftar([
+      izin('a'), izin('b', tunjuk(true, 'Budi')), izin('c', tunjuk(false, 'Budi')),
+      baris({ sesi_id: 'd', status: 'guru_nonaktif', ...tunjuk(true, 'Sari') }),
+    ]);
+    assert.deepEqual(sesi.filter((s) => cocokStatus(s, 'menunggu_pengganti')).map((s) => s.sesiId), ['a', 'c']);
+    assert.deepEqual(ringkasPengganti(sesi), { jumlah: 2, nonaktif: { sesi: 0, guru: 0 }, berhalangan: { sesi: 2, guru: 1 } });
+    // Status sesi sendiri tidak berubah.
+    assert.equal(sesi.filter((s) => cocokStatus(s, 'guru_berhalangan')).length, 3);
+  });
+
+  it('meta.menunggu_pengganti dipakai sebagai jumlah; tanpa kunci itu dihitung sendiri', () => {
+    assert.equal(daftar([izin('a')], { menunggu_pengganti: 3 }).meta.menungguPengganti, 3);
+    assert.equal('menungguPengganti' in daftar([izin('a')]).meta, false);
+    const sesi = daftar([izin('a')]).daftar;
+    assert.equal(ringkasPengganti(sesi, 3).jumlah, 3);
+    assert.equal(ringkasPengganti(sesi, null).jumlah, 1);
+    assert.equal(ringkasPengganti(sesi, undefined).jumlah, 1);
   });
 });

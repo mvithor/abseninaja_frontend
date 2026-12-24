@@ -25,6 +25,12 @@ function diisi(sesi, meta, zona) {
   return ['Diisi pukul ', tebal(jam), `${nama}${sesudah}.`];
 }
 
+const menungguAtauDitunjuk = (awal, sesi) => {
+  let tengah = 'jadi sesi menunggu pengganti';
+  if (sesi.penggantian) tengah = sesi.penggantian.lengkap ? 'penggantinya sudah ditunjuk' : 'sebagian jam masih menunggu pengganti';
+  return `${awal}${sesi.penggantian ? ' dan' : ','} ${tengah}. Ini bukan kelalaian guru. Pengingat tidak dikirim.`;
+};
+
 const KETERANGAN = Object.freeze({
   belum_diisi: (sesi, meta) => {
     // "sudah ... lalu" hanya untuk hari ini, menurut jam server.
@@ -39,12 +45,8 @@ const KETERANGAN = Object.freeze({
     '. Absensi belum diisi.',
   ]],
   belum_mulai: (sesi) => ['lembut', 'jam', ['Sesi mulai pukul ', tebal(jamTitik(sesi.jamMulai)), '. Belum ada yang perlu diisi.']],
-  guru_nonaktif: () => ['penanda', 'nonaktif', [
-    'Guru ini nonaktif, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
-  ]],
-  guru_berhalangan: () => ['penanda', 'berhalangan', [
-    'Guru sedang izin atau sakit, jadi sesi menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.',
-  ]],
+  guru_nonaktif: (sesi) => ['penanda', 'nonaktif', [menungguAtauDitunjuk('Guru ini nonaktif', sesi)]],
+  guru_berhalangan: (sesi) => ['penanda', 'berhalangan', [menungguAtauDitunjuk('Guru sedang izin atau sakit', sesi)]],
   sudah_diisi: (sesi, meta, zona) => ['kabut', 'selesai', diisi(sesi, meta, zona)],
 });
 
@@ -149,5 +151,6 @@ export function tanpaDataPribadi(sesi) {
   delete ringkas.jurnal;
   delete ringkas.pengingat;
   delete ringkas.diisiOleh;
+  delete ringkas.penggantian;
   return ringkas;
 }

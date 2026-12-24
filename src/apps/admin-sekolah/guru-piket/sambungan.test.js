@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { pasangDomUji } from '../../../utils/ujiDom.js';
@@ -110,6 +110,8 @@ before(async () => {
 });
 
 const HARI_INI = hariIniSekolah(ZONA);
+// Tombol Ganti dan Pilih pengganti bergantung pada jam: jam uji dipatok pada hari ini agar hasilnya tidak ikut jam mesin.
+const pukul = (jam) => Date.parse(`${HARI_INI}T${jam}:00+07:00`);
 const NAMA_HARI = HARI[hariIso(HARI_INI)];
 const LUSA = tambahHari(HARI_INI, 3);
 const DUA_MINGGU = tambahHari(HARI_INI, 14);
@@ -145,6 +147,7 @@ let actSebelum;
 beforeEach(() => {
   actSebelum = globalThis.IS_REACT_ACT_ENVIRONMENT;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  mock.timers.enable({ apis: ['Date', 'setInterval'], now: pukul('10:00') });
   // Jeda 429 disimpan per sesi masuk: tiap uji memakai sesi baru.
   m.naikkanGenerasiSesi();
   dom = pasangDomUji();
@@ -194,6 +197,7 @@ afterEach(async () => {
   await m.act(async () => { root.unmount(); });
   klienKueri.clear();
   dom.lepas();
+  mock.timers.reset();
   delete globalThis.__klien;
   if (actSebelum === undefined) delete globalThis.IS_REACT_ACT_ENVIRONMENT;
   else globalThis.IS_REACT_ACT_ENVIRONMENT = actSebelum;
@@ -1173,5 +1177,33 @@ describe('pengganti yang ditunjuk tetapi tidak tersedia', () => {
     await tenang();
     assert.doesNotMatch(teks(), NOL);
     assert.match(teks(), /Ketersediaan pengganti belum dapat diperiksa/);
+  });
+});
+
+describe('batas waktu Ganti dan Pilih pengganti', () => {
+  // Ada atau tidak: DOM mini memuat susunan tabel dan kartu sekaligus, jadi jumlah tombol bukan jumlah baris.
+  const ada = () => ['Ganti', 'Pilih pengganti', 'Batalkan'].map((nama) => tombol(nama).length > 0);
+
+  for (const portal of ['admin-sekolah', 'waka-kurikulum']) {
+    it(`${portal}: tombol hilang saat batas lewat, tanpa muat ulang dan tanpa permintaan`, async () => {
+      mock.timers.setTime(pukul('18:59'));
+      perlu = [butuh()];
+      await pasang(m.HalamanPenggantian, portal);
+      assert.deepEqual(ada(), [true, true, true]);
+      kirim.length = 0;
+      await aksi(() => mock.timers.tick(3 * 60_000));
+      await tenang();
+      // Batalkan tidak dibatasi server dengan jam, jadi aturannya tidak berubah.
+      assert.deepEqual(ada(), [false, false, true]);
+      assert.deepEqual(kirim, []);
+    });
+  }
+
+  it('jam selesai sesudah 18.50: batasnya jam selesai tambah 10 menit', async () => {
+    mock.timers.setTime(pukul('19:05'));
+    daftar = [entri({ jam_mulai: '18:20:00', jam_selesai: '19:00:00' })];
+    perlu = [butuh()];
+    await pasang(m.HalamanPenggantian);
+    assert.deepEqual(ada(), [true, false, true]);
   });
 });

@@ -242,3 +242,14 @@ describe('privasi', () => {
     }
   });
 });
+
+describe('pengganti yang ditunjuk pada rincian', () => {
+  it('nama pengganti tampil di kepala panel', () => {
+    pasang();
+    const penggantian = { lengkap: true, pengganti: [{ pegawaiId: 1, nama: 'Budi' }, { pegawaiId: 2, nama: 'Sari' }] };
+    const layar = renderDangkal(m.lembar.default, {
+      sesiId: 's1', tanggal: '2027-01-25', sesiAwal: sesi({ status: 'guru_berhalangan', penggantian }), meta, onTutup: () => {},
+    });
+    assert.match(teksPohon(bentang(layar.render())), /Pengganti: Budi, Sari/);
+  });
+});

@@ -63,8 +63,8 @@ function kalimatTanpaBelum(daftar, hitung) {
   };
 }
 
-export function ringkasSesiHariIni(daftar) {
-  const ganti = ringkasPengganti(daftar);
+export function ringkasSesiHariIni(daftar, menungguPengganti) {
+  const ganti = ringkasPengganti(daftar, menungguPengganti);
   const sebab = [
     ganti.nonaktif.guru && `${ganti.nonaktif.guru} nonaktif`,
     ganti.berhalangan.guru && `${ganti.berhalangan.guru} izin atau sakit`,

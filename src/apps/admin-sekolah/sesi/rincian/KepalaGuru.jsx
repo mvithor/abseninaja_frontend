@@ -2,7 +2,7 @@
 import { Box } from '@mui/material';
 import { IconNotebook } from '@tabler/icons-react';
 import { HURUF_JUDUL } from '../../../../theme/admin/token.js';
-import { inisialNama, jurnalBelum } from '../aturan.js';
+import { inisialNama, jurnalBelum, teksPengganti } from '../aturan.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import { bentukSesi } from '../bentuk.js';
 
@@ -24,6 +24,7 @@ const KepalaGuru = ({ sesi }) => (
       <Box sx={(t) => ({ fontSize: '15px', color: t.admin.warna.tinta500 })}>
         {`${sesi.mapel.nama} · ${sesi.jamMulai} sampai ${sesi.jamSelesai}`}
       </Box>
+      {sesi.penggantian && <Box sx={{ mt: '4px', fontSize: '15px' }}>{teksPengganti(sesi)}</Box>}
       <Box sx={{ mt: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
         <PenandaStatus status={sesi.status} alasan={sesi.guru?.alasan} />
         {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} />}

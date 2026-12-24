@@ -260,3 +260,18 @@ describe('tanpaDataPribadi', () => {
     assert.equal(hasil.bisaDiingatkan, true);
   });
 });
+
+describe('rincian sesi yang sudah ditunjuk penggantinya', () => {
+  const pengganti = [{ pegawaiId: 1, nama: 'Budi' }];
+  it('keterangan tidak lagi menyebut menunggu pengganti bila sudah lengkap', () => {
+    for (const [status, awal] of [['guru_berhalangan', 'Guru sedang izin atau sakit'], ['guru_nonaktif', 'Guru ini nonaktif']]) {
+      const k = (lengkap) => teks(keteranganStatus(sesi({ status, penggantian: { lengkap, pengganti } }), meta(), ZONA));
+      assert.equal(k(true), `${awal} dan penggantinya sudah ditunjuk. Ini bukan kelalaian guru. Pengingat tidak dikirim.`);
+      assert.equal(k(false), `${awal} dan sebagian jam masih menunggu pengganti. Ini bukan kelalaian guru. Pengingat tidak dikirim.`);
+    }
+  });
+
+  it('nama pengganti tidak ikut ke variabel tombol pengingat', () => {
+    assert.equal('penggantian' in tanpaDataPribadi(sesi({ penggantian: { lengkap: true, pengganti } })), false);
+  });
+});
