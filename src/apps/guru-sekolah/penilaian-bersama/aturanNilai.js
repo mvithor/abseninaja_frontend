@@ -37,11 +37,30 @@ function bidangBerubah(entri, maks) {
   return berubah;
 }
 
-/** Catat satu ketikan. Dasar dipotret sekali, saat baris pertama kali diubah. */
+const teksDasar = (bidang, dasar) => (bidang === 'angka' ? teksAngka(dasar.angka) : dasar.catatan ?? '');
+
+/**
+ * Catat satu ketikan. Dasar dipotret per bidang, saat bidang itu pertama diubah. Bidang yang dikembalikan ke dasarnya
+ * dilepas dari draf, supaya muatan server berikutnya tampil (bukan teks lama yang tertinggal di layar).
+ */
 export function tulisDraf(draf, murid, bidang, teks) {
-  const lama = draf[murid.id] ?? { dasar: { angka: murid.angka ?? null, catatan: murid.catatan ?? null } };
-  return { ...draf, [murid.id]: { ...lama, [bidang]: teks } };
+  const lama = draf[murid.id] ?? { dasar: {} };
+  const dasar = lama[bidang] === undefined ? { ...lama.dasar, [bidang]: murid[bidang] ?? null } : lama.dasar;
+  const entri = { ...lama, dasar, [bidang]: teks };
+  if (teks === teksDasar(bidang, dasar)) delete entri[bidang];
+  const hasil = { ...draf, [murid.id]: entri };
+  if (entri.angka === undefined && entri.catatan === undefined) delete hasil[murid.id];
+  return hasil;
 }
+
+/**
+ * Draf yang masih bisa dikirim: muridnya ada di daftar dan tidak terkunci. Murid yang dilewati server lalu terkunci atau
+ * keluar kelas tidak boleh menahan layar sebagai "belum disimpan".
+ */
+export const drafBerlaku = (draf, murid) => {
+  const boleh = new Set(murid.filter((m) => !m.terkunci).map((m) => String(m.id)));
+  return Object.fromEntries(Object.entries(draf).filter(([id]) => boleh.has(id)));
+};
 
 /**
  * @returns {{ entries: Array, sebelumnya: Array, salah: Array, berubah: string[], sisa: number }}
@@ -89,9 +108,11 @@ export function pakaiDasarKonflik(draf, konflik, bidang, maks = 100) {
     const baru = {
       dasar: { angka: k[bidang.angka] ?? null, catatan: bidang.catatan ? k[bidang.catatan] ?? null : null },
     };
-    if (ubah.angka) baru.angka = entri.angka;
-    if (ubah.catatan) baru.catatan = entri.catatan;
-    hasil[id] = baru;
+    // Isian yang sama dengan yang tersimpan bukan lagi perubahan: tidak ditahan di draf.
+    if (ubah.angka && entri.angka !== teksDasar('angka', baru.dasar)) baru.angka = entri.angka;
+    if (ubah.catatan && entri.catatan !== teksDasar('catatan', baru.dasar)) baru.catatan = entri.catatan;
+    if (baru.angka === undefined && baru.catatan === undefined) delete hasil[id];
+    else hasil[id] = baru;
   });
   return hasil;
 }

@@ -1,14 +1,116 @@
-// Kerangka sementara; isinya dikerjakan sesudah fondasi Tugas, Penilaian, dan Nilai.
-import { useNavigate } from 'react-router-dom';
-import HalamanPenilaian, { Kepala, Kosong } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
-import { AKAR_GURU } from 'src/theme/admin/rute';
+// Menu Nilai: tabel murid x penilaian satu kelas dan kategori, diisi lalu disimpan per kolom, dan diunduh sebagai PDF
+// lewat rute arsip rekap. Pilihan disimpan di alamat.
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { useQuery } from '@tanstack/react-query';
+import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
+import { jalurUnduhRekap, kunciUnduhRekap } from 'src/apps/guru-sekolah/arsip/arsipRekap';
+import useUnduhArsip from 'src/apps/guru-sekolah/arsip/useUnduhArsip';
+import { bacaKategori, KATEGORI_NILAI, KETERANGAN_TABEL, namaBerkasPdf } from 'src/apps/guru-sekolah/nilai/aturanMatriks';
+import KelasNilai from 'src/apps/guru-sekolah/nilai/KelasNilai';
+import 'src/apps/guru-sekolah/nilai/nilai.css';
+import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPenilaian';
+import { uraiGalatNilai, ulangiMuat } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
+import HalamanPenilaian, { Kepala, Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
+import { pesanLayar } from 'src/apps/guru-sekolah/penilaian/aturanSesi';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { AKAR_GURU, RUTE_NILAI } from 'src/theme/admin/rute';
+import axiosInstance from 'src/utils/axiosInstance';
+import { bersihkanNamaBerkas } from 'src/utils/berkas';
+import { rekamSesi } from 'src/utils/cacheSesi';
 
 const NilaiPage = () => {
+  const userId = useSelector((state) => state.user.userId);
+  const zona = useSchoolTimezone();
   const navigate = useNavigate();
+  const api = useMemo(() => buatApiPenilaian(axiosInstance), []);
+  const [params] = useSearchParams();
+  const pergiRef = useRef(null);
+  const unduhan = useUnduhArsip();
+
+  const kueri = useQuery({
+    queryKey: ['guru-nilai-kelas', userId],
+    queryFn: () => api.offeringNilai({ sesiMasihSama: rekamSesi() }),
+    retry: ulangiMuat,
+  });
+  const daftar = kueri.data?.data ?? [];
+  // Kelas yang sedang tampil dipegang: tanpa `?offering=`, urutan daftar yang berubah saat dimuat ulang tidak boleh
+  // memasang ulang tabel dan membuang isian.
+  const [dipegang, setDipegang] = useState(null);
+  const cari = (id) => daftar.find((o) => o.offering_id === id);
+  const offering = cari(params.get('offering')) ?? cari(dipegang) ?? daftar[0];
+  if (offering && offering.offering_id !== dipegang) setDipegang(offering.offering_id);
+  const kategori = bacaKategori(params.get('kategori'));
+  const pilih = (offeringId, kat) => {
+    const ke = `${RUTE_NILAI}?offering=${encodeURIComponent(offeringId)}&kategori=${kat}`;
+    if (pergiRef.current) pergiRef.current(ke);
+    else navigate(ke, { replace: true });
+  };
+  const unduhPdf = () => {
+    const meta = { mata_pelajaran: offering.mapel?.nama_mapel, kelas: offering.kelas?.nama_kelas };
+    unduhan.unduh({
+      kunci: kunciUnduhRekap(offering.offering_id, 'nilai'),
+      asal: 'nilai',
+      judul: `Rekap nilai ${offering.label}`,
+      jalur: jalurUnduhRekap(offering.offering_id, 'nilai'),
+      namaCadangan: bersihkanNamaBerkas(namaBerkasPdf(meta)),
+    });
+  };
+  const galat = kueri.isError ? uraiGalatNilai(kueri.error) : null;
+
+  let isi;
+  if (!kueri.data && galat) {
+    isi = galat.jenis === 'belum_ada'
+      ? <div className="gp-note mute" role="status"><p>{galat.pesan}</p></div>
+      : <GalatKp judul="Daftar kelas belum bisa dimuat" pesan={pesanLayar(galat)} onUlang={() => kueri.refetch()} />;
+  } else if (!kueri.data) {
+    isi = <Memuat tinggi={[44, 320]} />;
+  } else if (!offering) {
+    isi = <Kosong judul="Belum ada kelas" pesan="Belum ada kelas yang diampu pada semester berjalan." />;
+  } else {
+    isi = (
+      <>
+        <div className="pn-saring">
+          <label className="pn-bidang">
+            <span>Kelas dan mata pelajaran</span>
+            <select className="sel" value={offering.offering_id} onChange={(e) => pilih(e.target.value, kategori)}>
+              {daftar.map((o) => <option key={o.offering_id} value={o.offering_id}>{o.label}</option>)}
+            </select>
+          </label>
+          <label className="pn-bidang">
+            <span>Kategori</span>
+            <select className="sel" value={kategori} onChange={(e) => pilih(offering.offering_id, e.target.value)}>
+              {KATEGORI_NILAI.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="gp-note mute" role="note"><p>{KETERANGAN_TABEL}</p></div>
+        {unduhan.galat && <div className="kx-er" role="alert">{unduhan.galat.pesan}</div>}
+        <KelasNilai
+          key={`${offering.offering_id}|${kategori}`} api={api} userId={userId} offeringId={offering.offering_id}
+          kategori={kategori} zona={zona} pergiRef={pergiRef}
+        />
+      </>
+    );
+  }
+
   return (
-    <HalamanPenilaian judul="Nilai" keterangan="Tabel nilai per kelas">
-      <Kepala judul="Nilai" aksi={<button type="button" className="btn-s" onClick={() => navigate(AKAR_GURU)}>Kembali</button>} />
-      <Kosong judul="Sedang disiapkan" pesan="Lihat nilai lewat aplikasi ponsel sampai halaman ini siap." />
+    <HalamanPenilaian judul="Nilai" keterangan="Tabel nilai per kelas" lebar>
+      <Kepala
+        judul="Nilai"
+        aksi={(
+          <>
+            <button type="button" className="btn-s" onClick={() => (pergiRef.current ?? navigate)(AKAR_GURU)}>Kembali</button>
+            {offering && (
+              <button type="button" className="btn-s" disabled={unduhan.dikunci} title="PDF memuat semua nilai tersimpan di kelas ini" onClick={unduhPdf}>
+                {unduhan.berjalan ? 'Mengunduh...' : 'Unduh PDF'}
+              </button>
+            )}
+          </>
+        )}
+      />
+      {isi}
     </HalamanPenilaian>
   );
 };
