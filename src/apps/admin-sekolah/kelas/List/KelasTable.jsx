@@ -50,7 +50,7 @@ const KelasTable = ({
                   <TombolIkon nama="revisi" label={`Ubah ${k.nama_kelas}`} onClick={() => onEdit(k.id)} />
                   <TombolIkon
                     nama="cakup"
-                    label={k.jumlah_siswa === 0 ? `${k.nama_kelas} sudah pernah diluluskan` : `Tandai lulus ${k.nama_kelas}`}
+                    label={k.jumlah_siswa === 0 ? `Tidak ada murid di ${k.nama_kelas} untuk diluluskan` : `Tandai lulus ${k.nama_kelas}`}
                     disabled={k.jumlah_siswa === 0}
                     onClick={() => onLulus(k.id, k.nama_kelas)}
                   />
