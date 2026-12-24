@@ -4,8 +4,10 @@ import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import { ALASAN_MAKS } from './salinSas.js';
 
-const isiSetujui = (butir) => `Penyalinan langsung terjadi begitu disetujui: ${butir.jumlah_nilai} nilai SAS `
-  + `kelas ${butir.kelas}, mapel ${butir.mapel}, disalin ke kelas guru baru (${butir.guru_baru}).`;
+// `jumlah_nilai` dihitung saat diminta; yang benar-benar disalin baru diketahui dari jawaban server.
+const isiSetujui = (butir) => `Penyalinan langsung terjadi begitu disetujui, ke kelas guru baru (${butir.guru_baru}), `
+  + `kelas ${butir.kelas}, mapel ${butir.mapel}. Saat diminta ada ${butir.jumlah_nilai} nilai SAS. `
+  + 'Jumlah yang disalin bisa lebih sedikit, misalnya bila nilai di kelas baru sudah terisi.';
 
 const DialogKeputusan = ({ target, alasan, setAlasan, galat, sisaTunggu, sibuk, onKirim, onTutup }) => {
   const { jenis, butir } = target;

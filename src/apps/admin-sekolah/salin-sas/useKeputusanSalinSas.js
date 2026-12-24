@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
-import { badanTolak, KUNCI_SALIN_SAS, uraiGalatKeputusan, urlSetujui, urlTolak } from './salinSas.js';
+import {
+  badanTolak, KUNCI_SALIN_SAS, pesanDisetujui, uraiGalatKeputusan, urlSetujui, urlTolak,
+} from './salinSas.js';
 
 /**
  * Satu keputusan (setujui atau tolak) pada satu waktu. Dialog terbuka selama `target` terisi.
@@ -13,15 +15,20 @@ export default function useKeputusanSalinSas({ onBerhasil, onGagal }) {
   const [target, setTarget] = useState(null); // { jenis: 'setujui' | 'tolak', butir }
   const [alasan, setAlasan] = useState('');
   const [galat, setGalat] = useState('');
-  const [jeda, setJeda] = useState({ id: null, sisa: 0 }); // Retry-After, bertahan walau dialog ditutup.
+  // Batas waktu Retry-After per ID permintaan (ms), bertahan walau dialog ditutup atau permintaan lain juga sibuk.
+  const [jeda, setJeda] = useState({});
+  const [detak, setDetak] = useState(0);
   // Penjaga sinkron: ketuk ganda sebelum render berikutnya tetap satu permintaan.
   const mengirimRef = useRef(false);
 
+  const sisaTunggu = target ? Math.max(0, Math.ceil(((jeda[target.butir.id] ?? 0) - Date.now()) / 1000)) : 0;
+
+  // Hanya menggambar ulang hitung mundur dialog yang terbuka; sisanya dihitung dari batas waktu.
   useEffect(() => {
-    if (jeda.sisa <= 0) return undefined;
-    const timer = setTimeout(() => setJeda((j) => ({ ...j, sisa: j.sisa - 1 })), 1000);
+    if (sisaTunggu <= 0) return undefined;
+    const timer = setTimeout(() => setDetak((n) => n + 1), 1000);
     return () => clearTimeout(timer);
-  }, [jeda]);
+  }, [sisaTunggu, detak]);
 
   const segarkan = () => queryClient.invalidateQueries({ queryKey: [KUNCI_SALIN_SAS] });
 
@@ -39,15 +46,15 @@ export default function useKeputusanSalinSas({ onBerhasil, onGagal }) {
     mutationFn: async ({ jenis, id, catatan }) => (jenis === 'setujui'
       ? axiosInstance.post(urlSetujui(id))
       : axiosInstance.post(urlTolak(id), badanTolak(catatan))),
-    onSuccess: (_respons, { jenis }) => {
+    onSuccess: (respons, { jenis }) => {
       segarkan();
       tutup();
-      onBerhasil(jenis === 'setujui' ? 'Permintaan disetujui dan nilai SAS sudah disalin.' : 'Permintaan ditolak.');
+      onBerhasil(jenis === 'setujui' ? pesanDisetujui(respons?.data?.data?.hasil) : 'Permintaan ditolak.');
     },
     onError: (err, { id }) => {
       const hasil = uraiGalatKeputusan(err);
       if (hasil.muatUlang) segarkan();
-      if (hasil.tunggu) setJeda({ id, sisa: hasil.tunggu });
+      if (hasil.tunggu) setJeda((j) => ({ ...j, [id]: Date.now() + hasil.tunggu * 1000 }));
       if (hasil.tutup) {
         tutup();
         onGagal(hasil.pesan);
@@ -56,8 +63,6 @@ export default function useKeputusanSalinSas({ onBerhasil, onGagal }) {
     // Di opsi mutasi, bukan per panggilan: tetap dijalankan walau halaman sudah dilepas.
     onSettled: () => { mengirimRef.current = false; },
   }));
-
-  const sisaTunggu = target && jeda.id === target.butir.id ? jeda.sisa : 0;
 
   const kirim = () => {
     if (!target || sisaTunggu > 0 || mengirimRef.current) return;

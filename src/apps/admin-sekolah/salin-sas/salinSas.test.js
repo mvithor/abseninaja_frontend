@@ -35,10 +35,10 @@ const galatHttp = (status, kode, headers = {}) => Object.assign(new Error(String
   response: { status, data: kode ? { msg: kode, kode } : {}, headers },
 });
 
-/** Server tiruan menurut kontrak. `gagalGet` dan `gagalPost` memaksa satu jawaban galat. */
+/** Server tiruan menurut kontrak. `gagalGet` dan `gagalPost` memaksa satu jawaban galat; `hasil` isi jawaban setujui. */
 const buatServer = (baris) => {
   const server = {
-    baris, get: [], post: [], gagalGet: null, gagalPost: null,
+    baris, get: [], post: [], gagalGet: null, gagalPost: null, hasil: { disalin: 30, sudah_terisi: 0, tanpa_pasangan: 0, dari_aplikasi: 0 },
     async ambil(url, { params }) {
       server.get.push({ url, params });
       if (server.gagalGet) throw server.gagalGet;
@@ -59,7 +59,11 @@ const buatServer = (baris) => {
       if (server.gagalPost) throw server.gagalPost;
       const [, id, aksi] = url.match(/\/([^/]+)\/(setujui|tolak)$/);
       const b = server.baris.find((x) => x.id === id);
-      Object.assign(b, { status: aksi === 'setujui' ? 'DISETUJUI' : 'DITOLAK', alasan_tolak: badan?.alasan ?? null });
+      Object.assign(b, {
+        status: aksi === 'setujui' ? 'DISETUJUI' : 'DITOLAK',
+        alasan_tolak: badan?.alasan ?? null,
+        hasil: aksi === 'setujui' ? server.hasil : null,
+      });
       return { data: { data: b } };
     },
   };
@@ -261,7 +265,11 @@ describe('daftar', () => {
     const teks = cariSemua(pohon, (_e, n) => n === 'Teks').map(teksPohon);
     for (const isi of ['VII 1', '-', 'Baru 1', '30']) assert.ok(teks.includes(isi), isi);
     assert.deepEqual(komponen(pohon, 'Keputusan').map((k) => k.props.item.id), ['s-1', 's-2', 's-3']);
-    assert.equal(teksHasil(baris[1].hasil), '28 disalin, 1 sudah terisi, 1 tanpa murid pasangan, 0 dari aplikasi');
+    assert.equal(teksHasil(baris[1].hasil), '28 disalin, 1 sudah terisi, 1 tanpa murid pasangan');
+    assert.equal(
+      teksHasil({ disalin: 0, sudah_terisi: 0, tanpa_pasangan: 0, dari_aplikasi: 3 }),
+      '0 disalin, 0 sudah terisi, 0 tanpa murid pasangan, 3 nilai dari penilaian aplikasi di kelas lama tidak disalin',
+    );
     assert.equal(teksHasil(null), '');
   });
 
@@ -293,16 +301,35 @@ describe('setujui dan tolak', () => {
     const r = await pasang();
     r.tabel().onSetujui(r.tabel().daftar[0]);
     r.render();
-    assert.match(bingkaiDialog({ target: r.dialog().target }).isi, /^Penyalinan langsung terjadi begitu disetujui: 30 nilai/);
+    const { isi } = bingkaiDialog({ target: r.dialog().target });
+    assert.match(isi, /^Penyalinan langsung terjadi begitu disetujui/);
+    // 30 adalah jumlah saat diminta, bukan janji jumlah yang disalin.
+    assert.match(isi, /Saat diminta ada 30 nilai SAS/);
+    assert.match(isi, /bisa lebih sedikit/);
+    assert.doesNotMatch(isi, /30 nilai SAS[^.]*disalin/);
     r.dialog().onKirim();
     await tunggu();
     await r.muat();
     assert.deepEqual(r.server.post, [[`${RUTE}/s-1/setujui`]]);
     assert.equal(r.dialog(), undefined);
-    assert.match(r.pesan().success, /disalin/);
+    assert.equal(r.pesan().success, 'Permintaan disetujui, 30 nilai SAS disalin.');
     assert.deepEqual(r.dimuatUlang, ['salinSasAdmin']);
     assert.equal(r.tabel().daftar.length, 0);
     assert.equal(r.labelTab()[0], 'Menunggu (0)');
+  });
+
+  it('pesan sukses memakai hasil.disalin dari jawaban server, termasuk 0', async () => {
+    for (const [hasil, pesan] of [
+      [{ disalin: 29, sudah_terisi: 1, tanpa_pasangan: 0, dari_aplikasi: 0 }, 'Permintaan disetujui, 29 nilai SAS disalin.'],
+      [{ disalin: 0, sudah_terisi: 30, tanpa_pasangan: 0, dari_aplikasi: 0 }, 'Permintaan disetujui, 0 nilai SAS disalin.'],
+      // Jawaban tanpa angka: tidak mengarang jumlah.
+      [null, 'Permintaan disetujui.'],
+    ]) {
+      const r = await pasang();
+      r.server.hasil = hasil;
+      await putuskan(r);
+      assert.equal(r.pesan().success, pesan);
+    }
   });
 
   it('tolak: alasan dipangkas, paling banyak 200 huruf; tanpa alasan badan kosong', async () => {
@@ -380,7 +407,7 @@ describe('setujui dan tolak', () => {
   });
 
   it('SAMBUNGAN_SIBUK: tombol ditahan selama Retry-After, lalu bisa dicoba lagi', async () => {
-    mock.timers.enable({ apis: ['setTimeout'] });
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
     const r = await pasang();
     r.server.gagalPost = galatHttp(409, 'SAMBUNGAN_SIBUK', { 'retry-after': '2' });
     await putuskan(r);
@@ -411,6 +438,48 @@ describe('setujui dan tolak', () => {
     await r.muat();
     assert.equal(r.server.post.length, 2);
     assert.match(r.pesan().success, /disetujui/);
+  });
+
+  it('SAMBUNGAN_SIBUK: jeda disimpan per permintaan; jeda B tidak menghapus jeda A', async () => {
+    mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+    const r = await pasang([butir(1), butir(2)]);
+    const buka = (i) => {
+      if (r.dialog()) { r.dialog().onTutup(); r.render(); }
+      r.tabel().onSetujui(r.tabel().daftar[i]);
+      r.render();
+    };
+    const sibuk = async (i, detik) => {
+      r.server.gagalPost = galatHttp(409, 'SAMBUNGAN_SIBUK', { 'retry-after': String(detik) });
+      buka(i);
+      r.dialog().onKirim();
+      await tunggu();
+      await r.muat();
+    };
+    await sibuk(0, 10);
+    await sibuk(1, 2);
+    assert.equal(r.dialog().sisaTunggu, 2);
+    buka(0);
+    assert.equal(r.dialog().sisaTunggu, 10);
+    r.dialog().onKirim();
+    await tunggu();
+    assert.equal(r.server.post.length, 2);
+
+    // Waktu berjalan juga saat dialog permintaan lain terbuka.
+    buka(1);
+    for (const sisa of [1, 0]) {
+      mock.timers.tick(1000);
+      r.render();
+      assert.equal(r.dialog().sisaTunggu, sisa);
+    }
+    buka(0);
+    assert.equal(r.dialog().sisaTunggu, 8);
+    mock.timers.tick(8000);
+    r.render();
+    assert.equal(r.dialog().sisaTunggu, 0);
+    r.server.gagalPost = null;
+    r.dialog().onKirim();
+    await tunggu();
+    assert.equal(r.server.post.length, 3);
   });
 
   it('jawaban hilang atau 5xx: tidak diulang otomatis, daftar dimuat ulang', async () => {
