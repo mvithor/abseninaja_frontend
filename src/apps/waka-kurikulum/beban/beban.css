@@ -56,6 +56,9 @@
   .wk .bm-rn,.wk .bm-tb .bm-rn>td{display:block}.wk .bm-tb .bm-rn>td{padding:0 0 14px}
   .wk .bm-rc{margin-left:0;padding:4px 14px 14px}
 }
+@media (max-width:900px){
+  .wk .bm-potong{display:inline;max-width:none;overflow:visible;white-space:normal;overflow-wrap:break-word}
+}
 
 /* ===== Dialog Atur pengampu dan Atur jadwal ===== */
 .ui.ui-dlg.at-d .dlg-f{flex-wrap:wrap;align-items:center}
