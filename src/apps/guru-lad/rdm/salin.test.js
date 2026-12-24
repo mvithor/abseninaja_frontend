@@ -145,6 +145,11 @@ describe('NilaiSasBacaSaja', () => {
     assert.match(teks(pohon), /hanya bisa dilihat/);
     assert.equal(cariSemua(pohon, (e) => e.props.onClick || e.props.onChange || e.props.inputProps).length, 0);
   });
+
+  it('tidak mengulang judul "Nilai SAS" yang sudah ditulis kepala tab', () => {
+    const pohon = renderDangkal(m.baca.default, { daftar: MURID }).render();
+    assert.equal(cariSemua(pohon, (e) => e.props.judul === 'Nilai SAS' || e.props.children === 'Nilai SAS').length, 0);
+  });
 });
 
 describe('SalinSas', () => {

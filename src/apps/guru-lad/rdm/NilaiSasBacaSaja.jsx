@@ -2,14 +2,14 @@ import PropTypes from 'prop-types';
 import { Alert, Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { warnaRingkasan } from '../ringkasan/gayaRingkasan';
-import Bagian from './Bagian';
 import { tampilNilai } from './aturan';
 
 /** Nilai SAS kelas yang sudah lepas dari Abseninaja: hanya dibaca, tanpa isian dan tanpa tombol. */
 export default function NilaiSasBacaSaja({ daftar }) {
   const w = warnaRingkasan(useTheme());
   return (
-    <Bagian judul="Nilai SAS">
+    // Judul "Nilai SAS" sudah ditulis kepala tab, jadi tidak diulang di sini.
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, borderTop: `1px solid ${w.garis}`, pt: 2.5, borderRadius: 0 }}>
       <Alert severity="info">
         Kelas ini sudah tidak tersambung ke penugasan mengajar di Abseninaja, jadi nilai SAS hanya bisa dilihat dan tidak bisa diubah.
       </Alert>
@@ -29,7 +29,7 @@ export default function NilaiSasBacaSaja({ daftar }) {
           </Box>
         ))}
       </Box>
-    </Bagian>
+    </Box>
   );
 }
 
