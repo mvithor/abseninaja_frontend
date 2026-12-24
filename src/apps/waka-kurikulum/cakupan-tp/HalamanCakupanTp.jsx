@@ -48,6 +48,13 @@ const Peringatan = ({ teks, onUlang }) => (
 );
 Peringatan.propTypes = { teks: PropTypes.string.isRequired, onUlang: PropTypes.func.isRequired };
 
+/** `pertemuan_total` belum ada di server yang lebih lama: jumlahnya tidak disebut. */
+const ketPertemuan = (ringkasan) => {
+  if (!ringkasan) return 'belum tersedia';
+  const n = ringkasan.pertemuan_total;
+  return Number.isFinite(n) ? `dari ${angka(n)} pertemuan berjurnal` : 'pertemuan berjurnal';
+};
+
 /** `ringkasan` tidak ada = server belum mengirimnya: angkanya tidak diketahui, bukan nol. */
 export const Ringkasan = ({ ringkasan, status, onSaring }) => {
   const tercatat = persen(ringkasan?.tp_tercatat, ringkasan?.tp_total);
@@ -62,7 +69,7 @@ export const Ringkasan = ({ ringkasan, status, onSaring }) => {
       <KartuAngka
         label="Jurnal tanpa TP"
         angka={angka(ringkasan?.jurnal_tanpa_tp)}
-        keterangan={ringkasan ? 'pertemuan berjurnal' : 'belum tersedia'}
+        keterangan={ketPertemuan(ringkasan)}
       />
       <KartuAngka
         label="Belum satu pun TP"

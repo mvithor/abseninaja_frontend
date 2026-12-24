@@ -211,6 +211,13 @@ describe('halaman Cakupan TP', () => {
     assert.deepEqual(kartu.map((k) => [k.props.angka, k.props.onLihat]), [[null, undefined], [null, undefined], [null, undefined], [null, undefined]]);
   });
 
+  it('jurnal tanpa TP menyebut jumlah pertemuan bila server mengirimnya', () => {
+    const ket = (ringkasan) => semua(renderDangkal(m.halaman.Ringkasan, { ringkasan, status: '', onSaring: () => {} }).render(), 'KartuAngka')[1].props.keterangan;
+    assert.equal(ket({ ...RINGKASAN, pertemuan_total: 1234 }), 'dari 1.234 pertemuan berjurnal');
+    assert.equal(ket({ ...RINGKASAN, pertemuan_total: 0 }), 'dari 0 pertemuan berjurnal');
+    assert.equal(ket(RINGKASAN), 'pertemuan berjurnal');
+  });
+
   it('empat kartu dari ringkasan server', () => {
     const kartu = semua(renderDangkal(m.halaman.Ringkasan, { ringkasan: RINGKASAN, status: '', onSaring: () => {} }).render(), 'KartuAngka');
     assert.deepEqual(kartu.map((k) => [k.props.angka, k.props.keterangan]), [
