@@ -1,14 +1,7 @@
 // Menautkan satu penilaian yang sudah terbit (tugas) atau sudah dibuat (sesi) ke LAD, sesuai pilihan guru (kontrak bagian 8).
 // Tidak menimpa isian tangan tanpa persetujuan: 409 NILAI_MANUAL_ADA dikembalikan sebagai `konfirmasi`.
 import { uraiGalatNilai } from './galatPenilaian.js';
-import { butirPemakaian, cocokkanTp, peranTautan, semuaTp } from './aturanPemakaian.js';
-
-/** Id TP pilihan guru pada kelas ini: id yang sama bila memang kelas itu, selain itu dicocokkan kode dan rumusan. */
-function idTpKelas(pilihanTp, dipilih) {
-  const calon = semuaTp(pilihanTp);
-  const langsung = dipilih.every((t) => calon.some((c) => c.id === t.id && c.kode === t.kode && c.rumusan === t.rumusan));
-  return langsung ? dipilih.map((t) => t.id) : cocokkanTp(pilihanTp, dipilih);
-}
+import { butirPemakaian, idTpKelas, peranTautan } from './aturanPemakaian.js';
 
 /**
  * @param {object} opsi

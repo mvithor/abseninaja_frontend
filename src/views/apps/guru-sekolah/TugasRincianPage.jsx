@@ -95,6 +95,7 @@ const TugasRincianPage = () => {
       setPesan({ jenis: 'info', teks: 'Tugas diarsipkan.' });
       await rincian.refetch();
     } catch (e) {
+      if (!masihSah()) return;
       setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
       await rincian.refetch();
     } finally {

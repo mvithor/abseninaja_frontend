@@ -5,11 +5,12 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import { teksTautan } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
+import { rekamSesi } from 'src/utils/cacheSesi';
 import PemakaianPenilaian from './PemakaianPenilaian';
 import usePilihanTp from './usePilihanTp';
 import useTautanBerlaku from './useTautanBerlaku';
 import {
-  akibatGanti, butirPemakaian, PEMAKAIAN_AWAL, pemakaianDariTautan, pemakaianLengkap, tautanBerubah,
+  akibatGanti, butirPemakaian, PEMAKAIAN_AWAL, pemakaianDariTautan, pemakaianLengkap, pemakaianUntukKelas, tautanBerubah,
 } from './aturanPemakaian.js';
 import { uraiGalatNilai } from './galatPenilaian.js';
 import { tautkanPenilaian } from './tautkan.js';
@@ -26,14 +27,20 @@ const Isi = ({ api, userId, offeringId, asal, asalRef, kelas = '', awal = PEMAKA
   const berlaku = useTautanBerlaku(api, userId, kelasMapelId, asal, asalRef);
   const terbaca = Boolean(kelasMapelId) && berlaku.isSuccess;
   const lama = terbaca ? berlaku.data.tautan : null;
-  const nilai = ubahan ?? (lama ? pemakaianDariTautan(lama, tp.data) : awal);
+  // `awal` bisa membawa TP kelas lain (kirim ke beberapa kelas): yang dipakai hanya TP kelas ini.
+  const nilai = ubahan ?? (lama ? pemakaianDariTautan(lama, tp.data) : pemakaianUntukKelas(awal, tp.data));
   const butir = terbaca ? butirPemakaian(nilai, { asal, asalRef, lama }) : null;
   const berubah = pemakaianLengkap(nilai) && tautanBerubah(butir, lama);
 
   const kirim = async (konfirmasiTimpa = false) => {
     setSibuk(true);
     setHasil(null);
-    const h = await tautkanPenilaian({ api, offeringId, asal, asalRef, pemakaian: nilai, lama, konfirmasiTimpa });
+    // Dua permintaan berurutan: keduanya batal bila sesi berganti, dan jawabannya tidak dipakai di sesi lain.
+    const masihSah = rekamSesi();
+    const h = await tautkanPenilaian({
+      api, offeringId, asal, asalRef, pemakaian: nilai, lama, konfirmasiTimpa, konfig: { sesiMasihSama: masihSah },
+    });
+    if (!masihSah()) return;
     setSibuk(false);
     if (h.status === 'tertaut') {
       onSelesai(h);

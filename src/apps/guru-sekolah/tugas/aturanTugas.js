@@ -97,7 +97,9 @@ export function periksaTugas(isian, { hariIni, awal = null, terbitkan = false, s
     if (!isian.batasTerlambat) galat.batasTerlambat = 'Isi batas pengumpulan terlambat.';
     else if (isian.batasTerlambat < isian.tenggat) galat.batasTerlambat = 'Tidak boleh sebelum batas pengumpulan.';
   }
-  if (isian.nilaiMaks !== '' && !ANGKA_PENDEK.test(isian.nilaiMaks)) galat.nilaiMaks = 'Isi bilangan bulat, paling banyak 3 digit.';
+  // Server menerima 0 sampai 100 untuk isian baru atau yang diubah; tugas lama di atas 100 tidak dikirim bila tidak diubah.
+  if (isian.nilaiMaks !== '' && awal?.nilaiMaks !== isian.nilaiMaks
+    && !(ANGKA_PENDEK.test(isian.nilaiMaks) && Number(isian.nilaiMaks) <= 100)) galat.nilaiMaks = 'Isi bilangan bulat 0 sampai 100.';
   if (sudahTerbit) return galat;
 
   if (isian.kkm !== '' && !ANGKA_PENDEK.test(isian.kkm)) galat.kkm = 'Isi bilangan bulat, paling banyak 3 digit.';

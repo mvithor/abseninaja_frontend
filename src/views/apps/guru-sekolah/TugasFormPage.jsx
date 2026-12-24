@@ -35,6 +35,8 @@ const TugasFormPage = () => {
     queryFn: () => api.listJadwal(),
     enabled: !id || status === 'DRAFT',
     retry: ulangiMuat,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const kelasList = useMemo(() => kelasDariJadwal(jadwal.data?.data?.groups), [jadwal.data]);
 
@@ -46,7 +48,8 @@ const TugasFormPage = () => {
     { replace: true, state: pesan ? { pesan } : null },
   );
 
-  const gagal = [rincian, prefill, jadwal].find((q) => q.isError);
+  // Muat ulang yang gagal tidak membongkar formulir: isian dan lampiran yang dipilih hanya ada di memori.
+  const gagal = [rincian, prefill, jadwal].find((q) => q.isError && !q.data);
   const semesterTerkunci = jadwal.data?.meta?.semester_aktif?.is_locked || rincian.data?.semester_terkunci;
   const dinilai = (rincian.data?.metrics?.submissions_graded ?? 0) > 0;
 
@@ -64,7 +67,13 @@ const TugasFormPage = () => {
   } else if (mode === 'baru' && kelasList.length === 0) {
     isi = <Kosong judul="Belum ada kelas" pesan="Belum ada jadwal mengajar pada semester aktif, jadi tugas belum bisa dibuat." />;
   } else {
-    const sumber = mode === 'draf' ? { ...prefill.data, offering_id: prefill.data.offering_id ?? rincian.data.offering_id } : rincian.data;
+    let sumber = rincian.data;
+    if (mode === 'draf') {
+      sumber = { ...prefill.data, offering_id: prefill.data.offering_id ?? rincian.data.offering_id };
+      // `prefill` menghitung tanggal menurut WIB; `due_at` dari rincian dibaca menurut zona sekolah, sama dengan rincian.
+      if (rincian.data.due_at) Object.assign(sumber, { due_date: null, due_at: rincian.data.due_at });
+      if (rincian.data.late_until) Object.assign(sumber, { late_until_date: null, late_until: rincian.data.late_until });
+    }
     const awal = mode === 'baru' ? ISIAN_TUGAS_AWAL : isianDari(sumber, zona);
     isi = (
       <FormulirTugas

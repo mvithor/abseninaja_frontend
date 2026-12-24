@@ -11,6 +11,7 @@ import { uraiGalatNilai } from './galatPenilaian.js';
 const KOSONG = Object.freeze({});
 
 /**
+ * Draf tidak mengenal sasaran: pemanggil memasang `key` per tugas atau sesi agar isian tidak terbawa.
  * @param {object} opsi
  * @param {Array} opsi.murid `{ id, nama, angka, catatan, terkunci? }` menurut server
  * @param {number} [opsi.versi] berubah tiap data server dimuat ulang (mis. `dataUpdatedAt`)
@@ -38,6 +39,10 @@ const useIsianNilai = ({
   const { salah, berubah } = susunKiriman(draf, bidang, maks);
   const kotor = berubah.length > 0;
   if (kotorRef) kotorRef.current = kotor;
+  // Muat ulang yang gagal tidak mengubah hasil simpan; kueri pemanggil menampilkan galatnya sendiri.
+  const segarkan = async () => {
+    try { await muatUlang?.(); } catch { /* ditampilkan oleh kueri */ }
+  };
   const tahan = useTahanPergi(kotor);
   const setBerubah = new Set(berubah);
   const setSalah = new Set(salah);
@@ -85,7 +90,12 @@ const useIsianNilai = ({
       const pasti = lewat.jumlah === 0 || lewat.ids.length >= lewat.jumlah;
       if (pasti) {
         setDraf((lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
-        setTerkirim((lama) => ({ versi: lama.versi, nilai: { ...lama.nilai, ...nilaiTerkirim(tersimpan, bidang) } }));
+        // Digabung per murid: simpan catatan sesudah angka tidak boleh memundurkan angkanya.
+        setTerkirim((lama) => {
+          const nilai = { ...lama.nilai };
+          Object.entries(nilaiTerkirim(tersimpan, bidang)).forEach(([id, baru]) => { nilai[id] = { ...nilai[id], ...baru }; });
+          return { versi: lama.versi, nilai };
+        });
       }
       setKonflik(null);
       if (lewat.jumlah > 0) {
@@ -99,7 +109,7 @@ const useIsianNilai = ({
           ? { jenis: 'info', pesan: `${k.entries.length} murid tersimpan. Tekan Simpan lagi untuk ${k.sisa} murid berikutnya.` }
           : { jenis: 'berhasil', pesan: 'Nilai tersimpan.' });
       }
-      await muatUlang?.();
+      await segarkan();
     } catch (galat) {
       if (!masihSah()) return;
       const u = uraiGalatNilai(galat);
@@ -107,7 +117,7 @@ const useIsianNilai = ({
       else {
         setHasil({ jenis: 'galat', pesan: u.pesan });
         // Daftar murid atau keadaan penilaian berubah di server: muat ulang supaya layar mengikuti.
-        if (['SISWA_TIDAK_AKTIF', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT'].includes(u.kode)) await muatUlang?.();
+        if (['SISWA_TIDAK_AKTIF', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT'].includes(u.kode)) await segarkan();
       }
     } finally {
       mengirimRef.current = false;
@@ -157,7 +167,7 @@ const useIsianNilai = ({
     pakaiTersimpan: async () => {
       setDraf(buangDraf(draf, (konflik ?? []).map((k) => k.siswa_id)));
       setKonflik(null);
-      await muatUlang?.();
+      await segarkan();
     },
   };
 };

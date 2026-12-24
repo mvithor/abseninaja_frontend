@@ -41,8 +41,8 @@ const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertau
       <DialogPemakaian
         buka={Boolean(atur)} api={api} userId={userId} offeringId={atur?.offeringId ?? ''} asal="TUGAS_MAPEL" asalRef={atur?.id ?? ''}
         kelas={atur ? namaKelas(atur.offeringId) : ''}
-        // TP kelas lain harus dipilih ulang; pilihan lainnya dibawa.
-        awal={atur?.tautan?.status === 'pilih_tp' ? { ...pemakaian, tp: [] } : pemakaian}
+        // Dialog menyesuaikan TP yang dibawa ke TP kelas itu.
+        awal={pemakaian}
         onTutup={() => setAtur(null)}
         onSelesai={(tautan) => onTertaut(atur.offeringId, tautan)}
       />
