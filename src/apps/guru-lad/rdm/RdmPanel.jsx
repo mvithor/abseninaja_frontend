@@ -72,12 +72,14 @@ export default function RdmPanel({
 
   const belumSinkron = segar.data?.status === 'berjalan' || segar.data?.status === 'gagal';
   // Hanya dibaca bila penyegaran tidak tuntas: menentukan apakah unduhan kelas ini perlu ditahan.
+  // Tiap percobaan penyegaran punya bacaannya sendiri, supaya jawaban dari percobaan sebelumnya tidak membuka gerbang.
   const aplikasi = useQuery({
-    queryKey: kunciNilaiAplikasi(kelasId),
+    queryKey: [...kunciNilaiAplikasi(kelasId), segar.dataUpdatedAt],
     queryFn: () => bacaNilaiAplikasi(kelasId),
     enabled: belumSinkron && !segar.isFetching,
     retry: false,
     staleTime: 0,
+    gcTime: 0,
     refetchOnMount: 'always',
   });
   const petaMurid = useMemo(() => new Map((rdm.data?.murid ?? []).map((m) => [m.siswa_id, m])), [rdm.data?.murid]);
@@ -100,7 +102,8 @@ export default function RdmPanel({
   const menyegarkan = Boolean(segar.isFetching);
   // Bacaan tautan yang belum ada atau gagal dianggap tertaut: lebih baik menahan daripada mengekspor salinan lama.
   const tertaut = belumSinkron
-    && (!aplikasi.isFetchedAfterMount || Boolean(aplikasi.error) || adaNilaiTertaut(aplikasi.data, sas.data));
+    && (!aplikasi.isFetchedAfterMount || aplikasi.isFetching || Boolean(aplikasi.error)
+      || adaNilaiTertaut(aplikasi.data, sas.data));
   let tahan = '';
   if (menyegarkan) tahan = 'Tunggu nilai dari aplikasi selesai diperbarui.';
   else if (tertaut) tahan = 'Nilai dari aplikasi belum dipastikan terbaru, jadi berkas belum dapat diunduh. Tekan Perbarui nilai.';

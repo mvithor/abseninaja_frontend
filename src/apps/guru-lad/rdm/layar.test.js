@@ -1,6 +1,7 @@
 // Sambungan layar tab "Rapor (RDM)": urutan baca, tab per kelas, pengaturan, dan nilai SAS.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
@@ -53,7 +54,8 @@ describe('RdmPanel', () => {
       state: { user: { userId } },
       queryClient: klien,
       useQuery: (o) => {
-        const nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
+        let nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
+        if (o.queryKey.includes('nilai-aplikasi')) nama = 'nilai-aplikasi';
         opsi[nama] = o;
         return { data: undefined, isFetched: sudahSegar, isFetchedAfterMount: false, refetch: () => {} };
       },
@@ -105,7 +107,8 @@ describe('unduhan menunggu nilai dari aplikasi', () => {
       state: { user: { userId: 7 } },
       queryClient: klienTiruan(),
       useQuery: (o) => {
-        const nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
+        let nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
+        if (o.queryKey.includes('nilai-aplikasi')) nama = 'nilai-aplikasi';
         opsi[nama] = o;
         const dasar = { isFetched: true, isFetchedAfterMount: true, isFetching: false, refetch: async () => { ulang.push(nama); } };
         if (nama === 'lad-rdm-segar') return { ...dasar, data: { status, catatan: null }, isFetching: sedang };
@@ -146,6 +149,57 @@ describe('unduhan menunggu nilai dari aplikasi', () => {
 
   it('kelas tanpa nilai tertaut tidak ikut tertahan', () => {
     assert.equal(pasang({ status: 'gagal', aplikasi: KOSONG }).alur().tahan, '');
+  });
+
+  // Cache TanStack asli: yang diuji adalah kapan jawaban lama masih dianggap berlaku.
+  it('bacaan tautan dari percobaan penyegaran sebelumnya tidak membuka gerbang', async () => {
+    const klien = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tautanBaru = Promise.withResolvers();
+    let kali = 0;
+    globalThis.__server = () => {
+      kali += 1;
+      return kali === 1 ? Promise.resolve({ data: KOSONG }) : tautanBaru.promise;
+    };
+    let percobaan = 1;
+    let sedang = false;
+    let pengamat = null;
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klienTiruan(),
+      useQuery: (o) => {
+        const dasar = { isFetched: true, isFetchedAfterMount: true, isFetching: false, refetch: async () => {} };
+        if (o.queryKey.includes('nilai-aplikasi')) {
+          if (!pengamat) {
+            pengamat = new QueryObserver(klien, o);
+            pengamat.subscribe(() => {});
+          } else pengamat.setOptions(o);
+          return pengamat.getCurrentResult();
+        }
+        if (o.queryKey.includes('lad-rdm-segar')) {
+          return { ...dasar, data: { status: 'gagal' }, isFetching: sedang, dataUpdatedAt: percobaan };
+        }
+        return { ...dasar, data: o.queryKey.at(-1) === 'nilai-sas' ? { nilai_sas: [], penilaian_tertaut: 0 } : RDM };
+      },
+    };
+    const r = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas: { sumber: 'ABSENIN' }, kemampuan: ['nilai_aplikasi'], onAksesBerubah: () => {},
+    });
+    const tahan = () => cariNama(r.render(), 'AlurBerkas').props.tahan;
+    tahan();
+    await tunggu();
+    assert.equal(tahan(), '');
+    // Penyegaran diulang dan gagal lagi; sementara itu tab lain sudah menautkan TP.
+    sedang = true;
+    tahan();
+    sedang = false;
+    percobaan = 2;
+    assert.match(tahan(), /belum dapat diunduh/, 'bacaan baru belum menjawab');
+    tautanBaru.resolve({ data: TERTAUT });
+    await tunggu();
+    assert.match(tahan(), /belum dapat diunduh/);
+    assert.equal(kali, 2);
+    r.bongkar();
+    klien.clear();
   });
 
   it('selagi penyegaran diulang, pratinjau dan unduhan menunggu', () => {
