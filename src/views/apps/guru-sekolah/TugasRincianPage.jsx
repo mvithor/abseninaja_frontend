@@ -88,7 +88,8 @@ const TugasRincianPage = () => {
       if (!masihSah()) return;
       klien.invalidateQueries({ queryKey: ['guru-tugas', userId] });
       if (aksi === 'hapus') {
-        klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, id] });
+        // Kueri rincian tidak dibuang di sini: halamannya masih terpasang, sehingga draf yang sudah dihapus dimuat lagi (404).
+        // `gcTime: 0` membuangnya saat halaman dilepas.
         navigate(RUTE_TUGAS, { replace: true, state: { pesan: 'Draf dihapus.' } });
         return;
       }

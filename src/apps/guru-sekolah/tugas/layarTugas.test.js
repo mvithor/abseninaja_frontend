@@ -191,3 +191,30 @@ describe('hapus draf yang sudah berisi nilai', () => {
     assert.deepEqual([hapus, muatUlang], [1, 1]);
   });
 });
+
+describe('hapus draf berhasil', () => {
+  it('rincian yang masih diamati tidak dibuang (memicu GET 404); cache-nya lepas sendiri bersama halaman', async () => {
+    const dibuang = [];
+    const pindah = [];
+    const opsi = {};
+    globalThis.__apiUji = { hapusTugas: async () => ({}) };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      searchParams: [new URLSearchParams({ id: 't-1' }), () => {}],
+      navigate: (ke) => pindah.push(ke),
+      queryClient: { invalidateQueries: () => {}, removeQueries: (f) => dibuang.push(f.queryKey[0]) },
+      useQuery: (o) => {
+        opsi[o.queryKey[0]] = o;
+        return o.queryKey[0] === 'guru-tugas-rincian'
+          ? { data: { id: 't-1', status: 'DRAFT', judul: 'Draf', lampiran: [] }, isError: false, refetch: () => {} }
+          : { data: undefined, isError: false, refetch: () => {} };
+      },
+    };
+    const layar = renderDangkal(m.rincian.default);
+    cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus draf')[0].props.onClick();
+    await cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus')[0].props.onClick();
+    assert.equal(pindah.length, 1);
+    assert.deepEqual(dibuang, []);
+    assert.equal(opsi['guru-tugas-rincian'].gcTime, 0);
+  });
+});
