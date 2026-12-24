@@ -6,7 +6,7 @@ import {
   teksKosongPerlu, urutkanPenggantian, urutkanPiket,
   validasiPiket, validasiTunjuk,
 } from './aturan.js';
-import { denganTitik } from './aturan.js';
+import { berhalanganHariIni, denganTitik, hariSekolah, papanMinggu, sudahDiJadwal } from './aturan.js';
 
 const HARI_INI = '2026-12-21'; // Senin
 
@@ -251,5 +251,46 @@ describe('titik penutup kalimat', () => {
     assert.equal(denganTitik('Arif menggantikan Retno, S.Pd.'), 'Arif menggantikan Retno, S.Pd.');
     assert.equal(denganTitik('Arif menggantikan Retno'), 'Arif menggantikan Retno.');
     assert.equal(denganTitik('Pengganti sekarang: -'), 'Pengganti sekarang: -.');
+  });
+});
+
+describe('papan minggu guru piket', () => {
+  // 2026-12-24 = Kamis.
+  const KAMIS = '2026-12-24';
+  const p = (id, ubah) => ({ id, pegawai_id: id, nama: `Guru ${id}`, hari_iso: null, tanggal: null, catatan: null, ...ubah });
+  const daftar = [
+    p(1, { hari_iso: 4, berhalangan_hari_ini: 'Izin' }), p(2, { hari_iso: 4, berhalangan_hari_ini: null }),
+    p(3, { hari_iso: 6 }), p(4, { tanggal: '2026-12-23' }), p(5, { tanggal: '2026-12-25' }), p(6, { tanggal: '2027-01-04' }),
+  ];
+
+  it('hari sekolah dari menu Hari; tidak diketahui bila kosong atau belum termuat', () => {
+    const hari = (nama_hari, ubah) => ({ nama_hari, is_aktif: true, kategori_hari: 'KBM', tanggal_khusus: null, ...ubah });
+    assert.deepEqual(hariSekolah([hari('Jumat'), hari('Senin'), hari('Sabtu', { kategori_hari: 'Libur' }), hari('Minggu', { is_aktif: false }),
+      hari('Rabu', { tanggal_khusus: '2027-01-06' })]), [1, 5]);
+    assert.equal(hariSekolah([]), null);
+    assert.equal(hariSekolah(undefined), null);
+    assert.equal(hariSekolah({ id: 'x' }), null);
+  });
+
+  it('kolom: hari sekolah ditambah hari berpiket; piket satu tanggal hanya minggu ini dan belum lewat', () => {
+    const papan = papanMinggu(daftar, [1, 4], KAMIS);
+    assert.deepEqual(papan.map((k) => [k.hari, k.tanggal, k.baris.map((b) => b.id)]), [
+      [1, '2026-12-21', []], [4, '2026-12-24', [1, 2]], [5, '2026-12-25', [5]], [6, '2026-12-26', [3]],
+    ]);
+    assert.deepEqual(papanMinggu([], null, KAMIS).map((k) => k.hari), [1, 2, 3, 4, 5]);
+  });
+
+  it('peringatan berhalangan hilang bila ada piket tambahan hari ini; server lama tanpa bidang tidak memperingatkan', () => {
+    assert.deepEqual(berhalanganHariIni(daftar, KAMIS), { nama: ['Guru 1'], sisa: 1 });
+    assert.equal(berhalanganHariIni([...daftar, p(7, { tanggal: KAMIS, berhalangan_hari_ini: null })], KAMIS), null);
+    assert.deepEqual(berhalanganHariIni([daftar[0], p(7, { tanggal: KAMIS, berhalangan_hari_ini: 'Sakit' })], KAMIS), { nama: ['Guru 1', 'Guru 7'], sisa: 0 });
+    assert.equal(berhalanganHariIni([p(8, { hari_iso: 4 })], KAMIS), null);
+  });
+
+  it('guru yang sudah ada di jadwal yang sama tidak bisa dipilih', () => {
+    assert.equal(sudahDiJadwal(daftar, { jenis: 'mingguan', hari: '4', tanggal: '' }, '1'), true);
+    assert.equal(sudahDiJadwal(daftar, { jenis: 'mingguan', hari: '5', tanggal: '' }, '1'), false);
+    assert.equal(sudahDiJadwal(daftar, { jenis: 'tanggal', hari: '', tanggal: '2026-12-25' }, 5), true);
+    assert.equal(sudahDiJadwal(daftar, { jenis: 'tanggal', hari: '', tanggal: KAMIS }, 1), false);
   });
 });

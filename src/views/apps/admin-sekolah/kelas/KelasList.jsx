@@ -1,5 +1,5 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Box,
   Typography,
@@ -9,13 +9,8 @@ import {
   Button,
   CircularProgress
 } from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
 import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
 import {
   DURASI_PESAN_SUKSES_HAPUS,
@@ -32,26 +27,31 @@ import {
 import KelasTable from "src/apps/admin-sekolah/kelas/List/KelasTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import BarisPerHalaman from "src/components/ui/BarisPerHalaman";
+import { BARIS_AWAL, potongHalaman } from "src/components/ui/barisPerHalaman.js";
+import KepalaHalaman from "src/components/ui/KepalaHalaman";
+import KeteranganSumber from "src/components/ui/KeteranganSumber";
+import { KolomCari, Segmen } from "src/components/ui/Alat";
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/components/ui/Keadaan";
+import { BingkaiData, KartuAngka, TombolTambah } from "src/apps/admin-sekolah/data-sekolah/bagian";
+import PilihSatu from "src/apps/admin-sekolah/data-sekolah/PilihSatu";
+import {
+  petaWali, pilihanJurusan, ringkasanKelas, saringKelas, teksAngka, tingkatKelas, unik, urutkanKelas,
+} from "src/apps/admin-sekolah/data-sekolah/aturan";
+import { opsiKelas, opsiWaliKelas } from "src/apps/admin-sekolah/data-sekolah/kueri";
+import { opsiJurusanAktif } from "src/apps/waka-kurikulum/akses/aksesWaka";
 import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
 import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 import { useLayar } from 'src/portals/konteksLayar';
 
-const fetchKelas = async () => {
-    try {
-        const response = await axiosInstance.get('/api/v1/admin-sekolah/kelas');
-        return response.data.data;
-    } catch (error) {
-        if (process.env.NODE_ENV !== 'production') {
-            console.error('Error fetching kelas:', error);
-        }
-        throw new Error('Terjadi kesalahan saat mengambil data kelas. Silakan coba lagi.');
-    }
-};
-
 const KelasList = () => {
-    const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(10);
-    const [searchQuery, setSearchQuery] = useState("");
+    const lokasi = useLocation();
+    const [halaman, setHalaman] = useState(0);
+    const [perHalaman, setPerHalaman] = useState(BARIS_AWAL);
+    // Dari kartu tingkat atau jurusan datang dengan saringan; dari menu kosong.
+    const [saring, setSaring] = useState(() => ({
+        q: '', tingkat: lokasi.state?.tingkat ?? '', jurusanId: String(lokasi.state?.jurusanId ?? ''),
+    }));
     const [error, setError] = useState("");
     const [hapusState, dispatchHapus] = useReducer(
         reducerHapusSederhana,
@@ -73,10 +73,9 @@ const KelasList = () => {
         }, durasi);
     };
 
-    const { data: kelas = [], isLoading, isError, error: queryError } = useQuery({
-        queryKey: ['kelas'],
-        queryFn: fetchKelas
-      });
+    const { data: kelas = [], isLoading, isError, error: queryError, refetch } = useQuery(opsiKelas);
+    const wali = useQuery(opsiWaliKelas);
+    const fiturJurusan = useQuery(opsiJurusanAktif(axiosInstance));
       const queryClient = useQueryClient();
 
       const kelulusanMutation = useMutation({
@@ -131,58 +130,9 @@ const KelasList = () => {
         },
     });
 
-    const handleSearchChange = (event) => {
-        setSearchQuery(event.target.value);
-    };
-
-    const normalizeNamaKelas = (nama) => {
-        return nama
-            .toUpperCase()
-            .replace(/\s+/g, ' ') 
-            .replace(/(\d+)([A-Za-z]+)/, '$1 $2') 
-            .trim(); 
-    };
-    
-    const filteredKelas = kelas
-    .map((k) => ({
-        ...k,
-        normalizedNamaKelas: normalizeNamaKelas(k.nama_kelas) 
-    }))
-    .filter((k) =>
-        k.normalizedNamaKelas.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .sort((a, b) => {
-        const romanToInt = (roman) => {
-            const romanMap = { I: 1, V: 5, X: 10, L: 50, C: 100 };
-            let value = 0;
-
-            for (let i = 0; i < roman.length; i++) {
-                const current = romanMap[roman[i]];
-                const next = romanMap[roman[i + 1]];
-
-                if (next > current) {
-                    value += next - current;
-                    i++;
-                } else {
-                    value += current;
-                }
-            }
-            return value;
-        };
-
-        const intA = romanToInt(a.normalizedNamaKelas.split(' ')[0]) || 0; 
-        const intB = romanToInt(b.normalizedNamaKelas.split(' ')[0]) || 0;
-
-        if (intA !== intB) {
-            return intA - intB; 
-        }
-
-        return a.normalizedNamaKelas.localeCompare(b.normalizedNamaKelas); 
-    });
-
-
-    const handleChangePage = (event, newPage) => {
-        setPage(newPage);
+    const ubahSaring = (ubah) => {
+        setSaring((lama) => ({ ...lama, ...ubah }));
+        setHalaman(0);
     };
 
     const handleAdd = () => {
@@ -240,62 +190,137 @@ const KelasList = () => {
         dispatchHapus({ type: 'TUTUP_DIALOG' });
     };
     
-    const handleRowsPerPageChange = (event) => {
-        setRowsPerPage(parseInt(event.target.value, 10));
-        setPage(0);
-    };
+    const semua = urutkanKelas(kelas);
+    // Daftar wali yang belum atau gagal dimuat = tidak diketahui, bukan "belum ada wali".
+    const peta = wali.data && !wali.isError ? petaWali(wali.data) : null;
+    const tampilJurusan = fiturJurusan.data?.enabled === true;
+    const aktif = { ...saring, jurusanId: tampilJurusan ? saring.jurusanId : '' };
+    const ringkas = ringkasanKelas(semua, peta);
+    const cocok = saringKelas(semua, aktif, peta);
+    const halamanAman = perHalaman < 0 ? 0 : Math.min(halaman, Math.max(0, Math.ceil(cocok.length / perHalaman) - 1));
+    const tahun = wali.data?.[0]?.tahun_ajaran;
+    const info = layar.bacaSaja
+        ? 'Halaman ini hanya untuk melihat. Kelas dan wali kelas diatur oleh admin sekolah. Daftar nama murid tidak dibuka untuk Waka.'
+        : 'Jumlah murid dihitung dari murid berstatus aktif.';
+    const tanpaWali = ringkas.tanpaWali;
+    const ketTanpaWali = tanpaWali === null ? 'Data wali kelas belum dapat dimuat'
+        : tanpaWali.length ? `${tanpaWali.slice(0, 2).join(', ')}${tanpaWali.length > 2 ? ' dan lainnya' : ''}` : 'Semua kelas sudah punya';
+
+    let isi;
+    if (isLoading) {
+        isi = <KeadaanMuat teks="Memuat daftar kelas" />;
+    } else if (isError) {
+        isi = <KeadaanGagal judul="Daftar kelas gagal dimuat" pesan={queryError?.message} onUlang={() => refetch()} />;
+    } else if (!semua.length) {
+        isi = (
+            <section className="kt">
+                <KeadaanKosong
+                    ikon="klsg"
+                    judul="Belum ada kelas"
+                    teks={layar.boleh('tambah') ? 'Kelas yang ditambahkan tampil di sini.' : 'Kelas muncul setelah diisi oleh admin sekolah.'}
+                />
+            </section>
+        );
+    } else {
+        isi = (
+            <>
+                <div className="ds-empat">
+                    <KartuAngka
+                        label="Jumlah kelas"
+                        nilai={ringkas.jumlah}
+                        ket={tampilJurusan ? `${ringkas.tingkat} tingkat, ${ringkas.jurusan} jurusan` : `${ringkas.tingkat} tingkat`}
+                    />
+                    <KartuAngka label="Jumlah murid" nilai={teksAngka(ringkas.total)} ket="Di semua kelas" />
+                    <KartuAngka
+                        label="Rata-rata per kelas"
+                        nilai={teksAngka(ringkas.rata)}
+                        ket={ringkas.rata === null ? 'Belum diketahui' : `Antara ${ringkas.terkecil} dan ${ringkas.terbesar} murid`}
+                    />
+                    <KartuAngka label="Belum ada wali kelas" nilai={tanpaWali === null ? '-' : tanpaWali.length} ket={ketTanpaWali} />
+                </div>
+                <section className="kt ds-daftar">
+                    <div className="ds-judul">
+                        <div className="ds-lbl">
+                            <h2>Daftar kelas</h2>
+                            <KeteranganSumber judul="Data kelas" teks={info} sumber="Data kelas dan wali kelas tahun ajaran aktif" />
+                        </div>
+                        <Segmen
+                            label="Tingkat"
+                            nilai={saring.tingkat}
+                            onPilih={(tingkat) => ubahSaring({ tingkat })}
+                            opsi={['', ...unik(semua.map(tingkatKelas))].map((t) => ({
+                                nilai: t, label: t || 'Semua', jumlah: semua.filter((k) => !t || tingkatKelas(k) === t).length,
+                            }))}
+                        />
+                    </div>
+                    <div className="ds-alat">
+                        <KolomCari
+                            nilai={saring.q}
+                            onUbah={(q) => ubahSaring({ q })}
+                            petunjuk="Cari kelas atau wali kelas"
+                            label="Cari kelas atau wali kelas"
+                        />
+                        {tampilJurusan && (
+                            <PilihSatu
+                                id="kelas-jurusan"
+                                label="Jurusan"
+                                nilai={saring.jurusanId}
+                                opsi={[['', 'Semua jurusan'], ...pilihanJurusan(semua)]}
+                                onPilih={(jurusanId) => ubahSaring({ jurusanId })}
+                            />
+                        )}
+                    </div>
+                    {cocok.length ? (
+                        <>
+                            <KelasTable
+                                kelas={potongHalaman(cocok, halamanAman, perHalaman)}
+                                peta={peta}
+                                tampilJurusan={tampilJurusan}
+                                bacaSaja={layar.bacaSaja}
+                                onJadwal={layar.ada('jadwal-mapel') ? (id) => navigate(`${layar.alamat('jadwal-mapel')}?kelas_id=${id}`) : undefined}
+                                onDetail={handleDetail}
+                                onEdit={handleEdit}
+                                onLulus={handleLulus}
+                                onHapus={handleOpenConfirmDialog}
+                            />
+                            <BarisPerHalaman
+                                total={cocok.length}
+                                halaman={halamanAman}
+                                perHalaman={perHalaman}
+                                onHalaman={setHalaman}
+                                onPerHalaman={(n) => { setPerHalaman(n); setHalaman(0); }}
+                            />
+                        </>
+                    ) : (
+                        <KeadaanKosong ikon="cari" judul="Tidak ada kelas yang cocok" teks="Coba kata lain atau atur ulang saringan.">
+                            <button type="button" className="dabt lunak" onClick={() => ubahSaring({ q: '', tingkat: '', jurusanId: '' })}>
+                                Atur ulang saringan
+                            </button>
+                        </KeadaanKosong>
+                    )}
+                </section>
+            </>
+        );
+    }
 
     return (
         <PageContainer title="Kelas" description="Data Kelas">
-            <ParentCard title="Kelas">
-                <Alerts error={error} success={hapusState.pesanSukses}/>
-                <PanelPenolakanHapus
-                    penolakan={hapusState.penolakan}
-                    onTutup={() => dispatchHapus({ type: 'TUTUP_PENOLAKAN' })}
-                    sx={{ mb: 2 }}
-                />
-                <Box
-                    sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: 2, 
-                        width: '100%',
-                        mb: 2,
-                        mt: -2
-                        }}
+            <Box sx={{ mb: -5 }}>
+                <BingkaiData>
+                    <KepalaHalaman
+                        judul="Kelas"
+                        sub={[`Kelas, wali kelas, dan jumlah murid${tahun ? ` tahun ajaran ${tahun}` : ''}`]}
                     >
-                    <SearchButton
-                        value={searchQuery}
-                        onChange={handleSearchChange}
-                        placeholder="Cari Kelas"
+                        {layar.boleh('tambah') && <TombolTambah label="Tambah kelas" onClick={handleAdd} />}
+                    </KepalaHalaman>
+                    <Alerts error={error} success={hapusState.pesanSukses}/>
+                    <PanelPenolakanHapus
+                        penolakan={hapusState.penolakan}
+                        onTutup={() => dispatchHapus({ type: 'TUTUP_PENOLAKAN' })}
                     />
-                   {layar.boleh('tambah') && (
-                       <AddButton
-                        icon={<IconPlus size={20} color="white" />}
-                        onClick={handleAdd}
-                        >
-                            Tambah Kelas
-                        </AddButton>
-                   )}
-                    <FilterButton/>
-                </Box>
-                <KelasTable
-                    bacaSaja={layar.bacaSaja}
-                    kelas={filteredKelas}
-                    page={page}
-                    rowsPerPage={rowsPerPage}
-                    handleChangePage={handleChangePage}
-                    handleChangeRowsPerPage={handleRowsPerPageChange}
-                    handleDetail={handleDetail}
-                    handleEdit={handleEdit}
-                    handleDelete={handleOpenConfirmDialog}
-                    handleLulus={handleLulus}
-                    isLoading={isLoading}
-                    isError={isError}
-                    errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"} 
-                />
-            </ParentCard>
+                    {isi}
+                </BingkaiData>
+            </Box>
             {/* Dialog Konfirmasi Kelulusan */}
             <Dialog open={kelulusanDialogOpen} onClose={handleCloseKelulusanDialog} maxWidth="sm" fullWidth>
                 <DialogContent>

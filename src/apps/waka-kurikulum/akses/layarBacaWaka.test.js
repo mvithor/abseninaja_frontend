@@ -98,7 +98,9 @@ const siapkan = ({ portal, data = {}, konteks = portal } = {}) => {
 const tenang = () => new Promise((selesai) => { setImmediate(selesai); });
 const semuaProp = (pohon) => cariSemua(pohon, () => true).flatMap((el) => Object.values(el.props ?? {}));
 const tautanAdmin = (pohon) => semuaProp(pohon).filter((v) => typeof v === 'string' && v.includes('/dashboard/admin-sekolah'));
-const tombol = (pohon) => cariSemua(pohon, (_el, n) => ['Button', 'AddButton', 'IconButton', 'ButtonBase', 'SubmitButton', 'DeleteButton'].includes(n));
+const tombol = (pohon) => cariSemua(pohon, (_el, n) => [
+  'Button', 'AddButton', 'IconButton', 'ButtonBase', 'SubmitButton', 'DeleteButton', 'button', 'TombolTambah', 'TombolIkon',
+].includes(n));
 /** Tombol di luar dialog konfirmasi (dialog hapus dan kelulusan tertutup, dibuka hanya lewat tombol baris). */
 const tombolHalaman = (pohon) => {
   const diDialog = new Set(cariSemua(pohon, (_el, n) => n === 'Dialog').flatMap(tombol));
@@ -106,11 +108,16 @@ const tombolHalaman = (pohon) => {
 };
 const judulKolom = (pohon) => {
   const kepala = cariNama(pohon, 'TableHead');
-  return cariSemua(kepala, (_el, n) => n === 'Typography').map((el) => teksPohon(el).trim());
+  if (kepala) return cariSemua(kepala, (_el, n) => n === 'Typography').map((el) => teksPohon(el).trim());
+  return cariSemua(cariNama(pohon, 'thead'), (_el, n) => n === 'th').map((el) => teksPohon(el).trim());
 };
 
 const baris = {
-  kelas: [{ id: 1, nama_kelas: 'X RPL 1', jumlah_siswa: 30 }],
+  kelas: [{
+    id: 1, nama_kelas: 'X RPL 1', jumlah_siswa: 30, jumlah_murid_aktif: 29, Jurusan: { id: 1, nama: 'Rekayasa Perangkat Lunak' },
+    tingkat: { id: 1, nama: 'X' },
+  }],
+  'jurusan-fitur-status': undefined,
   tingkatKelas: [{ id: 1, nama_tingkat: 'X' }],
   'jurusan-list': [{ id: 1, nama: 'RPL', is_aktif: true }],
   waliKelas: [{ id: 1, nama_wali_kelas: 'Sri', nama_kelas: 'X RPL 1', nomor_telepon: null }],
@@ -128,13 +135,6 @@ const baris = {
 };
 
 const LAYAR = [
-  { kunci: 'kelas', modul: 'kelas', tabel: 'KelasTable', jalur: 'kelas', kolom: ['No', 'Kelas', 'Jumlah Murid'] },
-  { kunci: 'tingkat', modul: 'tingkat', tabel: 'TingkatTable', jalur: 'tingkat', kolom: ['No', 'Tingkat Kelas'] },
-  {
-    kunci: 'jurusan', modul: 'jurusan', tabel: 'JurusanTable', jalur: 'jurusan',
-    kolom: ['No', 'Nama Jurusan', 'Kode Lokal', 'Status', 'Kepala Jurusan'],
-  },
-  { kunci: 'wali-kelas', modul: 'wali', tabel: 'WaliKelasTable', jalur: 'wali-kelas', kolom: ['No', 'Nama', 'Kelas'] },
   {
     kunci: 'hari', modul: 'hari', tabel: 'HariTable', jalur: 'hari',
     kolom: ['No', 'Hari', 'Kategori', 'Tipe', 'Deskripsi', 'Status'],
@@ -144,10 +144,6 @@ const LAYAR = [
   {
     kunci: 'tahun-ajaran', modul: 'tahun', tabel: 'TahunAjaranTable', jalur: 'tahun-ajaran',
     kolom: ['No', 'Tahun Ajaran', 'Status Tahun Ajaran', 'Status Penguncian'],
-  },
-  {
-    kunci: 'perizinan-pegawai', modul: 'izin', tabel: 'PerizinanPegawaiTable', jalur: 'perizinan-pegawai',
-    kolom: ['No', 'Nama', 'Kategori Pegawai', 'Sub Kategori Pegawai', 'Jenis Izin', 'Tanggal Izin', 'Diajukan', 'Status', 'Disetujui Oleh'],
   },
 ];
 
@@ -196,23 +192,124 @@ describe('layar daftar di portal Waka', () => {
       if (layar.kunci !== 'perizinan-pegawai') assert.ok(cariNama(halaman, 'AddButton'));
     });
   }
+});
 
-  it('izin pegawai: kolom yang dikosongkan ditulis sebagai disembunyikan', async () => {
-    const waka = await pasangLayar('izin', WAKA);
-    const teks = cariSemua(waka.halaman, (_el, n) => n === 'Typography').map(teksPohon).join(' ');
-    assert.match(teks, /Alasan, lampiran, dan catatan admin disembunyikan/);
-    const admin = await pasangLayar('izin', 'admin-sekolah');
-    const [t] = pasangTabel(admin.halaman, 'PerizinanPegawaiTable');
-    for (const j of ['Keterangan', 'Lampiran', 'Catatan Admin', 'Aksi']) assert.ok(judulKolom(t).includes(j), j);
+/** Halaman berdesain: kartu atau tabel HTML. `aksi` = tombol Admin pada satu butir; `baca` = tombol Waka (hanya berpindah). */
+const BERDESAIN = [
+  {
+    modul: 'kelas', isi: 'KelasTable', permintaan: ['kelas', 'wali-kelas', 'jurusan/fitur-status'], tambah: 'Tambah kelas',
+    aksi: ['Detail X RPL 1', 'Ubah X RPL 1', 'Tandai lulus X RPL 1', 'Hapus X RPL 1'],
+    baca: [['Lihat jadwal X RPL 1', '/dashboard/waka-kurikulum/jadwal-mapel?kelas_id=1']],
+  },
+  {
+    modul: 'tingkat', isi: 'TingkatKartu', permintaan: ['tingkat', 'kelas', 'wali-kelas'], tambah: 'Tambah tingkat',
+    aksi: ['Ubah Kelas X', 'Hapus Kelas X'], baca: [['Lihat kelas X', '/dashboard/waka-kurikulum/kelas']],
+  },
+  {
+    modul: 'jurusan', isi: 'JurusanKartu', permintaan: ['jurusan', 'kelas'], tambah: 'Tambah jurusan',
+    aksi: ['Ubah jurusan Rekayasa Perangkat Lunak', 'Kelola kepala jurusan Rekayasa Perangkat Lunak'],
+    baca: [['Lihat kelas jurusan Rekayasa Perangkat Lunak', '/dashboard/waka-kurikulum/kelas']],
+  },
+  {
+    modul: 'wali', isi: 'WaliKelasKartu', permintaan: ['wali-kelas', 'kelas', 'jurusan/fitur-status'], tambah: 'Tambah wali',
+    aksi: ['Ubah wali kelas X RPL 1', 'Hapus wali kelas X RPL 1'], baca: [],
+  },
+];
+const DATA_DESAIN = {
+  ...baris,
+  'jurusan-fitur-status': { enabled: true },
+  'jurusan-list': [{ id: 1, nama: 'Rekayasa Perangkat Lunak', kode_lokal: 'RPL', is_aktif: true }],
+  waliKelas: [{ id: 1, kelas_id: 1, nama_wali_kelas: 'Sri Wahyuni, S.Pd.', nama_kelas: 'X RPL 1', nomor_telepon: null }],
+};
+
+const pasangDesain = async (modul, portal, data = DATA_DESAIN) => {
+  const catatan = siapkan({ portal, data, konteks: portal === WAKA ? WAKA : 'admin' });
+  const tujuan = [];
+  globalThis.__uji.navigate = (ke) => tujuan.push(ke);
+  const halaman = renderDangkal(m[modul].default, {}).render();
+  await tenang();
+  return { halaman, catatan, tujuan };
+};
+const labelTombol = (el) => el.props['aria-label'] ?? el.props.label ?? teksPohon(el).trim();
+/** Tombol satu butir (kartu atau tabel), sampai ke `button` di dalam TombolIkon. */
+const tombolButir = (halaman, nama) => pasangTabel(halaman, nama).flatMap(tombol);
+
+describe('halaman berdesain Data Sekolah', () => {
+  for (const layar of BERDESAIN) {
+    it(`${layar.modul}: Waka hanya melihat; permintaannya tetap dan tidak bertambah per baris`, async () => {
+      const { halaman, catatan, tujuan } = await pasangDesain(layar.modul, WAKA);
+      assert.deepEqual(catatan.permintaan, layar.permintaan.map((jalur) => `GET ${A}/${jalur}`));
+      assert.equal(cariNama(halaman, 'TombolTambah'), null);
+      const tbl = tombolButir(halaman, layar.isi);
+      assert.deepEqual(tbl.map(labelTombol), layar.baca.map(([label]) => label));
+      tbl.forEach((el) => el.props.onClick());
+      assert.deepEqual(tujuan, layar.baca.map(([, ke]) => ke));
+      assert.deepEqual(catatan.mutasi, []);
+      assert.equal(catatan.permintaan.length, layar.permintaan.length);
+      assert.deepEqual(tautanAdmin(halaman), []);
+      for (const t of pasangTabel(halaman, layar.isi)) assert.deepEqual(tautanAdmin(t), []);
+    });
+
+    it(`${layar.modul}: admin tetap punya tombol tambah dan tombol kelola`, async () => {
+      const { halaman } = await pasangDesain(layar.modul, 'admin-sekolah');
+      assert.equal(cariNama(halaman, 'TombolTambah').props.label, layar.tambah);
+      const label = tombolButir(halaman, layar.isi).map(labelTombol);
+      for (const aksi of layar.aksi) assert.ok(label.includes(aksi), aksi);
+    });
+  }
+
+  it('kelas: kolom Jurusan hanya bila fitur jurusan menyala, kolom Aksi hanya untuk admin', async () => {
+    const kolom = async (portal, aktif) => {
+      const { halaman } = await pasangDesain('kelas', portal, { ...DATA_DESAIN, 'jurusan-fitur-status': { enabled: aktif } });
+      return judulKolom(pasangTabel(halaman, 'KelasTable')[0]);
+    };
+    assert.deepEqual(await kolom(WAKA, true), ['Kelas', 'Jurusan', 'Wali kelas', 'Jumlah murid', 'Jadwal']);
+    assert.deepEqual(await kolom(WAKA, false), ['Kelas', 'Wali kelas', 'Jumlah murid', 'Jadwal']);
+    assert.deepEqual(await kolom('admin-sekolah', true), ['Kelas', 'Jurusan', 'Wali kelas', 'Jumlah murid', 'Jadwal', 'Aksi']);
   });
 
-  it('wali kelas: nomor telepon ditulis sebagai disembunyikan hanya untuk Waka; admin tetap melihat kolom kontak', async () => {
-    const teks = (pohon) => cariSemua(pohon, (_el, n) => n === 'Typography').map(teksPohon).join(' ');
-    const waka = await pasangLayar('wali', WAKA);
-    assert.match(teks(waka.halaman), /Nomor telepon disembunyikan/);
-    const admin = await pasangLayar('wali', 'admin-sekolah');
-    assert.doesNotMatch(teks(admin.halaman), /disembunyikan/);
-    assert.ok(judulKolom(pasangTabel(admin.halaman, 'WaliKelasTable')[0]).includes('Kontak'));
+  it('jumlah murid dari jumlah_murid_aktif; server lama tanpa kunci itu ditulis "-", bukan jumlah_siswa', async () => {
+    const sel = async (kelas) => {
+      const { halaman } = await pasangDesain('kelas', WAKA, { ...DATA_DESAIN, kelas });
+      return cariSemua(pasangTabel(halaman, 'KelasTable')[0], (_el, n) => n === 'td').map((td) => teksPohon(td));
+    };
+    assert.ok((await sel(DATA_DESAIN.kelas)).includes('29'));
+    const lama = await sel([{ id: 1, nama_kelas: 'X RPL 1', jumlah_siswa: 30 }]);
+    assert.ok(lama.includes('-'));
+    assert.ok(!lama.includes('30'));
+  });
+
+  it('wali kelas: nomor telepon tidak diteruskan ke kartu Waka; kartu admin tetap memuatnya', async () => {
+    const waka = await pasangDesain('wali', WAKA);
+    assert.equal(cariNama(waka.halaman, 'WaliKelasKartu').props.tanpaKontak, true);
+    const admin = await pasangDesain('wali', 'admin-sekolah');
+    assert.equal(cariNama(admin.halaman, 'WaliKelasKartu').props.tanpaKontak, false);
+    assert.match(teksPohon(pasangTabel(admin.halaman, 'WaliKelasKartu')[0]), /Tidak tersedia/);
+    assert.doesNotMatch(teksPohon(pasangTabel(waka.halaman, 'WaliKelasKartu')[0]), /Tidak tersedia/);
+  });
+
+  it('izin pegawai: satu GET; Waka tanpa tombol tinjau, admin tetap bisa membuka keputusan', async () => {
+    const waka = await pasangDesain('izin', WAKA);
+    assert.deepEqual(waka.catatan.permintaan, [`GET ${A}/perizinan-pegawai`]);
+    const [tabelWaka] = pasangTabel(waka.halaman, 'PerizinanPegawaiTable');
+    assert.deepEqual(judulKolom(tabelWaka), ['Nama', 'Jabatan', 'Jenis izin', 'Tanggal', 'Lama', 'Diajukan', 'Status']);
+    // Satu-satunya tombol baris Waka membuka rincian.
+    assert.deepEqual(tombol(tabelWaka).map(labelTombol), ['']);
+    const rinciWaka = cariNama(waka.halaman, 'RincianIzin').props;
+    assert.deepEqual(
+      [rinciWaka.bacaSaja, rinciWaka.tanpaAlasan, rinciWaka.tanpaLampiran, rinciWaka.tanpaCatatan], [true, true, true, true],
+    );
+
+    const admin = await pasangDesain('izin', 'admin-sekolah');
+    const [tabelAdmin] = pasangTabel(admin.halaman, 'PerizinanPegawaiTable');
+    assert.ok(judulKolom(tabelAdmin).includes('Aksi'));
+    const ubah = tombol(tabelAdmin).find((el) => labelTombol(el) === 'Ubah izin Reza');
+    ubah.props.onClick({ stopPropagation: () => {} });
+    assert.deepEqual(admin.tujuan, ['/dashboard/admin-sekolah/perizinan-pegawai/edit/z']);
+    const rinciAdmin = cariNama(admin.halaman, 'RincianIzin').props;
+    assert.deepEqual(
+      [rinciAdmin.bacaSaja, rinciAdmin.tanpaAlasan, rinciAdmin.tanpaLampiran, rinciAdmin.tanpaCatatan], [false, false, false, false],
+    );
   });
 });
 

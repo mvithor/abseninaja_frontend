@@ -48,7 +48,7 @@ describe('aturan rute', () => {
     for (const [, jalur] of boleh) assert.equal(pakaiKerangkaAdmin(`/${jalur}`, 'admin sekolah'), true, jalur);
   });
 
-  it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, guru piket, dan Beban mengajar, persis', () => {
+  it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, guru piket, Beban mengajar, Data Sekolah, dan Izin Pegawai, persis', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-piket'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-pengganti'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/beban-mengajar'), true);
@@ -56,6 +56,13 @@ describe('aturan rute', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/sesi'), true);
+    for (const layar of ['kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${layar}`), true, layar);
+    }
+    // Formulir dan rincian di bawah halaman itu belum berdesain.
+    for (const jalur of ['kelas/detail/a', 'kelas/tambah-kelas', 'jurusan/tambah-jurusan', 'perizinan-pegawai/edit/1', 'wali-kelas/edit/1']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${jalur}`), false, jalur);
+    }
     for (const jalur of ['/dashboard/admin-sekolah/pengumuman/lain', '/dashboard/admin-sekolah/sesi/lain', '/dashboard/admin-sekolah/siswa', '/dashboard/admin-sekolah/absensi', '/dashboard/kepala-sekolah']) {
       assert.equal(pakaiIsiDesain(jalur), false, jalur);
     }

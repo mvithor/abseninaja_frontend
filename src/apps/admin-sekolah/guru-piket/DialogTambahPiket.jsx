@@ -10,11 +10,15 @@ import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalSt
 import { ymdKeTanggal } from '../../../components/forms/pemilih/formatPemilih.js';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
-import Dropdown from '../dasbor/umum/Dropdown.jsx';
-import { Bidang, DuaKolom, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
+import Ikon from '../../../components/ui/Ikon.jsx';
+import { VARIABEL } from '../../../theme/admin/variabel.js';
+import { ambilKalender, kunciKalenderAdmin } from '../../agenda-akademik/apiAgendaAkademik.js';
+import { rentangBulan } from '../../agenda-akademik/aturanAgenda.js';
+import { tanggalLibur } from '../sesi/tanggal/aturanKalender.js';
+import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
 import { kunciPiket, opsiGuru, opsiGuruAsal, pesanMuat, tambahPiket } from './api.js';
-import { HARI, MAKS_CATATAN, badanPiket, validasiPiket, guruBerId } from './aturan.js';
+import { HARI, MAKS_CATATAN, badanPiket, validasiPiket, guruBerId, sudahDiJadwal } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import useKirim from './useKirim.js';
 import { useLayar } from '../../../portals/konteksLayar.js';
@@ -22,17 +26,45 @@ import { useLayar } from '../../../portals/konteksLayar.js';
 // Daftar guru lengkap (admin) membawa `User.name` dan NIP; dropdown (Waka) hanya `nama`.
 const namaGuru = (g) => g.User?.name || g.nama || '-';
 
-const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
+const KOSONG = { pegawaiId: '', jenis: 'mingguan', hari: '', tanggal: '', catatan: '' };
+
+/** Tanggal libur menurut kalender akademik; satu permintaan per bulan yang dipilih. */
+const useLibur = (tanggal) => {
+  const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
+  const bulan = tanggal.slice(0, 7);
+  const kueri = useQuery({
+    queryKey: kunciKalenderAdmin(userId, 'sesi-mengajar', sekolahId, bulan),
+    queryFn: () => ambilKalender(axiosInstance, rentangBulan(bulan)),
+    enabled: Boolean(bulan),
+    staleTime: 5 * 60_000,
+  });
+  return Boolean(tanggal) && tanggalLibur(kueri.data?.hari).has(tanggal);
+};
+
+const DialogTambahPiket = ({ awal, daftar, sekolah, onTutup, onBerhasil }) => {
   const userId = useSelector((state) => state.user?.userId);
   const hariIni = hariIniSekolah(useSchoolTimezone());
   const queryClient = useQueryClient();
-  const [isian, setIsian] = useState({ pegawaiId: '', jenis: 'mingguan', hari: '', tanggal: '', catatan: '' });
+  const [isian, setIsian] = useState({ ...KOSONG, ...awal });
+  const [cari, setCari] = useState('');
   const [sudahCoba, setSudahCoba] = useState(false);
   const layar = useLayar('guru-piket');
   // Daftar guru lengkap hanya untuk admin sekolah.
   const guru = useQuery((layar.waka ? opsiGuruAsal : opsiGuru)(axiosInstance, userId));
   const daftarGuru = guruBerId(guru.data);
   const terpilih = daftarGuru.find((g) => String(g.id) === isian.pegawaiId);
+  const libur = useLibur(isian.jenis === 'tanggal' ? isian.tanggal : '');
+  const adaDiJadwal = (id) => sudahDiJadwal(daftar, isian, id);
+  const halangan = (libur && 'Tanggal itu libur, tidak ada piket.')
+    || (isian.pegawaiId && adaDiJadwal(isian.pegawaiId) && 'Guru ini sudah ada di jadwal piket tersebut.') || '';
+  const kata = cari.trim().toLowerCase();
+  const cocok = daftarGuru.filter((g) => !kata || namaGuru(g).toLowerCase().includes(kata));
+  const hariPilihan = sekolah ?? Object.keys(HARI).map(Number);
+  const jadwalGuru = (id) => {
+    const hari = daftar.filter((p) => !p.tanggal && String(p.pegawai_id) === String(id)).map((p) => p.hari_iso).sort((a, b) => a - b);
+    return hari.length ? `Piket ${hari.map((h) => HARI[h]).join(', ')}` : 'Belum punya jadwal piket';
+  };
 
   const kirim = useKirim({
     kirim: (badan) => tambahPiket(axiosInstance, badan),
@@ -52,53 +84,47 @@ const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
   };
 
   return (
-    <DialogKirim judul="Tambah jadwal piket" tombol="Simpan" kirim={kirim} onKirim={simpan} onTutup={onTutup}>
-      <Box inert={kirim.mengirim}>
-        <Bidang label="Guru" untuk="piket-guru">
-          <Dropdown
-            id="piket-guru"
-            label="Guru"
-            teks={terpilih ? namaGuru(terpilih) : (guru.isPending ? 'Memuat daftar guru' : 'Pilih guru')}
-            opsi={daftarGuru.map((g) => ({
-              nilai: String(g.id), teks: namaGuru(g), sub: g.nip ? `NIP ${g.nip}` : undefined, dipilih: String(g.id) === isian.pegawaiId,
-            }))}
-            onPilih={(pegawaiId) => ubah({ pegawaiId })}
-            cari
-            teksCari="Cari nama guru"
-            galat={Boolean(galat.pegawai)}
-            nonaktif={!guru.data}
-          />
-          <Galat>{galat.pegawai}</Galat>
-          {guru.isError && (
-            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-              <Galat>{pesanMuat(guru.error)}</Galat>
-              <Button size="small" variant="text" onClick={() => guru.refetch()}>Coba lagi</Button>
-            </Box>
-          )}
-        </Bidang>
-
-        <Bidang label="Berlaku" kelompok>
-          <DuaKolom>
+    <DialogKirim
+      judul="Tambah jadwal piket"
+      keterangan="Setiap minggu atau pada satu tanggal"
+      tombol="Simpan"
+      kirim={kirim}
+      tunggu={Boolean(halangan)}
+      onKirim={simpan}
+      onTutup={onTutup}
+    >
+      <Box className="ui gp-dlg" style={VARIABEL} inert={kirim.mengirim}>
+        <fieldset>
+          <legend>Berlaku</legend>
+          <div className="gp-pil">
             {[['mingguan', 'Setiap minggu'], ['tanggal', 'Satu tanggal']].map(([nilai, teks]) => (
-              <KartuPilih key={nilai} nama="piket-jenis" nilai={nilai} dipilih={isian.jenis === nilai} onUbah={() => ubah({ jenis: nilai })}>
-                {teks}
-              </KartuPilih>
+              <label key={nilai} className={isian.jenis === nilai ? 'on' : ''}>
+                <input type="radio" name="piket-jenis" value={nilai} checked={isian.jenis === nilai} onChange={() => ubah({ jenis: nilai })} />{teks}
+              </label>
             ))}
-          </DuaKolom>
-        </Bidang>
+          </div>
+        </fieldset>
 
         {isian.jenis === 'mingguan' ? (
-          <Bidang label="Hari" untuk="piket-hari">
-            <Dropdown
-              id="piket-hari"
-              label="Hari"
-              teks={HARI[isian.hari] ?? 'Pilih hari'}
-              opsi={Object.entries(HARI).map(([nilai, teks]) => ({ nilai, teks, dipilih: nilai === isian.hari }))}
-              onPilih={(hari) => ubah({ hari })}
-              galat={Boolean(galat.hari)}
-            />
+          <fieldset id="piket-hari">
+            <legend>Hari</legend>
+            <div className="gp-pil gp-hr" style={{ '--n': hariPilihan.length }}>
+              {hariPilihan.map((h) => (
+                <button
+                  key={h}
+                  type="button"
+                  id={`piket-hari-o-${h}`}
+                  aria-pressed={isian.hari === String(h)}
+                  aria-label={HARI[h]}
+                  onClick={() => ubah({ hari: String(h) })}
+                >
+                  <span className="pj" aria-hidden="true">{HARI[h]}</span>
+                  <span className="pd" aria-hidden="true">{HARI[h].slice(0, 3)}</span>
+                </button>
+              ))}
+            </div>
             <Galat>{galat.hari}</Galat>
-          </Bidang>
+          </fieldset>
         ) : (
           <Bidang label="Tanggal" untuk="piket-tanggal">
             <Box sx={pemilihKotak}>
@@ -115,11 +141,51 @@ const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
           </Bidang>
         )}
 
+        <fieldset id="piket-guru">
+          <legend>Guru</legend>
+          <label className="wcari">
+            <Ikon nama="cari" s={18} />
+            <input type="search" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Cari nama guru" aria-label="Cari nama guru" />
+          </label>
+          <div className="gp-gl" role="radiogroup" aria-label="Guru">
+            {cocok.map((g) => {
+              const id = String(g.id);
+              const ada = adaDiJadwal(id);
+              const dipilih = isian.pegawaiId === id && !ada;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  id={`piket-guru-o-${id}`}
+                  aria-checked={dipilih}
+                  disabled={ada}
+                  onClick={() => ubah({ pegawaiId: id })}
+                >
+                  <i aria-hidden="true" />
+                  <span><b>{namaGuru(g)}</b><small>{[g.nip && `NIP ${g.nip}`, jadwalGuru(id)].filter(Boolean).join(' · ')}</small></span>
+                  {ada && <em>Sudah di jadwal ini</em>}
+                </button>
+              );
+            })}
+            {guru.isPending && <p>Memuat daftar guru</p>}
+            {Boolean(guru.data) && cocok.length === 0 && <p>Tidak ada guru dengan nama itu.</p>}
+          </div>
+          <Galat>{galat.pegawai}</Galat>
+          {guru.isError && (
+            <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+              <Galat>{pesanMuat(guru.error)}</Galat>
+              <Button size="small" variant="text" onClick={() => guru.refetch()}>Coba lagi</Button>
+            </Box>
+          )}
+        </fieldset>
+
         <Bidang label="Catatan (opsional)" untuk="piket-catatan" penghitung={`${isian.catatan.length}/${MAKS_CATATAN}`}>
           <Box
             component="input"
             id="piket-catatan"
             autoComplete="off"
+            placeholder="Contoh: Gerbang depan"
             maxLength={MAKS_CATATAN}
             value={isian.catatan}
             onChange={(e) => ubah({ catatan: e.target.value })}
@@ -128,11 +194,18 @@ const DialogTambahPiket = ({ onTutup, onBerhasil }) => {
           />
           <Galat>{galat.catatan}</Galat>
         </Bidang>
+        <Galat>{halangan}</Galat>
       </Box>
     </DialogKirim>
   );
 };
 
-DialogTambahPiket.propTypes = { onTutup: PropTypes.func.isRequired, onBerhasil: PropTypes.func.isRequired };
+DialogTambahPiket.propTypes = {
+  awal: PropTypes.shape({ jenis: PropTypes.string, hari: PropTypes.string, tanggal: PropTypes.string }).isRequired,
+  daftar: PropTypes.array.isRequired,
+  sekolah: PropTypes.arrayOf(PropTypes.number),
+  onTutup: PropTypes.func.isRequired,
+  onBerhasil: PropTypes.func.isRequired,
+};
 
 export default DialogTambahPiket;

@@ -21,6 +21,8 @@ export const RUTE_ISI_DESAIN = Object.freeze([
   AKAR_ADMIN, RUTE_PENGUMUMAN, RUTE_SESI,
   RUTE_GURU_PIKET, RUTE_GURU_PENGGANTI,
   `${AKAR_ADMIN}/beban-mengajar`,
+  `${AKAR_ADMIN}/kelas`, `${AKAR_ADMIN}/tingkat`, `${AKAR_ADMIN}/jurusan`, `${AKAR_ADMIN}/wali-kelas`,
+  `${AKAR_ADMIN}/perizinan-pegawai`,
 ]);
 
 const tanpaGarisAkhir = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';

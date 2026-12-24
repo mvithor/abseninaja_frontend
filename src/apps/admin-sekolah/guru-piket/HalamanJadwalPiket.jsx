@@ -3,21 +3,28 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ButtonBase, Typography } from '@mui/material';
-import { IconUserShield } from '@tabler/icons-react';
+import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import axiosInstance from '../../../utils/axiosInstance.js';
+import Bingkai from '../../../components/ui/Bingkai.jsx';
+import Ikon from '../../../components/ui/Ikon.jsx';
+import KepalaHalaman from '../../../components/ui/KepalaHalaman.jsx';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../../../components/ui/Keadaan.jsx';
 import { useSchoolTimezone } from '../../../hooks/useSchoolTimezone.js';
+import { adalahTanpaSemesterAktif } from '../../../utils/semesterKosong.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
+import { useLayar } from '../../../portals/konteksLayar.js';
+import { TombolTambah } from '../data-sekolah/bagian.jsx';
+import '../data-sekolah/dataSekolah.css';
+import { DataUsang } from '../dasbor/umum/Kartu.jsx';
 import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
 import { useToast } from '../dasbor/umum/konteksToast.js';
-import { tombolKecil } from '../dasbor/umum/rancangan.js';
-import { cabutPiket, kunciPiket, opsiPiket } from './api.js';
-import { teksJadwalPiket, urutkanPiket } from './aturan.js';
-import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
-import DaftarResponsif from './DaftarResponsif.jsx';
+import { cabutPiket, kunciPiket, opsiPiket, pesanMuat } from './api.js';
+import { berhalanganHariIni, hariSekolah, teksJadwalPiket } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import DialogTambahPiket from './DialogTambahPiket.jsx';
+import PapanPiket from './PapanPiket.jsx';
 import useKirim from './useKirim.js';
+import './guruPiket.css';
 
 const DialogCabut = ({ sasaran, userId, onTutup, onBerhasil }) => {
   const queryClient = useQueryClient();
@@ -42,71 +49,78 @@ DialogCabut.propTypes = {
   onTutup: PropTypes.func.isRequired, onBerhasil: PropTypes.func.isRequired,
 };
 
+// Hari sekolah mengikuti Jam Pelajaran; dibaca sekali per halaman.
+const opsiHari = (klien, userId, sekolahId) => ({
+  queryKey: ['hari', userId, sekolahId],
+  queryFn: async () => (await klien.get('/api/v1/admin-sekolah/hari')).data?.data ?? [],
+  select: hariSekolah,
+  staleTime: 5 * 60_000,
+});
+
 const IsiHalaman = () => {
   const userId = useSelector((state) => state.user?.userId);
+  const sekolahId = useSelector((state) => state.user?.sekolahId);
   const hariIni = hariIniSekolah(useSchoolTimezone());
   const toast = useToast();
-  const [tambah, setTambah] = useState(false);
+  const layar = useLayar('guru-piket');
+  // Isian awal dialog tambah: `null` berarti tertutup.
+  const [tambah, setTambah] = useState(null);
   const [sasaran, setSasaran] = useState(null);
   const kueri = useQuery(opsiPiket(axiosInstance, userId));
+  const sekolah = useQuery(opsiHari(axiosInstance, userId, sekolahId)).data ?? null;
+  const { data, error, refetch } = kueri;
+  const izin = data ? berhalanganHariIni(data, hariIni) : null;
+  const tombolTambah = <TombolTambah label="Tambah jadwal piket" onClick={() => setTambah({})} />;
 
-  const kolom = [
-    {
-      judul: 'Guru',
-      lebar: '32%',
-      isi: (p) => <Typography variant="subtitle2" component="p">{p.nama || '-'}</Typography>,
-    },
-    {
-      judul: 'Jadwal',
-      isi: (p) => (
-        <>
-          <Typography variant="body2">{teksJadwalPiket(p)}</Typography>
-          {p.tanggal && p.tanggal < hariIni && <Typography variant="caption" color="textSecondary">Sudah lewat</Typography>}
-        </>
-      ),
-    },
-    { judul: 'Catatan', isi: (p) => <Typography variant="body2">{p.catatan || '-'}</Typography> },
-  ];
+  let isi;
+  if (data) {
+    isi = (
+      <>
+        {error && <DataUsang onUlang={() => refetch()} />}
+        {izin && (
+          <div className="gp-bn" role="note">
+            <Ikon nama="ssoff" s={18} />
+            <span>
+              <b>{izin.nama.length === 1 ? `${izin.nama[0]} berhalangan hari ini.` : `${izin.nama.length} guru piket berhalangan hari ini.`}</b>
+              {izin.sisa ? ` Piket hari ini tinggal ${izin.sisa} orang.` : ' Tidak ada guru piket lain hari ini.'}
+            </span>
+            <button type="button" aria-haspopup="dialog" onClick={() => setTambah({ jenis: 'tanggal', tanggal: hariIni })}>
+              Tambah piket untuk hari ini
+            </button>
+          </div>
+        )}
+        {data.length ? (
+          <PapanPiket daftar={data} sekolah={sekolah} hariIni={hariIni} onTambah={setTambah} onCabut={setSasaran} />
+        ) : (
+          <section className="kt">
+            <KeadaanKosong ikon="sspk" judul="Belum ada jadwal piket" teks="Tambahkan guru piket per hari atau per tanggal.">
+              {tombolTambah}
+            </KeadaanKosong>
+          </section>
+        )}
+      </>
+    );
+  } else if (adalahTanpaSemesterAktif(error)) isi = <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} ringkas />;
+  else if (error) isi = <KeadaanGagal judul="Jadwal piket gagal dimuat" pesan={pesanMuat(error)} onUlang={() => refetch()} />;
+  else isi = <KeadaanMuat teks="Memuat jadwal piket" />;
 
   return (
-    <BingkaiDaftar
-      judul="Guru piket"
-      keterangan="Guru yang bertugas piket, setiap minggu atau pada satu tanggal."
-      tombol="Tambah jadwal piket"
-      onTombol={() => setTambah(true)}
-      judulKartu="Jadwal piket"
-      idJudul="piket-judul-jadwal"
-    >
-      <IsiDaftar
-        kueri={kueri}
-        kosong={{ ikon: IconUserShield, judul: 'Belum ada jadwal piket', keterangan: 'Tambahkan guru piket per hari atau per tanggal.' }}
-      >
-        {(data) => (
-          <DaftarResponsif
-            label="Daftar jadwal piket"
-            satuan="jadwal"
-            kolom={kolom}
-            baris={urutkanPiket(data)}
-            kunci={(p) => p.id}
-            aksi={(p) => (
-              <ButtonBase
-                aria-haspopup="dialog"
-                aria-label={`Cabut jadwal piket ${p.nama || ''}, ${teksJadwalPiket(p)}`}
-                onClick={() => setSasaran(p)}
-                sx={tombolKecil(false)}
-              >
-                Cabut
-              </ButtonBase>
-            )}
-          />
-        )}
-      </IsiDaftar>
+    <Bingkai kelas="ds gp">
+      <div className="ds-badan">
+        <KepalaHalaman judul="Guru Piket" sub={['Guru yang bertugas piket, setiap minggu atau pada satu tanggal']}>
+          {tombolTambah}
+        </KepalaHalaman>
+        {isi}
+      </div>
 
       {tambah && (
         <DialogTambahPiket
-          onTutup={() => setTambah(false)}
+          awal={tambah}
+          daftar={data ?? []}
+          sekolah={sekolah}
+          onTutup={() => setTambah(null)}
           onBerhasil={(nama) => {
-            setTambah(false);
+            setTambah(null);
             toast({ judul: 'Jadwal piket ditambahkan', teks: nama });
           }}
         />
@@ -122,7 +136,7 @@ const IsiHalaman = () => {
           }}
         />
       )}
-    </BingkaiDaftar>
+    </Bingkai>
   );
 };
 
