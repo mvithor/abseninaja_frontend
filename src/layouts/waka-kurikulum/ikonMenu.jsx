@@ -1,17 +1,17 @@
-// Tiga ikon menu rancangan Waka (dasbor-waka-kurikulum.html); goresannya disalin dari rancangan lewat ikon halaman Waka.
+// Ikon menu rancangan Waka (dasbor-waka-kurikulum.html); goresannya disalin dari rancangan lewat ikon bersama.
 import PropTypes from 'prop-types';
-import IkonWaka from '../../apps/waka-kurikulum/tampilan/IkonWaka.jsx';
+import Ikon from '../../components/ui/Ikon.jsx';
 
 const PROP_IKON = { size: PropTypes.number, stroke: PropTypes.number };
 
 const ikon = (nama) => {
   // Menu samping memberi `size` dan `stroke`, seperti ikon Tabler.
-  const Ikon = ({ size = 20, stroke = 1.6, ...lain }) => <IkonWaka {...lain} nama={nama} s={size} w={stroke} />;
-  Ikon.propTypes = PROP_IKON;
-  Ikon.displayName = `IkonMenuWaka(${nama})`;
-  return Ikon;
+  const IkonMenu = ({ size = 20, stroke = 1.6, ...lain }) => <Ikon {...lain} nama={nama} s={size} w={stroke} />;
+  IkonMenu.propTypes = PROP_IKON;
+  IkonMenu.displayName = `IkonMenuWaka(${nama})`;
+  return IkonMenu;
 };
 
-export const IkonDasbor = ikon('home');
-export const IkonPerangkatAjar = ikon('buku');
-export const IkonLaporanKalender = ikon('lapor');
+export const IKON_MENU = Object.freeze(Object.fromEntries([
+  'home', 'buku', 'beban', 'cakup', 'lapor', 'jsmp', 'jsgm', 'jsjm', 'jsjd', 'jsag', 'ssmon', 'sspk', 'ssgt', 'ssiz', 'klsg', 'klsk',
+].map((nama) => [nama, ikon(nama)])));

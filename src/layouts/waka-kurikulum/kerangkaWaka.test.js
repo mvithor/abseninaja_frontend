@@ -123,13 +123,19 @@ describe('menu dan lencana', () => {
     return { hasil, kueri };
   };
 
-  it('susunan mengikuti rancangan, menu tanpa rancangan berkumpul di bawah judulnya sendiri', () => {
+  it('susunan, urutan, dan ikon menu mengikuti rancangan', () => {
     const { hasil } = menu(akun());
     const grup = kelompokkanMenu(hasil);
-    assert.deepEqual(grup.map((g) => g.label), ['Pantau', 'Beban dan Cakupan', 'Penyusunan Jadwal', 'Pantauan Harian', 'Data Sekolah']);
-    assert.deepEqual(grup[0].items.map((i) => i.title), ['Dashboard', 'Perangkat Ajar', 'Laporan Kalender']);
+    assert.deepEqual(grup.map((g) => g.label), ['Pantau', 'Penyusunan Jadwal', 'Monitoring Harian', 'Data Sekolah']);
+    assert.deepEqual(grup[0].items.map((i) => i.title), ['Dashboard', 'Perangkat Ajar', 'Beban Mengajar', 'Cakupan TP', 'Laporan Kalender']);
     assert.deepEqual(grup[0].items[1].children.map((i) => i.title), ['Daftar Guru', 'Permintaan Buka Kunci', 'Tenggat', 'Arsip']);
-    assert.deepEqual(grup[1].items.map((i) => i.title), ['Beban Mengajar', 'Cakupan TP']);
+    assert.deepEqual(grup[1].items.map((i) => i.title), ['Mata Pelajaran', 'Guru Mata Pelajaran', 'Jam Pelajaran', 'Jadwal Pelajaran', 'Agenda Akademik']);
+    assert.deepEqual(grup[2].items.map((i) => i.title), ['Sesi Mengajar', 'Guru Piket', 'Guru Pengganti', 'Izin Pegawai']);
+    assert.deepEqual(grup[3].items.map((i) => i.title), ['Kelas dan Jurusan', 'Kalender dan Waktu']);
+    const namaIkon = grup.flatMap((g) => g.items.map((i) => i.icon.displayName));
+    assert.deepEqual(namaIkon, [
+      'home', 'buku', 'beban', 'cakup', 'lapor', 'jsmp', 'jsgm', 'jsjm', 'jsjd', 'jsag', 'ssmon', 'sspk', 'ssgt', 'ssiz', 'klsg', 'klsk',
+    ].map((n) => `IkonMenuWaka(${n})`));
   });
 
   it('tidak ada menu Waka yang hilang, dengan atau tanpa dukungan server', () => {
@@ -141,7 +147,7 @@ describe('menu dan lencana', () => {
       const urut = (daftar) => daun(daftar).map(([, href]) => href).sort();
       assert.deepEqual(urut(hasil), urut(lama), fitur.join());
     }
-    assert.deepEqual(kelompokkanMenu(menu(akun(), []).hasil).map((g) => g.label), ['Pantau', 'Beban dan Cakupan']);
+    assert.deepEqual(kelompokkanMenu(menu(akun(), []).hasil).map((g) => g.label), ['Pantau']);
   });
 
   it('menu peran lain akun ini tetap ada di bawah menu Waka, tanpa panggilan ke rute admin di luar status jurusan', () => {
