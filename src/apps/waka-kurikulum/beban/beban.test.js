@@ -96,6 +96,7 @@ before(async () => {
     {
       api: 'src/apps/waka-kurikulum/beban/apiBeban.js',
       halaman: 'src/apps/waka-kurikulum/beban/HalamanBebanWaka.jsx',
+      kartu: 'src/apps/waka-kurikulum/tampilan/KartuAngka.jsx',
       belum: 'src/apps/waka-kurikulum/beban/BelumBeres.jsx',
       tabel: 'src/apps/waka-kurikulum/beban/TabelGuru.jsx',
       pengampu: 'src/apps/waka-kurikulum/beban/DialogPengampu.jsx',
@@ -217,7 +218,7 @@ describe('layar', () => {
   });
 
   it('kartu: hanya angka lebih dari nol yang bisa diketuk', () => {
-    const isi = (angka) => renderDangkal(m.halaman.KartuAngka, { label: 'Tanpa jadwal', angka, keterangan: 'k', onLihat: () => {} }).render();
+    const isi = (angka) => renderDangkal(m.kartu.default, { label: 'Tanpa jadwal', angka, keterangan: 'k', onLihat: () => {} }).render();
     assert.equal(isi(2).type, 'button');
     assert.equal(isi(0).type, 'div');
     assert.equal(isi(null).type, 'div');

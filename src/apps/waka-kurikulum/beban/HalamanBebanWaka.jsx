@@ -6,7 +6,6 @@ import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import SemesterKosong from '../../../components/semester-kosong/SemesterKosong.jsx';
-import KeteranganSumber from '../../../components/ui/KeteranganSumber.jsx';
 import { susunPilihanSemester } from '../../agenda-akademik/aturanLaporanKalender.js';
 import {
   OPSI_KUERI_BEBAN, PENJELASAN_JP, PESAN_GAGAL, ambilBeban, kunciBeban,
@@ -18,6 +17,7 @@ import KepalaHalaman from '../tampilan/KepalaHalaman.jsx';
 import PemilihSemesterWaka from '../tampilan/PemilihSemesterWaka.jsx';
 import Ikon from '../tampilan/IkonWaka.jsx';
 import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../tampilan/Keadaan.jsx';
+import KartuAngka from '../tampilan/KartuAngka.jsx';
 import useAksesWaka from '../akses/useAksesWaka.js';
 import { semesterBerikutnya } from '../akses/semesterSusun.js';
 import { OPSI_KUERI_DIALOG, ambilSemesterMentah, kunciSemesterWaka } from './apiBeban.js';
@@ -32,41 +32,9 @@ export const JUDUL_BEBAN = 'Beban Mengajar';
 export const KETERANGAN_BEBAN = 'Jam pelajaran per minggu tiap guru dalam satu semester';
 const PERAN = 'waka-kurikulum';
 
-const nilai = (n) => n ?? '-';
 const ket = (n, ada, tiada) => {
   if (n === null) return '';
   return n ? ada : tiada;
-};
-
-export const KartuAngka = ({ label, angka, keterangan, onLihat, info }) => {
-  const isi = (
-    <>
-      <span className="bm-kl">{label}</span>
-      <b>{nilai(angka)}</b>
-      <small>{keterangan}</small>
-    </>
-  );
-  if (onLihat && angka > 0) {
-    return (
-      <button type="button" className="bm-k" onClick={onLihat}>
-        {isi}
-        <span className="bm-lh">
-          Lihat
-          <Ikon nama="kanan" s={14} w={2} />
-        </span>
-      </button>
-    );
-  }
-  return (
-    <div className="bm-k">
-      {isi}
-      {info && <KeteranganSumber judul={label} teks={info} />}
-    </div>
-  );
-};
-KartuAngka.propTypes = {
-  label: PropTypes.string.isRequired, angka: PropTypes.number, keterangan: PropTypes.string.isRequired,
-  onLihat: PropTypes.func, info: PropTypes.string,
 };
 
 export const IsiBeban = ({ data, userId, boleh, semesterSusun }) => {

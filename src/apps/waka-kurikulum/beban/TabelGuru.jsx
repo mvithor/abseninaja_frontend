@@ -2,36 +2,17 @@
 // perangkat dari jawaban yang sudah diterima: membuka baris dan menyaring tidak membuat permintaan.
 import { Fragment, useState } from 'react';
 import PropTypes from 'prop-types';
-import Dropdown from '../../admin-sekolah/dasbor/umum/Dropdown.jsx';
 import BarisPerHalaman from '../../../components/ui/BarisPerHalaman.jsx';
 import { BARIS_AWAL, potongHalaman } from '../../../components/ui/barisPerHalaman.js';
 import Ikon from '../tampilan/IkonWaka.jsx';
 import { AvatarGuru, KolomCari } from '../tampilan/Alat.jsx';
+import Saringan from '../tampilan/Saringan.jsx';
 import { KeadaanKosong } from '../tampilan/Keadaan.jsx';
 import {
   OPSI_TUGAS, SEMUA, opsiMapel, saringDaftar, teksKelas, teksMapel,
 } from './aturanBeban.js';
 
 export const PESAN_TANPA_GURU = 'Belum ada guru dengan penugasan mengajar atau tugas tambahan pada semester ini.';
-
-const Saringan = ({ id, label, nilai, opsi, onPilih }) => (
-  <div className="bm-dd">
-    <Dropdown
-      id={id}
-      label={label}
-      teks={opsi.find((o) => o.nilai === nilai)?.teks ?? opsi[0].teks}
-      // Nilai opsi menu tidak boleh kosong; "semua" diwakili tanda sendiri.
-      opsi={opsi.map((o) => ({ nilai: o.nilai || '__semua', teks: o.teks, dipilih: o.nilai === nilai }))}
-      onPilih={(v) => onPilih(v === '__semua' ? SEMUA : v)}
-      abaikanPilihUlang
-    />
-  </div>
-);
-Saringan.propTypes = {
-  id: PropTypes.string.isRequired, label: PropTypes.string.isRequired, nilai: PropTypes.string.isRequired,
-  opsi: PropTypes.arrayOf(PropTypes.shape({ nilai: PropTypes.string, teks: PropTypes.string })).isRequired,
-  onPilih: PropTypes.func.isRequired,
-};
 
 const Rincian = ({ guru }) => (
   <div className="bm-rc">
