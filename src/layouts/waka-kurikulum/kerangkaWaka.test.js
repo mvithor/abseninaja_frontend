@@ -35,10 +35,10 @@ describe('penentuan kerangka Waka', () => {
     for (const jalur of [
       AKAR, `${AKAR}/`, `${AKAR}/perangkat-ajar`, `${AKAR}/perangkat-ajar/guru/3`, `${AKAR}/perangkat-ajar/guru/3/validasi/a1`,
       `${AKAR}/perangkat-ajar/permintaan-buka-kunci`, `${AKAR}/deadline`, `${AKAR}/deadline/tambah`, `${AKAR}/deadline/edit/a1`,
-      `${AKAR}/laporan-kalender`, `${AKAR}/arsip`,
+      `${AKAR}/laporan-kalender`, `${AKAR}/arsip`, `${AKAR}/beban-mengajar`, `${AKAR}/cakupan-tp`,
     ]) assert.equal(pakaiIsiDesainWaka(jalur), true, jalur);
     for (const jalur of [
-      `${AKAR}/beban-mengajar`, `${AKAR}/cakupan-tp`, `${AKAR}/sesi`, `${AKAR}/guru-piket`, `${AKAR}/guru-pengganti`,
+      `${AKAR}/beban-mengajar/lain`, `${AKAR}/cakupan-tp-lain`, `${AKAR}/sesi`, `${AKAR}/guru-piket`, `${AKAR}/guru-pengganti`,
       `${AKAR}/jadwal-mapel`, `${AKAR}/kelas`, `${AKAR}/laporan-kalender/lain`, `${AKAR}/arsip-lain`, '/dashboard/admin-sekolah',
     ]) assert.equal(pakaiIsiDesainWaka(jalur), false, jalur);
   });
@@ -207,6 +207,9 @@ describe('menu dan lencana', () => {
     assert.equal(p.tanpaJejak, true);
     assert.equal(p.kertasPenuh, undefined);
     assert.equal(p.labelAkun(), 'Waka Kurikulum');
+    // Lonceng bersama, juga di kerangka presensi portal Waka.
+    assert.equal(p.Lonceng?.name, 'LoncengNotifikasi');
+    assert.equal(m.portal.PORTAL_WAKA_PRESENSI.Lonceng, p.Lonceng);
   });
 });
 

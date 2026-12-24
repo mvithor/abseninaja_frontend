@@ -11,6 +11,7 @@ before(async () => {
       halaman: 'src/views/apps/waka-kurikulum/LaporanKalenderPage.jsx',
       aturan: 'src/apps/waka-kurikulum/lapkal/aturanLapkal.js',
       kartu: 'src/apps/waka-kurikulum/lapkal/KartuKalender.jsx',
+      panel: 'src/apps/waka-kurikulum/lapkal/PanelRincian.jsx',
     },
     {
       tiruan: {
@@ -389,6 +390,26 @@ describe('halaman: luring, halaman murid berikutnya, dan semester arsip', () => 
   });
 });
 
+describe('tabel realisasi per guru', () => {
+  it('25 baris per halaman; saringan kembali ke halaman pertama', () => {
+    globalThis.__uji = {};
+    const baris = Array.from({ length: 30 }, (_, i) => ({
+      pegawai_id: i, nama_guru: `Guru ${i}`, nama_mapel: 'IPA', nama_kelas: 'VII A', jp_terealisasi: i < 26 ? 1 : 9, jp_jatuh_tempo: 10,
+    }));
+    const d = renderDangkal(m.panel.PanelGuru, {
+      sumber: { data: { total: {}, data: baris } }, semester: SEMESTER, onRentang: () => {},
+    });
+    const isi = () => semua(d.render(), 'Sumber')[0].props.children();
+    const nama = () => semua(isi(), 'th').map(teksPohon);
+    assert.equal(nama().length, 25);
+    semua(isi(), 'KakiHalaman')[0].props.onHalaman(1);
+    assert.deepEqual(nama(), ['Guru 25', 'Guru 26', 'Guru 27', 'Guru 28', 'Guru 29']);
+    cariSemua(isi(), (el) => el.props?.className === 'lk-ch')[0].props.onClick();
+    assert.equal(nama()[0], 'Guru 0');
+    assert.equal(semua(isi(), 'KakiHalaman')[0].props.total, 26);
+  });
+});
+
 describe('aturan', () => {
   const status = (tambahan) => ({ sifat: 'MASUK_KBM', sumber: 'POLA_MINGGUAN', pola: 'BELAJAR', judul: null, agenda_ids: [], ...tambahan });
 
@@ -435,13 +456,25 @@ describe('aturan', () => {
   it('angka, saringan guru, dan alamat', () => {
     const data = {
       total: { persen_terealisasi: 99.96, jp_terealisasi: 1200, jp_jatuh_tempo: 1201, jp_terjadwal: 2400 },
-      data: [{ nama_guru: 'Sari', nama_mapel: 'IPA', nama_kelas: 'VII A', persen_terealisasi: 70 }, { nama_guru: 'Budi', nama_mapel: 'IPS', nama_kelas: 'VII B', persen_terealisasi: null }],
+      data: [{ nama_guru: 'Sari', nama_mapel: 'IPA', nama_kelas: 'VII A', persen_terealisasi: 70, jp_terealisasi: 7, jp_jatuh_tempo: 10 }, { nama_guru: 'Budi', nama_mapel: 'IPS', nama_kelas: 'VII B', persen_terealisasi: null, jp_terealisasi: 0, jp_jatuh_tempo: 0 }],
     };
     assert.deepEqual(m.aturan.tileRealisasi(data).map((t) => t.nilai), ['99,9%', '1.200', '2.400', '1']);
     assert.equal(m.aturan.saringGuru(data.data, { cari: 'vii b', hanyaRendah: false }).length, 1);
     assert.equal(m.aturan.saringGuru(data.data, { cari: '', hanyaRendah: true })[0].nama_guru, 'Sari');
     assert.deepEqual(m.aturan.awalDariAlamat('kehadiran'), { lapisan: 'hadir', rincian: 'kelas' });
     assert.equal(m.aturan.tabAlamat('bulan'), 'pekan');
+  });
+
+  it('"Di bawah 80%" dari JP terlaksana dibagi JP jatuh tempo; jatuh tempo 0 tanpa tanda', () => {
+    const baris = (jp_terealisasi, jp_jatuh_tempo, persen_terealisasi) => ({ jp_terealisasi, jp_jatuh_tempo, persen_terealisasi });
+    assert.equal(m.aturan.rendahRealisasi(baris(79, 100, 79)), true);
+    assert.equal(m.aturan.rendahRealisasi(baris(80, 100, 80)), false);
+    assert.equal(m.aturan.rendahRealisasi(baris(4, 5, 80)), false);
+    // Persen server yang sudah dibulatkan tidak menentukan tanda.
+    assert.equal(m.aturan.rendahRealisasi(baris(1999, 2500, 80)), true);
+    assert.equal(m.aturan.rendahRealisasi(baris(0, 0, 0)), false);
+    assert.equal(m.aturan.rendahRealisasi(baris(0, 0, null)), false);
+    assert.equal(m.aturan.jumlahRendah([baris(1, 10, 10), baris(0, 0, 0)]), 1);
   });
 
   it('teks halaman tanpa em dash, "siswa", atau kata ganti', () => {

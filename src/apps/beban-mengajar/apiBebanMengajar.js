@@ -79,11 +79,16 @@ const LABEL_TUGAS = Object.freeze({
   waka_kurikulum: 'Waka kurikulum',
 });
 
-/** Satu pasangan kelas dan mapel. Id opsional: kunci daftar tidak bergantung padanya. */
+/**
+ * Satu pasangan kelas dan mapel. Id opsional: kunci daftar tidak bergantung padanya; `offeringId` dan `kelasId` null = tidak
+ * diketahui (dipakai dialog atur di portal Waka, yang lalu tidak menawarkan tombolnya).
+ */
 const pasangan = (b, i) => ({
   kunci: `${i}-${b.offering_id ?? ''}`,
   mapel: teks(b.mapel?.nama),
   kelas: teks(b.kelas?.nama),
+  offeringId: b.offering_id ?? null,
+  kelasId: b.kelas?.id ?? null,
 });
 
 const susunGuru = (g, i) => ({
@@ -118,7 +123,9 @@ export function normalisasiBeban(badan) {
     },
     guru: daftarObjek(badan.data).map(susunGuru),
     tanpaPengampu: daftarObjek(beres.tanpa_pengampu).map(pasangan),
-    tanpaJadwal: daftarObjek(beres.tanpa_jadwal).map((b, i) => ({ ...pasangan(b, i), guru: teks(b.guru?.nama) })),
+    tanpaJadwal: daftarObjek(beres.tanpa_jadwal).map((b, i) => ({
+      ...pasangan(b, i), guru: teks(b.guru?.nama), guruId: b.guru?.guru_id ?? null,
+    })),
   };
 }
 

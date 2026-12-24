@@ -7,11 +7,13 @@ import {
 } from '../../agenda-akademik/apiLaporanKalender.js';
 
 export const JALUR_CAKUPAN = '/api/v1/waka-kurikulum/cakupan-tp';
-export const PER_HALAMAN = 20;
+export const PER_HALAMAN = 50;
 export const PESAN_RINCIAN_TIDAK_ADA = 'Mapel kelas ini tidak ada lagi di daftar. Tutup lalu muat ulang halaman.';
 
 const AKAR = 'waka-cakupan-tp';
-export const kunciCakupan = (userId, p) => [AKAR, userId, 'daftar', p.semesterId ?? null, p.tingkatId ?? null, p.halaman];
+// `saring`: '' | 't:<id tingkat>' | 'k:<id kelas>'.
+export const kunciCakupan = (userId, p) => [AKAR, userId, 'daftar', p.semesterId ?? null, p.saring, p.q, p.status, p.halaman];
+export const kunciKelas = (userId) => [AKAR, userId, 'kelas'];
 export const kunciRincian = (userId, semesterId, offeringId) => [AKAR, userId, 'rincian', semesterId, offeringId];
 
 const bungkus = (info) => Object.assign(new Error(info.pesan), { pesanPengguna: info.pesan, info });
@@ -32,13 +34,23 @@ async function ambil(klien, params, signal) {
   return badan;
 }
 
-/** Satu halaman offering. `halaman` mulai dari 0; tanpa `semesterId` server memakai semester aktif. */
-export const ambilCakupan = (klien, { semesterId, tingkatId, halaman }, signal) => ambil(klien, {
-  ...(semesterId ? { semester_id: semesterId } : {}),
-  ...(tingkatId ? { tingkat_id: tingkatId } : {}),
-  page: halaman + 1,
-  limit: PER_HALAMAN,
-}, signal);
+/**
+ * Satu halaman offering. `halaman` mulai dari 0; tanpa `semesterId` server memakai semester aktif. `ringkasan=1` selalu diminta:
+ * server yang belum mengenalnya juga mengabaikan `q`, `status`, dan `kelas_id`, jadi ketiadaan `meta.ringkasan` menandai server itu.
+ */
+export const ambilCakupan = (klien, { semesterId, saring, q, status, halaman }, signal) => {
+  const [jenis, id] = saring.split(':');
+  return ambil(klien, {
+    ...(semesterId ? { semester_id: semesterId } : {}),
+    ...(jenis === 't' ? { tingkat_id: Number(id) } : {}),
+    ...(jenis === 'k' ? { kelas_id: Number(id) } : {}),
+    ...(q ? { q } : {}),
+    ...(status ? { status } : {}),
+    ringkasan: 1,
+    page: halaman + 1,
+    limit: PER_HALAMAN,
+  }, signal);
+};
 
 /**
  * Daftar TP satu offering. `semesterId` wajib diisi semester yang sedang tampil: tanpa itu server mencarinya di semester

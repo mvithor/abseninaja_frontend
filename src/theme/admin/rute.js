@@ -128,11 +128,13 @@ export const pakaiIsiDesainPresensi = halamanPresensi;
 export const AKAR_WAKA = '/dashboard/waka-kurikulum';
 export const pakaiKerangkaWaka = (jalur, bolehWaka) => Boolean(bolehWaka) && diBawah(rapikanJalur(jalur), AKAR_WAKA);
 /**
- * Halaman Waka yang ISINYA berdesain baru: Dashboard, menu Perangkat Ajar (beserta halaman anaknya), Laporan Kalender,
- * dan Notifikasi.
- * Bagian tanpa rancangan (Beban Mengajar, Cakupan TP, layar Admin Sekolah) tetap tampil seperti semula.
+ * Halaman Waka yang ISINYA berdesain baru: Dashboard, menu Perangkat Ajar (beserta halaman anaknya), Beban Mengajar,
+ * Cakupan TP, Laporan Kalender, dan Notifikasi.
+ * Layar Admin Sekolah yang dibuka lewat portal Waka tetap tampil seperti semula.
  */
-const RUTE_DESAIN_WAKA_PERSIS = Object.freeze([AKAR_WAKA, `${AKAR_WAKA}/laporan-kalender`, `${AKAR_WAKA}/notifikasi`]);
+const RUTE_DESAIN_WAKA_PERSIS = Object.freeze([
+  AKAR_WAKA, `${AKAR_WAKA}/beban-mengajar`, `${AKAR_WAKA}/cakupan-tp`, `${AKAR_WAKA}/laporan-kalender`, `${AKAR_WAKA}/notifikasi`,
+]);
 const RUTE_DESAIN_WAKA_BERANAK = Object.freeze([`${AKAR_WAKA}/perangkat-ajar`, `${AKAR_WAKA}/deadline`, `${AKAR_WAKA}/arsip`]);
 export const pakaiIsiDesainWaka = (jalur) => {
   const rapi = rapikanJalur(jalur);

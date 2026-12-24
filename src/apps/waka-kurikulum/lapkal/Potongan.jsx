@@ -34,9 +34,9 @@ export const Batang = ({ persen, awas = false }) => (
 );
 Batang.propTypes = { persen: PropTypes.number.isRequired, awas: PropTypes.bool };
 
-/** Sel persen: ikon peringatan di bawah ambang, batang di bawah angkanya. `persen` null = "-". */
-export const SelPersen = ({ label, persen, teks }) => {
-  const rendah = persen !== null && persen !== undefined && persen < AMBANG_RENDAH;
+/** Sel persen: ikon peringatan di bawah ambang, batang di bawah angkanya. `persen` null = "-". `tanda` menimpa penilaian ambang. */
+export const SelPersen = ({ label, persen, teks, tanda }) => {
+  const rendah = tanda ?? (persen !== null && persen !== undefined && persen < AMBANG_RENDAH);
   return (
     <td className="lk-n lk-pc" data-l={label}>
       <span className="v">
@@ -47,7 +47,9 @@ export const SelPersen = ({ label, persen, teks }) => {
     </td>
   );
 };
-SelPersen.propTypes = { label: PropTypes.string.isRequired, persen: PropTypes.number, teks: PropTypes.string.isRequired };
+SelPersen.propTypes = {
+  label: PropTypes.string.isRequired, persen: PropTypes.number, teks: PropTypes.string.isRequired, tanda: PropTypes.bool,
+};
 
 export const Angka = ({ daftar }) => (
   <div className="lk-ts">

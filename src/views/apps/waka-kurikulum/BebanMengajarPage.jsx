@@ -1,5 +1,5 @@
-import HalamanBebanMengajar from 'src/apps/beban-mengajar/HalamanBebanMengajar';
+import HalamanBebanWaka from 'src/apps/waka-kurikulum/beban/HalamanBebanWaka';
 
-const BebanMengajarPage = () => <HalamanBebanMengajar peran="waka-kurikulum" />;
+const BebanMengajarPage = () => <HalamanBebanWaka />;
 
 export default BebanMengajarPage;
