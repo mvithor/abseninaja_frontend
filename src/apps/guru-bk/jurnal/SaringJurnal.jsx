@@ -141,7 +141,7 @@ const SaringJurnal = ({
         <InputCariBk
           value={cari}
           onChange={onCari}
-          placeholder="Cari murid, NIS, atau masalah"
+          placeholder="Cari murid, NISN, atau masalah"
           sx={{ minWidth: 220, [PONSEL_BK]: { flex: '1 1 100%' } }}
         />
         <Box role="group" aria-label={`Periode catatan: ${labelRentang}`} sx={{ flex: 'none', minWidth: 0, borderRadius: '0px', [PONSEL_BK]: { flex: '1 1 0' } }}>

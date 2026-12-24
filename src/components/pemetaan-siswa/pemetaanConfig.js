@@ -29,7 +29,7 @@ export const isBelumDiisi = (dimensi) => dimensi?.kategori === BELUM_DIISI;
 
 /** Data siswa bisa belum lengkap: `jenis_kelamin` dan `nis` boleh null. */
 export const labelJenisKelamin = (jk) => (jk === 'L' ? 'Laki-laki' : jk === 'P' ? 'Perempuan' : '-');
-export const teksNis = (nis) => `NIS ${nis || '-'}`;
+export const teksNis = (nis) => `NISN ${nis || '-'}`;
 
 // ─── Warna grafik distribusi ──────────────────────────────────────────────────
 // Aturan: hangat (oranye/merah) = kategori yang perlu perhatian; dingin = normal. Kategori berurutan

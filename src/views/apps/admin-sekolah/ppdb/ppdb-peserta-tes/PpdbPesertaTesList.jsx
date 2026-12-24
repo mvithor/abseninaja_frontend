@@ -1,6 +1,6 @@
 // PpdbPesertaTesList.jsx
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -20,7 +20,8 @@ import {
   DialogActions,
   Alert,
   FormControlLabel,
-  Switch
+  Switch,
+  Link
 } from '@mui/material';
 import { IconUserPlus } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
@@ -33,6 +34,7 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import PpdbPesertaTesTable from 'src/apps/admin-sekolah/ppdb/ppdb-peserta-tes/PpdbPesertaTesTable';
+import { bilaTanpaPeriodeBuka, RUTE_PERIODE_PPDB } from 'src/apps/admin-sekolah/ppdb/periodeKosong';
 
 const PARTICIPANT_STATUS_LABEL = {
   ASSIGNED: 'Assigned',
@@ -50,6 +52,8 @@ const prettyParticipantStatus = (s) => {
 };
 
 const API_BASE = '/api/v1/admin-sekolah/ppdb-participants';
+
+const saatTanpaPeriodeBuka = bilaTanpaPeriodeBuka({ resolvedPeriod: null, data: [], tanpaPeriodeBuka: true });
 
 const MENU_PROPS = {
   anchorOrigin: { vertical: 'bottom', horizontal: 'left' },
@@ -112,12 +116,11 @@ const fetchTestSessionsDropdown = async ({ periodId, q, waveTrackId, componentId
   if (mode) params.set('mode', mode);
   if (status) params.set('status', status);
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants?${params.toString()}`);
-
-  return {
-    resolvedPeriod: res.data?.resolved_period || null,
-    data: Array.isArray(res.data?.data) ? res.data.data : [],
-  };
+  return axiosInstance.get(`/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants?${params.toString()}`)
+    .then((res) => ({
+      resolvedPeriod: res.data?.resolved_period || null,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+    }), saatTanpaPeriodeBuka);
 };
 
 const fetchSessionRoomsDropdown = async ({ sessionId, q, mode, limit = 200 }) => {
@@ -217,8 +220,10 @@ const PpdbPesertaTesList = () => {
         componentId: null,
         limit: 200,
       }),
-    staleTime: 60 * 1000,
+    staleTime: (kueri) => (kueri.state.data?.tanpaPeriodeBuka ? 0 : 60 * 1000),
   });
+
+  const tanpaPeriodeBuka = !!sessionDropdown?.tanpaPeriodeBuka;
 
   const sessionOptions = useMemo(() => {
     return Array.isArray(sessionDropdown?.data) ? sessionDropdown.data : [];
@@ -602,12 +607,16 @@ const PpdbPesertaTesList = () => {
                     }}
                     fullWidth
                     displayEmpty
-                    disabled={isLoadingSessions}
+                    disabled={isLoadingSessions || tanpaPeriodeBuka}
                     inputProps={{ 'aria-label': 'Pilih Sesi Tes' }}
                     MenuProps={MENU_PROPS}
                   >
                     <MenuItem value="">
-                      {isLoadingSessions ? 'Memuat sesi...' : 'Semua Sesi Tes'}
+                      {isLoadingSessions
+                        ? 'Memuat sesi...'
+                        : tanpaPeriodeBuka
+                          ? 'Belum ada periode PPDB yang dibuka'
+                          : 'Semua Sesi Tes'}
                     </MenuItem>
                     {sessionOptions.map((s) => (
                       <MenuItem key={s.id} value={s.id}>
@@ -617,7 +626,11 @@ const PpdbPesertaTesList = () => {
                   </CustomSelect>
 
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    Pilih sesi untuk menampilkan peserta dan memuat room.
+                    {tanpaPeriodeBuka ? (
+                      <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
+                        Buka periode PPDB di menu Periode untuk memilih sesi.
+                      </Link>
+                    ) : 'Pilih sesi untuk menampilkan peserta dan memuat room.'}
                   </Typography>
                 </Grid>
 
@@ -671,7 +684,7 @@ const PpdbPesertaTesList = () => {
                 </Grid>
               </Grid>
 
-              {!sessionId ? (
+              {tanpaPeriodeBuka ? null : !sessionId ? (
                 <Box sx={{ mt: 1.5 }}>
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     Tips: pilih <b>Sesi Tes</b> agar daftar peserta lebih relevan. Tombol <b>Tambah Peserta</b> tetap bisa dipakai dan sesi dapat dipilih di halaman tambah.
@@ -751,6 +764,7 @@ const PpdbPesertaTesList = () => {
           errorMessage={error?.response?.data?.msg || error?.message}
           sessionId={sessionId}
           sessionRoomId={sessionRoomId}
+          tanpaPeriodeBuka={tanpaPeriodeBuka}
         />
 
         {/* ===================== ACTION DIALOGS ===================== */}

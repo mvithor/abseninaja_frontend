@@ -146,7 +146,7 @@ const DompetSiswaPage = () => {
               setSearchQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Cari nama atau NIS..."
+            placeholder="Cari nama atau NISN..."
           />
           <CustomSelect
             size="small"
@@ -237,7 +237,7 @@ const DompetSiswaPage = () => {
                             {siswa.nama || '-'}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            NIS: {siswa.nis || '-'} {siswa.kelas ? `· ${siswa.kelas}` : ''}
+                            NISN: {siswa.nis || '-'} {siswa.kelas ? `· ${siswa.kelas}` : ''}
                           </Typography>
                         </TableCell>
                         <TableCell align="right">

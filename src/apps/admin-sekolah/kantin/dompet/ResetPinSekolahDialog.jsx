@@ -52,7 +52,7 @@ const ResetPinSekolahDialog = ({ buka, siswa, sibuk = false, errorServer = '', o
               {siswa?.nama || '-'}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              NIS: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
+              NISN: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
             </Typography>
           </Paper>
 

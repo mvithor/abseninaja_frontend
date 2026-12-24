@@ -188,7 +188,7 @@ const ProfilSiswaList = () => {
           <SearchButton
             value={search}
             onChange={handleSearchChange}
-            placeholder="Cari Nama Siswa / NIS"
+            placeholder="Cari Nama Murid / NISN"
           />
           <Box sx={{ display: "flex", gap: 1 }}>
             <FilterButton onClick={openFilter} />

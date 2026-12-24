@@ -258,7 +258,7 @@ const TransaksiKantinPage = () => {
                           <Typography variant="body2">{trx.siswa?.nama || '-'}</Typography>
                           {trx.siswa?.nis && (
                             <Typography variant="caption" color="text.secondary">
-                              NIS: {trx.siswa.nis}
+                              NISN: {trx.siswa.nis}
                             </Typography>
                           )}
                         </TableCell>

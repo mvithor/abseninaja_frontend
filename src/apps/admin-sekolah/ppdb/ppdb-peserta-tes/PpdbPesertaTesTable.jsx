@@ -110,14 +110,16 @@ const getGateReason = (sessionStatus, operation = 'Aksi') => {
   return null;
 };
 
-const EmptyState = ({ sessionId, sessionRoomId }) => {
+const EmptyState = ({ sessionId, sessionRoomId, tanpaPeriodeBuka }) => {
   const hasSession = !!String(sessionId || '').trim();
   const hasRoom = !!String(sessionRoomId || '').trim();
 
   let title = 'Belum ada peserta tes';
   let helper = 'Tambahkan peserta dari halaman tambah peserta.';
 
-  if (!hasSession) {
+  if (!hasSession && tanpaPeriodeBuka) {
+    helper = 'Peserta dapat ditambahkan setelah periode PPDB dibuka.';
+  } else if (!hasSession) {
     title = 'Pilih sesi tes dulu';
     helper = 'Filter minimal by session agar data tampil lebih relevan.';
   } else if (hasSession && !hasRoom) {
@@ -140,6 +142,7 @@ const EmptyState = ({ sessionId, sessionRoomId }) => {
 EmptyState.propTypes = {
   sessionId: PropTypes.string,
   sessionRoomId: PropTypes.string,
+  tanpaPeriodeBuka: PropTypes.bool,
 };
 
 const PpdbPesertaTesTable = ({
@@ -156,6 +159,7 @@ const PpdbPesertaTesTable = ({
   errorMessage,
   sessionId,
   sessionRoomId,
+  tanpaPeriodeBuka,
 }) => {
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
@@ -232,7 +236,7 @@ const PpdbPesertaTesTable = ({
             ) : (participantList?.length || 0) === 0 ? (
               <TableRow>
                 <TableCell colSpan={10}>
-                  <EmptyState sessionId={sessionId} sessionRoomId={sessionRoomId} />
+                  <EmptyState sessionId={sessionId} sessionRoomId={sessionRoomId} tanpaPeriodeBuka={tanpaPeriodeBuka} />
                 </TableCell>
               </TableRow>
             ) : (
@@ -543,6 +547,7 @@ PpdbPesertaTesTable.propTypes = {
   errorMessage: PropTypes.string,
   sessionId: PropTypes.string,
   sessionRoomId: PropTypes.string,
+  tanpaPeriodeBuka: PropTypes.bool,
 };
 
 export default PpdbPesertaTesTable;
