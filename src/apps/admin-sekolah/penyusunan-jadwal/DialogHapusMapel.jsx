@@ -66,7 +66,7 @@ const DialogHapusMapel = ({ mapel, onTutup }) => {
         </div>
         {terpilih.length > 0 && (
           <Info jenis="salah">
-            Guru dilepas dan jam di jadwal dikosongkan untuk kelas yang dipilih. Tindakan ini tidak bisa dibatalkan.
+            Guru dilepas dan jam di jadwalnya ikut dihapus untuk kelas yang dipilih. Tindakan ini tidak bisa dibatalkan.
           </Info>
         )}
         <p className="js-pt">Kelas yang sudah punya absensi, nilai, tugas, atau perangkat ajar tidak bisa dihapus.</p>

@@ -117,7 +117,7 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
         {kelas.length === 0 && <p className="js-pt">Belum ada kelas.</p>}
         {dilepas.length > 0 && (
           <Info jenis="salah" peran="status">
-            <b>{`${dilepas.length} kelas akan dilepas.`}</b> Guru dan jam di jadwalnya ikut dikosongkan saat disimpan.
+            <b>{`${dilepas.length} kelas akan dilepas.`}</b> Guru dilepas dan jam di jadwalnya ikut dihapus saat disimpan.
           </Info>
         )}
       </div>
