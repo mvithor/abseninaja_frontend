@@ -32,7 +32,10 @@ const IsiSesi = ({ daftar, meta, tanggal, pilihan, onPilihan, terbuka, onBukaKel
     <>
       <KartuHitungan hitung={hitungStatus(lingkup)} status={pilihan.status} hariIni={adalahHariIni(meta)} onStatus={pilihStatus} />
       {!TANPA_SPANDUK.has(pilihan.status) && (
-        <SpandukPengganti ringkas={ringkasPengganti(lingkup)} onLihat={() => pilihStatus('menunggu_pengganti')} />
+        <SpandukPengganti
+          ringkas={ringkasPengganti(lingkup, lingkup.length === daftar.length ? meta.menungguPengganti : null)}
+          onLihat={() => pilihStatus('menunggu_pengganti')}
+        />
       )}
       <section className="sx-card" aria-label="Daftar sesi">
         <BilahSaringan

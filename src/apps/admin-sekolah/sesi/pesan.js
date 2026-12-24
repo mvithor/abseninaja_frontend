@@ -41,6 +41,7 @@ const PESAN_KODE = Object.freeze({
   TIDAK_WAJIB: 'Sesi ini tidak wajib diisi hari ini.',
   GURU_NONAKTIF: 'Guru sesi ini nonaktif, jadi pengingat tidak dikirim.',
   GURU_BERHALANGAN: 'Guru sesi ini sedang izin atau sakit, jadi pengingat tidak dikirim.',
+  SESI_DIGANTIKAN: 'Jam pelajaran ini sudah punya guru pengganti.',
   GURU_TANPA_AKUN: 'Guru ini belum punya akun aplikasi, jadi pengingat tidak bisa dikirim.',
   // Satu per sesi tiap 30 menit, juga batas harian per guru dan batas per jam per admin.
   TERLALU_SERING: 'Batas pengingat tercapai.',

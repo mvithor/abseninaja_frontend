@@ -14,8 +14,16 @@ export const KEADAAN = Object.freeze(['ada', 'libur', 'belum_ada_jadwal', 'tanpa
 const larik = (nilai) => (Array.isArray(nilai) ? nilai : []);
 const adalahObjek = (nilai) => nilai !== null && typeof nilai === 'object' && !Array.isArray(nilai);
 
+// Penunjukan guru pengganti (operasional.MD 95.3); server lama dan sesi tanpa penunjukan tidak membawa kuncinya. Beda
+// dengan `pengganti` di rincian: itu guru yang mengisi.
+const petakanPenunjukan = (p) => {
+  const pengganti = larik(p?.pengganti).filter(Boolean).map((g) => ({ pegawaiId: g.pegawai_id ?? null, nama: g.nama || '-' }));
+  return pengganti.length ? { penggantian: { lengkap: p.lengkap === true, pengganti } } : {};
+};
+
 export function petakanSesi(b) {
   return {
+    ...petakanPenunjukan(b.penggantian),
     sesiId: String(b.sesi_id),
     jadwalIds: larik(b.jadwal_ids),
     jamMulai: b.jam_mulai ?? '',
@@ -53,6 +61,7 @@ function petakanMeta(m) {
     sumber: m.sumber ?? null,
     diperbaruiPada: m.diperbarui_pada ?? null,
     jeda: larik(m.jeda).map((j) => ({ nama: j.nama || 'Jeda', jamMulai: j.jam_mulai, jamSelesai: j.jam_selesai })),
+    ...(Number.isInteger(m.menunggu_pengganti) && { menungguPengganti: m.menunggu_pengganti }),
   };
 }
 
@@ -102,16 +111,29 @@ export function hitungStatus(daftar) {
 /** Status yang menunggu guru pengganti, sekaligus saringan "Menunggu pengganti". */
 const MENUNGGU_PENGGANTI = new Set(['guru_nonaktif', 'guru_berhalangan']);
 
-/** Untuk spanduk: `{ jumlah, nonaktif: { sesi, guru }, berhalangan: { sesi, guru } }`; `guru` = banyaknya guru berbeda. */
-export function ringkasPengganti(daftar) {
+/** Aturan yang sama dengan server: status tidak berubah oleh penunjukan, jadi yang lengkap disisihkan di sini. */
+const menungguPengganti = (s) => MENUNGGU_PENGGANTI.has(s.status) && s.penggantian?.lengkap !== true;
+
+/** '' bila tidak ada penunjukan. */
+export function teksPengganti({ penggantian }) {
+  if (!penggantian) return '';
+  const nama = penggantian.pengganti.map((p) => p.nama).join(', ');
+  return `Pengganti: ${nama}${penggantian.lengkap ? '' : ' (sebagian jam belum berpengganti)'}`;
+}
+
+/**
+ * Untuk spanduk dan kartu: `{ jumlah, nonaktif: { sesi, guru }, berhalangan: { sesi, guru } }`; `guru` = banyaknya guru
+ * berbeda. `jumlahServer` (`meta.menunggu_pengganti`) hanya diberikan bila `daftar` seluruh sesi hari itu.
+ */
+export function ringkasPengganti(daftar, jumlahServer) {
   const ringkas = (status) => {
-    const baris = daftar.filter((s) => s.status === status);
+    const baris = daftar.filter((s) => s.status === status && menungguPengganti(s));
     const guru = new Set(baris.map((s) => s.guru?.pegawaiId ?? s.guru?.nama).filter((v) => v != null));
     return { sesi: baris.length, guru: guru.size };
   };
   const nonaktif = ringkas('guru_nonaktif');
   const berhalangan = ringkas('guru_berhalangan');
-  return { jumlah: nonaktif.sesi + berhalangan.sesi, nonaktif, berhalangan };
+  return { jumlah: jumlahServer ?? nonaktif.sesi + berhalangan.sesi, nonaktif, berhalangan };
 }
 
 /** "Semua sesi sudah diisi" (kontrak): ada sesi, tanpa yang belum diisi atau berlangsung. */
@@ -140,7 +162,7 @@ export const saringLingkup = (daftar, saringan) => daftar.filter((s) => (
 
 export const cocokStatus = (sesi, pilihan) => {
   if (pilihan === 'semua') return true;
-  if (pilihan === 'menunggu_pengganti') return MENUNGGU_PENGGANTI.has(sesi.status);
+  if (pilihan === 'menunggu_pengganti') return menungguPengganti(sesi);
   return pilihan === 'butuh' ? STATUS_BUTUH.has(sesi.status) : sesi.status === pilihan;
 };
 

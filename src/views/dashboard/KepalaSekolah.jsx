@@ -114,7 +114,7 @@ export const RingkasanKepalaSekolah = () => {
   useBuangRincianKepsek(tolakSesi);
   if (tolakSesi && sesiDibuka) setSesiDibuka(null);
   const dataSesi = tolakSesi ? undefined : sesi.data;
-  const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar) : null;
+  const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar, dataSesi.meta.menungguPengganti) : null;
 
   const tanggal = data?.hari?.tanggal ?? hariIni;
   // Selama hari berjalan selisih "dari kemarin" tidak tampil; penandanya meta.hari_berjalan dari ringkasan server.

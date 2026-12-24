@@ -65,6 +65,9 @@ export function gayaTabel(t) {
     '& .sx-t td.sx-kl b': { fontWeight: 600, ...terpotong },
     '& .sx-potong': { minWidth: 0, ...terpotong },
     '& .sx-gc': { display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 },
+    // Nama pengganti di bawah nama guru; boleh turun baris supaya semua nama terbaca.
+    '& .sx-gn': { display: 'flex', flexDirection: 'column', minWidth: 0 },
+    '& .sx-pg': { fontSize: '13px', lineHeight: 1.4, color: w.tinta500, overflowWrap: 'anywhere' },
     '& .sx-av': {
       flex: '0 0 28px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28,
       borderRadius: '50%', background: m[100], color: m[800], fontWeight: 600, fontSize: '13px', lineHeight: 1,

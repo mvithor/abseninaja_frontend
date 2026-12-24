@@ -105,3 +105,12 @@ describe('unduh PMB', () => {
     assert.match(csv, /"'=G1","-"/);
   });
 });
+
+describe('sesi tanpa guru dengan penunjukan', () => {
+  const izin = (sesiId, ubah = {}) => ({ sesiId, status: 'guru_berhalangan', jamMulai: '07:00', jamSelesai: '08:00', kelas: { nama: sesiId }, guru: { pegawaiId: sesiId, nama: 'G' }, ...ubah });
+  it('yang penunjukannya lengkap tidak dihitung; angka server dipakai bila ada', () => {
+    const daftar = [izin('a'), izin('b', { penggantian: { lengkap: true, pengganti: [{ nama: 'Budi' }] } })];
+    assert.equal(ringkasSesiHariIni(daftar).tanpaGuru.jumlah, 1);
+    assert.equal(ringkasSesiHariIni(daftar, 4).tanpaGuru.jumlah, 4);
+  });
+});
