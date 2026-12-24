@@ -11,8 +11,9 @@ export const kunciPiket = Object.freeze({
 
 export const ambilStatusPiket = (klien) => data(klien.get(`${JALUR}/status`));
 export const ambilDasborPiket = (klien) => data(klien.get(`${JALUR}/dasbor`));
-export const ambilKandidat = (klien, jadwalIds) => data(klien.get(`${JALUR}/kandidat`, { params: { jadwal_ids: jadwalIds.join(',') } }))
-  .then((daftar) => daftar ?? []);
+/** `{ daftar, guruAsal }`; `guruAsal` (`{ pegawai_id, berizin, jenis_izin }`) bersebelahan dengan `data`, null pada server lama. */
+export const ambilKandidat = (klien, jadwalIds) => klien.get(`${JALUR}/kandidat`, { params: { jadwal_ids: jadwalIds.join(',') } })
+  .then((r) => ({ daftar: r?.data?.data ?? [], guruAsal: r?.data?.guru_asal ?? null }));
 
 export const tunjukPengganti = (klien, badan, konfig) => data(klien.post(`${JALUR}/penggantian`, badan, konfig));
 export const gantiPengganti = (klien, kelompokId, penggantiId, konfig) => data(klien.put(

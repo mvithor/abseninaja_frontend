@@ -67,7 +67,7 @@ export function ringkasSesiHariIni(daftar) {
   const ganti = ringkasPengganti(daftar);
   const sebab = [
     ganti.nonaktif.guru && `${ganti.nonaktif.guru} nonaktif`,
-    ganti.berhalangan.guru && `${ganti.berhalangan.guru} berhalangan (izin atau sakit)`,
+    ganti.berhalangan.guru && `${ganti.berhalangan.guru} izin atau sakit`,
   ].filter(Boolean);
   const guru = ganti.nonaktif.guru + ganti.berhalangan.guru;
   return {

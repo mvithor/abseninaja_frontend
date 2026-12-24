@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  KEADAAN, OPSI_STATUS, SARINGAN_AWAL, hitungStatus, jumlahSaringanAktif, labelTidakHadir, opsiGuru, opsiKelas, opsiMapel,
+  KEADAAN, OPSI_STATUS, SARINGAN_AWAL, hitungStatus, jumlahSaringanAktif, labelSesi, labelTidakHadir, opsiGuru, opsiKelas, opsiMapel,
   petakanDaftar, petakanIngatkan, petakanRincian, petakanSesi, ringkasPengganti, rupaStatus, saringLingkup, saringSesi,
   semuaSudahDiisi,
 } from './aturan.js';
@@ -134,9 +134,17 @@ describe('status', () => {
       berlangsung: ['Berlangsung', 'berlangsung'],
       belum_mulai: ['Belum mulai', 'menunggu'],
       guru_nonaktif: ['Guru nonaktif', 'nonaktif'],
-      guru_berhalangan: ['Guru berhalangan', 'nonaktif'],
+      guru_berhalangan: ['Guru izin atau sakit', 'nonaktif'],
     });
     assert.deepEqual(rupaStatus('baru'), { label: 'Status tidak dikenal', jenis: 'nonaktif' });
+  });
+
+  it('label satu sesi: guru berhalangan disebut menurut guru.alasan', () => {
+    assert.equal(labelSesi('guru_berhalangan', 'sakit'), 'Guru sakit');
+    assert.equal(labelSesi('guru_berhalangan', 'Sakit'), 'Guru sakit');
+    for (const alasan of ['izin', 'Izin', '', null, undefined, 'cuti']) assert.equal(labelSesi('guru_berhalangan', alasan), 'Guru izin');
+    assert.equal(labelSesi('guru_nonaktif', 'sakit'), 'Guru nonaktif');
+    assert.equal(labelSesi('belum_diisi'), 'Belum diisi');
   });
 });
 
@@ -214,7 +222,7 @@ describe('saringan', () => {
     assert.deepEqual(OPSI_STATUS.map((o) => [o.nilai, o.teks]), [
       ['butuh', 'Belum diisi dan berlangsung'], ['semua', 'Semua status'], ['belum_diisi', 'Belum diisi'],
       ['berlangsung', 'Berlangsung'], ['sudah_diisi', 'Sudah diisi'], ['belum_mulai', 'Belum mulai'],
-      ['menunggu_pengganti', 'Menunggu pengganti'], ['guru_nonaktif', 'Guru nonaktif'], ['guru_berhalangan', 'Guru berhalangan'],
+      ['menunggu_pengganti', 'Menunggu pengganti'], ['guru_nonaktif', 'Guru nonaktif'], ['guru_berhalangan', 'Guru izin atau sakit'],
     ]);
   });
 

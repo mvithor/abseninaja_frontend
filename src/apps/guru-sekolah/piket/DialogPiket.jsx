@@ -8,7 +8,7 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ambilKandidat, batalkanPenggantian, gantiPengganti, kunciPiket, tunjukPengganti } from './apiPiket.js';
 import {
-  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, jenisAlasan, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
+  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, guruBerizin, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
 } from './aturanPiket.js';
 import { hormatiJeda, useSisaJedaPiket } from './jedaPiket.js';
 import { akhiriTitik } from './keteranganGanti.js';
@@ -34,15 +34,17 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
     retry: ulangiPiket,
   });
   const sekarang = baris.penggantian?.pengganti?.pegawai_id;
-  const daftar = kandidat.data ?? [];
+  const daftar = kandidat.data?.daftar ?? [];
+  const guruAsal = kandidat.data?.guruAsal;
   const kata = cari.trim().toLowerCase();
   const tampil = kata ? daftar.filter((k) => String(k.nama ?? '').toLowerCase().includes(kata)) : daftar;
-  const berizin = jenisAlasan(baris) === 'IZIN';
+  const berizin = guruBerizin(baris, guruAsal);
+  const sakit = (guruAsal?.jenis_izin ?? baris.izin) === 'Sakit';
   const terpilih = daftar.find((k) => k.pegawai_id === pilih && k.pegawai_id !== sekarang) ?? null;
 
   const simpan = async () => {
     if (!terpilih) { setSalah('Pilih guru pengganti.'); return; }
-    const kurang = ganti ? '' : periksaAlasan(jenisAlasan(baris), alasan);
+    const kurang = ganti ? '' : periksaAlasan(berizin, alasan);
     if (kurang) { setSalah(kurang); return; }
     setSalah('');
     const r = await tindakan.jalankan(async (konfig) => {
@@ -58,8 +60,9 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
     });
     if (!r) return;
     if (r.tutup) onTutup();
-    // Kandidat yang ditolak server dibaca ulang.
+    // Kandidat yang ditolak server dibaca ulang; ALASAN_WAJIB berarti izin guru asal berubah, jadi `guru_asal` juga.
     else if (r.kode === 'PENGGANTI_BENTROK' || r.kode === 'PENGGANTI_TIDAK_SAH') { setPilih(null); kandidat.refetch(); }
+    else if (r.kode === 'ALASAN_WAJIB') kandidat.refetch();
   };
   const tutup = () => { if (!tindakan.mengirim) onTutup(); };
 
@@ -114,7 +117,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
             </fieldset>
             {!ganti && (
               <label className="pg-fa">
-                {berizin ? 'Alasan (boleh kosong, guru berizin)' : `Alasan (wajib, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter)`}
+                {berizin ? `Alasan (boleh kosong, guru ${sakit ? 'sakit' : 'izin'})` : `Alasan (wajib, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter)`}
                 <textarea value={alasan} maxLength={MAKS_ALASAN} disabled={tindakan.mengirim} onChange={(e) => { setAlasan(e.target.value); setSalah(''); }} />
               </label>
             )}

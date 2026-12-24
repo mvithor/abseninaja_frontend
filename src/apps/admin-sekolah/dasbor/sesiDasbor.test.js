@@ -184,13 +184,14 @@ describe('kartu "Sesi mengajar hari ini"', () => {
 });
 
 describe('tabel sesi', () => {
-  const label = (status) => teksPohon(pasang(m.tabel.StatusSesi, { status }));
+  const label = (status, alasan) => teksPohon(pasang(m.tabel.StatusSesi, { status, alasan }));
 
   it('label status, termasuk guru berhalangan', () => {
     assert.deepEqual(
-      ['belum_diisi', 'berlangsung', 'belum_mulai', 'sudah_diisi', 'guru_nonaktif', 'guru_berhalangan'].map(label),
-      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru berhalangan'],
+      ['belum_diisi', 'berlangsung', 'belum_mulai', 'sudah_diisi', 'guru_nonaktif', 'guru_berhalangan'].map((s) => label(s)),
+      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru izin'],
     );
+    assert.equal(label('guru_berhalangan', 'sakit'), 'Guru sakit');
   });
 
   it('hanya baris belum diisi yang bisa diklik; guru kosong tampil "-"', () => {

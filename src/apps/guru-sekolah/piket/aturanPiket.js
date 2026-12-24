@@ -24,7 +24,7 @@ const KOSONG = {
 export const teksKosong = (alasan) => KOSONG[alasan] ?? null;
 
 export const TAG_KEBUTUHAN = Object.freeze({
-  IZIN: { nada: 'ms', ikon: 'alt', teks: 'Guru berizin' },
+  IZIN: { nada: 'ms', ikon: 'alt', teks: 'Izin' }, // teksnya diganti `b.izin` (Izin, Sakit, atau tanpa izin)
   BELUM_ISI: { nada: 'ms', ikon: 'clk', teks: 'Belum diisi' },
 });
 export const TAG_FASE = Object.freeze({
@@ -43,7 +43,20 @@ export const dipilihOleh = (p) => {
 const aktif = (p) => (p && p.status !== 'DIBATALKAN' ? p : null);
 const terisiKelompok = (g) => Boolean(g.terisi ?? g.fase === 'TERISI');
 
-const baris = (s, penggantian, kunci, kebutuhan) => ({
+export const TANPA_IZIN = 'Tanpa izin (mendadak)';
+const jenisIzin = (nilai) => (nilai === 'Izin' || nilai === 'Sakit' ? nilai : null);
+
+// Keadaan izin guru asal satu baris: 'Izin', 'Sakit', 'Tanpa izin (mendadak)', atau null. `jenis_izin` (izin pegawai)
+// didahulukan; `rinci` = entri `penggantian[]` tingkat atas, pembawa `alasan_jenis` bagi penggantian yang menempel di sesi.
+const izinBaris = (s, penggantian, rinci, kebutuhan) => {
+  const jenis = jenisIzin(penggantian?.jenis_izin) ?? jenisIzin(rinci?.jenis_izin) ?? jenisIzin(s.jenis_izin);
+  if (jenis) return jenis;
+  const alasan = penggantian?.alasan_jenis ?? rinci?.alasan_jenis;
+  if (alasan === 'BERHALANGAN') return TANPA_IZIN;
+  return alasan === 'IZIN' || kebutuhan === 'IZIN' ? 'Izin' : null;
+};
+
+const baris = (s, penggantian, kunci, kebutuhan, rinci) => ({
   kunci,
   jadwalIds: s.jadwal_ids ?? [],
   kelas: s.kelas || '-',
@@ -52,6 +65,7 @@ const baris = (s, penggantian, kunci, kebutuhan) => ({
   jamSelesai: s.jam_selesai,
   guruAsal: s.guru_asal?.nama || '-',
   kebutuhan,
+  izin: izinBaris(s, penggantian, rinci, kebutuhan),
   terisi: Boolean(s.terisi),
   penggantian,
 });
@@ -165,6 +179,7 @@ function pecahSesi(s, kelompok, kunci, kebutuhan, ragu = false) {
 export function susunBarisPiket(dasbor) {
   const atas = (dasbor?.penggantian ?? []).filter((e) => e && typeof e === 'object');
   const tercakup = new Set();
+  const perKelompok = new Map(atas.filter((e) => e.kelompok_id && aktifAtas(e)).map((e) => [e.kelompok_id, e]));
   const sesi = (dasbor?.sesi ?? []).flatMap((s) => {
     const kunci = s.kelompok_kunci ?? (s.jadwal_ids ?? []).join();
     const kebutuhan = s.kebutuhan ?? null;
@@ -182,7 +197,7 @@ export function susunBarisPiket(dasbor) {
       }
     }
     if (sendiri?.kelompok_id) tercakup.add(sendiri.kelompok_id);
-    return [baris(s, sendiri, kunci, kebutuhan)];
+    return [baris(s, sendiri, kunci, kebutuhan, perKelompok.get(sendiri?.kelompok_id))];
   });
   const lain = atas
     .filter((p) => p.kelompok_id && aktifAtas(p) && !tercakup.has(p.kelompok_id))
@@ -203,22 +218,23 @@ export const bolehUbah = (b) => Boolean(b.penggantian) && b.penggantian.fase !==
 // Mengganti memuat kandidat menurut jam baris; tanpa jam tombol Ganti tidak ditawarkan (Batalkan hanya butuh kelompok).
 export const bolehGanti = (b) => bolehUbah(b) && b.jadwalIds.length > 0;
 
-export const jenisAlasan = (b) => (b.kebutuhan === 'IZIN' ? 'IZIN' : 'BERHALANGAN');
+/** `guru_asal` dari jawaban kandidat menentukan; server lama tidak mengirimnya, jadi dipakai kebutuhan baris. */
+export const guruBerizin = (b, guruAsal) => (typeof guruAsal?.berizin === 'boolean' ? guruAsal.berizin : b.kebutuhan === 'IZIN');
 
 /** '' = sah. Guru berizin boleh tanpa alasan; selain itu wajib 5 sampai 300 karakter. */
-export function periksaAlasan(jenis, teks) {
+export function periksaAlasan(berizin, teks) {
   const n = teks.trim().length;
   if (n > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
-  if (jenis === 'BERHALANGAN' && n < MIN_ALASAN) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
+  if (!berizin && n < MIN_ALASAN) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
   return '';
 }
 
+// `alasan_jenis` tidak dikirim: server menentukannya dari izin guru asal.
 export function badanTunjuk(b, penggantiId, teks) {
   const alasan = teks.trim();
   return {
     jadwal_pelajaran_ids: b.jadwalIds,
     pengganti_pegawai_id: penggantiId,
-    alasan_jenis: jenisAlasan(b),
     ...(alasan ? { alasan } : {}),
   };
 }

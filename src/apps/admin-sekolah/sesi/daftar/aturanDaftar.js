@@ -18,7 +18,7 @@ export const keteranganKartu = (status, hariIni) => (
 /** Mengetuk kartu yang sedang menyaring mengembalikan saringan status ke bawaan. */
 export const pilihKartu = (statusKini, status) => (statusKini === status ? 'butuh' : status);
 
-const SEBAB_PENGGANTI = [['nonaktif', 'guru nonaktif'], ['berhalangan', 'guru berhalangan (izin atau sakit)']];
+const SEBAB_PENGGANTI = [['nonaktif', 'guru nonaktif'], ['berhalangan', 'guru izin atau sakit']];
 
 /**
  * `{ judul, teks }` dari hasil `ringkasPengganti`; null bila tidak ada sesi yang menunggu pengganti. Tanpa nama guru.

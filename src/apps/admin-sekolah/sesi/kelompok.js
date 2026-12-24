@@ -25,7 +25,7 @@ const SEBUTAN = [
   ['belumDiisi', 'belum_diisi', 'belum diisi'],
   ['berlangsung', 'berlangsung', 'berlangsung'],
   ['guruNonaktif', 'guru_nonaktif', 'guru nonaktif'],
-  ['guruBerhalangan', 'guru_berhalangan', 'guru berhalangan'],
+  ['guruBerhalangan', 'guru_berhalangan', 'guru izin atau sakit'],
 ];
 
 /** `{ jumlah, belumDiisi, berlangsung, guruNonaktif, guruBerhalangan, teks: '2 sesi · 1 belum diisi' }` */
