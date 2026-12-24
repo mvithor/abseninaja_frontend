@@ -105,7 +105,7 @@ const DaftarSesi = ({ api, userId, zona, saringan, onSaringan, terkunci = false,
   return (
     <>
       <div className="gp-tool">
-        <div className="kx-seg gr-fl" role="group" aria-label="Jenis penilaian">
+        <div className="kx-seg gr-fl pn-jenis" role="group" aria-label="Jenis penilaian">
           {SARINGAN_JENIS.map(([k, label]) => (
             <button key={k} type="button" aria-pressed={saringan === k} onClick={() => onSaringan(k)}>{label}</button>
           ))}

@@ -25,3 +25,7 @@
   .kp .pn-tab{align-self:stretch}
   .kp .pn-tab button{flex:1;justify-content:center}
 }
+/* Ponsel: saringan jenis membungkus seperti `gr-fl` di luar bilah penyaring, supaya PTS dan PAS tetap terlihat. */
+@media (max-width:720px){
+  .kp .gp-tool .gr-fl.pn-jenis{flex-wrap:wrap;height:auto;overflow-x:visible}
+}
