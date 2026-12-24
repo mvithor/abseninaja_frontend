@@ -62,6 +62,14 @@ const PerizinanPegawaiList = () => {
     const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
     const semua = (perizinan || []).map((b) => susunBaris(b, zona));
+    const daftarJenis = unik(semua.map((b) => b.jenis));
+    const daftarKategori = unik(semua.map((b) => b.kategori).filter(Boolean));
+    // Pilihan yang sudah hilang dari data kembali ke "Semua", supaya label dan isi daftar sama.
+    const jenisHilang = semua.length > 0 && saring.jenis !== '' && !daftarJenis.includes(saring.jenis);
+    const kategoriHilang = semua.length > 0 && saring.kategori !== '' && !daftarKategori.includes(saring.kategori);
+    if (jenisHilang || kategoriHilang) {
+        setSaring((lama) => ({ ...lama, ...(jenisHilang && { jenis: '' }), ...(kategoriHilang && { kategori: '' }) }));
+    }
     const tampil = urutkanIzin(semua.filter((b) => cocok(b, saring) && padaBulan(b, saring.bulan)));
     const halamanAman = perHalaman < 0 ? 0 : Math.min(halaman, Math.max(0, Math.ceil(tampil.length / perHalaman) - 1));
     const angka = ringkasan(semua, hariIni);
@@ -151,14 +159,14 @@ const PerizinanPegawaiList = () => {
                                             id="izin-jenis"
                                             label="Jenis izin"
                                             nilai={saring.jenis}
-                                            opsi={[['', 'Semua jenis'], ...unik(semua.map((b) => b.jenis)).map((j) => [j, j])]}
+                                            opsi={[['', 'Semua jenis'], ...daftarJenis.map((j) => [j, j])]}
                                             onPilih={(jenis) => ubahSaring({ jenis })}
                                         />
                                         <PilihSatu
                                             id="izin-kategori"
                                             label="Jabatan"
                                             nilai={saring.kategori}
-                                            opsi={[['', 'Guru dan staf'], ...unik(semua.map((b) => b.kategori).filter(Boolean)).map((k) => [k, k])]}
+                                            opsi={[['', 'Guru dan staf'], ...daftarKategori.map((k) => [k, k])]}
                                             onPilih={(kategori) => ubahSaring({ kategori })}
                                         />
                                         <PemilihBulan
