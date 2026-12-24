@@ -22,7 +22,8 @@ export const buatApiPenilaian = (klien) => ({
   rincianTugas: (id, konfig) => isi(klien.get(`${TUGAS}/${e(id)}`, konfig)),
   prefillTugas: (id, konfig) => isi(klien.get(`${TUGAS}/${e(id)}/prefill`, konfig)),
   ubahTugas: (id, data, konfig) => badan(klien.put(`${TUGAS}/${e(id)}`, data, konfig)),
-  terbitkanTugas: (id, konfig) => badan(klien.post(`${TUGAS}/${e(id)}/publish`, {}, konfig)),
+  // `lampiran_ids`: semua lampiran yang tampil di layar; server menolak (409 LAMPIRAN_BERUBAH) bila berbeda.
+  terbitkanTugas: (id, data, konfig) => badan(klien.post(`${TUGAS}/${e(id)}/publish`, data, konfig)),
   arsipkanTugas: (id, konfig) => badan(klien.post(`${TUGAS}/${e(id)}/arsip`, {}, konfig)),
   hapusTugas: (id, konfig) => badan(klien.delete(`${TUGAS}/${e(id)}`, konfig)),
   hapusLampiran: (id, lampiranId, konfig) => badan(klien.delete(`${jalurLampiran(id)}/${e(lampiranId)}`, konfig)),
