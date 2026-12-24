@@ -147,6 +147,32 @@ describe('Penempatan peserta tes tanpa periode yang dibuka', () => {
     assert.equal(cariNama(pohon, 'PpdbPesertaTesTable').props.tanpaPeriodeBuka, false);
   });
 
+  // Di layar sempit tabel digeser mendatar; pesannya harus tetap selebar bagian yang tampak.
+  it('pesan tabel selebar wadah yang tampak, bukan selebar tabel', () => {
+    globalThis.__uji = {};
+    for (const keadaan of [{}, { isError: true }, { isLoading: true }]) {
+      const pohon = renderDangkal(m.tabel.default, {
+        participantList: [], page: 0, rowsPerPage: 10, totalCount: 0, handleChangePage() {}, handleChangeRowsPerPage() {},
+        handleView() {}, onAction() {}, ...keadaan,
+      }).render();
+      assert.equal(cariSemua(pohon, (_e, n) => n === 'TableContainer')[0].props.sx?.containerType, 'inline-size');
+      const sel = cariSemua(pohon, (el, n) => n === 'TableCell' && el.props.colSpan === 10)[0];
+      const anak = sel.props.children;
+      const isi = anak.type.name === 'EmptyState' ? renderDangkal(anak.type, anak.props).render() : anak;
+      assert.equal(isi.props.sx?.position, 'sticky');
+      assert.equal(isi.props.sx.width, 'calc(100cqw - 32px)');
+      assert.equal(sel.props.sx.px, 2);
+      assert.equal(isi.props.sx.left, 16);
+    }
+  });
+
+  it('penanda filter tidak menampilkan ID mentah untuk sesi atau ruang di luar daftar', async () => {
+    const { pohon } = await pasang(m.peserta.default, jawabPeserta(TANPA_PERIODE_BUKA),
+      { params: 'ppdb_test_session_id=0000-s&ppdb_test_session_room_id=0000-r' });
+    const label = cariSemua(pohon, (el, n) => n === 'Chip' && el.props.onDelete).map((el) => el.props.label);
+    assert.deepEqual(label, ['Session: Sesi dari tautan', 'Room: Ruang dari tautan']);
+  });
+
   it('tabel kosong tidak menyuruh memilih sesi yang belum bisa dipilih', () => {
     globalThis.__uji = {};
     const isiKosong = (props) => {
@@ -219,6 +245,30 @@ describe('Tambah peserta tes tanpa periode yang dibuka', () => {
       assert.equal(tautanPeriode(pohon).length, 0);
       await assert.rejects(kueriSesi(opsi).queryFn(), (e) => e === g);
     }
+  });
+
+  it('kapasitas dan status assign baru tampil sesudah konteksnya ada', async () => {
+    const chip = (pohon) => cariSemua(pohon, (_e, n) => n === 'Chip').map((el) => el.props.label);
+    const awal = await pasang(m.tambah.default, jawabPeserta(() => ({ data: [] })));
+    assert.deepEqual(chip(awal.pohon), []);
+    assert.match(teksPohon(awal.pohon), /Pilih sesi dan ruang untuk melihat kapasitas\./);
+
+    const params = 'ppdb_test_session_id=s-1&ppdb_test_session_room_id=r-1';
+    const jawab = (konteks) => (url) => (url.includes('/assign-context') ? konteks() : { data: [] });
+    const isi = await pasang(m.tambah.default, jawab(() => ({ data: { can_assign: true, capacity: 30, assigned_count: 2 } })), { params });
+    assert.deepEqual(chip(isi.pohon), ['Kapasitas: 30', 'Terisi: 2', 'Sisa: 28', 'Bisa assign']);
+
+    const gagal = await pasang(m.tambah.default, jawab(() => galat(500, 'x')), { params });
+    assert.deepEqual(chip(gagal.pohon), []);
+    assert.match(teksPohon(gagal.pohon), /Kapasitas belum bisa dimuat\. Tekan Refresh\./);
+  });
+
+  it('tombol Refresh tidak menyusut di layar sempit; barisnya boleh turun', async () => {
+    const { pohon } = await pasang(m.tambah.default, jawabPeserta(() => ({ data: [] })));
+    const tombol = cariSemua(pohon, (el, n) => n === 'Button' && el.props.children === 'Refresh')[0];
+    assert.equal(tombol.props.sx?.flexShrink, 0);
+    const baris = cariSemua(pohon, (el) => [el.props.children].flat().includes(tombol))[0];
+    assert.equal(baris.props.sx.flexWrap, 'wrap');
   });
 
   it('periode terbuka: pilihan sesi tampil seperti semula', async () => {

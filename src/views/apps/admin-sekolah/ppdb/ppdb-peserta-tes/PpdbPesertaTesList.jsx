@@ -297,7 +297,7 @@ const PpdbPesertaTesList = () => {
     const chips = [];
 
     if (sessionId) {
-      const label = selectedSession?.title ? `Session: ${selectedSession.title}` : `Session: ${sessionId}`;
+      const label = `Session: ${selectedSession?.title || 'Sesi dari tautan'}`;
       chips.push({ key: 'ppdb_test_session_id', label });
     }
 
@@ -306,7 +306,7 @@ const PpdbPesertaTesList = () => {
         selectedRoom?.label ||
         selectedRoom?.room_label ||
         selectedRoom?.Room?.nama ||
-        (sessionRoomId ? `Room: ${sessionRoomId}` : '');
+        'Room: Ruang dari tautan';
       chips.push({ key: 'ppdb_test_session_room_id', label });
     }
 

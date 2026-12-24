@@ -602,6 +602,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                flexWrap: "wrap",
                 gap: 2,
               }}
             >
@@ -609,30 +610,40 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Context Assign
                 </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Chip
-                    size="small"
-                    label={cap === null ? "Kapasitas: ∞" : `Kapasitas: ${cap}`}
-                  />
-                  <Chip size="small" label={`Terisi: ${assigned}`} />
-                  <Chip
-                    size="small"
-                    label={
-                      cap === null
-                        ? "Sisa: ∞"
-                        : `Sisa: ${
-                            typeof available === "number"
-                              ? available
-                              : Math.max((cap || 0) - assigned, 0)
-                          }`
-                    }
-                  />
-                  <Chip
-                    size="small"
-                    color={canAssign ? "success" : "warning"}
-                    label={canAssign ? "Bisa assign" : "Tidak bisa assign"}
-                  />
-                </Stack>
+                {assignContext ? (
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Chip
+                      size="small"
+                      label={cap === null ? "Kapasitas: ∞" : `Kapasitas: ${cap}`}
+                    />
+                    <Chip size="small" label={`Terisi: ${assigned}`} />
+                    <Chip
+                      size="small"
+                      label={
+                        cap === null
+                          ? "Sisa: ∞"
+                          : `Sisa: ${
+                              typeof available === "number"
+                                ? available
+                                : Math.max((cap || 0) - assigned, 0)
+                            }`
+                      }
+                    />
+                    <Chip
+                      size="small"
+                      color={canAssign ? "success" : "warning"}
+                      label={canAssign ? "Bisa assign" : "Tidak bisa assign"}
+                    />
+                  </Stack>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {!canLoadContext
+                      ? "Pilih sesi dan ruang untuk melihat kapasitas."
+                      : isFetchingContext
+                        ? "Memuat kapasitas..."
+                        : "Kapasitas belum bisa dimuat. Tekan Refresh."}
+                  </Typography>
+                )}
               </Box>
 
               <Button
@@ -640,6 +651,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 size="small"
                 onClick={handleRefreshContext}
                 startIcon={<IconRefresh />}
+                sx={{ flexShrink: 0 }}
                 disabled={
                   loading ||
                   mutation.isPending ||
