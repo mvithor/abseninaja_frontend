@@ -248,6 +248,15 @@ describe('tunjuk, ganti, batalkan', () => {
     assert.deepEqual(kirim[0][2], { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4 });
   });
 
+  it('IZIN dengan alasan terlalu pendek tidak dikirim', async () => {
+    const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
+    d.pilih(0);
+    d.tulis('abc');
+    await d.tekan('Tugaskan');
+    assert.match(d.alert(), /paling sedikit 5 karakter, atau dikosongkan/);
+    assert.deepEqual(kirim, []);
+  });
+
   it('pengganti bentrok: dialog tetap, pesan server, kandidat dibaca ulang', async () => {
     jawab.post = galat(409, { kode: 'PENGGANTI_BENTROK', message: 'Guru pengganti berhalangan atau memiliki jadwal yang bertumpang pada jam ini' });
     const d = tunjuk(baris({ kebutuhan: 'IZIN' }));

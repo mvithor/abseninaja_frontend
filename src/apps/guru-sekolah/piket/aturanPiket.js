@@ -221,12 +221,13 @@ export const bolehGanti = (b) => bolehUbah(b) && b.jadwalIds.length > 0;
 /** `guru_asal` dari jawaban kandidat menentukan; server lama tidak mengirimnya, jadi dipakai kebutuhan baris. */
 export const guruBerizin = (b, guruAsal) => (typeof guruAsal?.berizin === 'boolean' ? guruAsal.berizin : b.kebutuhan === 'IZIN');
 
-/** '' = sah. Guru berizin boleh tanpa alasan; selain itu wajib 5 sampai 300 karakter. */
+/** '' = sah. Guru berizin boleh tanpa alasan; alasan yang diisi, dan wajib bagi guru tanpa izin, 5 sampai 300 karakter. */
 export function periksaAlasan(berizin, teks) {
   const n = teks.trim().length;
   if (n > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
-  if (!berizin && n < MIN_ALASAN) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
-  return '';
+  if (n >= MIN_ALASAN) return '';
+  if (!berizin) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
+  return n ? `Alasan paling sedikit ${MIN_ALASAN} karakter, atau dikosongkan.` : '';
 }
 
 // `alasan_jenis` tidak dikirim: server menentukannya dari izin guru asal.
