@@ -24,6 +24,8 @@ export const siapkanGuru = (guru) => ({
   persen: Math.round(Number(guru.kelengkapan_persen) || 0),
   jenis: guru.ringkasan_jenis || {},
   r: totalRingkasan(guru.ringkasan_jenis),
+  // Tidak ada kuncinya = server tanpa pengingat (bukan "belum diingatkan").
+  ...('diingatkan_pada' in guru ? { diingatkanPada: guru.diingatkan_pada } : {}),
 });
 
 /** Saringan rancangan (lima pertama) dan saringan halaman lama yang tidak ada di rancangan. */

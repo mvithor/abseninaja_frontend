@@ -72,22 +72,22 @@ const guru = (i) => ({
 describe('daftar guru', () => {
   it('satu permintaan tanpa limit berapa pun jumlah guru', async () => {
     for (const n of [1, 40]) {
-      const r = pasang(m.daftar.default, { data: Array.from({ length: n }, (_, i) => guru(i + 1)) });
+      const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: Array.from({ length: n }, (_, i) => guru(i + 1)) } });
       assert.equal(r.kueri.length, 1);
       await r.kueri[0].queryFn();
-      assert.deepEqual(r.get, [[`${BASIS}/guru`, { params: { semester_ajaran_id: 's-1' } }]]);
+      assert.deepEqual(r.get, [[`${BASIS}/guru`, { params: { semester_ajaran_id: 's-1', hitungan: 1 } }]]);
       assert.equal(bernama(r.pohon(), 'KartuGuru').length, n);
     }
   });
 
   it('membuka rincian membawa semester', () => {
-    const r = pasang(m.daftar.default, { data: [guru(7)] });
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: [guru(7)] } });
     bernama(r.pohon(), 'KartuGuru')[0].props.onBuka(7);
     assert.deepEqual(r.navigasi, [['/dashboard/waka-kurikulum/perangkat-ajar/guru/7?semester=s-1']]);
   });
 
   it('?status= dari dashboard memilih saringan', () => {
-    const r = pasang(m.daftar.default, { data: [guru(1)], search: 'status=perlu_revisi' });
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: [guru(1)] }, search: 'status=perlu_revisi' });
     const tekan = kelas(r.pohon(), 'wchip').filter((e) => e.props['aria-pressed']);
     assert.match(teksPohon(tekan), /^Perlu revisi/);
     assert.equal(bernama(r.pohon(), 'KartuGuru').length, 0);
@@ -95,7 +95,7 @@ describe('daftar guru', () => {
   });
 
   it('semester arsip: banner dan kartu tanpa validasi', () => {
-    const r = pasang(m.daftar.default, { data: [guru(1)], semester: { isArsip: true } });
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: [guru(1)] }, semester: { isArsip: true } });
     assert.equal(bernama(r.pohon(), 'BannerArsip').length, 1);
     assert.equal(bernama(r.pohon(), 'KartuGuru')[0].props.bisaValidasi, false);
   });
@@ -287,11 +287,76 @@ describe('konflik saat menyimpan', () => {
 const judulGagal = (pohon) => bernama(pohon, 'KeadaanGagal').map((e) => e.props.judul);
 const LURING = { data: undefined, isError: false, isLoading: false, fetchStatus: 'paused' };
 
+describe('daftar guru: pengingat', () => {
+  // guru(i) punya satu dokumen belum diunggah dan satu menunggu; `tanpaAntre` hanya yang belum diunggah.
+  const tanpaAntre = (i, lain = {}) => ({
+    ...guru(i), ringkasan_jenis: { cp: { total: 2, disetujui: 1, menunggu_validasi: 0, perlu_revisi: 0, belum_unggah: 1, terlambat: 0 } },
+    diingatkan_pada: null, ...lain,
+  });
+  const tombol = (r) => bernama(r.pohon(), 'TombolIngatkan')[0]?.props;
+  const kartu = (r) => bernama(r.pohon(), 'KartuGuru').map((e) => e.props);
+  const BARU = { list: [tanpaAntre(1), tanpaAntre(2)], belumDiingatkan: 2 };
+  const jawab = (terkirim, dilewati = []) => () => ({ data: { data: { terkirim, dilewati } } });
+  const tunggu = () => new Promise((ok) => { setTimeout(ok, 0); });
+
+  it('server lama: tanpa tombol pengingat di kepala maupun kartu', () => {
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: [guru(1)] } });
+    assert.equal(tombol(r), undefined);
+    assert.equal(kartu(r)[0].onIngatkan, undefined);
+  });
+
+  it('semester arsip: tanpa tombol pengingat', () => {
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: BARU, semester: { isArsip: true } });
+    assert.equal(tombol(r), undefined);
+    assert.equal(kartu(r)[0].onIngatkan, undefined);
+  });
+
+  it('hitungan 0 (POST akan ditolak): tombol tidak ditawarkan; yang sudah diingatkan tetap bertanda', () => {
+    const list = [tanpaAntre(1), tanpaAntre(2, { diingatkan_pada: '2026-12-24T08:00:00+07:00', diingatkanPada: '2026-12-24T08:00:00+07:00' })];
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list, belumDiingatkan: 0 } });
+    assert.equal(tombol(r), undefined);
+    assert.deepEqual(kartu(r).map((k) => [Boolean(k.onIngatkan), k.terkirim]), [[false, false], [true, true]]);
+  });
+
+  it('semua: satu kiriman dengan `semua`, lalu semua tombol terkirim', async () => {
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: BARU, post: jawab([1, 2]) });
+    assert.equal(tombol(r).teks, 'Ingatkan 2 guru');
+    await Promise.all([tombol(r).onKirim(), tombol(r).onKirim()]);
+    await tunggu();
+    r.render();
+    assert.deepEqual(r.post, [[`${BASIS}/ingatkan`, { semester_ajaran_id: 's-1', semua: true }]]);
+    assert.equal(tombol(r).terkirim, true);
+    assert.deepEqual(kartu(r).map((k) => k.terkirim), [true, true]);
+    assert.deepEqual(r.toast, [{ judul: 'Pengingat terkirim', teks: '2 guru diberi tahu.' }]);
+  });
+
+  it('satu guru: kiriman berisi id-nya dan hitungan kepala berkurang', async () => {
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: BARU, post: jawab([1]) });
+    await kartu(r)[0].onIngatkan(kartu(r)[0].guru);
+    r.render();
+    assert.deepEqual(r.post, [[`${BASIS}/ingatkan`, { semester_ajaran_id: 's-1', guru_ids: [1] }]]);
+    assert.deepEqual(kartu(r).map((k) => k.terkirim), [true, false]);
+    assert.equal(tombol(r).teks, 'Ingatkan 1 guru');
+  });
+
+  it('dilewati dan gagal: pemberitahuan jelas, tombol tetap aktif', async () => {
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: BARU, post: jawab([], [{ guru_id: 1, sebab: 'AKUN_TIDAK_AKTIF' }]) });
+    await kartu(r)[0].onIngatkan(kartu(r)[0].guru);
+    r.render();
+    assert.deepEqual(r.toast, [{ judul: 'Pengingat tidak dikirim', teks: 'Guru 1 akunnya tidak aktif.', jenis: 'galat' }]);
+    globalThis.__uji.post = async () => { throw { response: { status: 409, data: { msg: 'Pengingat dimatikan' } } }; };
+    await kartu(r)[0].onIngatkan(kartu(r)[0].guru);
+    r.render();
+    assert.equal(r.toast[1].judul, 'Pengingat belum terkirim');
+    assert.equal(kartu(r)[0].terkirim, false);
+  });
+});
+
 describe('daftar guru: gagal dan luring', () => {
   it('daftar semester gagal atau luring: kartu gagal dengan coba lagi, bukan "belum ada semester"', () => {
     for (const keadaan of [{ isError: true }, { luring: true }]) {
       let diulang = 0;
-      const r = pasang(m.daftar.default, {
+      const r = pasang(m.daftar.IsiDaftarGuru, {
         semester: { semesterId: null, semesterTerpilih: null, refetch: () => { diulang += 1; }, ...keadaan },
       });
       assert.deepEqual(judulGagal(r.pohon()), ['Daftar semester belum bisa dimuat']);
@@ -302,13 +367,13 @@ describe('daftar guru: gagal dan luring', () => {
   });
 
   it('luring: kartu gagal, bukan "belum ada penugasan"', () => {
-    const r = pasang(m.daftar.default, { kueri: LURING });
+    const r = pasang(m.daftar.IsiDaftarGuru, { kueri: LURING });
     assert.deepEqual(judulGagal(r.pohon()), ['Ringkasan perangkat ajar belum bisa dimuat']);
     assert.equal(bernama(r.pohon(), 'KartuTanpaPenugasan').length, 0);
   });
 
   it('?status= yang berganti sesudah halaman terpasang mengganti saringan', () => {
-    const r = pasang(m.daftar.default, { data: [guru(1)], search: 'status=perlu_revisi' });
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: [guru(1)] }, search: 'status=perlu_revisi' });
     globalThis.__uji.searchParams = [new URLSearchParams(''), () => {}];
     r.render();
     assert.match(teksPohon(kelas(r.pohon(), 'wchip').filter((e) => e.props['aria-pressed'])), /^Semua/);
@@ -317,7 +382,7 @@ describe('daftar guru: gagal dan luring', () => {
 
   it('urutan memakai pemilih bersama, bukan select peramban', () => {
     const data = [{ ...guru(1), nama: 'Zaki' }, { ...guru(2), nama: 'Ani' }];
-    const r = pasang(m.daftar.default, { data });
+    const r = pasang(m.daftar.IsiDaftarGuru, { data: { list: data } });
     const nama = () => bernama(r.pohon(), 'KartuGuru').map((e) => e.props.guru.nama);
     assert.equal(cariSemua(r.pohon(), (e) => e.type === 'select').length, 0);
     pilihButirDropdown(bernama(r.pohon(), 'Dropdown')[0], 'nama');
@@ -458,5 +523,45 @@ describe('rute validasi yang dibuka langsung', () => {
       [d.props.guruId, d.props.dokumenId, d.props.urlKembali],
       ['7', 'd-1', '/dashboard/waka-kurikulum/perangkat-ajar/guru/7?semester=s-1'],
     );
+  });
+});
+
+describe('rincian guru: pengingat dan lampiran Word', () => {
+  const tombol = (data, opsi = {}) => {
+    const r = isiRincianDengan(data, opsi);
+    return { r, aksi: () => bernama(r.pohon(), 'RingkasanGuru')[0].props.aksi };
+  };
+  const isiRincianDengan = (data, opsi) => isiRincian({ data, ...opsi });
+
+  it('server lama, arsip, dan guru yang sudah lengkap: tanpa tombol', () => {
+    assert.equal(tombol(DETAIL).aksi(), null);
+    assert.equal(tombol({ ...DETAIL, diingatkan_pada: null }, { semester: { isArsip: true } }).aksi(), null);
+    const lengkap = { ...DETAIL, diingatkan_pada: null, ringkasan: { ...DETAIL.ringkasan, belum_unggah: 0 } };
+    assert.equal(tombol(lengkap).aksi(), null);
+  });
+
+  it('mengingatkan guru ini sekali, lalu tombolnya terkirim', async () => {
+    const t = tombol({ ...DETAIL, diingatkan_pada: null }, { post: () => ({ data: { data: { terkirim: [7], dilewati: [] } } }) });
+    assert.equal(t.aksi().props.terkirim, false);
+    await t.aksi().props.onKirim();
+    t.r.render();
+    assert.deepEqual(t.r.post, [[`${BASIS}/ingatkan`, { semester_ajaran_id: 's-1', guru_ids: [7] }]]);
+    assert.equal(t.aksi().props.terkirim, true);
+    assert.deepEqual(t.r.toast, [{ judul: 'Pengingat terkirim', teks: 'Guru 7 diberi tahu.' }]);
+  });
+
+  it('sudah diingatkan hari ini menurut server: tombol mati', () => {
+    assert.equal(tombol({ ...DETAIL, diingatkan_pada: '2026-12-24T01:00:00Z' }).aksi().props.terkirim, true);
+  });
+
+  it('riwayat: baris Word hanya bila server mengirimnya', () => {
+    const versi = { versi: 1, nama_file: 'a.pdf', ukuran: 10, diunggah_pada: null, keputusan: null };
+    const label = (data) => {
+      const r = pasang(m.riwayat.default, { data, props: { dokumenId: 'd-1', sub: 'CP', onTutup: () => {} } });
+      return cariSemua(r.pohon(), (e) => String(e.props['aria-label'] ?? '').startsWith('Unduh')).map((e) => e.props['aria-label']);
+    };
+    assert.deepEqual(label([versi]), ['Unduh versi 1']);
+    assert.deepEqual(label([{ ...versi, word: null }]), ['Unduh versi 1']);
+    assert.deepEqual(label([{ ...versi, word: { nama: 'a.docx', ukuran: 20 } }]), ['Unduh versi 1', 'Unduh Word versi 1']);
   });
 });

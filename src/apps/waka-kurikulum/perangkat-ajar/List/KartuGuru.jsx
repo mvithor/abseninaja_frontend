@@ -3,10 +3,11 @@ import { memo } from 'react';
 import PropTypes from 'prop-types';
 import { AvatarGuru } from '../../tampilan/Alat.jsx';
 import IkonWaka from '../../tampilan/IkonWaka.jsx';
+import TombolIngatkan from '../../pengingat/TombolIngatkan.jsx';
 import { grupKartu, rincianJenis } from './daftarGuru.js';
 import { BatangLengkap, Segmen } from './SegmenStatus.jsx';
 
-const KartuGuru = ({ guru, petaJenis, bisaValidasi, onBuka }) => {
+const KartuGuru = ({ guru, petaJenis, bisaValidasi, onBuka, onIngatkan, terkirim = false, sibuk = false }) => {
   const { r } = guru;
   const grup = grupKartu(guru);
   const validasi = bisaValidasi && r.menunggu_validasi > 0;
@@ -61,6 +62,15 @@ const KartuGuru = ({ guru, petaJenis, bisaValidasi, onBuka }) => {
             Validasi {r.menunggu_validasi}
           </button>
         )}
+        {!validasi && onIngatkan && r.belum_unggah > 0 && (
+          <TombolIngatkan
+            kelas="dabt polos tetap"
+            label={`Ingatkan ${guru.nama}`}
+            terkirim={terkirim}
+            sibuk={sibuk}
+            onKirim={() => onIngatkan(guru)}
+          />
+        )}
         <button type="button" className="dabt polos tetap" onClick={buka} aria-label={`Rincian ${guru.nama}`}>Rincian</button>
       </div>
     </li>
@@ -72,6 +82,9 @@ KartuGuru.propTypes = {
   petaJenis: PropTypes.instanceOf(Map).isRequired,
   bisaValidasi: PropTypes.bool.isRequired,
   onBuka: PropTypes.func.isRequired,
+  onIngatkan: PropTypes.func,
+  terkirim: PropTypes.bool,
+  sibuk: PropTypes.bool,
 };
 
 export default memo(KartuGuru);

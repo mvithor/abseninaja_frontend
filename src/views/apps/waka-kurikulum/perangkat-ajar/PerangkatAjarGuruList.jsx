@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import HalamanWaka from "src/apps/waka-kurikulum/tampilan/HalamanWaka";
@@ -21,6 +21,10 @@ import {
   siapkanGuru,
   URUTAN,
 } from "src/apps/waka-kurikulum/perangkat-ajar/List/daftarGuru";
+import { useIngatkan } from "src/apps/waka-kurikulum/pengingat/useIngatkan";
+import TombolIngatkan from "src/apps/waka-kurikulum/pengingat/TombolIngatkan";
+import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
+import { pesanGalatFile, unduhFile } from "src/components/perangkat-ajar/perangkatAjarApi";
 import { labelSemester, useSemesterTerpilih } from "src/components/perangkat-ajar/useSemesterTerpilih";
 import { useJenisPerangkat } from "src/components/perangkat-ajar/useJenisPerangkat";
 import { isIdAngka, pesanGalat, WAKA_API } from "src/components/perangkat-ajar/perangkatAjarConfig";
@@ -31,15 +35,19 @@ import "src/apps/waka-kurikulum/perangkat-ajar/List/daftarGuru.css";
 
 const gayaUrut = (t) => ({ "&:hover": { background: t.admin.warna.kertas }, [PONSEL]: { minHeight: 44 } });
 
-// Seluruh guru diambil sekali (tanpa `limit`): saringan, hitungan, dan urutan dikerjakan di sini.
+// Seluruh guru diambil sekali (tanpa `limit`): saringan, hitungan, dan urutan dikerjakan di sini. `hitungan` hanya untuk
+// angka tombol pengingat; server lama mengabaikannya dan tidak mengirim `meta.hitungan`.
 const fetchPerangkatAjarGuru = async (semesterId) => {
   const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/guru`, {
-    params: { semester_ajaran_id: semesterId },
+    params: { semester_ajaran_id: semesterId, hitungan: 1 },
   });
-  return Array.isArray(res.data?.data) ? res.data.data : [];
+  return {
+    list: Array.isArray(res.data?.data) ? res.data.data : [],
+    belumDiingatkan: res.data?.meta?.hitungan?.guru_belum_diingatkan,
+  };
 };
 
-const PerangkatAjarGuruList = () => {
+export const IsiDaftarGuru = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [cari, setCari] = useState("");
@@ -76,7 +84,11 @@ const PerangkatAjarGuruList = () => {
   // Luring: kueri ditahan tanpa galat, jangan terbaca sebagai "belum ada penugasan".
   const luring = fetchStatus === "paused" && !data;
 
-  const semua = useMemo(() => (data || []).map(siapkanGuru), [data]);
+  const semua = useMemo(() => (data?.list || []).map(siapkanGuru), [data]);
+  const toast = useToast();
+  const pengingat = useIngatkan(semesterId);
+  const [mengekspor, setMengekspor] = useState(false);
+  const mengeksporRef = useRef(false);
   const petaJenis = useMemo(() => new Map(jenisList.map((j) => [j.kode, j])), [jenisList]);
   const tampil = useMemo(
     () => saringGuru(semua, { q: cari, saringan, urutan, jenis: kodeJenis }),
@@ -99,6 +111,8 @@ const PerangkatAjarGuruList = () => {
     [navigate, semesterId],
   );
 
+  const ingatkanGuru = (guru) => pengingat.kirim({ guruId: guru.id, nama: guru.nama });
+
   const hapusJenis = () => {
     setSearchParams(
       (prev) => {
@@ -117,6 +131,32 @@ const PerangkatAjarGuruList = () => {
   };
 
   const semesterLabel = semesterTerpilih ? labelSemester(semesterTerpilih) : "";
+
+  // Guru yang baru ditandai masih terbaca "belum" di server sampai `diingatkan_pada` terisi.
+  const baruDitandai = semua.filter((g) => g.diingatkanPada === null && g.r.belum_unggah > 0 && pengingat.sudahGuru(g.id)).length;
+  const belumDiingatkan = pengingat.sudah("semua") ? 0 : Math.max(0, (data?.belumDiingatkan ?? 0) - baruDitandai);
+  // Server menjawab 0 bila kirimannya akan ditolak (pengingat atau templat dimatikan): tombol tidak ditawarkan, kecuali
+  // untuk menandai kiriman yang baru dilakukan di sini.
+  const tampilIngatkan = !isArsip && typeof data?.belumDiingatkan === "number"
+    && (data.belumDiingatkan > 0 || baruDitandai > 0 || pengingat.sudah("semua"));
+
+  const ekspor = async () => {
+    if (mengeksporRef.current) return;
+    mengeksporRef.current = true;
+    setMengekspor(true);
+    try {
+      await unduhFile(
+        `${WAKA_API}/perangkat-ajar/arsip/rekap?format=xlsx&semester_ajaran_id=${semesterId}`,
+        "rekap-perangkat-ajar.xlsx",
+      );
+      toast({ judul: "Rekap disiapkan" });
+    } catch (err) {
+      toast({ judul: "Ekspor gagal", teks: await pesanGalatFile(err, "Silakan coba lagi."), jenis: "galat" });
+    } finally {
+      mengeksporRef.current = false;
+      setMengekspor(false);
+    }
+  };
 
   const isi = () => {
     if (isSemesterLoading || isLoading) return <RangkaHalaman teks="Memuat daftar guru" />;
@@ -173,6 +213,21 @@ const PerangkatAjarGuruList = () => {
                   tinggiOpsi={44}
                 />
               </div>
+              <span className="wsp" />
+              <button type="button" className="dabt polos" disabled={mengekspor} onClick={ekspor}>
+                <IkonWaka nama="unduh" s={16} />
+                {mengekspor ? "Menyiapkan..." : "Ekspor"}
+              </button>
+              {tampilIngatkan && (
+                <TombolIngatkan
+                  kelas="dabt utama"
+                  teks={`Ingatkan ${belumDiingatkan} guru`}
+                  teksTerkirim="Semua sudah diingatkan"
+                  terkirim={belumDiingatkan === 0}
+                  sibuk={Boolean(pengingat.sedang)}
+                  onKirim={() => pengingat.kirim({ tanda: "semua" })}
+                />
+              )}
             </div>
             <div className="wchips" role="group" aria-label="Saring guru">
               {SARINGAN.map((s) => (
@@ -218,6 +273,15 @@ const PerangkatAjarGuruList = () => {
                         petaJenis={petaJenis}
                         bisaValidasi={!isArsip}
                         onBuka={bukaDetail}
+                        terkirim={Boolean(guru.diingatkanPada) || pengingat.sudahGuru(guru.id) || pengingat.sudah("semua")}
+                        sibuk={Boolean(pengingat.sedang)}
+                        onIngatkan={
+                          isArsip || guru.diingatkanPada === undefined
+                          || (data?.belumDiingatkan === 0 && !guru.diingatkanPada
+                            && !pengingat.sudahGuru(guru.id) && !pengingat.sudah("semua"))
+                            ? undefined
+                            : ingatkanGuru
+                        }
                       />
                     ))}
                   </ul>
@@ -232,7 +296,7 @@ const PerangkatAjarGuruList = () => {
   };
 
   return (
-    <HalamanWaka judul="Perangkat Ajar Guru" keterangan="Monitoring Perangkat Ajar Guru" kelas="wk-guru">
+    <>
       <KepalaHalaman
         judul="Daftar Guru dan Perangkat Ajar"
         sub={[
@@ -249,8 +313,14 @@ const PerangkatAjarGuruList = () => {
         />
       </KepalaHalaman>
       {isi()}
-    </HalamanWaka>
+    </>
   );
 };
+
+const PerangkatAjarGuruList = () => (
+  <HalamanWaka judul="Perangkat Ajar Guru" keterangan="Monitoring Perangkat Ajar Guru" kelas="wk-guru">
+    <IsiDaftarGuru />
+  </HalamanWaka>
+);
 
 export default PerangkatAjarGuruList;

@@ -31,6 +31,9 @@ import {
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import axiosInstance from "src/utils/axiosInstance";
+import { dukungPengingat } from "src/apps/waka-kurikulum/pengingat/pengingat";
+import TombolIngatkan from "src/apps/waka-kurikulum/pengingat/TombolIngatkan";
+import { useIngatkan } from "src/apps/waka-kurikulum/pengingat/useIngatkan";
 import "src/apps/waka-kurikulum/perangkat-ajar/Detail/detailGuru.css";
 
 const judulDokumen = (penugasan, dok) => `${dok.jenis?.label || "Dokumen"} · ${labelPenugasan(penugasan)}`;
@@ -78,6 +81,23 @@ const IsiDetailGuru = () => {
     refetchOnWindowFocus: false,
   });
   const luring = fetchStatus === "paused" && !data;
+  const pengingat = useIngatkan(semesterId);
+
+  // Hanya bila server mengenal pengingat, masih ada yang belum diunggah, dan semesternya bisa ditindak.
+  const tombolIngatkan = () => {
+    if (isArsip || !dukungPengingat(data) || !(data.ringkasan?.belum_unggah > 0)) return null;
+    const id = data.guru?.id ?? Number(safeId);
+    return (
+      <TombolIngatkan
+        kelas="dabt lunak"
+        teks="Ingatkan guru"
+        teksTerkirim="Pengingat terkirim"
+        terkirim={Boolean(data.diingatkan_pada) || pengingat.sudahGuru(id)}
+        sibuk={Boolean(pengingat.sedang)}
+        onKirim={() => pengingat.kirim({ guruId: id, nama: data.guru?.nama || "Guru" })}
+      />
+    );
+  };
 
   const penugasanList = useMemo(() => data?.penugasan || [], [data]);
   // Pilihan yang tidak ada lagi (mis. ganti semester) kembali ke semua penugasan.
@@ -245,6 +265,7 @@ const IsiDetailGuru = () => {
             penugasanList={penugasanList}
             dipilih={dipilih}
             onPilih={setPenugasanId}
+            aksi={tombolIngatkan()}
           />
           <div className="wkol wqk">
             <h2 className="vh">Dokumen yang perlu perhatian</h2>
