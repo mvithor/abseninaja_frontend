@@ -218,3 +218,25 @@ describe('hapus draf berhasil', () => {
     assert.equal(opsi['guru-tugas-rincian'].gcTime, 0);
   });
 });
+
+describe('kirim ulang draf', () => {
+  it('bidang yang sudah ditulis lalu dikembalikan ke nilai awal ikut ditulis lagi', async () => {
+    const badan = [];
+    let terbit = 0;
+    const api = {
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [] }),
+      ubahTugas: async (_id, d) => { badan.push(d); },
+      terbitkanTugas: async () => { terbit += 1; if (terbit === 1) throw new Error('putus'); },
+    };
+    const layar = pasangFormulir({ api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran: [] } });
+    const judul = (teks) => cariSemua(layar.render(), (e) => e.type === 'input' && e.props.maxLength === 255)[0]
+      .props.onChange({ target: { value: teks } });
+    judul('Latihan dua');
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    judul('Latihan');
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.deepEqual(badan.map((b) => b.judul), ['Latihan dua', 'Latihan']);
+  });
+});

@@ -72,6 +72,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const [kunciBuat] = useState(kunciBaru);
   // Kunci pengganti per kelas (hanya sesudah bentrok): kunci kelas lain, yang jawabannya mungkin belum sampai, tidak berubah.
   const kunciKelas = useRef({});
+  const bidangDikirim = useRef(new Set());
   const sibukRef = useRef(false);
 
   const offeringPertama = isian.offeringIds[0];
@@ -165,7 +166,11 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
         keadaan,
         buat: (off) => badanBuat(isian, off, kunciKelas.current[off] ?? kunciBuat),
         gantiKunci: (off) => { kunciKelas.current[off] = kunciBaru(); },
-        ubah: baru ? (off) => ({ offering_id: off, ...badanIsi(isian) }) : () => badanUbah(isian, awal, { metadata: tugas.metadata }),
+        ubah: baru ? (off) => ({ offering_id: off, ...badanIsi(isian) }) : () => {
+          const data = badanUbah(isian, awal, { metadata: tugas.metadata, dikirim: bidangDikirim.current });
+          Object.keys(data).forEach((bidang) => bidangDikirim.current.add(bidang));
+          return data;
+        },
         berkas,
         terbitkan,
         pemakaian,
