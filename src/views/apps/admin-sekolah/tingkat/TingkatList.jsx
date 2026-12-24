@@ -49,7 +49,7 @@ const fetchTingkat = async () => {
 
 const TingkatList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [hapusState, dispatchHapus] = useReducer(

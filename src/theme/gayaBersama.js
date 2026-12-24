@@ -1,5 +1,5 @@
 // Aturan rupa yang berlaku di semua dashboard, dipakai tema dasar (dan tema desain yang mewarisinya).
-import TablePaginationActions from '../components/table-pagination-actions/TablePaginationActions.jsx';
+import TablePaginationActions from './aksiPaginasi.js';
 import { LABEL_BARIS_PER_HALAMAN, labelBarisTampil } from './labelPaginasi.js';
 
 const PONSEL = '@media (max-width:720px)';

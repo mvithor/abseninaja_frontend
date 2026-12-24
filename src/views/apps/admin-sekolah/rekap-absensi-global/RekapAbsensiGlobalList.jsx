@@ -69,7 +69,7 @@ const RekapAbsensiList = () => {
   const [startDate, setStartDate] = useState(getStartOfMonth()); 
   const [endDate, setEndDate] = useState(getEndOfMonth()); 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [kelasId, setKelasId] = useState(null);
   const [isFetching, setIsFetching] = useState(false);
   const [error, setError] = useState('');

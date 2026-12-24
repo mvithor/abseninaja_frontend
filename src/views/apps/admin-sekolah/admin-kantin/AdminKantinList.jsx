@@ -21,7 +21,7 @@ const fetchAdminKantin = async () => (await axiosInstance.get(URL_ADMIN_KANTIN))
 
 const AdminKantinList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
   // Hasil dari halaman Tambah/Edit dikirim lewat state navigasi. Peringatan (sesi lama gagal

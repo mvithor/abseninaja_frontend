@@ -89,7 +89,7 @@ describe('paginasi Indonesia di tema', () => {
       const tema = susunTema({ mode, namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
       const bawaan = tema.components.MuiTablePagination?.defaultProps;
       assert.ok(bawaan, `defaultProps MuiTablePagination ada (${mode})`);
-      assert.equal(bawaan.labelRowsPerPage, 'Baris per halaman:');
+      assert.equal(bawaan.labelRowsPerPage, 'Baris per halaman');
       assert.equal(bawaan.labelDisplayedRows({ from: 1, to: 5, count: 25 }), '1-5 dari 25');
     }
   });
@@ -154,10 +154,14 @@ describe('sisa paginasi Indonesia: opsi "Semua" dan aria-label', () => {
     assert.ok(jumlah >= 70, `opsi "Semua" ditemukan ${jumlah}`);
   });
 
-  it('TablePaginationActions memakai aria-label Indonesia', () => {
-    const isi = baca('components/table-pagination-actions/TablePaginationActions.jsx');
+  it('TablePaginationActions memakai aria-label Indonesia, dan menjadi bawaan tema', () => {
+    const isi = baca('theme/aksiPaginasi.js');
     for (const label of ['halaman pertama', 'halaman sebelumnya', 'halaman berikutnya', 'halaman terakhir']) {
-      assert.match(isi, new RegExp(`aria-label="${label}"`));
+      assert.match(isi, new RegExp(`tombol\\('${label}',`));
     }
+    assert.match(isi, /'aria-label': label/);
+    assert.match(baca('components/table-pagination-actions/TablePaginationActions.jsx'), /from '\.\.\/\.\.\/theme\/aksiPaginasi\.js'/);
+    const tema = susunTema({ mode: 'light', namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
+    assert.equal(tema.components.MuiTablePagination.defaultProps.ActionsComponent.name, 'TablePaginationActions');
   });
 });

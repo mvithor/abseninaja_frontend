@@ -26,7 +26,7 @@ const fetchAdminSekolah = async () => {
 
 const AdminSekolahList = () => {
     const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [searchQuery, setSearchQuery] = useState("");
     const [sekolahSandi, setSekolahSandi] = useState(null);
     const [success, setSuccess] = useState("");

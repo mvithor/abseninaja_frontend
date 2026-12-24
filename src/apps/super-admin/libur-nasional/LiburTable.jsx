@@ -97,7 +97,7 @@ const LiburTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[10, 25, { label: 'Semua', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={JUDUL_KOLOM.length}
                 count={libur.length}
                 rowsPerPage={rowsPerPage}
