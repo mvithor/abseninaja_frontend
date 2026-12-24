@@ -1,4 +1,4 @@
-// Kartu rancangan (.kt) dengan kepala (.wkh): judul, keterangan, aksi di kanan, dan tombol keterangan sumber di pojok.
+// Kartu rancangan (.kt) dengan kepala (.kpkartu): judul, keterangan, aksi di kanan, dan tombol keterangan sumber di pojok.
 import { useId } from 'react';
 import PropTypes from 'prop-types';
 import Ikon from './Ikon.jsx';
@@ -27,7 +27,7 @@ const Kartu = ({ judul, sub, aksi, info, kelas = '', children, ...lain }) => {
     >
       {info && <KeteranganSumber judul={judul} {...info} />}
       {judul && (
-        <div className="wkh">
+        <div className="kpkartu">
           <div>
             <h2 id={id}>{judul}</h2>
             {sub && <p>{sub}</p>}

@@ -21,8 +21,8 @@
 .ui .sub{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;color:var(--t5);font-size:15px;margin-top:6px}
 .ui .kpl-kanan{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .ui .wsm{flex:0 0 256px;width:256px}
-.ui .wkem{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px 0 4px -12px;padding:0 12px;border:0;border-radius:var(--r-btn);background:transparent;font:600 13px/1 'Open Sans',sans-serif;color:var(--m700)}
-.ui .wkem:hover{background:var(--m50)}
+.ui .kmbali{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:-8px 0 4px -12px;padding:0 12px;border:0;border-radius:var(--r-btn);background:transparent;font:600 13px/1 'Open Sans',sans-serif;color:var(--m700)}
+.ui .kmbali:hover{background:var(--m50)}
 .ui .wib{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7)}
 .ui .wib:hover{background:var(--kb)}
 @media (max-width:720px){
@@ -37,9 +37,9 @@
 
 /* kartu */
 .ui .kt{background:var(--kp);border:1px solid var(--gr);border-radius:var(--r-btn);padding:24px;min-width:0}
-.ui .wkh{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
-.ui .wkh h2{margin:0;font:600 17px/1.45 'Poppins',sans-serif;scroll-margin-top:96px}
-.ui .wkh p{margin:2px 0 0;font-size:13px;line-height:1.7;color:var(--t5)}
+.ui .kpkartu{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:16px}
+.ui .kpkartu h2{margin:0;font:600 17px/1.45 'Poppins',sans-serif;scroll-margin-top:96px}
+.ui .kpkartu p{margin:2px 0 0;font-size:13px;line-height:1.7;color:var(--t5)}
 .ui .wln{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-10px -8px -6px 0;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--m600);font:600 13px/1 'Open Sans',sans-serif}
 .ui .wln:hover{background:var(--m50)}
 .ui .wcat{margin:0 0 14px;font-size:13px;line-height:1.7;color:var(--t5)}
@@ -47,7 +47,7 @@
 
 /* keterangan sumber kartu */
 .ui .has-inf{position:relative}
-.ui .has-inf>.wkh{padding-right:44px}
+.ui .has-inf>.kpkartu{padding-right:44px}
 .ui .inf{position:absolute;top:14px;right:12px;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t5)}
 .ui .inf:hover{background:var(--kb);color:var(--t9)}
 .ui .inf[aria-expanded=true]{background:var(--m100);color:var(--m800)}
@@ -119,13 +119,13 @@
 .ui .wbt small{font-size:12px;color:var(--t5)}
 .ui .wbm{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto;text-align:right}
 .ui .wbm small{font-size:12px;color:var(--t5)}
-.ui .wkc{flex:0 0 auto}
+.ui .tetap{flex:0 0 auto}
 .ui .wak{display:flex;gap:4px;flex:0 0 auto}
 @media (max-width:720px){
  .ui .wbr{flex-wrap:wrap;row-gap:8px}
  .ui .wbr .wbt{flex-basis:calc(100% - 56px)}
  .ui .wbm{flex-direction:row;align-items:center;margin-left:54px;flex:1 1 auto;justify-content:flex-start}
- .ui .wbr>.wkc,.ui .wbr>.dabt{margin-left:auto}
+ .ui .wbr>.tetap,.ui .wbr>.dabt{margin-left:auto}
 }
 
 /* alat: cari, urut, saringan, segmen */

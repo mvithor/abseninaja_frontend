@@ -30,7 +30,7 @@ const Baris = ({ penugasan, dok, denganKelas, bacaSaja, timezone, onPeriksa, onR
         <span className="wqa-b">
           <button
             type="button"
-            className={`dabt ${periksa ? 'lunak' : 'polos'} wkc`}
+            className={`dabt ${periksa ? 'lunak' : 'polos'} tetap`}
             onClick={() => onPeriksa(dok.id)}
             aria-label={`${periksa ? 'Periksa' : 'Lihat'} ${nama}`}
           >
@@ -58,7 +58,7 @@ const Belum = ({ penugasan, dok, bacaSaja, timezone, onBukaKunci, onKunciKembali
       {dok.terlambat && <LabelStatus status="lewat" />}
       {dibuka && <span>Akses unggah dibuka s.d. {formatTanggalWaktu(dok.kunci_dibuka.sampai, timezone)}</span>}
       {!bacaSaja && terkunci && (
-        <button type="button" className="dabt lunak wkc wqb-t" onClick={() => onBukaKunci(penugasan, dok)} aria-label={`Buka kunci ${nama}`}>
+        <button type="button" className="dabt lunak tetap wqb-t" onClick={() => onBukaKunci(penugasan, dok)} aria-label={`Buka kunci ${nama}`}>
           <IkonWaka nama="gembok" s={16} />
           Buka kunci
         </button>
@@ -66,7 +66,7 @@ const Belum = ({ penugasan, dok, bacaSaja, timezone, onBukaKunci, onKunciKembali
       {!bacaSaja && !terkunci && dibuka && (
         <button
           type="button"
-          className="dabt polos wkc wqb-t"
+          className="dabt polos tetap wqb-t"
           onClick={() => onKunciKembali(penugasan, dok)}
           aria-label={`Kunci kembali ${nama}`}
           title={dok.kunci_dibuka?.alasan ? `Alasan dibuka: ${dok.kunci_dibuka.alasan}` : undefined}

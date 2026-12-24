@@ -11,7 +11,7 @@ const KepalaHalaman = ({ judul, sub = [], kembali, children }) => {
     <div className="kepala">
       <div>
         {kembali && (
-          <button type="button" className="wkem" onClick={kembali.onClick}>
+          <button type="button" className="kmbali" onClick={kembali.onClick}>
             <Ikon nama="kiri" />
             {kembali.label}
           </button>
