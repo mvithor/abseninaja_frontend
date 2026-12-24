@@ -49,14 +49,14 @@ const nilaiInput = (html) => atribut(inputTag(html), 'value')[0];
 describe('PemilihTanggal', () => {
   const tanggal = new Date(2025, 2, 5);
 
-  it('menampilkan dd/MM/yyyy, bukan MM/DD/YYYY bawaan', () => {
+  it('menampilkan hari dan tanggal Indonesia, bukan MM/DD/YYYY bawaan', () => {
     const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {} }));
-    assert.equal(nilaiInput(html), '05/03/2025');
+    assert.equal(nilaiInput(html), 'Rab, 5 Mar 2025');
   });
 
-  it('format tetap dd/MM/yyyy walau penyedia tidak berlokal Indonesia (penyedia bersarang lama)', () => {
+  it('format tetap walau penyedia tidak berlokal Indonesia (penyedia bersarang lama)', () => {
     const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {} }), { indonesia: false });
-    assert.equal(nilaiInput(html), '05/03/2025');
+    assert.equal(nilaiInput(html), 'Rab, 5 Mar 2025');
   });
 
   it('kontrol positif: DatePicker mentah tanpa format baku menampilkan MM/DD/YYYY', () => {
@@ -69,15 +69,25 @@ describe('PemilihTanggal', () => {
 
   it('kosong: placeholder dan tombol buka kalender berbahasa Indonesia', () => {
     const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {} }));
-    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['hh/bb/tttt']);
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['Pilih tanggal']);
     assert.match(html, /aria-label="Pilih tanggal"/);
     assert.doesNotMatch(html, /Choose date|DD\/MM|MM\/DD/);
   });
 
-  it('kontrol positif: tanpa localeText Indonesia teks kembali Inggris', () => {
-    const html = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {} }), { indonesia: false });
-    assert.match(html, /aria-label="Choose date"/);
-    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['DD/MM/YYYY']);
+  it('tanpa penyedia lokalisasi sama sekali teksnya tetap Indonesia, isian tidak bisa diketik', () => {
+    const html = renderToString(createElement(PemilihTanggal, { value: null, onChange() {} }));
+    assert.match(html, /aria-label="Pilih tanggal"/);
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['Pilih tanggal']);
+    assert.match(inputTag(html), /inputMode="none"/);
+    assert.match(inputTag(html), /aria-haspopup="dialog"/);
+    assert.doesNotMatch(html, /Choose date|DD\/MM|MM\/DD/);
+  });
+
+  it('readOnly meneruskan atribut readonly, tanpa readOnly isian tetap bisa divalidasi peramban', () => {
+    const baca = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {}, readOnly: true }));
+    assert.match(inputTag(baca), /readOnly=""/);
+    const biasa = dalamPenyedia(createElement(PemilihTanggal, { value: null, onChange() {}, required: true }));
+    assert.doesNotMatch(inputTag(biasa), /readOnly/);
   });
 
   it('selebar kolom, ukuran medium, error, helperText, disabled, required, id dan name', () => {
@@ -182,26 +192,36 @@ describe('PemilihTanggal', () => {
 
   it('format tidak dapat ditimpa lewat props lain', () => {
     const html = dalamPenyedia(createElement(PemilihTanggal, { value: tanggal, onChange() {}, format: 'MM/dd/yyyy' }));
-    assert.equal(nilaiInput(html), '05/03/2025');
+    assert.equal(nilaiInput(html), 'Rab, 5 Mar 2025');
   });
 });
 
 describe('PemilihJam', () => {
-  // Dialog jam hanya tampil di peramban (tidak ada pada render server), jadi ampm dan mode dialog
-  // dijaga lewat sumber komponen.
-  it('sumber meneruskan ampm={false} dan memaksa dialog mode ponsel', async () => {
+  // Roda jam hanya tampil di peramban (tidak ada pada render server pemilih), jadi panelnya dirender langsung.
+  it('roda 24 jam: jam 00 sampai 23 dan menit 00 sampai 59 berurutan, tanpa AM/PM, tanpa pemilih MUI', async () => {
+    const { default: PanelJam } = await vite.ssrLoadModule('/src/components/forms/pemilih/PanelJam.jsx');
+    const html = renderToString(
+      createElement(PanelJam, { nilai: { jam: 15, menit: 30 }, keterangan: () => 'Jam', onUbah() {}, onPakai() {} }),
+    );
+    const dua = (n) => String(n).padStart(2, '0');
+    const label = [...html.matchAll(/aria-label="(Jam|Menit) (\d\d)"/g)].map((m) => `${m[1]} ${m[2]}`);
+    assert.deepEqual(label, [
+      ...Array.from({ length: 24 }, (_, i) => `Jam ${dua(i)}`),
+      ...Array.from({ length: 60 }, (_, i) => `Menit ${dua(i)}`),
+    ]);
+    assert.doesNotMatch(html, /\b(AM|PM)\b/);
+    assert.equal([...html.matchAll(/aria-checked="true"/g)].length, 2);
+    assert.match(html, />Pakai</);
     const { readFile } = await import('node:fs/promises');
     const sumber = await readFile(new URL('./PemilihJam.jsx', import.meta.url), 'utf8');
-    assert.match(sumber, /ampm=\{false\}/);
-    assert.match(sumber, /format=\{FORMAT_JAM\}/);
-    assert.match(sumber, /desktopModeMediaQuery="@media \(min-width:9999px\)"/);
+    assert.doesNotMatch(sumber, /x-date-pickers/);
   });
 
   const jam = new Date(1970, 0, 1, 15, 30);
 
-  it('24 jam HH:mm tanpa AM/PM', () => {
+  it('24 jam HH.mm tanpa AM/PM', () => {
     const html = dalamPenyedia(createElement(PemilihJam, { value: jam, onChange() {} }));
-    assert.equal(nilaiInput(html), '15:30');
+    assert.equal(nilaiInput(html), '15.30');
     assert.doesNotMatch(html, /\b(AM|PM)\b/i);
   });
 
@@ -213,7 +233,7 @@ describe('PemilihJam', () => {
 
   it('kosong: placeholder dan tombol buka berbahasa Indonesia', () => {
     const html = dalamPenyedia(createElement(PemilihJam, { value: null, onChange() {} }));
-    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['jj:mm']);
+    assert.deepEqual(atribut(inputTag(html), 'placeholder'), ['Pilih jam']);
     assert.match(html, /aria-label="Pilih jam"/);
   });
 

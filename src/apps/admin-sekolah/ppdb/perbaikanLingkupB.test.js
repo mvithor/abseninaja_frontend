@@ -122,10 +122,10 @@ describe('Temuan 1: bacaTanggalMitra lintas zona waktu', () => {
     assert.match(ambilKolom(tidakSah), /aria-invalid="true"/);
     assert.match(tidakSah, KELAS_GALAT);
     assert.match(ambilKolom(kosong), /aria-invalid="false"/);
-    // kontrol positif: ISO UTC 17:00 di Asia/Jakarta tampil 05/03/2025 lewat jalur render yang sama
+    // kontrol positif: ISO UTC 17:00 di Asia/Jakarta tampil "Rab, 5 Mar 2025" lewat jalur render yang sama
     // dibuktikan oleh uji zona di atas; di sini tanggal sah tidak menandai galat
     const sah = renderToString(bungkus(createElement(Form, props('2025-03-05'))));
-    assert.match(ambilKolom(sah), /value="05\/03\/2025"/);
+    assert.match(ambilKolom(sah), /value="Rab, 5 Mar 2025"/);
     assert.match(ambilKolom(sah), /aria-invalid="false"/);
   });
 });
@@ -172,9 +172,9 @@ describe('Temuan 2: tanggal dan jam tidak sah tidak mereset atau membungkam gala
         }),
       ),
     );
-    assert.match(html, /value="05\/03\/2026"/);
-    assert.match(html, /value="08:05"/);
-    assert.match(html, /value="10:30"/);
+    assert.match(html, /value="Kam, 5 Mar 2026"/);
+    assert.match(html, /value="08\.05"/);
+    assert.match(html, /value="10\.30"/);
     assert.doesNotMatch(html, KELAS_GALAT);
   });
 
@@ -257,7 +257,7 @@ describe('Temuan 4: pembungkus pemilihDayjs menormalkan value dan error', () => 
     } finally {
       console.error = asli;
     }
-    assert.match(tanggal, /placeholder="hh\/bb\/tttt"/);
+    assert.match(tanggal, /placeholder="Pilih tanggal"/);
     assert.doesNotMatch(tanggal, KELAS_GALAT);
     assert.doesNotMatch(jam, KELAS_GALAT);
     assert.deepEqual(peringatan.filter((p) => /uncontrolled|controlled/i.test(p)), []);
