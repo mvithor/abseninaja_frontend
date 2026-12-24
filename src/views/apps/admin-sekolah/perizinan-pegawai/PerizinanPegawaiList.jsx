@@ -15,11 +15,12 @@ import BarisPerHalaman from 'src/components/ui/BarisPerHalaman.jsx';
 import { BARIS_AWAL, potongHalaman } from 'src/components/ui/barisPerHalaman.js';
 import KepalaHalaman from 'src/components/ui/KepalaHalaman';
 import KeteranganSumber from 'src/components/ui/KeteranganSumber';
-import { KolomCari, Segmen } from 'src/components/ui/Alat';
+import { KolomCari } from 'src/components/ui/Alat';
+import KartuAngka from 'src/components/ui/KartuAngka';
 import { KeadaanKosong, KeadaanMuat } from 'src/components/ui/Keadaan';
 import PemilihBulan from 'src/components/forms/pemilih/PemilihBulan';
 import { namaBulanTahun } from 'src/components/forms/pemilih/aturanPemilih';
-import { BingkaiData, KartuAngka } from 'src/apps/admin-sekolah/data-sekolah/bagian';
+import { BingkaiData } from 'src/apps/admin-sekolah/data-sekolah/bagian';
 import PilihSatu from 'src/apps/admin-sekolah/data-sekolah/PilihSatu';
 import { unik } from 'src/apps/admin-sekolah/data-sekolah/aturan';
 import {
@@ -91,15 +92,15 @@ const PerizinanPegawaiList = () => {
                     ) : (
                         <>
                             {!isLoading && !isError && !kosong && (
-                                <div className="ds-empat">
-                                    <KartuAngka label="Tidak hadir hari ini" nilai={angka.hariIni} ket={angka.ketHariIni} />
+                                <div className="bm-kpi">
+                                    <KartuAngka label="Tidak hadir hari ini" angka={angka.hariIni} keterangan={angka.ketHariIni} />
                                     <KartuAngka
                                         label="Menunggu keputusan"
-                                        nilai={angka.menunggu}
-                                        ket={layar.bacaSaja ? 'Diputuskan admin sekolah' : 'Belum diputuskan'}
+                                        angka={angka.menunggu}
+                                        keterangan={layar.bacaSaja ? 'Diputuskan admin sekolah' : 'Belum diputuskan'}
                                     />
-                                    <KartuAngka label="Akan datang" nilai={angka.akanDatang} ket="Sudah disetujui" />
-                                    <KartuAngka label="Disetujui bulan ini" nilai={angka.bulanIni} ket={namaBulanTahun(hariIni.slice(0, 7))} />
+                                    <KartuAngka label="Akan datang" angka={angka.akanDatang} keterangan="Sudah disetujui" />
+                                    <KartuAngka label="Disetujui bulan ini" angka={angka.bulanIni} keterangan={namaBulanTahun(hariIni.slice(0, 7))} />
                                 </div>
                             )}
                             {isLoading && <KeadaanMuat teks="Memuat daftar izin" />}
@@ -129,46 +130,44 @@ const PerizinanPegawaiList = () => {
                                             <h2>Daftar izin</h2>
                                             <KeteranganSumber judul="Izin pegawai" teks={info} sumber="Pengajuan izin guru dan staf, semester aktif" />
                                         </div>
-                                        <Segmen
-                                            label="Status izin"
-                                            nilai={saring.status}
-                                            onPilih={(status) => ubahSaring({ status })}
-                                            opsi={STATUS.map((st) => ({
-                                                nilai: st, label: st || 'Semua', jumlah: semua.filter((b) => !st || b.status === st).length,
-                                            }))}
-                                        />
                                     </div>
-                                    <div className="ds-alat">
+                                    <div className="ds-saring-izin">
                                         <KolomCari
                                             nilai={saring.q}
                                             onUbah={(q) => ubahSaring({ q })}
                                             petunjuk="Cari nama pegawai"
                                             label="Cari nama pegawai"
                                         />
-                                        <div className="ds-pilih sedang sempit">
-                                            <PilihSatu
-                                                id="izin-jenis"
-                                                label="Jenis izin"
-                                                nilai={saring.jenis}
-                                                opsi={[['', 'Semua jenis'], ...unik(semua.map((b) => b.jenis)).map((j) => [j, j])]}
-                                                onPilih={(jenis) => ubahSaring({ jenis })}
-                                            />
-                                        </div>
-                                        <div className="ds-pilih sedang sempit">
-                                            <PilihSatu
-                                                id="izin-kategori"
-                                                label="Jabatan"
-                                                nilai={saring.kategori}
-                                                opsi={[['', 'Semua pegawai'], ...unik(semua.map((b) => b.kategori).filter(Boolean)).map((k) => [k, k])]}
-                                                onPilih={(kategori) => ubahSaring({ kategori })}
-                                            />
-                                        </div>
+                                        <PilihSatu
+                                            id="izin-status"
+                                            label="Status izin"
+                                            nilai={saring.status}
+                                            opsi={STATUS.map((st) => [
+                                                st, st ? `${st} (${semua.filter((b) => b.status === st).length})` : 'Semua status',
+                                            ])}
+                                            onPilih={(status) => ubahSaring({ status })}
+                                        />
+                                        <PilihSatu
+                                            id="izin-jenis"
+                                            label="Jenis izin"
+                                            nilai={saring.jenis}
+                                            opsi={[['', 'Semua jenis'], ...unik(semua.map((b) => b.jenis)).map((j) => [j, j])]}
+                                            onPilih={(jenis) => ubahSaring({ jenis })}
+                                        />
+                                        <PilihSatu
+                                            id="izin-kategori"
+                                            label="Jabatan"
+                                            nilai={saring.kategori}
+                                            opsi={[['', 'Guru dan staf'], ...unik(semua.map((b) => b.kategori).filter(Boolean)).map((k) => [k, k])]}
+                                            onPilih={(kategori) => ubahSaring({ kategori })}
+                                        />
                                         <PemilihBulan
                                             label="Bulan izin"
                                             nilai={saring.bulan}
                                             bisaSemua
                                             {...batasBulan(semua)}
-                                            keterangan={(ym) => { const n = jumlahBulan(ym); return n ? `${n} izin` : ''; }}
+                                            // Spasi tak terputus menjaga tinggi baris nama bulan tetap sejajar.
+                                            keterangan={(ym) => { const n = jumlahBulan(ym); return n ? `${n} izin` : '\u00a0'; }}
                                             nonaktif={(ym) => ym !== saring.bulan && !jumlahBulan(ym)}
                                             onChange={(bulan) => ubahSaring({ bulan })}
                                         />

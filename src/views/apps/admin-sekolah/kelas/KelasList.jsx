@@ -33,7 +33,8 @@ import KepalaHalaman from "src/components/ui/KepalaHalaman";
 import KeteranganSumber from "src/components/ui/KeteranganSumber";
 import { KolomCari, Segmen } from "src/components/ui/Alat";
 import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/components/ui/Keadaan";
-import { BingkaiData, KartuAngka, TombolTambah } from "src/apps/admin-sekolah/data-sekolah/bagian";
+import KartuAngka from "src/components/ui/KartuAngka";
+import { BingkaiData, TombolTambah } from "src/apps/admin-sekolah/data-sekolah/bagian";
 import PilihSatu from "src/apps/admin-sekolah/data-sekolah/PilihSatu";
 import {
   petaWali, pilihanJurusan, ringkasanKelas, saringKelas, teksAngka, tingkatKelas, unik, urutkanKelas,
@@ -224,19 +225,19 @@ const KelasList = () => {
     } else {
         isi = (
             <>
-                <div className="ds-empat">
+                <div className="bm-kpi">
                     <KartuAngka
                         label="Jumlah kelas"
-                        nilai={ringkas.jumlah}
-                        ket={tampilJurusan ? `${ringkas.tingkat} tingkat, ${ringkas.jurusan} jurusan` : `${ringkas.tingkat} tingkat`}
+                        angka={ringkas.jumlah}
+                        keterangan={tampilJurusan ? `${ringkas.tingkat} tingkat, ${ringkas.jurusan} jurusan` : `${ringkas.tingkat} tingkat`}
                     />
-                    <KartuAngka label="Jumlah murid" nilai={teksAngka(ringkas.total)} ket="Di semua kelas" />
+                    <KartuAngka label="Jumlah murid" angka={teksAngka(ringkas.total)} keterangan="Di semua kelas" />
                     <KartuAngka
                         label="Rata-rata per kelas"
-                        nilai={teksAngka(ringkas.rata)}
-                        ket={ringkas.rata === null ? 'Belum diketahui' : `Antara ${ringkas.terkecil} dan ${ringkas.terbesar} murid`}
+                        angka={teksAngka(ringkas.rata)}
+                        keterangan={ringkas.rata === null ? 'Belum diketahui' : `Antara ${ringkas.terkecil} dan ${ringkas.terbesar} murid`}
                     />
-                    <KartuAngka label="Belum ada wali kelas" nilai={tanpaWali === null ? '-' : tanpaWali.length} ket={ketTanpaWali} />
+                    <KartuAngka label="Belum ada wali kelas" angka={tanpaWali === null ? '-' : tanpaWali.length} keterangan={ketTanpaWali} />
                 </div>
                 <section className="kt ds-daftar">
                     <div className="ds-judul">
@@ -244,31 +245,33 @@ const KelasList = () => {
                             <h2>Daftar kelas</h2>
                             <KeteranganSumber judul="Data kelas" teks={info} sumber="Data kelas dan wali kelas tahun ajaran aktif" />
                         </div>
-                        <Segmen
-                            label="Tingkat"
-                            nilai={saring.tingkat}
-                            onPilih={(tingkat) => ubahSaring({ tingkat })}
-                            opsi={['', ...unik(semua.map(tingkatKelas))].map((t) => ({
-                                nilai: t, label: t || 'Semua', jumlah: semua.filter((k) => !t || tingkatKelas(k) === t).length,
-                            }))}
-                        />
                     </div>
-                    <div className="ds-alat">
-                        <KolomCari
-                            nilai={saring.q}
-                            onUbah={(q) => ubahSaring({ q })}
-                            petunjuk="Cari kelas atau wali kelas"
-                            label="Cari kelas atau wali kelas"
-                        />
-                        {tampilJurusan && (
-                            <PilihSatu
-                                id="kelas-jurusan"
-                                label="Jurusan"
-                                nilai={saring.jurusanId}
-                                opsi={[['', 'Semua jurusan'], ...pilihanJurusan(semua)]}
-                                onPilih={(jurusanId) => ubahSaring({ jurusanId })}
+                    <div className="ds-bilah">
+                        <div className={tampilJurusan ? 'ds-saring' : 'ds-saring tanpa-jurusan'}>
+                            <KolomCari
+                                nilai={saring.q}
+                                onUbah={(q) => ubahSaring({ q })}
+                                petunjuk="Cari kelas atau wali kelas"
+                                label="Cari kelas atau wali kelas"
                             />
-                        )}
+                            {tampilJurusan && (
+                                <PilihSatu
+                                    id="kelas-jurusan"
+                                    label="Jurusan"
+                                    nilai={saring.jurusanId}
+                                    opsi={[['', 'Semua jurusan'], ...pilihanJurusan(semua)]}
+                                    onPilih={(jurusanId) => ubahSaring({ jurusanId })}
+                                />
+                            )}
+                            <Segmen
+                                label="Tingkat"
+                                nilai={saring.tingkat}
+                                onPilih={(tingkat) => ubahSaring({ tingkat })}
+                                opsi={['', ...unik(semua.map(tingkatKelas))].map((t) => ({
+                                    nilai: t, label: t || 'Semua', jumlah: semua.filter((k) => !t || tingkatKelas(k) === t).length,
+                                }))}
+                            />
+                        </div>
                     </div>
                     {cocok.length ? (
                         <>

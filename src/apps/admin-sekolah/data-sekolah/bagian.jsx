@@ -55,12 +55,3 @@ export const Inisial = ({ nama }) => (
   <span className={nama ? 'avt ds-av' : 'avt ds-av nihil'} aria-hidden="true">{nama ? inisial(nama) : '?'}</span>
 );
 Inisial.propTypes = { nama: PropTypes.string };
-
-export const KartuAngka = ({ label, nilai, ket }) => (
-  <div className="ds-angka">
-    <span>{label}</span>
-    <b>{nilai}</b>
-    <small>{ket}</small>
-  </div>
-);
-KartuAngka.propTypes = { label: PropTypes.string.isRequired, nilai: PropTypes.node.isRequired, ket: PropTypes.node };
