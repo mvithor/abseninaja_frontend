@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { BULAN_PANJANG } from './aturanPemilih.js';
+import { BULAN_PANJANG, geserKisi } from './aturanPemilih.js';
 
 export const Panah = ({ arah, label, disabled, onClick }) => (
   <button type="button" className="pm-gs" aria-label={label} disabled={disabled} onClick={onClick}>
@@ -18,17 +18,6 @@ Panah.propTypes = {
 };
 
 const BARIS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -3, ArrowDown: 3 };
-
-/** Panah pindah di dalam kisi tombol berkelas `kelas`; butir nonaktif tidak menerima fokus. */
-export const geserKisi = (e, kelas, loncatan) => {
-  const langkah = loncatan[e.key];
-  if (!langkah) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const semua = [...e.currentTarget.querySelectorAll(kelas)];
-  const tujuan = semua[semua.indexOf(e.target) + langkah];
-  if (tujuan && !tujuan.disabled) tujuan.focus();
-};
 
 const PanelBulan = ({
   nilai = '', awal, min, max, nonaktif, keterangan, bisaSemua = false, bulanIni, onPilih,

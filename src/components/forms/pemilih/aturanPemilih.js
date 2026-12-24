@@ -68,3 +68,14 @@ export function jamAwal(nilai, acuan) {
   const total = Math.min(23 * 60 + 59, acuan.jam * 60 + acuan.menit + 45);
   return { jam: Math.floor(total / 60), menit: total % 60 };
 }
+
+/** Panah pindah di dalam kisi tombol berkelas `kelas`; butir nonaktif tidak menerima fokus. */
+export const geserKisi = (e, kelas, loncatan) => {
+  const langkah = loncatan[e.key];
+  if (!langkah) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const semua = [...e.currentTarget.querySelectorAll(kelas)];
+  const tujuan = semua[semua.indexOf(e.target) + langkah];
+  if (tujuan && !tujuan.disabled) tujuan.focus();
+};

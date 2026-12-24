@@ -1,1 +1,4 @@
-export { default, TautanKartu } from '../../../components/ui/Kartu.jsx';
+import Kartu, { TautanKartu } from '../../../components/ui/Kartu.jsx';
+
+export { TautanKartu };
+export default Kartu;

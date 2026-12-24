@@ -3,10 +3,10 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import {
-  HARI_PENDEK, URUTAN_HARI, bulanDari, diLuarBatas, geserBulan, isiBulan, jepitTanggal, labelHari, namaBulanTahun,
+  HARI_PENDEK, URUTAN_HARI, bulanDari, diLuarBatas, geserBulan, isiBulan, jepitTanggal, labelHari, namaBulanTahun, geserKisi,
 } from './aturanPemilih.js';
 import { tanggalKeYMD } from './formatPemilih.js';
-import PanelBulan, { Panah, geserKisi } from './PanelBulan.jsx';
+import PanelBulan, { Panah } from './PanelBulan.jsx';
 
 const BARIS = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 
