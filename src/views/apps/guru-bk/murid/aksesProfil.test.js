@@ -27,6 +27,11 @@ const pasang = (search) => env.pasang(m.profil.default, {}, { params: { siswaId:
 const tombol = (pohon) => cariSemua(pohon, (_el, n) => n === 'TombolGaris' || n === 'TombolUtama');
 const DIALOG = ['ExportProfilBkDialog', 'PenangananDetailDialog', 'HapusPenangananDialog'];
 const jumlah = (potongan) => env.panggilan.filter((p) => p.url.includes(potongan)).length;
+/** Menunggu sampai tidak ada kueri yang berjalan, termasuk ulang otomatisnya. Jeda tetap gagal di mesin yang sibuk. */
+const tenang = async () => {
+  const batas = Date.now() + 10_000;
+  do { await jeda(); } while (env.qc.isFetching() > 0 && Date.now() < batas);
+};
 
 describe('HalamanMurid: akses ditolak', () => {
   for (const [status, sumber] of [[404, '/riwayat/'], [403, '/pemetaan/siswa/']]) {
@@ -100,7 +105,7 @@ describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pem
       ganggu(env);
       const profil = pasang('');
       assert.doesNotMatch(teks(profil.render()), RAHASIA);
-      await jeda(60);
+      await tenang();
       const pohon = profil.render();
       assert.doesNotMatch(teks(pohon), RAHASIA);
       assert.equal(cariNama(pohon, 'KartuDimensi'), null);
@@ -109,7 +114,7 @@ describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pem
 
       const riwayat = pasang('tab=riwayat');
       riwayat.render();
-      await jeda(60);
+      await tenang();
       const linimasa = cariNama(riwayat.render(), 'TimelinePenanganan').props;
       assert.deepEqual(linimasa.entriList, []);
       assert.equal(linimasa.isError, true);
@@ -122,7 +127,7 @@ describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pem
       ganggu(env);
       const kedua = pasang('');
       kedua.render();
-      await jeda(60);
+      await tenang();
       assert.doesNotMatch(teks(kedua.render()), /Murid Uji Akses/);
     });
   }
@@ -134,7 +139,7 @@ describe('HalamanMurid: salinan cache tidak tampil tanpa jawaban sukses pada pem
     GANGGUAN['galat 500'](env);
     m.cache.naikkanGenerasiSesi();
     assert.doesNotMatch(teks(layar.render()), /Murid Uji Akses/);
-    await jeda(60);
+    await tenang();
     assert.doesNotMatch(teks(layar.render()), /Murid Uji Akses/);
   });
 });
@@ -144,7 +149,7 @@ describe('HalamanMurid: galat bukan data kosong', () => {
     env.jawab = (url) => { if (url.includes('/pemetaan/siswa/')) throw galat(500); return sehat(url); };
     const layar = pasang('');
     layar.render();
-    await jeda(60);
+    await tenang();
     const pohon = layar.render();
     assert.equal(cariNama(pohon, 'KartuDimensi'), null);
     assert.match(teks(pohon), /Profil gagal dimuat/);
@@ -155,7 +160,7 @@ describe('HalamanMurid: galat bukan data kosong', () => {
     env.jawab = (url) => { if (url.includes('/riwayat/')) throw galat(500); return sehat(url); };
     const layar = pasang('tab=riwayat');
     layar.render();
-    await jeda(60);
+    await tenang();
     const linimasa = cariNama(layar.render(), 'TimelinePenanganan');
     assert.equal(linimasa.props.isError, true);
     assert.equal(typeof linimasa.props.onCobaLagi, 'function');

@@ -1,5 +1,5 @@
 // `siswa.nis` berisi NISN (backend operasional.MD bagian 95), jadi layar yang menampilkannya menulis "NISN".
-// Kunci API dan nama variabel tetap `nis`. Yang dikecualikan di bawah belum tentu NISN atau digarap penulis lain.
+// Pemilik memutuskan semua layar menulis NISN, termasuk alumni dan LAD. Kunci API dan nama variabel tetap `nis`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -8,16 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = fileURLToPath(new URL('..', import.meta.url));
 
-const DIKECUALIKAN = [
-  // Di luar wilayah tugas ini.
-  'apps/guru-sekolah/', 'views/apps/guru-sekolah/', 'views/landing/', 'views/privacy-policy/',
-  // Data contoh dan kamus, bukan teks layar.
-  'demo/', 'mocks/', 'utils/telemetri/', 'apps/guru-lad/sambungan/contohKontrak.js',
-  // LAD: nomor diketik guru bebas (tanpa aturan NISN), bercampur dengan NISN pada kelas tersambung.
-  'apps/guru-lad/',
-  // Alumni impor lama menyimpan NIS lokal di kolom yang sama; templat impor punya kolom nis dan nisn.
-  'apps/admin-sekolah/alumni/List/AlumniDetailContent.jsx', 'apps/admin-sekolah/alumni/Import/AlumniImportForm.jsx',
-];
+// Halaman publik bukan bagian aplikasi; di sana "NIS/NISN" disebut sebagai dua jenis data.
+const DIKECUALIKAN = ['views/landing/', 'views/privacy-policy/'];
 
 const berkas = (folder) => readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
   const jalur = join(folder, e.name);
