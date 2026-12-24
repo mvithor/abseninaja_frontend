@@ -286,6 +286,13 @@ describe('alasan dan badan penunjukan', () => {
     assert.deepEqual(badanTunjuk(izin, 2, '  '), { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2 });
   });
 
+  it('guru berizin: alasan yang diisi harus 5 sampai 300 karakter, sama dengan halaman admin', () => {
+    for (const teks of ['a', ' abc ', 'abcd']) assert.equal(periksaAlasan(true, teks), 'Alasan paling sedikit 5 karakter, atau dikosongkan.');
+    assert.equal(periksaAlasan(true, ' abcde '), '');
+    assert.equal(periksaAlasan(true, 'a'.repeat(300)), '');
+    assert.match(periksaAlasan(true, 'a'.repeat(301)), /paling banyak 300/);
+  });
+
   it('selain itu alasan wajib 5 sampai 300 karakter', () => {
     assert.match(periksaAlasan(false, 'abcd'), /wajib/);
     assert.equal(periksaAlasan(false, ' abcde '), '');
