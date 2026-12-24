@@ -71,7 +71,8 @@ const DialogIsiJam = ({ kelas, hari, jam, isi: isiAwal, jadwal, offering, guruMa
     muatUlangAngkaDasbor(queryClient);
   };
   const gagal = (cadangan) => (err) => {
-    if (dataBerubah(err)) {
+    // Jam yang sudah dihapus sesi lain dijawab 404: datanya sama basinya dengan versi usang.
+    if (dataBerubah(err) || (isi && err?.response?.status === 404)) {
       selesai();
       setGalat(PESAN_DATA_BERUBAH);
       return muatTerbaru();

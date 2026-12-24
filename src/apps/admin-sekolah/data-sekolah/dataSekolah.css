@@ -34,6 +34,7 @@
 .ui.ds .ds-tb .c-rk{display:none}
 .ui.ds .ds-tb .c-aksi{width:1%}
 .ui.ds .ds-aksi{display:flex;justify-content:center;gap:2px}
+.ui.ds .ds-sebab{display:block;font-size:12px;line-height:1.5;color:var(--t5);text-align:center;white-space:nowrap}
 /* Admin punya kolom Aksi tambahan: nama jurusan dan wali boleh turun baris supaya tabel tidak keluar kartu. */
 .ui.ds .ds-kls td{white-space:normal}
 .ui.ds .ds-kls td.c-nm{white-space:nowrap}
@@ -50,6 +51,7 @@
  /* `width:auto` sekali lagi di sini: `.ds-tb .c-aksi{width:1%}` lebih khusus daripada aturan sel kartu di atas. */
  .ui.ds .ds-kls td.c-aksi{display:block;grid-area:kl;width:auto}
  .ui.ds .ds-kls .ds-aksi{justify-content:flex-end}
+ .ui.ds .ds-kls .ds-sebab{text-align:right}
 }
 @media (max-width:720px){
  .ui.ds .ds-alat>.wcari,.ui.ds .ds-pilih{flex:1 1 100%;width:100%;max-width:none}

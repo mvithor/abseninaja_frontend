@@ -121,6 +121,23 @@ describe('B5a: kelas tanpa murid', () => {
   });
 });
 
+describe('B5a: tombol lulus nonaktif terlihat nonaktif dan sebabnya terbaca', () => {
+  const gambar = (jumlah) => teksPohon(renderDangkal(m.kelas.default, {
+    kelas: [{ id: 1, nama_kelas: 'VII A', jumlah_siswa: jumlah }], onDetail() {}, onEdit() {}, onLulus() {}, onHapus() {},
+  }).render());
+
+  it('sebabnya tertulis di baris kelas tanpa murid, bukan hanya saat disorot', () => {
+    assert.match(gambar(0), /Tidak ada murid untuk diluluskan/);
+    assert.doesNotMatch(gambar(32), /Tidak ada murid untuk diluluskan/);
+  });
+
+  it('tombol ikon nonaktif tampak pudar dan tidak berubah saat disorot', () => {
+    const css = gaya('components/ui/ui.css');
+    assert.match(css, /\.ui \.wib:disabled\{opacity:\.4;cursor:default\}/);
+    assert.match(css, /\.ui \.wib:hover:not\(:where\(:disabled\)\)\{background:var\(--kb\)\}/);
+  });
+});
+
 describe('B5b: tambah jadwal tanpa guru', () => {
   const pasang = () => {
     const kirim = [];
@@ -135,7 +152,8 @@ describe('B5b: tambah jadwal tanpa guru', () => {
       takenPerDay: {},
     };
     siapkan(({ queryKey }) => kueri(data[queryKey[0]]));
-    globalThis.__uji.useMutation = () => ({ mutate: (badan) => kirim.push(badan), isPending: false });
+    let opsi;
+    globalThis.__uji.useMutation = (o) => { opsi = o; return { mutate: (badan) => kirim.push(badan), isPending: false }; };
     let pohon;
     const r = renderDangkal(() => { pohon = m.tambah.default({ setSuccess() {}, setError: (g) => galat.push(g) }); return pohon; });
     cariSemua(pohon, (el) => el.type?.name === 'CustomSelect')[0].props.onChange({ target: { value: '9' } });
@@ -147,7 +165,13 @@ describe('B5b: tambah jadwal tanpa guru', () => {
       r.render();
     };
     const simpan = () => cariSemua(pohon, (el) => el.props?.onSubmit !== undefined)[0].props.onSubmit({ preventDefault() {} });
-    return { isi, simpan, kirim, galat };
+    // Pesan galat di dalam form, di atas tombol Simpan.
+    const pesanDekatSimpan = () => {
+      r.render();
+      return cariSemua(pohon, (el, n) => n === 'Alert' && el.props.role === 'alert').map(teksPohon).join(' ');
+    };
+    const tolakServer = (msg) => opsi.onError({ response: { status: 409, data: { msg } } });
+    return { isi, simpan, kirim, galat, pesanDekatSimpan, tolakServer };
   };
 
   it('dicegah di layar dengan pesan "Pilih guru", tidak dikirim ke server', () => {
@@ -157,6 +181,26 @@ describe('B5b: tambah jadwal tanpa guru', () => {
     f.simpan();
     assert.deepEqual(f.kirim, []);
     assert.match(f.galat.at(-1), /^Pilih guru untuk setiap jam pelajaran hari Senin/);
+  });
+
+  it('pesannya tampil di dekat tombol Simpan dan bertahan sampai isian diubah', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = pasang();
+    f.isi('waktu_id', 1);
+    f.isi('offering_id', 'of-1');
+    f.simpan();
+    t.mock.timers.tick(60000);
+    assert.match(f.pesanDekatSimpan(), /Pilih guru untuk setiap jam pelajaran hari Senin/);
+    f.isi('guru_id', 'g-1');
+    assert.equal(f.pesanDekatSimpan(), '');
+  });
+
+  it('galat simpan dari server juga tampil di dekat tombol Simpan', () => {
+    const f = pasang();
+    f.tolakServer('Jam ini bentrok dengan jadwal lain.');
+    assert.match(f.pesanDekatSimpan(), /Jam ini bentrok dengan jadwal lain\./);
+    f.isi('waktu_id', 1);
+    assert.equal(f.pesanDekatSimpan(), '');
   });
 
   it('dengan guru terpilih tetap terkirim', () => {
