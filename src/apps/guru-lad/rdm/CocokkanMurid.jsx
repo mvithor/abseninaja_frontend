@@ -111,7 +111,9 @@ function BarisMurid({
         {tindakan.daftar.length > 0 && (
           <KolomIsian
             id={`${id}-pilih`}
-            label={`Murid lain untuk ${baris.nama_rdm}`}
+            label="Atau pilih murid lain"
+            // Ada satu pilihan per baris: baris yang dimaksud disebut, juga bagi pembaca layar (aria-describedby).
+            bantuan={`Untuk baris ${(baris.baris ?? []).join(' dan ')}.`}
             pilih
             value=""
             disabled={sibuk}
