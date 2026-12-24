@@ -54,13 +54,17 @@ describe('jam pelajaran dan penggantian', () => {
     assert.deepEqual(sesiPadaTanggal(baris, ''), []);
   });
 
-  it('penanda sesi hanya untuk penggantian aktif pada tanggal itu', () => {
-    const peta = penggantiPerSesi([
-      { status: 'DIKONFIRMASI', tanggal: HARI_INI, jadwal_ids: ['a', 'b'], pengganti: { nama: 'Sari' } },
-      { status: 'DIBATALKAN', tanggal: HARI_INI, jadwal_ids: ['c'], pengganti: { nama: 'Budi' } },
-      { status: 'DIKONFIRMASI', tanggal: '2026-12-22', jadwal_ids: ['d'], pengganti: { nama: 'Tono' } },
-    ], HARI_INI);
-    assert.deepEqual([...peta], [['a', 'Sari'], ['b', 'Sari']]);
+  it('penanda sesi hanya untuk penggantian aktif guru itu pada tanggal itu', () => {
+    const asal = { pegawai_id: 7 };
+    const daftar = [
+      { status: 'DIKONFIRMASI', tanggal: HARI_INI, guru_asal: asal, jadwal_ids: ['a', 'b'], pengganti: { nama: 'Sari' } },
+      { status: 'DIBATALKAN', tanggal: HARI_INI, guru_asal: asal, jadwal_ids: ['c'], pengganti: { nama: 'Budi' } },
+      { status: 'DIKONFIRMASI', tanggal: '2026-12-22', guru_asal: asal, jadwal_ids: ['d'], pengganti: { nama: 'Tono' } },
+      // Jam yang guru terjadwalnya sudah berganti: server menutup penggantian lama saat ada penunjukan baru.
+      { status: 'DIKONFIRMASI', tanggal: HARI_INI, guru_asal: { pegawai_id: 8 }, jadwal_ids: ['e'], pengganti: { nama: 'Wati' } },
+    ];
+    assert.deepEqual([...penggantiPerSesi(daftar, HARI_INI, '7')], [['a', 'Sari'], ['b', 'Sari']]);
+    assert.deepEqual([...penggantiPerSesi(daftar, HARI_INI, '')], []);
   });
 
   it('ganti dan batalkan hanya selagi aktif, belum diisi, dan belum lewat', () => {
