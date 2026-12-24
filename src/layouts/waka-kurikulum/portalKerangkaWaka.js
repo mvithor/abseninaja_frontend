@@ -4,6 +4,7 @@ import { AKAR_WAKA, pakaiIsiDesainPresensi, pakaiIsiDesainWaka } from '../../the
 import { MEDIA } from '../../theme/admin/token.js';
 import useHitunganWaka from './useHitunganWaka.js';
 import useMenuWaka from './useMenuWaka.js';
+import LoncengNotifikasi from '../../apps/guru-sekolah/notifikasi/LoncengNotifikasi.jsx';
 
 const LEBAR_SEDANG = '@media (max-width:1100px)';
 const PONSEL = `@media ${MEDIA.ponsel}`;
@@ -30,6 +31,7 @@ export const PORTAL_KERANGKA_WAKA = Object.freeze({
   labelAkun: () => 'Waka Kurikulum',
   isiDesain: pakaiIsiDesainWaka,
   jarakDesain,
+  Lonceng: LoncengNotifikasi,
   // Rancangan Waka tidak memuat pencarian di bilah atas maupun jejak halaman di atas judul.
   tanpaCari: true,
   gayaBilah,

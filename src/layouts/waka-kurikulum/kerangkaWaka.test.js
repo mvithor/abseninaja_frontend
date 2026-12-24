@@ -207,6 +207,9 @@ describe('menu dan lencana', () => {
     assert.equal(p.tanpaJejak, true);
     assert.equal(p.kertasPenuh, undefined);
     assert.equal(p.labelAkun(), 'Waka Kurikulum');
+    // Lonceng bersama, juga di kerangka presensi portal Waka.
+    assert.equal(p.Lonceng?.name, 'LoncengNotifikasi');
+    assert.equal(m.portal.PORTAL_WAKA_PRESENSI.Lonceng, p.Lonceng);
   });
 });
 
