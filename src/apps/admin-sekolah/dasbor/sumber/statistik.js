@@ -19,13 +19,16 @@ export function petakanKehadiran(badan) {
   const meta = badan.meta ?? {};
   const tanggal = meta.tanggal ?? null;
   if (meta.murid_wajib === undefined) return { tanggal, segmen, terlambat, total: segmen.reduce((jumlah, s) => jumlah + s.jumlah, 0) };
-  segmen.push({ kunci: 'belum', label: 'Belum tercatat', jumlah: angkaAtauNull(meta.belum_tercatat) ?? 0 });
+  const belum = angkaAtauNull(meta.belum_tercatat) ?? 0;
+  segmen.push({ kunci: 'belum', label: 'Belum tercatat', jumlah: belum });
+  const total = angkaAtauNull(meta.murid_wajib) ?? 0;
   return {
     tanggal,
     segmen,
     terlambat,
-    total: angkaAtauNull(meta.murid_wajib) ?? 0,
-    persenHadir: angkaAtauNull(meta.persen_hadir),
+    total,
+    // Belum satu pun tercatat: '-' seperti kartu "Hadir hari ini", bukan 0%.
+    persenHadir: belum === total ? null : angkaAtauNull(meta.persen_hadir),
     sementara: meta.sementara === true,
   };
 }

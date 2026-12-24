@@ -15,7 +15,8 @@ import { susunPerKelas, susunTren } from '../apps/kepala-sekolah/aturanKepalaSek
 import { muridHariIni, susunBatang } from '../apps/kepala-sekolah/ringkasan/aturanRingkasan.js';
 import { garisMurid, jumlahHari, susunKelas } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
 import { detailHari, kelasKotak, susunKalender, susunTileLapisan } from '../apps/kepala-sekolah/aturanLaporanKalender.js';
-import { tileKehadiran } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
+import { susunKolomAngka, tileKehadiran } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
+import { susunKalenderGuru } from '../apps/guru-sekolah/laporan/aturanLaporanGuru.js';
 
 let m;
 
@@ -535,5 +536,92 @@ describe('kepala sekolah: persen_hadir dari server', () => {
       titik('2026-12-14', 90, 100, { persen_hadir: 90 }), titik('2026-12-15', 10, 20, { persen_hadir: 50 }),
     ]));
     assert.equal(tren.rataPersen, 83.3);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Putaran 3: temuan uji peramban
+// ---------------------------------------------------------------------------------------------
+
+const hariKalender = (tanggal, kehadiran) => ({ tanggal, status: 'TATAP_MUKA', agenda: [], kehadiran });
+const badanKalender = (hadirHariIni) => ({
+  hari_ini: '2026-12-25',
+  hari: [
+    hariKalender('2026-12-18', { hari_wajib: 156, hadir: 0, persen: 0 }),
+    hariKalender('2026-12-25', { hari_wajib: 156, hadir: hadirHariIni, persen: (hadirHariIni * 100) / 156 }),
+  ],
+  pola_hari: [{ hari_ke: 5, nama: 'Jumat', kehadiran: { hari_wajib: 312, hadir: 288, persen: 92.4 } }],
+  hari_terendah: { kehadiran: 5 },
+});
+const kolomWaka = (kalender) => [{
+  n: 1, mulai: '2026-12-21', selesai: '2026-12-27', hari: [{ ...kalender.hari[1], wd: 4, luar: false }],
+}];
+
+describe('Laporan Kalender: kotak hari ini sebelum ada yang hadir', () => {
+  it('persen hari ini kosong (bukan 0%); hari lampau dan Pola per hari tetap', () => {
+    for (const susun of [susunKalender, susunKalenderGuru]) {
+      const kalender = susun(badanKalender(0));
+      const [lampau, ini] = kalender.hari;
+      assert.equal(ini.kehadiran.persen, null);
+      assert.equal(kelasKotak(ini, 'hadir'), 'belum');
+      assert.equal(detailHari(ini, { n: 1 }).hadir, 'Hadir 0 dari 156 murid (-)');
+      assert.equal(lampau.kehadiran.persen, 0);
+      assert.equal(detailHari(lampau, { n: 1 }).hadir, 'Hadir 0 dari 156 murid (0%)');
+      assert.equal(kalender.pola[0].kehadiran.persen, 92.4);
+    }
+  });
+
+  it('kotak Waka: belum ada angka, bukan 0% dan bukan "belum berjalan"', () => {
+    const kalender = susunKalender(badanKalender(0));
+    const kotak = (lapisan) => susunKolomAngka({
+      kolom: kolomWaka(kalender), lapisan, hariIni: '2026-12-25', tenggat: [],
+    })[0].hari[0];
+    assert.deepEqual([kotak('hadir').jenis, kotak('hadir').ket], ['belum', 'belum ada angka']);
+    // Lapisan realisasi tidak ikut berubah.
+    assert.equal(kotak('meng').ket, 'belum berjalan');
+  });
+
+  it('sudah ada yang hadir: persen server apa adanya', () => {
+    const ini = susunKalender(badanKalender(39)).hari[1];
+    assert.equal(ini.kehadiran.persen, 25);
+    assert.equal(detailHari(ini, { n: 1 }).hadir, 'Hadir 39 dari 156 murid (25%)');
+  });
+});
+
+describe('Rincian kehadiran: belum satu pun tercatat', () => {
+  it("tooltip Hadir '-', sama dengan kartu atas", () => {
+    const data = petakanKehadiran({
+      data: { Hadir: 0, Terlambat: 0, Sakit: 0, Izin: 0, 'Tanpa Keterangan': 0 },
+      meta: metaBaru({ murid_wajib: 156, hadir_termasuk_terlambat: 0, belum_tercatat: 156, persen_hadir: 0 }),
+    });
+    assert.equal(data.persenHadir, null);
+    const { isi } = kartuRincian(data);
+    const tooltip = semua(renderDangkal(isi.type, isi.props).render(), 'Tooltip').map((t) => t.props.title);
+    assert.ok(tooltip.includes('0 murid, -'), tooltip.join(' | '));
+    assert.ok(tooltip.includes('156 murid, 100,0%'), tooltip.join(' | '));
+  });
+});
+
+async function susunanKartu(badan) {
+  globalThis.__klien = { get: async () => ({ data: badan }) };
+  globalThis.__uji = { useQuery: () => ({ data: undefined, isLoading: false }) };
+  const r = renderDangkal(m.kartuAbsensi.default);
+  await giliranBerikut();
+  await giliranBerikut();
+  const wadah = cariSemua(r.render(), (el) => el.props?.sx?.gridTemplateColumns)[0];
+  return { sx: wadah?.props.sx, kolom: (wadah?.props.children ?? []).map((k) => k.props.sx?.gridColumn?.lg ?? null) };
+}
+
+describe('kartu statistik absensi: susunan', () => {
+  it('layar lebar: lima per baris, baris sama tinggi, Belum Tercatat selebar baris', async () => {
+    const { sx, kolom } = await susunanKartu({ data: DATA_KARTU, meta: metaBaru() });
+    assert.equal(sx.gridTemplateColumns.lg, 'repeat(5, minmax(0, 1fr))');
+    assert.equal(sx.gridAutoRows.lg, '1fr');
+    assert.deepEqual(kolom, [null, null, null, null, null, '1 / -1']);
+  });
+
+  it('server lama: lima kartu satu baris', async () => {
+    const { kolom } = await susunanKartu({ data: DATA_KARTU, meta: { total_siswa: 400 } });
+    assert.deepEqual(kolom, [null, null, null, null, null]);
   });
 });

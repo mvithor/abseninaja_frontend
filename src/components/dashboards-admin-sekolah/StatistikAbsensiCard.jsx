@@ -16,7 +16,6 @@ import {
   TableRow,
 } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import Grid from "@mui/material/Grid"; 
 import axiosInstance from "src/utils/axiosInstance";
 
 const fetchIzinData = async () => {
@@ -76,10 +75,23 @@ const StatistikAbsensiCard = () => {
           {tanpaData ? "Belum ada data kehadiran" : "Sementara: angka hari ini masih dapat berubah."}
         </Typography>
       )}
-      {/* columns: lg=20 agar 5 card per baris (tiap item lg=4) */}
-      <Grid container spacing={2} columns={{ xs: 12, sm: 12, md: 12, lg: 20 }}>
+      {/* Lima card per baris di lg. Grid CSS supaya baris kedua setinggi baris pertama. */}
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: {
+            xs: "minmax(0, 1fr)",
+            sm: "repeat(2, minmax(0, 1fr))",
+            md: "repeat(3, minmax(0, 1fr))",
+            lg: "repeat(5, minmax(0, 1fr))",
+          },
+          gridAutoRows: { lg: "1fr" },
+        }}
+      >
         {data.map((item, index) => (
-          <Grid size={{ xs: 12, sm: 6, md: 4, lg: 4 }} key={index}>
+          // "Belum Tercatat" sendirian di baris kedua pada lg, jadi dibuat selebar baris.
+          <Box key={index} sx={item.tanpaTombol ? { gridColumn: { lg: "1 / -1" } } : undefined}>
             <Paper
               elevation={3}
               sx={{
@@ -138,9 +150,9 @@ const StatistikAbsensiCard = () => {
                 </Box>
               )}
             </Paper>
-          </Grid>
+          </Box>
         ))}
-      </Grid>
+      </Box>
 
       <Dialog open={openModal} onClose={handleCloseModal} maxWidth="md" fullWidth>
         <DialogTitle>Data Izin Siswa</DialogTitle>

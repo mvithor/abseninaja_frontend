@@ -138,7 +138,8 @@ function kotakAngka(h, lapisan, hariIni, tanda) {
     ket = `${lapisan === 'hadir' ? 'hadir' : 'terlaksana'} ${persenTeks(persen)}`;
   } else if (jenis === 'tidak') ket = 'libur';
   else if (jenis === 'lain') ket = 'tanpa jadwal mengajar';
-  else ket = h.tanggal < hariIni ? 'belum ada angka' : 'belum berjalan';
+  // Hari ini yang sudah punya baris kehadiran tetapi belum ada yang hadir: sudah berjalan, hanya belum ada angkanya.
+  else ket = h.tanggal < hariIni || (lapisan === 'hadir' && h.kehadiran) ? 'belum ada angka' : 'belum berjalan';
   return {
     tanggal: h.tanggal,
     wd: h.wd,

@@ -136,6 +136,12 @@ function susunHari(h) {
   };
 }
 
+// Hari ini sebelum ada yang hadir: server mengirim 0%, padahal belum ada yang tercatat (dasbor menulis '-'). Kalender hanya
+// membawa `hadir` dan `hari_wajib`, jadi dikenali dari hari ini dengan hadir 0. `pola_hari` (hitungan server) tidak diubah.
+const tanpaPersenHariIni = (h, hariIni) => (
+  h.tanggal === hariIni && h.kehadiran?.hadir === 0 ? { ...h, kehadiran: { ...h.kehadiran, persen: null } } : h
+);
+
 const susunPolaHari = (p) => ({
   hariKe: angka(p.hari_ke), nama: teks(p.nama), jumlahHari: angka(p.jumlah_hari), kehadiran: susunKehadiran(p.kehadiran), realisasi: susunRealisasi(p.realisasi),
 });
@@ -155,7 +161,7 @@ export function susunKalender(badan) {
     dari: teks(badan.dari),
     sampai: teks(badan.sampai),
     peringatan: (Array.isArray(badan.peringatan) ? badan.peringatan : []).filter((k) => typeof k === 'string'),
-    hari: badan.hari.map(susunHari).filter(Boolean),
+    hari: badan.hari.map(susunHari).filter(Boolean).map((h) => tanpaPersenHariIni(h, teks(badan.hari_ini))),
     pola: (Array.isArray(badan.pola_hari) ? badan.pola_hari : []).filter((p) => adalahObjek(p) && Number.isInteger(p.hari_ke)).map(susunPolaHari),
     hariTerendah: { kehadiran: angka(terendah.kehadiran), realisasi: angka(terendah.realisasi) },
     agendaMendatang: (Array.isArray(badan.agenda_mendatang) ? badan.agenda_mendatang : [])
@@ -251,7 +257,7 @@ export function detailHari(kotak, kolom, sebutanMurid = 'murid') {
     pekan: `Pekan ${kolom.n}`,
     tag: TAG_STATUS[kunci],
     sebagianKelasMasuk: kotak.sebagianKelasMasuk === true,
-    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} ${sebutanMurid} (${persenKal(k.persen)}%)` : null,
+    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} ${sebutanMurid} (${k.persen === null ? '-' : `${persenKal(k.persen)}%`})` : null,
     realisasi: r && r.jpTerealisasi !== null && r.jpJatuhTempo !== null
       ? `Terlaksana ${angkaTampil(r.jpTerealisasi)} dari ${angkaTampil(r.jpJatuhTempo)} JP (${persenKal(r.persen)}%)` : null,
     agenda: [...new Set((kotak.agenda ?? []).map((a) => a.nama))],
