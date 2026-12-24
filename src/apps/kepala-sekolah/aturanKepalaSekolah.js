@@ -680,6 +680,8 @@ export function susunTren(data) {
         total: libur ? null : angkaAtauNull(t.murid_wajib ?? t.total),
         terlambat: libur ? null : angkaAtauNull(t.terlambat),
         ...(t.persen_hadir !== undefined && { persenServer: libur ? null : angkaAtauNull(t.persen_hadir) }),
+        // Titik yang belum selesai (hari ini): tetap digambar, tidak masuk ringkasan. Server lama tidak mengirim kuncinya.
+        ...(t.sementara === true && { sementara: true }),
       };
     })
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));

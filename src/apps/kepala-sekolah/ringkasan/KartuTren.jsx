@@ -69,9 +69,10 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
         <>
           {tren.rataAbsen === null ? (
             <p className="kx-fo" role="status">
-              {tren.batang.every((b) => b.libur)
+              {tren.hanyaSementara && 'Angka hari ini masih sementara, jadi belum masuk rata-rata.'}
+              {!tren.hanyaSementara && (tren.batang.every((b) => b.libur)
                 ? `Libur selama ${periode}, tanpa data kehadiran.`
-                : `Belum ada data kehadiran pada ${periode}.`}
+                : `Belum ada data kehadiran pada ${periode}.`)}
             </p>
           ) : (
             <div className="kx-hl">

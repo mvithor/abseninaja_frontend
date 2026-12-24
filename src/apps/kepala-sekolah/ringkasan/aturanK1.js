@@ -30,7 +30,7 @@ export const selisihBolehTampil = (hariBerjalan) => STATUS_SELISIH_TAMPIL.includ
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
 export function garisMurid(titik, hariIni, persenHariIni) {
   const lalu = (titik ?? [])
-    .filter((t) => !t.libur && !t.tanpaData && t.tanggal < hariIni)
+    .filter((t) => !t.libur && !t.tanpaData && !t.sementara && t.tanggal < hariIni)
     .map((t) => ({ tanggal: t.tanggal, persen: persenTitik(t) }))
     .filter((t) => t.persen !== null);
   const sebelum = lalu.at(-1) ?? null;

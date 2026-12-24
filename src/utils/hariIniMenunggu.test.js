@@ -8,6 +8,9 @@ import { delapanTeratas, petakanPeta, saringKelas } from '../apps/admin-sekolah/
 import { detailHari, kelasKotak, susunKalender } from '../apps/kepala-sekolah/aturanLaporanKalender.js';
 import { susunKalenderGuru } from '../apps/guru-sekolah/laporan/aturanLaporanGuru.js';
 import { susunKolomAngka } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
+import { susunTren } from '../apps/kepala-sekolah/aturanKepalaSekolah.js';
+import { susunBatang } from '../apps/kepala-sekolah/ringkasan/aturanRingkasan.js';
+import { garisMurid } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
 
 const KETERANGAN = /Hari ini dihitung sesudah jam pulang/;
 
@@ -23,6 +26,7 @@ before(async () => {
     kartuWaka: 'src/apps/waka-kurikulum/lapkal/KartuKalender.jsx',
     laporan: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
     peta: 'src/apps/admin-sekolah/dasbor/blok/PetaPanas.jsx',
+    kartuTren: 'src/apps/kepala-sekolah/ringkasan/KartuTren.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
@@ -325,5 +329,83 @@ describe('peta per kelas: belum satu pun tercatat', () => {
     assert.deepEqual(kelas.map((k) => k.total), [0, 0, 0]);
     assert.deepEqual(kelas.map((k) => k.harian[1].tidakHadir), [0, 0, 0]);
     assert.deepEqual(delapanTeratas(kelas).map((k) => k.nama), ['X-1', 'X-2', 'X-3']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Tren kepala sekolah: titik `sementara` (hari ini) tampil, tetapi tidak masuk ringkasan
+// ---------------------------------------------------------------------------------------------
+
+/** `sementara` undefined = server lama (kunci tidak dikirim). */
+const titikTren = (tanggal, hadir, absen, sementara) => ({
+  tanggal, sifat_hari: 'MASUK', hadir, total: hadir, sakit: 0, izin: 0, tanpa_keterangan: absen, murid_wajib: 100, belum_tercatat: 100 - hadir - absen,
+  ...(sementara === undefined ? {} : { sementara }),
+});
+const LAMPAU = [titikTren('2026-12-14', 90, 10, false), titikTren('2026-12-15', 80, 20, false)];
+const tren = (...hariIni) => susunBatang(susunTren([...LAMPAU, ...hariIni]));
+const ringkas = (t) => [t.rataAbsen, t.rataPersen, t.terbanyak?.tanggal ?? null, t.tersedikit?.tanggal ?? null];
+
+const kartuTren = (data) => {
+  const r = renderDangkal(m.kartuTren.default, { hari: 7, onHari: () => {}, tren: data });
+  const kartu = () => cariSemua(r.render(), (el) => el.props?.judul === 'Tren kehadiran murid')[0];
+  return {
+    teks: () => teksPohon(kartu()),
+    grafik: () => semua(kartu(), 'GrafikBatang')[0],
+    tabel: () => {
+      cariSemua(kartu().props.kanan, (el) => el.props?.['aria-label'] === 'Tabel')[0].props.onClick();
+      const tabel = semua(kartu(), 'Tabel')[0];
+      return teksPohon(tabel.type(tabel.props));
+    },
+  };
+};
+
+describe('tren kepala sekolah: titik hari ini yang sementara', () => {
+  it('rata-rata, paling banyak, dan paling sedikit hanya dari hari yang sudah selesai', () => {
+    for (const hariIni of [titikTren(HARI_INI, 10, 40, true), titikTren(HARI_INI, 10, 0, true)]) {
+      assert.deepEqual(ringkas(tren(hariIni)), [15, 85, '2026-12-15', '2026-12-14']);
+    }
+  });
+
+  it('batang hari ini tetap ada dengan angkanya', () => {
+    const hariIni = tren(titikTren(HARI_INI, 10, 40, true)).batang.at(-1);
+    assert.deepEqual([hariIni.tanggal, hariIni.absen, hariIni.hadir, hariIni.tanpaData], [HARI_INI, 40, 10, false]);
+  });
+
+  it('server lama (tanpa kunci) dan sementara false: hari ini tetap dihitung', () => {
+    for (const bendera of [undefined, false]) {
+      const hasil = tren(titikTren(HARI_INI, 10, 40, bendera));
+      assert.deepEqual(ringkas(hasil), [23, 60, HARI_INI, '2026-12-14']);
+      assert.equal('sementara' in hasil.batang.at(-1), false);
+    }
+  });
+
+  it('kartu: angka ringkasan tanpa hari ini, baris tabel hari ini tetap tampil', () => {
+    const kartu = kartuTren(tren(titikTren(HARI_INI, 10, 40, true)));
+    assert.match(kartu.teks(), /85%/);
+    assert.match(kartu.teks(), /15 murid tidak hadir per hari/);
+    assert.match(kartu.teks(), /Paling banyak tidak hadir: 15 Des 2026 \(20 murid\)\. Paling sedikit: 14 Des 2026 \(10 murid\)\./);
+    assert.equal(kartu.grafik().props.batang.length, 3);
+    assert.match(kartu.tabel(), /40/);
+  });
+
+  it('hanya hari ini yang berdata: batang tampil, keterangannya bukan "belum ada data"', () => {
+    const data = susunBatang(susunTren([titikTren(HARI_INI, 10, 40, true)]));
+    assert.deepEqual(ringkas(data), [null, null, null, null]);
+    const kartu = kartuTren(data);
+    assert.match(kartu.teks(), /Angka hari ini masih sementara, jadi belum masuk rata-rata\./);
+    assert.doesNotMatch(kartu.teks(), /Belum ada data kehadiran|rata-rata hadir|Paling banyak/);
+    assert.equal(kartu.grafik().props.batang[0].absen, 40);
+  });
+
+  it('tanpa angka sama sekali hari ini: keterangan lama tetap', () => {
+    const kosong = { tanggal: HARI_INI, sifat_hari: 'MASUK', hadir: null, sakit: null, izin: null, alpa: null, total: null, murid_wajib: null, sementara: true };
+    assert.match(kartuTren(susunBatang(susunTren([kosong]))).teks(), /Belum ada data kehadiran pada 7 hari terakhir\./);
+  });
+
+  it('garis mini dan selisih: titik sementara tidak menjadi pembanding', () => {
+    // Tren dari cache kemarin sore: titik 15 Des masih bertanda sementara ketika kartu sudah memuat 16 Des.
+    const basi = susunTren([titikTren('2026-12-14', 90, 10, false), titikTren('2026-12-15', 30, 5, true)]).titik;
+    const garis = garisMurid(basi, HARI_INI, 80);
+    assert.deepEqual([garis.nilai, garis.selisih, garis.sebelum], [[90, 80], -10, '2026-12-14']);
   });
 });

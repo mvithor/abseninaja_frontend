@@ -91,18 +91,21 @@ const jumlahAbsen = (t) => (t.libur || t.tanpaData || [t.sakit, t.izin, t.alpa].
 
 /**
  * Batang tren: jumlah tidak hadir per hari. Persen rata-rata = jumlah hadir seluruh hari dibagi jumlah pembagi seluruh hari
- * (bukan rata-rata persen harian), hanya bila server memberi total dan hadir pada setiap hari.
+ * (bukan rata-rata persen harian), hanya bila server memberi total dan hadir pada setiap hari. Titik `sementara` tetap menjadi
+ * batang, tetapi tidak ikut rata-rata, terbanyak, dan tersedikit.
  */
 export function susunBatang(tren) {
   const batang = (tren?.titik ?? []).map((t) => {
     const absen = jumlahAbsen(t);
     return { ...t, absen, tanpaData: !t.libur && absen === null };
   });
-  const isi = batang.filter((b) => b.absen !== null);
+  const berangka = batang.filter((b) => b.absen !== null);
+  const isi = berangka.filter((b) => !b.sementara);
   const jumlahkan = (ambil) => isi.reduce((jumlah, b) => jumlah + ambil(b), 0);
   const berpersen = isi.length > 0 && isi.every((b) => b.total > 0 && b.hadir !== null);
   return {
     batang,
+    hanyaSementara: isi.length === 0 && berangka.length > 0,
     rataAbsen: isi.length ? Math.round(jumlahkan((b) => b.absen) / isi.length) : null,
     rataPersen: berpersen ? satuDesimal((jumlahkan((b) => b.hadir) / jumlahkan((b) => b.total)) * 100) : null,
     terbanyak: isi.reduce((m, b) => (!m || b.absen > m.absen ? b : m), null),
