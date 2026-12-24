@@ -2,6 +2,7 @@
 // draf yang sudah ada, unggah lampiran dalam satu permintaan, terbitkan, lalu tautkan ke LAD. Kelas yang gagal dapat
 // diulang sendiri tanpa membuat tugas kembar.
 import { galatSesiBerganti } from '../../../utils/cacheSesi.js';
+import { kirimBerkunci } from '../penilaian-bersama/kirimBerkunci.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
@@ -27,17 +28,23 @@ export function belumTerunggah(berkas, lampiran = []) {
 /**
  * @param {object} opsi
  * @param {(offeringId:string)=>object} opsi.buat badan POST
+ * @param {(offeringId:string)=>void} [opsi.gantiKunci] menyimpan `kunci_buat` baru untuk kelas itu saja
  * @param {(offeringId:string)=>object} opsi.ubah badan PUT untuk draf yang sudah ada (kosong = tidak perlu)
  * @param {(tugasId:string, berkas:File[])=>Promise<unknown>} opsi.unggah
  * @returns {Promise<object>} keadaan baru; tidak pernah melempar
  */
-export async function kirimSatuKelas({ api, unggah, keadaan, buat, ubah, berkas = [], terbitkan = false, pemakaian, konfig }) {
+export async function kirimSatuKelas({
+  api, unggah, keadaan, buat, ubah, gantiKunci = null, berkas = [], terbitkan = false, pemakaian, konfig,
+}) {
   const k = { ...keadaan, galat: '', jenisGalat: null, tahap: 'simpan' };
   try {
     let lampiran = [];
     let adaSebelumnya = Boolean(k.id);
     if (!k.id) {
-      const jawaban = await api.buatTugas(buat(k.offeringId), konfig);
+      const jawaban = await kirimBerkunci(
+        () => api.buatTugas(buat(k.offeringId), konfig),
+        gantiKunci && (() => gantiKunci(k.offeringId)),
+      );
       k.id = jawaban.data.id;
       k.status = jawaban.data.status ?? 'DRAFT';
       // Kunci buat yang sama sudah pernah sampai: isi terbaru ditulis ke draf itu.

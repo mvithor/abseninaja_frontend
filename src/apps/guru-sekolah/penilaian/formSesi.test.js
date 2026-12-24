@@ -12,7 +12,7 @@ before(async () => {
   m = await muatModulUji({ form: 'src/apps/guru-sekolah/penilaian/FormSesi.jsx', sesi: 'src/utils/cacheSesi.js' });
 });
 
-const pasang = ({ jawab, saatTautkan = () => {} }) => {
+const pasang = ({ jawab, kirim, saatTautkan = () => {} }) => {
   const tulis = [];
   const selesai = [];
   globalThis.__uji = {
@@ -21,7 +21,7 @@ const pasang = ({ jawab, saatTautkan = () => {} }) => {
       : { data: { data: [KELAS] } }),
   };
   const api = {
-    buatPenilaian: async () => jawab,
+    buatPenilaian: kirim ?? (async () => jawab),
     pilihanTp: async () => PILIHAN_TP,
     tautkanTp: async (id, data) => { saatTautkan(); tulis.push([id, data]); },
   };
@@ -71,4 +71,37 @@ describe('FormSesi', () => {
     await r.buat();
     assert.deepEqual(r.selesai, []);
   });
+
+  const bentrok = () => Object.assign(new Error('x'), {
+    response: { status: 409, data: { kode: 'KUNCI_BUAT_BENTROK', msg: 'Sesi tidak bisa dibuat. Muat ulang halaman lalu coba lagi.' }, headers: {} },
+  });
+
+  it('kunci bentrok: dikirim ulang sekali dengan kunci baru, dan kunci itu dipakai lagi bila jawabannya hilang', async () => {
+    const kunci = [];
+    const urutan = [bentrok, () => new Error('putus'), null];
+    const r = pasang({
+      kirim: async (d) => {
+        kunci.push(d.kunci_buat);
+        const galat = urutan.shift();
+        if (galat) throw galat();
+        return SESI;
+      },
+    });
+    await r.buat();
+    await r.buat();
+    assert.equal(kunci.length, 3);
+    assert.notEqual(kunci[0], kunci[1]);
+    assert.equal(kunci[1], kunci[2]);
+    assert.equal(r.selesai.length, 1);
+  });
+
+  it('masih bentrok sesudah sekali diulang: galat tampil, tidak ada sesi yang dibuka', async () => {
+    let jumlah = 0;
+    const r = pasang({ kirim: async () => { jumlah += 1; throw bentrok(); } });
+    const pohon = await r.buat();
+    assert.equal(jumlah, 2);
+    assert.deepEqual(r.selesai, []);
+    assert.match(teksPohon(cariSemua(pohon, (el) => el.props.role === 'alert')), /tidak bisa dibuat/);
+  });
 });
+

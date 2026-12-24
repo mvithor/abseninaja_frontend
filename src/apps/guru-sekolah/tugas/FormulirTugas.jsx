@@ -70,6 +70,8 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const [pesan, setPesan] = useState(null);
   const [hapus, setHapus] = useState(null);
   const [kunciBuat] = useState(kunciBaru);
+  // Kunci pengganti per kelas (hanya sesudah bentrok): kunci kelas lain, yang jawabannya mungkin belum sampai, tidak berubah.
+  const kunciKelas = useRef({});
   const sibukRef = useRef(false);
 
   const offeringPertama = isian.offeringIds[0];
@@ -161,7 +163,8 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
         api,
         unggah,
         keadaan,
-        buat: (off) => badanBuat(isian, off, kunciBuat),
+        buat: (off) => badanBuat(isian, off, kunciKelas.current[off] ?? kunciBuat),
+        gantiKunci: (off) => { kunciKelas.current[off] = kunciBaru(); },
         ubah: baru ? (off) => ({ offering_id: off, ...badanIsi(isian) }) : () => badanUbah(isian, awal, { metadata: tugas.metadata }),
         berkas,
         terbitkan,
