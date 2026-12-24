@@ -26,10 +26,13 @@ export async function segarkanDulu({ kunci, kirim }) {
   }
 }
 
-/** Ada nilai aplikasi yang masuk ke berkas RDM (nilai TP atau SAS) di kelas ini. */
+/**
+ * Ada nilai aplikasi yang masuk ke berkas RDM (nilai TP atau SAS) di kelas ini. Tautan yang sumbernya hilang tidak
+ * dihitung: server tidak memberi perannya, dan sumber itu tidak menyalin apa pun lagi. Sisanya sudah terlihat dari tautan
+ * yang masih ada dan sel yang terkunci.
+ */
 export const adaNilaiTertaut = (aplikasi, sas) => Boolean(
   aplikasi?.penilaian?.some((p) => ['SUMATIF_TP', 'SAS'].includes(p.tautan?.peran))
-  || aplikasi?.tautan_hilang?.length
   || aplikasi?.sel_terkunci?.tp?.length
   || sas?.penilaian_tertaut > 0
   || sas?.nilai_sas?.some((n) => n.terkunci),

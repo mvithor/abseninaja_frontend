@@ -87,7 +87,10 @@ describe('nilai aplikasi yang tertaut', () => {
     assert.equal(adaNilaiTertaut(penilaian('TIDAK_DIHITUNG'), sas), false);
     assert.equal(adaNilaiTertaut(penilaian('SUMATIF_TP'), sas), true);
     assert.equal(adaNilaiTertaut(penilaian('SAS'), sas), true);
-    assert.equal(adaNilaiTertaut({ tautan_hilang: [{ id: 1 }] }, sas), true);
+    // Tautan latihan yang sumbernya dihapus: tidak ada salinan TP atau SAS yang bisa tertinggal.
+    assert.equal(adaNilaiTertaut({ tautan_hilang: [{ id: 1 }], sel_terkunci: { tp: [] } }, sas), false);
+    assert.equal(adaNilaiTertaut({ tautan_hilang: [{ id: 1 }], sel_terkunci: { tp: [{ tp_id: 1 }] } }, sas), true);
+    assert.equal(adaNilaiTertaut({ tautan_hilang: [{ id: 1 }] }, { nilai_sas: [{ terkunci: true }] }), true);
     assert.equal(adaNilaiTertaut({ sel_terkunci: { tp: [{ tp_id: 1 }] } }, sas), true);
     assert.equal(adaNilaiTertaut(penilaian(null), { penilaian_tertaut: 1 }), true);
   });
