@@ -13,7 +13,7 @@ import { petakanPeta, tandaiTanpaData } from '../apps/admin-sekolah/dasbor/sumbe
 import { pesanGalatUnduh } from '../apps/admin-sekolah/dasbor/sumber/unduh.js';
 import { susunPerKelas, susunTren } from '../apps/kepala-sekolah/aturanKepalaSekolah.js';
 import { muridHariIni, susunBatang } from '../apps/kepala-sekolah/ringkasan/aturanRingkasan.js';
-import { jumlahHari, susunKelas } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
+import { garisMurid, jumlahHari, susunKelas } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
 import { detailHari, kelasKotak, susunKalender, susunTileLapisan } from '../apps/kepala-sekolah/aturanLaporanKalender.js';
 import { tileKehadiran } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
 
@@ -26,6 +26,7 @@ before(async () => {
     kartuAbsensi: 'src/components/dashboards-admin-sekolah/StatistikAbsensiCard.jsx',
     rekap: 'src/views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx',
     laporan: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
+    kartuTren: 'src/apps/kepala-sekolah/ringkasan/KartuTren.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
@@ -434,5 +435,105 @@ describe('kehadiran-semester: hari_tanpa_pemindaian', () => {
     };
     assert.equal(bantuHari({ hari_tanpa_pemindaian: 2 }), 'menurut kalender sekolah, 2 tanpa pemindaian');
     assert.equal(bantuHari({}), 'menurut kalender sekolah');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Putaran 2: murid_wajib per sel peta, persen_hadir di dasbor dan kepala sekolah, rata-rata dari jumlah
+// ---------------------------------------------------------------------------------------------
+
+const selPeta = (tanggal, ubah) => ({ tanggal, kbm: true, tidak_hadir: 0, sakit: 0, izin: 0, tanpa_keterangan: 0, ...ubah });
+const badanPetaBaru = {
+  data: {
+    hari: [{ tanggal: '2026-12-14' }, { tanggal: '2026-12-15' }, { tanggal: '2026-12-16' }],
+    kelas: [{
+      kelas_id: 1, nama_kelas: 'X-1', tingkat_id: 10, tingkat: 'X', jumlah_murid: 30, total: 2,
+      harian: [
+        selPeta('2026-12-14', { murid_wajib: 0 }),
+        selPeta('2026-12-15', { murid_wajib: 30, tidak_hadir: 2, sakit: 1, tanpa_keterangan: 1 }),
+        selPeta('2026-12-16', { kbm: false, tidak_hadir: null, sakit: null, izin: null, tanpa_keterangan: null, murid_wajib: null }),
+      ],
+    }],
+  },
+};
+
+describe('peta per kelas: murid_wajib dari server', () => {
+  it('0 = tidak dihitung, null = kelas libur, selain itu angka apa adanya', () => {
+    const [nol, isi, libur] = petakanPeta(badanPetaBaru).kelas[0].harian;
+    assert.deepEqual([nol.tidakHadir, nol.sakit, nol.izin, nol.tanpaKeterangan, nol.kbm], [null, null, null, null, true]);
+    assert.deepEqual([isi.tidakHadir, isi.sakit, isi.tanpaKeterangan], [2, 1, 1]);
+    assert.deepEqual([libur.tidakHadir, libur.kbm], [null, false]);
+  });
+
+  it('tebakan dari seri ringkasan tidak mengalahkan angka server', () => {
+    const { kelas } = petakanPeta(badanPetaBaru);
+    const r = ringkasan(hari('2026-12-16'), [tanpaPindai('2026-12-15')], null);
+    assert.equal(tandaiTanpaData(kelas, r)[0].harian[1].tidakHadir, 2);
+  });
+});
+
+describe('dasbor admin: persen_hadir dari server', () => {
+  // Nilai server sengaja berbeda dari hitungan web (285/400 = 71,25) supaya asalnya terlihat.
+  const baru = (tanggal, persen) => hari(tanggal, { murid_wajib: 400, hadir_termasuk_terlambat: 285, persen_hadir: persen });
+
+  it('hari ini, seri, dan pembanding memakai nilai server', () => {
+    const r = ringkasan(baru('2026-12-15', 70), [baru('2026-12-14', 60), baru('2026-12-15', 70)], baru('2026-12-08', 50));
+    assert.equal(persenHadir(r.hariIni), 70);
+    const [hadir] = susunSel(r, { selesai: true });
+    assert.equal(hadir.nilai, '70,0');
+    assert.equal(hadir.selisih.teks, 'naik 20 poin dari Selasa lalu');
+    assert.deepEqual(hadir.seri.map((t) => t.nilai), [60, 70]);
+  });
+
+  it("null tampil '-'; belum satu pun tercatat tetap '-'", () => {
+    assert.equal(persenHadir(ringkasan(baru('2026-12-15', null), [], null).hariIni), null);
+    const belum = hari('2026-12-15', { hadir_termasuk_terlambat: 0, belum_tercatat: 6, persen_hadir: 0 });
+    assert.equal(persenHadir(ringkasan(belum, [], null).hariIni), null);
+  });
+
+  it('tanpa bidang itu dihitung seperti sebelumnya', () => {
+    const lama = hari('2026-12-15', { murid_wajib: 400, hadir_termasuk_terlambat: 285 });
+    assert.equal(persenHadir(ringkasan(lama, [], null).hariIni), 71.25);
+  });
+});
+
+describe('kepala sekolah: persen_hadir dari server', () => {
+  const titik = (tanggal, hadir, wajib, ubah = {}) => ({
+    tanggal, sifat_hari: 'MASUK', hadir, total: hadir, sakit: 0, izin: 0, tanpa_keterangan: wajib - hadir, murid_wajib: wajib, belum_tercatat: 0, ...ubah,
+  });
+
+  it('kartu hari ini', () => {
+    const murid = (ubah) => muridRingkas({ murid_wajib: 400, hadir_termasuk_terlambat: 285, ...ubah });
+    assert.equal(muridHariIni(murid({ persen_hadir: 70 }), { sifat: 'MASUK' }).persen, 70);
+    assert.equal(muridHariIni(murid({ persen_hadir: null }), { sifat: 'MASUK' }).persen, null);
+    assert.equal(muridHariIni(murid({}), { sifat: 'MASUK' }).persen, 71.3);
+  });
+
+  it('garis mini memakai nilai server, tanpa bidang itu dihitung', () => {
+    const baru = susunTren([titik('2026-12-14', 285, 400, { persen_hadir: 70 })]).titik;
+    const lama = susunTren([titik('2026-12-14', 285, 400)]).titik;
+    assert.deepEqual(garisMurid(baru, '2026-12-15', 80).nilai, [70, 80]);
+    assert.deepEqual(garisMurid(lama, '2026-12-15', 80).nilai, [71.3, 80]);
+  });
+
+  it('tabel tren memakai nilai server', () => {
+    const tampil = (daftar) => {
+      const r = renderDangkal(m.kartuTren.default, { hari: 7, onHari: () => {}, tren: susunBatang(susunTren(daftar)) });
+      const kartu = () => cariSemua(r.render(), (el) => el.props?.judul === 'Tren kehadiran murid')[0];
+      cariSemua(kartu().props.kanan, (el) => el.props?.['aria-label'] === 'Tabel' || el.props?.label === 'Tabel')[0].props.onClick();
+      const tabel = semua(kartu(), 'Tabel')[0];
+      return teksPohon(tabel.type(tabel.props));
+    };
+    assert.match(tampil([titik('2026-12-14', 285, 400, { persen_hadir: 70 })]), /70%/);
+    assert.match(tampil([titik('2026-12-14', 285, 400, { persen_hadir: null })]), /-/);
+    assert.doesNotMatch(tampil([titik('2026-12-14', 285, 400, { persen_hadir: null })]), /71,3%/);
+    assert.match(tampil([titik('2026-12-14', 285, 400)]), /71,3%/);
+  });
+
+  it('rata-rata beberapa hari: jumlah hadir dibagi jumlah murid wajib, bukan rata-rata persen', () => {
+    const tren = susunBatang(susunTren([
+      titik('2026-12-14', 90, 100, { persen_hadir: 90 }), titik('2026-12-15', 10, 20, { persen_hadir: 50 }),
+    ]));
+    assert.equal(tren.rataPersen, 83.3);
   });
 });

@@ -22,16 +22,20 @@ export function petakanPeta(badan) {
       // Urutan sel mengikuti `hari`, bukan urutan larik server.
       harian: hari.map(({ tanggal, lengkap }) => {
         const h = perTanggal.get(tanggal);
-        const tidakHadir = h && h.kbm !== false ? angkaAtauNull(h.tidak_hadir) : null;
+        // Server baru mengirim `murid_wajib` per sel: 0 = hari itu tidak dihitung (tanpa pemindaian), null = kelas libur.
+        const tanpaHitungan = h?.murid_wajib === 0;
+        const angka = (nilai) => (tanpaHitungan ? null : angkaAtauNull(nilai));
+        const tidakHadir = h && h.kbm !== false ? angka(h.tidak_hadir) : null;
         return {
           tanggal,
           lengkap,
           // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
           kbm: h ? h.kbm !== false : null,
           tidakHadir,
-          sakit: angkaAtauNull(h?.sakit),
-          izin: angkaAtauNull(h?.izin),
-          tanpaKeterangan: angkaAtauNull(h?.tanpa_keterangan),
+          sakit: angka(h?.sakit),
+          izin: angka(h?.izin),
+          tanpaKeterangan: angka(h?.tanpa_keterangan),
+          ...(h?.murid_wajib !== undefined && { muridWajib: angkaAtauNull(h.murid_wajib) }),
         };
       }),
     };
@@ -43,15 +47,15 @@ export function petakanPeta(badan) {
 export const ambilPeta = (klien) => ambilAtauBelumTersedia(klien, JALUR_PETA, petakanPeta);
 
 /**
- * Peta tidak mengirim murid wajib, jadi hari tanpa data dikenali dari seri ringkasan (dasbor yang sama): selnya menjadi
- * "belum ada data", bukan 0 murid tidak hadir. Tanpa hari seperti itu daftar dikembalikan apa adanya.
+ * Cadangan untuk server yang petanya belum mengirim `murid_wajib`: hari tanpa data dikenali dari seri ringkasan (dasbor
+ * yang sama), dan selnya menjadi "belum ada data", bukan 0 murid tidak hadir. Sel yang membawa `muridWajib` tidak diubah.
  */
 export function tandaiTanpaData(kelas, ringkasan) {
   const kosong = new Set([ringkasan?.hariIni, ...(ringkasan?.seri ?? [])].filter((h) => h?.muridWajib === 0).map((h) => h.tanggal));
   if (kosong.size === 0) return kelas;
   return kelas.map((k) => ({
     ...k,
-    harian: k.harian.map((s) => (kosong.has(s.tanggal) ? { ...s, tidakHadir: null, sakit: null, izin: null, tanpaKeterangan: null } : s)),
+    harian: k.harian.map((s) => (s.muridWajib === undefined && kosong.has(s.tanggal) ? { ...s, tidakHadir: null, sakit: null, izin: null, tanpaKeterangan: null } : s)),
   }));
 }
 

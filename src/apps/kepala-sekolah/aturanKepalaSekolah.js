@@ -679,6 +679,7 @@ export function susunTren(data) {
         alpa: libur ? null : angka.alpa,
         total: libur ? null : angkaAtauNull(t.murid_wajib ?? t.total),
         terlambat: libur ? null : angkaAtauNull(t.terlambat),
+        ...(t.persen_hadir !== undefined && { persenServer: libur ? null : angkaAtauNull(t.persen_hadir) }),
       };
     })
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
