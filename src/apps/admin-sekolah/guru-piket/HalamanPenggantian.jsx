@@ -24,7 +24,7 @@ import '../data-sekolah/dataSekolah.css';
 import './guruPiket.css';
 import { opsiPenggantian } from './api.js';
 import {
-  bisaDiubah, galatRentang, kelasPenggantian, lewatBatas, statusKelas, tambahHari, urutkanDaftar, urutkanPenggantian,
+  MAKS_HARI_TUNJUK, bisaDiubah, galatRentang, kelasPenggantian, lewatBatas, statusKelas, tambahHari, urutkanDaftar, urutkanPenggantian,
 } from './aturan.js';
 import BagianPerlu from './BagianPerlu.jsx';
 import IsiDaftar from './IsiDaftar.jsx';
@@ -63,12 +63,13 @@ const IsiHalaman = ({ tanggalAwal }) => {
   // Berdetak tiap menit: tombol Ganti dan Pilih pengganti hilang saat batas server lewat, tanpa memuat ulang.
   const sekarang = useSekarang();
   const lewat = (p) => lewatBatas(p.tanggal, p.jam_selesai, zonaSah(zona), sekarang);
-  // "Hari ini" (bawaan) atau "Tanggal lain" dengan rentang sendiri (awalnya sepekan terakhir).
+  // "Hari ini" (bawaan) atau "Tanggal lain" dengan rentang sendiri: awalnya sepekan lalu sampai tanggal terjauh yang bisa
+  // ditunjuk, supaya penggantian mendatang (termasuk dari "Perlu pengganti") ikut tampil.
   // `tanggalAwal` selain hari ini (tautan notifikasi) membuka "Tanggal lain" pada satu tanggal itu.
   const awalLain = Boolean(tanggalAwal) && tanggalAwal !== hariIni;
   const [tampilan, setTampilan] = useState(awalLain ? 'lain' : 'ini');
   const [dari, setDari] = useState(() => (awalLain ? tanggalAwal : tambahHari(hariIni, -7)));
-  const [sampai, setSampai] = useState(() => (awalLain ? tanggalAwal : tambahHari(hariIni, -1)));
+  const [sampai, setSampai] = useState(() => (awalLain ? tanggalAwal : tambahHari(hariIni, MAKS_HARI_TUNJUK)));
   const lain = tampilan === 'lain';
   const rentang = lain ? [dari, sampai] : [hariIni, hariIni];
   const galat = galatRentang(...rentang);
