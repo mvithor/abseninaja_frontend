@@ -9,6 +9,7 @@ const layar = aksesLayar(PORTAL_WAKA, 'sesi');
 
 export const PORTAL_SESI_WAKA = Object.freeze({
   hanyaBaca: true,
+  statusTanpaIkon: true,
   bolehIngatkan: layar.boleh('ingatkan'),
   sembunyikan: Object.freeze({
     tidakHadir: layar.disembunyikan('tidak-hadir'),

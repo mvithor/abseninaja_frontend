@@ -5,6 +5,7 @@ import { IconCircleCheck, IconClock, IconUserX } from '@tabler/icons-react';
 import { HURUF_ISI } from '../../../theme/admin/token.js';
 import { labelSesi, rupaStatus } from './status.js';
 import { IkonBerhalangan, IkonBerlangsung } from './Ikon.jsx';
+import { usePortalSesi } from './konteksPortal.js';
 
 const IKON = {
   diisi: IconCircleCheck, lewat: IconClock, berlangsung: IkonBerlangsung, menunggu: IconClock, nonaktif: IconUserX,
@@ -23,6 +24,7 @@ const warnaJenis = (t, jenis) => {
 };
 
 const PenandaStatus = ({ status, alasan, teks, ikon, kecil = false }) => {
+  const { statusTanpaIkon = false } = usePortalSesi();
   const { jenis } = rupaStatus(status);
   // "Guru izin" dan "Guru sakit" (guru_berhalangan) sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
   const Ikon = ikon ?? (status === 'guru_berhalangan' ? IkonBerhalangan : IKON[jenis]);
@@ -38,7 +40,7 @@ const PenandaStatus = ({ status, alasan, teks, ikon, kecil = false }) => {
         };
       }}
     >
-      <Ikon size={kecil ? 12 : 14} stroke={kecil ? 2 : 1.9} />
+      {!statusTanpaIkon && <Ikon size={kecil ? 12 : 14} stroke={kecil ? 2 : 1.9} />}
       {teks ?? labelSesi(status, alasan)}
     </Box>
   );

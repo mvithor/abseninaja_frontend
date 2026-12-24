@@ -248,6 +248,12 @@ describe('TombolIngatkan', () => {
   let dihentikan = 0;
   const tekan = (layar) => layar.render().props.onClick({ stopPropagation: () => { dihentikan += 1; } });
 
+  it('jam yang seluruhnya sudah berpengganti tanpa tombol: server selalu menolak pengingatnya', () => {
+    const penggantian = (lengkap) => ({ lengkap, pengganti: [{ pegawaiId: 4, nama: 'Budi' }] });
+    assert.equal(pasangTombol({ penggantian: penggantian(true) }).layar.render(), null);
+    assert.equal(teksPohon(pasangTombol({ penggantian: penggantian(false) }).layar.render()), 'Ingatkan');
+  });
+
   it('kirim sekali walau diketuk dua kali, tanpa membuka baris di bawahnya', () => {
     const { layar, mutasi } = pasangTombol();
     assert.equal(teksPohon(layar.render()), 'Ingatkan');
@@ -354,6 +360,15 @@ describe('TombolIngatkan', () => {
 });
 
 describe('PenandaStatus dan toast halaman', () => {
+  it('admin dan Waka: hanya tulisan; tanpa pengaturan itu (kepala sekolah) tetap berikon', () => {
+    pasang();
+    const gambar = () => renderDangkal(m.penanda.default, { status: 'belum_diisi' }).render();
+    assert.ok(cariNama(gambar(), 'IconClock'));
+    globalThis.__uji.konteks = { statusTanpaIkon: true };
+    assert.equal(cariNama(gambar(), 'IconClock'), null);
+    assert.equal(teksPohon(gambar()), 'Belum diisi');
+  });
+
   it('"Guru berhalangan" berikon kalender bersilang rancangan, bukan ikon guru nonaktif', () => {
     pasang();
     const gambar = (status) => renderDangkal(m.penanda.default, { status }).render();
