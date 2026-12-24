@@ -149,7 +149,7 @@ describe('riwayatPengingat', () => {
     assert.equal(kosong('berlangsung'), 'Belum pernah diingatkan hari ini.');
     assert.equal(kosong('belum_diisi', '2027-01-22'), 'Belum pernah diingatkan.');
     assert.equal(kosong('guru_nonaktif'), 'Tidak ada pengingat untuk guru nonaktif.');
-    assert.equal(kosong('guru_berhalangan'), 'Tidak ada pengingat untuk guru berhalangan.');
+    assert.equal(kosong('guru_berhalangan'), 'Tidak ada pengingat untuk guru izin atau sakit.');
     assert.equal(riwayatPengingat(sesi({ status: 'sudah_diisi' }), meta(), ZONA), null);
     assert.equal(riwayatPengingat(sesi({ status: 'belum_mulai' }), meta(), ZONA), null);
   });
@@ -205,7 +205,7 @@ describe('petunjukKaki', () => {
     assert.equal(hint({ status: 'guru_nonaktif' }), 'Pengingat tidak tersedia untuk guru nonaktif.');
     assert.equal(
       hint({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan: 'sakit' } }),
-      'Pengingat tidak tersedia untuk guru berhalangan.',
+      'Pengingat tidak tersedia untuk guru izin atau sakit.',
     );
   });
 

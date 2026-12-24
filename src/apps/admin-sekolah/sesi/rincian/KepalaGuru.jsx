@@ -25,7 +25,7 @@ const KepalaGuru = ({ sesi }) => (
         {`${sesi.mapel.nama} · ${sesi.jamMulai} sampai ${sesi.jamSelesai}`}
       </Box>
       <Box sx={{ mt: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        <PenandaStatus status={sesi.status} />
+        <PenandaStatus status={sesi.status} alasan={sesi.guru?.alasan} />
         {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} />}
       </Box>
     </Box>

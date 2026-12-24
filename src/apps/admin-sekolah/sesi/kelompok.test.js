@@ -91,7 +91,7 @@ describe('kelompok per jam', () => {
       baris({ sesi_id: 'e', status: 'sudah_diisi', jam_mulai: '08:30', jam_selesai: '10:00' }),
     ]);
     const [satu, dua] = kelompokkanPerJam(hasil.daftar, hasil.meta);
-    assert.equal(satu.ringkasan.teks, '4 sesi · 1 belum diisi, 1 berlangsung, 1 guru nonaktif, 1 guru berhalangan');
+    assert.equal(satu.ringkasan.teks, '4 sesi · 1 belum diisi, 1 berlangsung, 1 guru nonaktif, 1 guru izin atau sakit');
     assert.deepEqual(
       [satu.ringkasan.jumlah, satu.ringkasan.belumDiisi, satu.ringkasan.berlangsung, satu.ringkasan.guruNonaktif, satu.ringkasan.guruBerhalangan],
       [4, 1, 1, 1, 1],
