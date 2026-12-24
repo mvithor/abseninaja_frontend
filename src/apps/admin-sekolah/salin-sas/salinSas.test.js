@@ -353,6 +353,24 @@ describe('setujui dan tolak', () => {
     });
   }
 
+  it('KELAS_SUMBER_TIDAK_DITEMUKAN: disuruh menolak, permintaan tetap menunggu dan bisa ditolak', async () => {
+    const r = await pasang();
+    r.server.gagalPost = galatHttp(404, 'KELAS_SUMBER_TIDAK_DITEMUKAN');
+    await putuskan(r);
+    assert.equal(r.dialog(), undefined);
+    assert.match(r.pesan().error, /kelas guru lama sudah dihapus.*Tolak permintaan ini/);
+    assert.doesNotMatch(r.pesan().error, /sudah berubah|Permintaan tidak ditemukan/);
+    assert.deepEqual(r.dimuatUlang, ['salinSasAdmin']);
+    assert.deepEqual(r.tabel().daftar.map((b) => [b.id, b.status]), [['s-1', 'MENUNGGU']]);
+    assert.equal(r.labelTab()[0], 'Menunggu (1)');
+
+    r.server.gagalPost = null;
+    await putuskan(r, 'tolak');
+    assert.equal(r.server.post.at(-1)[0], `${RUTE}/s-1/tolak`);
+    assert.equal(r.pesan().success, 'Permintaan ditolak.');
+    assert.equal(r.tabel().daftar.length, 0);
+  });
+
   it('ISIAN_TIDAK_SAH: pesan di dalam dialog yang tetap terbuka', async () => {
     const r = await pasang();
     r.server.gagalPost = galatHttp(422, 'ISIAN_TIDAK_SAH');

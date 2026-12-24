@@ -87,6 +87,9 @@ export const uraiGalatDaftar = (error) => {
 const PESAN_USANG = Object.freeze({
   PERMINTAAN_TIDAK_DITEMUKAN: 'Permintaan tidak ditemukan. Daftar dimuat ulang.',
   PERMINTAAN_SUDAH_DIPUTUS: 'Permintaan ini sudah diputuskan. Daftar dimuat ulang.',
+  // 404 saat setujui: permintaannya masih ada dan tetap menunggu, hanya sumber nilainya yang tidak bisa dipakai.
+  KELAS_SUMBER_TIDAK_DITEMUKAN:
+    'Nilai tidak bisa disalin karena kelas guru lama sudah dihapus atau sudah tersambung lagi ke guru lama. Tolak permintaan ini.',
   KELAS_TUJUAN_TIDAK_BERLAKU: 'Kelas tujuan tidak berlaku lagi, jadi keputusan tidak diproses. Daftar dimuat ulang.',
   SAS_SUDAH_DITAUTKAN:
     'Kelas tujuan sudah menautkan nilai SAS dari aplikasi, jadi nilai tidak disalin. Permintaan ini bisa ditolak.',
