@@ -138,9 +138,9 @@ const TEKS_PERINGATAN = {
  * `berubah`: ada sel yang berubah, jadi data kelas perlu dimuat ulang. `penting`: layak diberitahukan walau tidak diminta.
  */
 export function ringkasSalin(salin) {
-  const diisi = jumlahkan(salin, ['tp_disimpan', 'proyek_disimpan']);
-  const dikosongkan = jumlahkan(salin, ['tp_dikosongkan', 'proyek_dikosongkan']);
-  const dilepas = jumlahkan(salin, ['tp_dilepas', 'proyek_dilepas']);
+  const diisi = jumlahkan(salin, ['tp_disimpan', 'proyek_disimpan', 'sas_disimpan']);
+  const dikosongkan = jumlahkan(salin, ['tp_dikosongkan', 'proyek_dikosongkan', 'sas_dikosongkan']);
+  const dilepas = jumlahkan(salin, ['tp_dilepas', 'proyek_dilepas', 'sas_dilepas']);
   const bagian = [];
   if (diisi) bagian.push(`${diisi} sel diisi dari aplikasi`);
   if (dikosongkan) bagian.push(`${dikosongkan} sel dikosongkan`);

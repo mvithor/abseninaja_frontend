@@ -44,11 +44,11 @@ const klienTiruan = () => ({
 });
 
 describe('RdmPanel', () => {
-  const kueri = (sudahSegar) => {
+  const kueri = (sudahSegar, userId = 7, klien = klienTiruan()) => {
     const opsi = {};
     globalThis.__uji = {
-      state: { user: { userId: 7 } },
-      queryClient: klienTiruan(),
+      state: { user: { userId } },
+      queryClient: klien,
       useQuery: (o) => {
         const nama = String(o.queryKey.at(-1) === '30' ? o.queryKey[0] : o.queryKey.at(-1));
         opsi[nama] = o;
@@ -79,6 +79,14 @@ describe('RdmPanel', () => {
     const hasil = await kueri(false)['lad-rdm-segar'].queryFn();
     assert.deepEqual(kiriman, ['post /api/v1/lad/kelas/30/nilai-aplikasi/segarkan']);
     assert.equal(hasil.catatan.severity, 'info');
+  });
+
+  it('penyegaran yang hanya mengubah nilai SAS tetap memuat ulang data kelas', async () => {
+    globalThis.__server = async () => ({ data: { dilewati: false, salin: { sas_disimpan: 2, sas_tidak_berubah: 30 } } });
+    const klien = klienTiruan();
+    const hasil = await kueri(false, 8, klien)['lad-rdm-segar'].queryFn();
+    assert.equal(hasil.berubah, true);
+    assert.ok(klien.catatan.includes('lad/kelas/30'));
   });
 });
 

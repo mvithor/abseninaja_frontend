@@ -76,6 +76,17 @@ describe('Pesan tautan', () => {
     assert.match(r.teks, /^7 sel diisi dari aplikasi; 3 skor tidak disalin/);
     assert.equal(ringkasSalin(undefined).teks, 'Tidak ada sel yang berubah.');
   });
+
+  it('ringkasan salinan: nilai SAS ikut dihitung diisi, dikosongkan, dan dilepas', () => {
+    for (const [kunci, teks] of [
+      ['sas_disimpan', '2 sel diisi dari aplikasi.'],
+      ['sas_dikosongkan', '2 sel dikosongkan.'],
+      ['sas_dilepas', '2 sel tetap berisi dan sekarang bisa diubah.'],
+    ]) {
+      assert.deepEqual(ringkasSalin({ [kunci]: 2 }), { teks, berubah: true, penting: true }, kunci);
+    }
+    assert.equal(ringkasSalin({ sas_tidak_berubah: 5 }).berubah, false);
+  });
 });
 
 describe('Jeda penyegaran per kelas', () => {
