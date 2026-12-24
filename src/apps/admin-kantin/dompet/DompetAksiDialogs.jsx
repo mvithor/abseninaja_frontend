@@ -374,7 +374,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup })
                 <Box>
                   <Typography variant="h6">{detail.siswa?.nama || '-'}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    NIS: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'} · QR: {detail.siswa?.kode_qr || '-'}
+                    NIS: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'}
                   </Typography>
                 </Box>
                 <Chip size="small" label={status.label} color={status.color} />
