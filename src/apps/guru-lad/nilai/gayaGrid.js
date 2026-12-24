@@ -95,6 +95,10 @@ export const gayaGrid = (theme) => {
     '& th.sorot': { boxShadow: `inset 0 -4px 0 ${w.ink}`, fontWeight: 800 },
     '& td.sorot': { borderLeft: `2px solid ${w.ink}`, borderRight: `2px solid ${w.ink}` },
     // Status tidak hanya lewat warna (NFR-06): bentuk garis dan simbol ikut membedakan.
+    // Sel dari aplikasi: latar redup ditambah gambar gembok, jadi tidak hanya warna.
+    '& td.terkunci': { background: w.latar },
+    '& td.terkunci input': { cursor: 'not-allowed' },
+    '& .gembok': { position: 'absolute', right: 6, display: 'inline-flex', color: w.sekunder, pointerEvents: 'none' },
     '& td.kotor': { background: theme.palette.action.selected, boxShadow: `inset 0 0 0 1px ${w.sekunder}` },
     '& td.salah': { background: theme.palette.error.light, boxShadow: `inset 0 0 0 2px ${theme.palette.error.main}` },
   };
