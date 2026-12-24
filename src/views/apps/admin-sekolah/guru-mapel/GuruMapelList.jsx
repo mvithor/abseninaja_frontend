@@ -216,6 +216,7 @@ const GuruMapelList = () => {
         <DialogLepasGuru
           baris={dihapus}
           jadwal={d.jadwal.data}
+          waka={layar.waka}
           sibuk={deleteMutation.isPending}
           onTutup={() => setDeleteId(null)}
           onHapus={handleDelete}
