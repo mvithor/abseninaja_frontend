@@ -5,7 +5,7 @@ import {
   badanBuat, badanUbah, ISIAN_TUGAS_AWAL, isianDari, kelasDariJadwal, periksaTugas,
 } from './aturanTugas.js';
 import { periksaBerkas, sumberLampiran, tautanAman } from './aturanBerkas.js';
-import { catatAsal, catatUnggahan, keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, pilahUnggahan, ringkasKelas } from './kirimKelas.js';
+import { keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, pilahUnggahan, ringkasKelas } from './kirimKelas.js';
 import { buatApiPenilaian } from '../penilaian-bersama/apiPenilaian.js';
 
 const HARI_INI = '2026-12-24';
@@ -82,7 +82,7 @@ describe('berkas dan tautan', () => {
 
   it('berkas dikenali hanya bila objeknya sama dengan yang pernah dikirim', () => {
     const a = { name: 'a.pdf', size: 1, lastModified: 10 };
-    const asal = { l1: [a] };
+    const asal = { l1: a };
     const lampiran = [{ id: 'lama', file_name: 'b.pdf' }, { id: 'l1', file_name: 'a.pdf' }];
     const pilah = (berkas) => {
       const { sisa, tertinggal } = pilahUnggahan(berkas, lampiran, asal, ['lama']);
@@ -92,19 +92,7 @@ describe('berkas dan tautan', () => {
     assert.deepEqual(pilah([{ ...a }]), [1, ['l1']], 'pilih ulang dianggap baru walau metadatanya sama');
     assert.deepEqual(pilah([a, a]), [1, []], 'satu lampiran hanya mewakili satu berkas');
     assert.deepEqual(pilah([]), [0, ['l1']]);
-  });
-
-  it('lampiran baru dipatok ke berkas yang dikirim: gambar menurut nama yang dibersihkan, dokumen menurut nama dan ukuran', () => {
-    const berkas = [
-      { name: ' .foto "1".JPG', size: 5000, type: 'image/jpeg', lastModified: 1 },
-      { name: 'papan.heic', size: 900, type: '', lastModified: 2 },
-      { name: 'soal.pdf', size: 20, type: 'application/pdf', lastModified: 3 },
-    ];
-    const asal = catatAsal({}, catatUnggahan(berkas, [{ id: 'lama', file_name: 'foto 1.JPG' }]), [
-      { id: 'lama', file_name: 'foto 1.JPG', file_size: 100 }, { id: 'f', file_name: 'foto 1.JPG', file_size: 100 },
-      { id: 'h', file_name: 'papan.heic', file_size: 77 }, { id: 'p', file_name: 'soal.pdf', file_size: 10 },
-    ]);
-    assert.deepEqual(asal, { f: [berkas[0]], h: [berkas[1]] });
+    assert.equal(pilahUnggahan([a], [], {}, [], [a]).sisa.length, 0, 'berkas yang sudah dikirim tanpa jawaban tidak diunggah lagi');
   });
 });
 
@@ -215,7 +203,7 @@ describe('kirim per kelas', () => {
         }),
       },
     });
-    return { s, dikirim, nama: () => s.nama() };
+    return { s, dikirim, tersimpan, nama: () => s.nama() };
   };
   const gambarA = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
   const gambarB = { name: 'soal.png', size: 250, type: 'image/png', lastModified: 2 };
@@ -259,6 +247,33 @@ describe('kirim per kelas', () => {
     assert.deepEqual([k2.selesai, k2.tertinggal.map((l) => l.id).sort(), g.dikirim.length], [true, ['l-1', 'l-2'], 2]);
     const k3 = await kirim(g.s, { ...k2, selesai: false }, { berkas: [gambarA, gambarB], terbitkan: true });
     assert.deepEqual([k3.status, g.dikirim.length], ['PUBLISHED', 2]);
+  });
+
+  it('jawaban hilang lalu satu gambar dihapus: gambar lain tidak diunggah lagi, jadi tidak terbit ganda', async () => {
+    const g = gudang({ balikRincian: true });
+    const unggahAsli = g.s.unggah;
+    g.s.unggah = async (...a) => { await unggahAsli(...a); throw new Error('putus'); };
+    const k1 = await kirim(g.s, keadaanKelas('o1'), { berkas: [gambarA, gambarB], terbitkan: true });
+    g.s.unggah = unggahAsli;
+    const k2 = await kirim(g.s, k1, { berkas: [gambarA, gambarB], terbitkan: true });
+    assert.deepEqual([k2.status, k2.tertinggal.length], ['DRAFT', 2]);
+    assert.match(k2.galat, /tidak diunggah lagi.*batalkan pilihannya lalu pilih lagi/);
+    g.tersimpan.splice(0, 1); // guru menghapus lampiran gambar A dari draf
+    const sisa = k2.tertinggal.filter((l) => l.id !== 'l-1');
+    const k3 = await kirim(g.s, { ...k2, tertinggal: sisa }, { berkas: [gambarA, gambarB], terbitkan: true });
+    assert.deepEqual([k3.status, g.dikirim.length, g.tersimpan.map((l) => l.id)], ['PUBLISHED', 2, ['l-2']]);
+  });
+
+  it('berkas yang dipilih ulang sesudah jawaban hilang dianggap baru dan diunggah', async () => {
+    const g = gudang();
+    const unggahAsli = g.s.unggah;
+    g.s.unggah = async (...a) => { await unggahAsli(...a); throw new Error('putus'); };
+    const k1 = await kirim(g.s, keadaanKelas('o1'), { berkas: [gambarA] });
+    g.s.unggah = unggahAsli;
+    const k2 = await kirim(g.s, k1, { berkas: [gambarA] });
+    const ulang = { ...gambarA };
+    await kirim(g.s, { ...k2, selesai: false }, { berkas: [ulang] });
+    assert.equal(g.dikirim[1], ulang);
   });
 
   it('pilihan berkas dibatalkan sesudah terunggah: tidak diterbitkan tanpa diketahui', async () => {

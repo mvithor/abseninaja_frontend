@@ -19,7 +19,7 @@ import {
   badanIsi, badanUbah, badanBuat, JENIS_SOAL, KATEGORI_TUGAS, MODE_PENGUMPULAN, periksaTugas, sasaranAkhir, SIFAT_TUGAS,
   wajibMuridTertentu,
 } from './aturanTugas.js';
-import { periksaBerkas, TIPE_DITERIMA } from './aturanBerkas.js';
+import { gabungPilihan, periksaBerkas, TIPE_DITERIMA } from './aturanBerkas.js';
 import { keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, perluDilihat } from './kirimKelas.js';
 import BerkasGuru from './BerkasGuru';
 import PilihMurid from './PilihMurid';
@@ -61,6 +61,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const [isian, setIsian] = useState(awal);
   const [mapel, setMapel] = useState(() => kelasList.find((k) => k.offeringId === awal.offeringIds[0])?.mapelId ?? '');
   const [berkas, setBerkas] = useState([]);
+  const [kembar, setKembar] = useState([]); // nama berkas pilihan terakhir yang sudah ada di daftar
   const [lampiranLama, setLampiranLama] = useState(() => tugas?.lampiran ?? []);
   const [pemakaian, setPemakaian] = useState(PEMAKAIAN_AWAL);
   const [diperiksa, setDiperiksa] = useState(null); // aksi terakhir: galat bidang baru ditampilkan sesudah tombol ditekan
@@ -101,6 +102,10 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
     setIsian(hasil);
     setPesan(null);
   };
+
+  // Sudah sampai di semua kelas yang dikirim, lewat jawaban POST atau unggahan yang jawabannya hilang.
+  const sudahDikirim = (b) => Boolean(daftarKelas?.length)
+    && daftarKelas.every((k) => k.terkirim.includes(b) || Object.values(k.asal).includes(b));
 
   const namaKelas = (offeringId) => {
     const k = kelasList.find((x) => x.offeringId === offeringId);
@@ -316,8 +321,8 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
               <ul className="tg-berkas">
                 {berkas.map((b, i) => (
                   <li key={`${b.name}-${b.size}-${b.lastModified}`}>
-                    <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, belum diunggah`}</small></span>
-                    <span className="tg-tombol"><button type="button" className="bt tolak" disabled={mati} onClick={() => setBerkas(berkas.filter((_, j) => j !== i))}>Batal</button></span>
+                    <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, ${sudahDikirim(b) ? 'sudah dikirim' : 'belum diunggah'}`}</small></span>
+                    <span className="tg-tombol"><button type="button" className="bt tolak" disabled={mati} onClick={() => { setBerkas(berkas.filter((_, j) => j !== i)); setKembar([]); }}>Batal</button></span>
                   </li>
                 ))}
               </ul>
@@ -326,9 +331,16 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
               Pilih berkas
               <input
                 type="file" multiple accept={TIPE_DITERIMA} disabled={mati}
-                onChange={(e) => { const pilih = [...e.target.files]; setBerkas((lama) => [...lama, ...pilih]); setPesan(null); e.target.value = ''; }}
+                onChange={(e) => {
+                  const hasil = gabungPilihan(berkas, [...e.target.files]);
+                  setBerkas(hasil.berkas);
+                  setKembar(hasil.kembar);
+                  setPesan(null);
+                  e.target.value = '';
+                }}
               />
             </label>
+            {kembar.length > 0 && <p className="pn-ket" role="status">{`${kembar.join(', ')} sudah ada di daftar pilihan, jadi tidak ditambahkan lagi. Untuk menggantinya, tekan Batal pada berkas itu lalu pilih lagi.`}</p>}
             {galatBerkas && <p className="tg-galat" role="alert">{galatBerkas}</p>}
           </KartuGuru>
 
