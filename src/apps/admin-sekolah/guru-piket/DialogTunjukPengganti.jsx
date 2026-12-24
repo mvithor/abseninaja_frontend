@@ -1,6 +1,7 @@
 // Tunjuk guru pengganti: tanggal (hari ini sampai 14 hari ke depan), guru yang digantikan, jam pelajarannya, pengganti,
-// dan alasan. Jam dipilih dari jadwal satu guru, jadi selalu satu guru asal. Jenis alasan ditentukan server dari izin
-// guru asal; jawaban kandidat memberi tahu apakah alasan wajib. `awal` = isian dari baris "Perlu pengganti".
+// dan alasan. Jam yang berlaku pada tanggal itu diambil dari sesi server (jadwal hari lain atau khusus ikut), disaring
+// ke satu guru, jadi selalu satu guru asal. Jenis alasan ditentukan server dari izin guru asal; jawaban kandidat memberi
+// tahu apakah alasan wajib. `awal` = isian dari baris "Perlu pengganti".
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
@@ -14,10 +15,12 @@ import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
 import Dropdown from '../dasbor/umum/Dropdown.jsx';
 import { Bidang, Galat, KartuPilih } from '../dasbor/umum/Isian.jsx';
 import { isianKotak, pemilihKotak } from '../dasbor/umum/rancangan.js';
-import { kunciJadwalGuru, opsiGuruAsal, opsiJadwalGuru, opsiPenggantian, pesanMuat, tunjukPengganti } from './api.js';
 import {
-  HARI, MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, denganTitik, hariIso, penggantiPerSesi,
-  guruBerId, sesiPadaTanggal, validasiTunjuk, waktuJadwal,
+  kunciJadwalGuru, kunciSesiTanggal, opsiGuruAsal, opsiJadwalGuru, opsiPenggantian, opsiSesiTanggal, pesanMuat, tunjukPengganti,
+} from './api.js';
+import {
+  MAKS_ALASAN, MAKS_SESI, adalahYMD, badanTunjuk, batasTunjuk, denganTitik, penggantiPerSesi,
+  guruBerId, jamGuru, validasiTunjuk, waktuJadwal,
 } from './aturan.js';
 import DialogKirim from './DialogKirim.jsx';
 import PilihKandidat from './PilihKandidat.jsx';
@@ -53,6 +56,9 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
 
   const guru = useQuery(opsiGuruAsal(axiosInstance, userId));
   const jadwal = useQuery({ ...opsiJadwalGuru(axiosInstance, userId, isian.guruId), enabled: Boolean(isian.guruId) });
+  const sesiHari = useQuery({
+    ...opsiSesiTanggal(axiosInstance, userId, isian.tanggal), enabled: tanggalSah && Boolean(isian.guruId),
+  });
   // Penanda jam yang sudah punya pengganti. Bila gagal dimuat, server tetap menolak pengganti kedua.
   const harian = useQuery({ ...opsiPenggantian(axiosInstance, userId, isian.tanggal, isian.tanggal), enabled: tanggalSah });
 
@@ -63,7 +69,8 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   if (guruTerpilih) namaAsal = namaGuru(guruTerpilih);
   else if (awal && isian.guruId === awal.guruId) namaAsal = awal.guruNama;
   const dariBaris = awal && isian.tanggal === awal.tanggal && isian.guruId === awal.guruId ? awal.sesi : [];
-  const jamHariItu = tanggalSah ? sesiPadaTanggal(jadwal.data, isian.tanggal, dariBaris) : [];
+  const jamSiap = tanggalSah && Boolean(jadwal.data) && Boolean(sesiHari.data);
+  const jamHariItu = jamSiap ? jamGuru(sesiHari.data.sesi, isian.guruId, jadwal.data, dariBaris) : [];
   const terganti = penggantiPerSesi(harian.data, isian.tanggal, isian.guruId);
   // Jam dari baris sudah dinyatakan server perlu pengganti: daftar di layar tidak mematikannya.
   dariBaris.forEach((id) => terganti.delete(id));
@@ -76,7 +83,9 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
     kirim: (badan) => tunjukPengganti(axiosInstance, badan),
     muatUlang: (berhasil) => {
       muatUlangPenggantian(queryClient, userId, berhasil);
-      if (!berhasil) queryClient.invalidateQueries({ queryKey: kunciJadwalGuru(userId, isian.guruId) });
+      if (berhasil) return;
+      queryClient.invalidateQueries({ queryKey: kunciJadwalGuru(userId, isian.guruId) });
+      queryClient.invalidateQueries({ queryKey: kunciSesiTanggal(userId, isian.tanggal) });
     },
     berhasil: (hasil, badan) => {
       const pengganti = hasil?.pengganti?.nama || kandidat.terpilih?.nama || '-';
@@ -103,13 +112,17 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   if (wajibAlasan) labelIsianAlasan = 'Alasan (wajib)';
   else if (berizin === true) labelIsianAlasan = 'Alasan (opsional)';
 
+  const gagalMuat = [jadwal, sesiHari].find((q) => q.isError && !q.data);
   let daftarJam;
   if (!isian.guruId) daftarJam = <Catatan>Pilih guru yang digantikan untuk melihat jam pelajarannya.</Catatan>;
   else if (!tanggalSah) daftarJam = <Catatan>Pilih tanggal untuk melihat jam pelajaran.</Catatan>;
-  else if (jadwal.isError && !jadwal.data) daftarJam = <GalatMuatan kueri={jadwal} />;
-  else if (!jadwal.data) daftarJam = <Catatan>Memuat jam pelajaran</Catatan>;
-  else if (jamHariItu.length === 0) {
-    daftarJam = <Catatan>{`Tidak ada jam pelajaran KBM guru ini pada hari ${HARI[hariIso(isian.tanggal)]}.`}</Catatan>;
+  else if (gagalMuat) daftarJam = <GalatMuatan kueri={gagalMuat} />;
+  else if (!jamSiap) daftarJam = <Catatan>Memuat jam pelajaran</Catatan>;
+  else if (jamHariItu.length === 0 && sesiHari.data.keadaan === 'libur') {
+    const ket = sesiHari.data.keteranganLibur;
+    daftarJam = <Catatan>{`Tanggal ini libur${ket ? ` (${ket})` : ''}. Tidak ada jam pelajaran.`}</Catatan>;
+  } else if (jamHariItu.length === 0) {
+    daftarJam = <Catatan>Tidak ada jam pelajaran guru ini pada tanggal itu.</Catatan>;
   } else {
     daftarJam = jamHariItu.map((j) => {
       const sudah = terganti.get(j.id);

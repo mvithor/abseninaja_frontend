@@ -59,6 +59,9 @@ describe('baris sesi piket', () => {
     assert.equal(dipilihOleh({ dipilih_oleh: null }), '');
     assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'ADMIN' }), 'Dipilih oleh admin');
     assert.equal(dipilihOleh({ dipilih_oleh: 'Guru Tiga', peran_pemilih: 'PIKET' }), 'Dipilih oleh Guru Tiga (guru piket)');
+    assert.equal(dipilihOleh({ dipilih_oleh: 'Guru Tiga', peran_pemilih: 'WAKA' }), 'Dipilih oleh Guru Tiga (Waka Kurikulum)');
+    assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'WAKA' }), 'Dipilih oleh Waka Kurikulum');
+    assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'NILAI_BARU' }), 'Dipilih oleh admin');
   });
 });
 

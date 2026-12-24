@@ -10,6 +10,7 @@ export const JALUR = Object.freeze({
   guru: '/api/v1/admin-sekolah/guru',
   opsiGuru: '/api/v1/admin-sekolah/dropdown/guru',
   jadwal: '/api/v1/admin-sekolah/jadwal-mapel',
+  sesi: '/api/v1/admin-sekolah/monitoring/sesi',
 });
 
 const AKAR = 'guru-piket';
@@ -24,8 +25,11 @@ export const kunciKandidat = (userId, tanggal, ids) => [...kunciKandidatSemua(us
 export const kunciGuru = (userId) => [AKAR, userId, 'guru'];
 export const kunciOpsiGuru = (userId) => [AKAR, userId, 'opsi-guru'];
 export const kunciJadwalGuru = (userId, guruId) => [AKAR, userId, 'jadwal-guru', guruId];
+export const kunciSesiTanggal = (userId, tanggal) => [AKAR, userId, 'sesi-tanggal', tanggal];
 
 const SEGAR_MS = 30 * 1000;
+// Sesi satu tanggal memuat seluruh sekolah dan hanya berubah bila jadwal atau kalender diubah.
+const SEGAR_SESI_MS = 5 * 60 * 1000;
 
 async function ambilDaftar(klien, jalur, params) {
   const data = (await klien.get(jalur, params ? { params } : undefined))?.data?.data;
@@ -71,6 +75,22 @@ export const opsiGuruAsal = (klien, userId) => opsiBaca(kunciOpsiGuru(userId), (
 export const opsiJadwalGuru = (klien, userId, guruId) => (
   opsiBaca(kunciJadwalGuru(userId, guruId), () => ambilDaftar(klien, JALUR.jadwal, { guru_id: guruId, limit: 'all' }))
 );
+
+/**
+ * Sesi mengajar seluruh sekolah pada satu tanggal, disimpan per tanggal dan disaring per guru di layar. Batas lajunya
+ * terpisah di server, jadi jeda 429-nya tidak menahan bacaan lain.
+ */
+export const opsiSesiTanggal = (klien, userId, tanggal) => ({
+  queryKey: kunciSesiTanggal(userId, tanggal),
+  queryFn: hormati429('piket:sesi', async () => {
+    const isi = (await klien.get(JALUR.sesi, { params: { tanggal } }))?.data;
+    if (!Array.isArray(isi?.data)) throw galatBentuk();
+    const { keadaan = null, keterangan_libur: keteranganLibur = null } = isi.meta ?? {};
+    return { sesi: isi.data, keadaan, keteranganLibur };
+  }),
+  retry: ulangiMuat,
+  staleTime: SEGAR_SESI_MS,
+});
 
 const satu = (jalur, id) => `${jalur}/${encodeURIComponent(id)}`;
 

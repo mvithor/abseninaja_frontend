@@ -53,10 +53,11 @@ const IsiHalaman = () => {
   const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
   const toast = useToast();
   const layar = useLayar('guru-pengganti');
-  // Teks alasan dikosongkan server untuk Waka: ditulis disembunyikan, bukan seolah tidak ada.
-  const tampil = (data) => (
-    layar.disembunyikan('alasan') ? data.map((p) => ({ ...p, alasan: TEKS_DISEMBUNYIKAN })) : data
-  );
+  // Server tidak mengirim teks alasan kepada Waka, termasuk ada tidaknya. BERHALANGAN selalu beralasan, jadi ditulis
+  // disembunyikan; IZIN boleh tanpa alasan, jadi tanpa teks tidak ditulis apa pun.
+  const tampil = (data) => (layar.disembunyikan('alasan')
+    ? data.map((p) => (p.alasan_jenis === 'BERHALANGAN' && !p.alasan ? { ...p, alasan: TEKS_DISEMBUNYIKAN } : p))
+    : data);
   // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran?, awal? }
   const [dialog, setDialog] = useState(null);
   const tutup = () => setDialog(null);

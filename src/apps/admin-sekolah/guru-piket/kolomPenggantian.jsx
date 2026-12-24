@@ -2,14 +2,17 @@
 import { Typography } from '@mui/material';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import {
-  LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, label, labelAlasan, rentangJam,
+  LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, label, labelAlasan, labelPelaku, rentangJam,
 } from './aturan.js';
 import { Keterangan, Penanda, Utama } from './Teks.jsx';
 
+const PERAN_DALAM_KALIMAT = Object.freeze({ PIKET: 'guru piket', ADMIN: 'admin sekolah', WAKA: 'Waka Kurikulum' });
+
 // `dipilih_oleh` boleh null menurut kontrak: cukup perannya.
 const teksPemilih = (p) => {
-  if (p.dipilih_oleh) return `Dipilih ${p.dipilih_oleh} (${label(LABEL_PERAN, p.peran_pemilih)})`;
-  return LABEL_PERAN[p.peran_pemilih] ? `Dipilih oleh ${LABEL_PERAN[p.peran_pemilih].toLowerCase()}` : '';
+  if (!p.peran_pemilih) return p.dipilih_oleh ? `Dipilih ${p.dipilih_oleh}` : '';
+  if (p.dipilih_oleh) return `Dipilih ${p.dipilih_oleh} (${labelPelaku(LABEL_PERAN, p.peran_pemilih)})`;
+  return `Dipilih oleh ${labelPelaku(PERAN_DALAM_KALIMAT, p.peran_pemilih)}`;
 };
 
 const WAKTU = {
@@ -87,7 +90,7 @@ export const KOLOM_PENGGANTIAN = Object.freeze([
     isi: (p) => (
       <>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>{label(LABEL_STATUS, p.status)}</Typography>
-        {p.status === 'DIBATALKAN' && p.sebab_batal && <Keterangan>{label(LABEL_SEBAB_BATAL, p.sebab_batal)}</Keterangan>}
+        {p.status === 'DIBATALKAN' && p.sebab_batal && <Keterangan>{labelPelaku(LABEL_SEBAB_BATAL, p.sebab_batal)}</Keterangan>}
         {p.status === 'DIKONFIRMASI' && p.fase && <Keterangan>{label(LABEL_FASE, p.fase)}</Keterangan>}
         {p.status === 'DIKONFIRMASI' && !p.fase && p.terisi && <Keterangan>{LABEL_FASE.TERISI}</Keterangan>}
         {p.izin_tidak_berlaku === true && <Penanda>Izin guru asal tidak berlaku lagi</Penanda>}

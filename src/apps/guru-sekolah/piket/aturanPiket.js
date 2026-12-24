@@ -33,9 +33,14 @@ export const TAG_FASE = Object.freeze({
   TERISI: { nada: 'm', ikon: 'chk', teks: 'Terisi' },
   TIDAK_TERISI: { nada: 'ms', ikon: 'alt', teks: 'Tidak terisi' },
 });
-const PERAN_PEMILIH = { PIKET: 'guru piket', ADMIN: 'admin' };
+const PERAN_PEMILIH = { PIKET: 'guru piket', ADMIN: 'admin', WAKA: 'Waka Kurikulum' };
+// Nilai yang tidak dikenal diperlakukan seperti ADMIN (kontrak); tanpa nilai tidak ada peran yang ditulis.
+const peranPemilih = (nilai) => {
+  if (!nilai) return undefined;
+  return Object.hasOwn(PERAN_PEMILIH, nilai) ? PERAN_PEMILIH[nilai] : PERAN_PEMILIH.ADMIN;
+};
 export const dipilihOleh = (p) => {
-  const peran = PERAN_PEMILIH[p?.peran_pemilih];
+  const peran = peranPemilih(p?.peran_pemilih);
   if (!p?.dipilih_oleh) return peran ? `Dipilih oleh ${peran}` : '';
   return `Dipilih oleh ${p.dipilih_oleh}${peran ? ` (${peran})` : ''}`;
 };

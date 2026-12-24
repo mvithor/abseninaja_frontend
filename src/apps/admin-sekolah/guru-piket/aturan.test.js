@@ -1,8 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LABEL_FASE, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
-  hariDariNama, hariIso, keteranganKandidat, label, labelAlasan, penggantiPerSesi, rentangJam, sesiPadaTanggal, tambahHari, teksJadwalPiket,
+  LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
+  hariIso, jamGuru, keteranganKandidat, label, labelAlasan, labelPelaku, penggantiPerSesi, rentangJam, tambahHari, teksJadwalPiket,
   teksKosongPerlu, urutkanPenggantian, urutkanPiket,
   validasiPiket, validasiTunjuk,
 } from './aturan.js';
@@ -11,14 +11,9 @@ import { denganTitik } from './aturan.js';
 const HARI_INI = '2026-12-21'; // Senin
 
 describe('tanggal', () => {
-  it('hari ISO dan nama hari dari server', () => {
+  it('hari ISO', () => {
     assert.equal(hariIso('2026-12-21'), 1);
     assert.equal(hariIso('2026-12-27'), 7);
-    assert.equal(hariDariNama('Senin'), 1);
-    assert.equal(hariDariNama("Jum'at"), 5);
-    assert.equal(hariDariNama('AHAD'), 7);
-    assert.equal(hariDariNama('Libur'), null);
-    assert.equal(hariDariNama(undefined), null);
   });
 
   it('rentang daftar paling lama 31 hari dengan kedua ujung dihitung', () => {
@@ -42,16 +37,30 @@ describe('tanggal', () => {
 
 describe('jam pelajaran dan penggantian', () => {
   const baris = [
-    { id: 'b', hari: 'Senin', kategori: 'KBM', waktu: '08:00 - 08:40' },
-    { id: 'a', hari: 'Senin', kategori: 'KBM', waktu: '07:00 - 07:40' },
-    { id: 'c', hari: 'Selasa', kategori: 'KBM', waktu: '07:00 - 07:40' },
-    { id: 'd', hari: 'Senin', kategori: 'Istirahat', waktu: '09:00 - 09:15' },
+    { id: 'b', hari: 'Selasa', waktu: '08:00 - 08:40' },
+    { id: 'a', hari: 'Selasa', waktu: '07:00 - 07:40' },
+    { id: 'c', hari: 'Senin', waktu: '07:00 - 07:40' },
   ];
+  const sesiServer = (pegawaiId, ids, ubah = {}) => ({
+    jadwal_ids: ids, jam_mulai: '10:00', jam_selesai: '11:20', kelas: { nama: 'IX C' }, mapel: { nama: 'IPA' },
+    guru: { pegawai_id: pegawaiId }, ...ubah,
+  });
 
-  it('hanya KBM pada hari dari tanggal itu, urut jam', () => {
-    assert.deepEqual(sesiPadaTanggal(baris, HARI_INI).map((b) => b.id), ['a', 'b']);
-    assert.deepEqual(sesiPadaTanggal(baris, tambahHari(HARI_INI, 1)).map((b) => b.id), ['c']);
-    assert.deepEqual(sesiPadaTanggal(baris, ''), []);
+  it('jam menurut sesi server untuk guru itu, rinciannya dari jadwal guru, urut jam', () => {
+    const sesi = [sesiServer(7, ['b', 'a']), sesiServer(8, ['c']), sesiServer(7, ['z'], { guru: null })];
+    assert.deepEqual(jamGuru(sesi, '7', baris), [baris[1], baris[0]]);
+    assert.deepEqual(jamGuru(sesi, '', baris), []);
+    assert.deepEqual(jamGuru(undefined, '7', baris), []);
+  });
+
+  it('jam yang tidak ada di jadwal guru tetap tampil dengan keterangan sesinya', () => {
+    assert.deepEqual(jamGuru([sesiServer(7, ['x'])], '7', baris), [
+      { id: 'x', kelas: 'IX C', mata_pelajaran: 'IPA', waktu: '10:00 - 11:20' },
+    ]);
+  });
+
+  it('jam dari baris "Perlu pengganti" ikut walau tidak ada pada sesi, tanpa ganda', () => {
+    assert.deepEqual(jamGuru([sesiServer(7, ['a'])], '7', baris, ['a', 'c', 'hilang']).map((j) => j.id), ['a', 'c']);
   });
 
   it('penanda sesi hanya untuk penggantian aktif guru itu pada tanggal itu', () => {
@@ -76,6 +85,14 @@ describe('jam pelajaran dan penggantian', () => {
     assert.equal(bisaDiubah({ ...dasar, fase: 'TERISI' }, HARI_INI), false);
     assert.equal(bisaDiubah({ ...dasar, fase: 'TIDAK_TERISI' }, HARI_INI), false);
     assert.equal(bisaDiubah({ ...dasar, tanggal: '2026-12-20' }, HARI_INI), false);
+  });
+
+  it('peran pemilih dan sebab batal: WAKA punya label, nilai tak dikenal seperti ADMIN', () => {
+    assert.equal(labelPelaku(LABEL_PERAN, 'WAKA'), 'Waka Kurikulum');
+    assert.equal(labelPelaku(LABEL_SEBAB_BATAL, 'WAKA'), 'Dibatalkan Waka Kurikulum');
+    assert.equal(labelPelaku(LABEL_PERAN, 'NILAI_BARU'), 'Admin sekolah');
+    assert.equal(labelPelaku(LABEL_SEBAB_BATAL, 'constructor'), 'Dibatalkan admin sekolah');
+    assert.equal(labelPelaku(LABEL_SEBAB_BATAL, 'JADWAL_BERUBAH'), 'Jadwal pelajaran berubah');
   });
 
   it('nilai yang tidak dikirim atau tidak dikenal tidak dikarang', () => {
