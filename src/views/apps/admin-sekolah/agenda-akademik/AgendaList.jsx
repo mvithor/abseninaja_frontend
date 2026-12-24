@@ -10,8 +10,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { IconPlus } from '@tabler/icons-react';
-import PageContainer from 'src/components/container/PageContainer';
-import ParentCard from 'src/components/shared/ParentCard';
 import Alerts from 'src/components/alerts/Alerts';
 import AddButton from 'src/components/button-group/AddButton';
 import SearchButton from 'src/components/button-group/SearchButton';
@@ -55,6 +53,7 @@ import {
 } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
 import { useLayar } from 'src/portals/konteksLayar';
+import { HalamanPenyusunan } from 'src/apps/admin-sekolah/penyusunan-jadwal/Bagian';
 import DialogAgendaTerkunci from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgendaTerkunci';
 import { PESAN_TAMBAH_LAMPAU, PESAN_UBAH_LAMPAU } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/pesanLampau';
 
@@ -372,8 +371,8 @@ export const DaftarAgenda = ({ userId }) => {
   }, [daftar.dataUpdatedAt, kalender.dataUpdatedAt, daftar.data, daftar.isFetching, kalender.isFetching]);
 
   return (
-    <PageContainer title="Agenda Akademik" description="Agenda Akademik">
-      <ParentCard title="Agenda Akademik">
+    <HalamanPenyusunan judul="Agenda Akademik" keterangan="Libur, ujian, dan kegiatan sekolah">
+      <section className="kt js-kt2">
         {/* Galat simpan dari dialog ditampilkan di dalam dialog, bukan di balik lapisan gelapnya. */}
         <Alerts error={dialog ? '' : galat} />
         <PanelHasilTidakPasti
@@ -417,7 +416,7 @@ export const DaftarAgenda = ({ userId }) => {
           </Alert>
         ) : null}
 
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+        <div className="js-alat js-agd">
           <SearchButton
             value={cari}
             onChange={(e) => { setCari(e.target.value); setPage(0); }}
@@ -430,7 +429,7 @@ export const DaftarAgenda = ({ userId }) => {
           >
             Tambah Agenda
           </AddButton>
-        </Box>
+        </div>
 
         {sasaranKueri.isError ? (
           <Alert
@@ -554,7 +553,7 @@ export const DaftarAgenda = ({ userId }) => {
             </Box>
           </>
         )}
-      </ParentCard>
+      </section>
 
       {dialog?.jenis === 'agenda' ? (
         <DialogAgenda
@@ -628,7 +627,7 @@ export const DaftarAgenda = ({ userId }) => {
           onTutup={() => { setMenungguAlasan(null); if (!dialog) kembaliKePemicu(); }}
         />
       ) : null}
-    </PageContainer>
+    </HalamanPenyusunan>
   );
 };
 

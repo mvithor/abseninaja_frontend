@@ -12,6 +12,9 @@ export const RUTE_GANTI_SANDI = `${AKAR_AKUN}/ganti-password`;
 export const RUTE_GURU_PIKET = `${AKAR_ADMIN}/guru-piket`;
 export const RUTE_GURU_PENGGANTI = `${AKAR_ADMIN}/guru-pengganti`;
 
+/** Penyusunan Jadwal: layar yang sama dipakai portal Admin Sekolah dan Waka Kurikulum. */
+const RUAS_PENYUSUNAN = Object.freeze(['mata-pelajaran', 'guru-mapel', 'waktu', 'jadwal-mapel', 'agenda-akademik']);
+
 /**
  * Halaman yang ISINYA (huruf, latar kertas, kartu, tombol) sudah memakai desain baru, dicocokkan persis.
  * Halaman admin lain memakai gaya lama sampai jalurnya ditambahkan di sini. Kerangka (sidebar, bilah atas, drawer)
@@ -24,6 +27,7 @@ export const RUTE_ISI_DESAIN = Object.freeze([
   `${AKAR_ADMIN}/notifikasi`,
   `${AKAR_ADMIN}/kelas`, `${AKAR_ADMIN}/tingkat`, `${AKAR_ADMIN}/jurusan`, `${AKAR_ADMIN}/wali-kelas`,
   `${AKAR_ADMIN}/perizinan-pegawai`,
+  ...RUAS_PENYUSUNAN.map((ruas) => `${AKAR_ADMIN}/${ruas}`),
 ]);
 
 const tanpaGarisAkhir = (jalur) => String(jalur ?? '').replace(/\/+$/, '') || '/';
@@ -132,11 +136,13 @@ export const AKAR_WAKA = '/dashboard/waka-kurikulum';
 export const pakaiKerangkaWaka = (jalur, bolehWaka) => Boolean(bolehWaka) && diBawah(rapikanJalur(jalur), AKAR_WAKA);
 /**
  * Halaman Waka yang ISINYA berdesain baru: Dashboard, menu Perangkat Ajar (beserta halaman anaknya), Beban Mengajar,
- * Cakupan TP, Laporan Kalender, dan Notifikasi.
- * Layar Admin Sekolah yang dibuka lewat portal Waka tetap tampil seperti semula.
+ * Cakupan TP, Laporan Kalender, Notifikasi, dan Penyusunan Jadwal.
+ * Layar Admin Sekolah lain yang dibuka lewat portal Waka membawa bingkainya sendiri (BingkaiDesain) atau tampil
+ * seperti semula.
  */
 const RUTE_DESAIN_WAKA_PERSIS = Object.freeze([
   AKAR_WAKA, `${AKAR_WAKA}/beban-mengajar`, `${AKAR_WAKA}/cakupan-tp`, `${AKAR_WAKA}/laporan-kalender`, `${AKAR_WAKA}/notifikasi`,
+  ...RUAS_PENYUSUNAN.map((ruas) => `${AKAR_WAKA}/${ruas}`),
 ]);
 const RUTE_DESAIN_WAKA_BERANAK = Object.freeze([`${AKAR_WAKA}/perangkat-ajar`, `${AKAR_WAKA}/deadline`, `${AKAR_WAKA}/arsip`]);
 export const pakaiIsiDesainWaka = (jalur) => {

@@ -1,33 +1,22 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress,
-  MenuItem
-} from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
-import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import SearchButton from "src/components/button-group/SearchButton";
-import DeleteButton from "src/components/button-group/DeleteButton";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import GuruMapelTable from "src/apps/admin-sekolah/guru-mapel/List/GuruMapelTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import Alerts from "src/components/alerts/Alerts";
+import { KolomCari } from "src/components/ui/Alat";
+import BarisPerHalaman from "src/components/ui/BarisPerHalaman.jsx";
+import { BARIS_AWAL, potongHalaman } from "src/components/ui/barisPerHalaman.js";
+import GuruMapelTable from "src/apps/admin-sekolah/guru-mapel/List/GuruMapelTable";
 import axiosInstance from "src/utils/axiosInstance";
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import { PESAN_HAPUS_SEDANG_DIPROSES, sedangDiproses } from "src/apps/admin-sekolah/galatHapus";
-import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
-import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { useLayar } from 'src/portals/konteksLayar';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
+import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
+import { HalamanPenyusunan, Info, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
+import DialogGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogGuru";
+import DialogLepasGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogLepasGuru";
+import useSusunan from "src/apps/admin-sekolah/penyusunan-jadwal/useSusunan";
 
 const fetchGuruMapelPaged = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -58,115 +47,67 @@ const fetchGuruMapelPaged = async ({ queryKey }) => {
   };
 };
 
-// Dropdown helpers
-const fetchOfferingList = async () => {
-  try {
-    // asumsi endpoint mengembalikan {id, label} seperti contoh kamu (Mapel — Kelas)
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/mapel"); 
-    const arr = Array.isArray(res.data?.data) ? res.data.data : [];
-    // normalisasi ke { id, label }
-    return arr.map(o => ({
-      id: o.id,
-      label: o.label || o.nama_mapel || o.kode_offering || "",
-    })).filter(o => o.id && o.label);
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error offering:", e);
-    return [];
-  }
-};
+const URUTAN = [
+  { nilai: 'mapel-asc', teks: 'Urut mapel A-Z' },
+  { nilai: 'mapel-desc', teks: 'Urut mapel Z-A' },
+  { nilai: 'nama-asc', teks: 'Urut guru A-Z' },
+  { nilai: 'nama-desc', teks: 'Urut guru Z-A' },
+  { nilai: 'kode_offering-asc', teks: 'Urut kode A-Z' },
+  { nilai: 'kode_offering-desc', teks: 'Urut kode Z-A' },
+];
 
-const fetchGuruList = async () => {
-  try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/guru");
-    const arr = Array.isArray(res.data?.data) ? res.data.data : [];
-    return arr.map(g => ({
-      id: g.id || g.pegawai_id || g.value || g.user_id,
-      name: g.name || g.nama || g.nama_guru || "",
-    })).filter(g => g.name);
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error guru:", e);
-    return [];
-  }
-};
+const unik = (daftar) => [...new Set(daftar.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
 
 const GuruMapelList = () => {
   const [page, setPage] = useState(0);       // zero-based UI
-  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [rowsPerPage, setRowsPerPage] = useState(BARIS_AWAL);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-
-  // filter state (tanpa kelas; gunakan offering_id/mapel_id/mapel + nama)
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [filters, setFilters] = useState({
-    nama: "",          // User.name (fuzzy)
-    offering_id: "",   // SubjectOffering.id (paling spesifik)
-    mapel_id: "",      // MataPelajaran.id (exact)
-    mapel: "",         // fallback nama mapel (fuzzy) jika mapel_id kosong
-    sort_by: "mapel",
-    sort_order: "asc",
-  });
-  const [draft, setDraft] = useState(filters);
-
-  // dropdown options
-  const [offeringOptions, setOfferingOptions] = useState([]);
-  const [guruOptions, setGuruOptions] = useState([]);
-
-  // load dropdown paralel
-  useEffect(() => {
-    (async () => {
-      const [offering, guru] = await Promise.all([
-        fetchOfferingList(),
-        fetchGuruList(),
-      ]);
-      setOfferingOptions(offering);
-      setGuruOptions(guru);
-    })();
-  }, []);
+  const [cari, setCari] = useState("");
+  const [kelas, setKelas] = useState("");
+  const [mapel, setMapel] = useState("");
+  const [urut, setUrut] = useState('mapel-asc');
+  // { id } = ubah; {} = tambah
+  const [dialog, setDialog] = useState(null);
+  const [deleteId, setDeleteId] = useState(null);
 
   const navigate = useNavigate();
   const layar = useLayar('guru-mapel');
   const queryClient = useQueryClient();
 
-  const effectiveLimit = rowsPerPage === -1 ? "all" : rowsPerPage;
-
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: [
-      "guru-mapel-paged",
-      {
-        page: page + 1,       // server expects 1-based
-        limit: effectiveLimit,
-        filters,
-      },
-    ],
+  const [sortBy, sortOrder] = urut.split('-');
+  // Semua baris sekaligus: server tidak menyaring menurut kelas, jadi disaring dan dipotong per halaman di sini.
+  const { data, isLoading, isError, error: queryError, refetch } = useQuery({
+    queryKey: ["guru-mapel-paged", { page: 1, limit: 'all', filters: { sort_by: sortBy, sort_order: sortOrder } }],
     queryFn: fetchGuruMapelPaged,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
   // Libur semester: keadaan kosong, bukan galat.
   const semesterKosong = adalahTanpaSemesterAktif(queryError);
+  const d = useSusunan(['offering', 'jadwal']);
 
   const rows = data?.rows ?? [];
-  const meta = data?.meta ?? { page: 1, limit: effectiveLimit, total: 0, total_pages: 0 };
-  const totalCount = meta.total ?? rows.length;
+  const kata = cari.trim().toLowerCase();
+  const tersaring = rows.filter((r) => (!kata || String(r.nama_guru).toLowerCase().includes(kata))
+    && (!kelas || r.nama_kelas === kelas)
+    && (!mapel || r.nama_mapel === mapel));
+  const halaman = Math.min(page, Math.max(0, Math.ceil(tersaring.length / Math.max(1, rowsPerPage)) - 1));
+  const offering = d.offering.data ?? [];
+  const berguru = new Set(rows.map((r) => `${r.nama_kelas}|${r.nama_mapel}`));
+  const belum = data && d.offering.data
+    ? offering.filter((o) => !berguru.has(`${o.nama_kelas}|${o.nama_mapel}`))
+    : [];
 
-  // search bar diarahkan ke nama (opsional)
-  const handleSearchChange = (e) => {
-    const val = e.target.value;
-    setFilters((p) => ({ ...p, nama: val }));
-    setPage(0);
-  };
+  const pilihan = (nilai, daftar, semua, awalan = '') => [
+    { nilai: 'semua', teks: semua, dipilih: !nilai },
+    ...daftar.map((n) => ({ nilai: n, teks: `${awalan}${n}`, dipilih: n === nilai })),
+  ];
+  const saring = (atur) => (v) => { atur(v === 'semua' ? '' : v); setPage(0); };
 
-  // pagination handlers
-  const handleChangePage = (_e, newPage) => setPage(newPage);
-  const handleChangeRowsPerPage = (e) => {
-    const next = parseInt(e.target.value, 10);
-    setRowsPerPage(next);
-    setPage(0);
-  };
-
-  // navigations
-  const handleAdd = () => navigate(layar.alamat('guru-mapel/tambah-guru-mapel'));
-  const handleEdit = (id) => navigate(layar.alamat(`guru-mapel/edit/${id}`));
+  // Halaman tambah dan ubah lama tetap ada di alamatnya; dari daftar ini dipakai dialog rancangan.
+  const handleAdd = () => setDialog({});
+  const handleEdit = (id) => setDialog({ id: String(id) });
 
   // delete flow
   const deleteMutation = useMutation({
@@ -200,200 +141,91 @@ const GuruMapelList = () => {
     },
   });
 
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [deleteId, setDeleteId] = useState(null);
-  const handleOpenConfirmDialog = (id) => { setDeleteId(id); setConfirmDialogOpen(true); };
-  const handleCloseConfirmDialog = () => { setConfirmDialogOpen(false); setDeleteId(null); };
-  const handleDelete = async () => {
+  const handleDelete = () => {
     if (!deleteId) { setError("Guru mata pelajaran tidak ditemukan"); return; }
     deleteMutation.mutate(deleteId);
-    setConfirmDialogOpen(false);
     setDeleteId(null);
   };
-
-  // Filter dialog controls
-  const openFilter = () => { setDraft(filters); setFilterOpen(true); };
-  const closeFilter = () => setFilterOpen(false);
-  const clearFilter = () => {
-    setDraft({
-      nama: "",
-      offering_id: "",
-      mapel_id: "",
-      mapel: "",
-      sort_by: "mapel",
-      sort_order: "asc",
-    });
-  };
-  const applyFilter = () => {
-    setFilters(draft);
-    setPage(0);
-    setFilterOpen(false);
-  };
-
-  // helper: saat pilih offering → kosongkan mapel_id & mapel (biar prioritas offering_id)
-  const onSelectOffering = (val) => {
-    setDraft((p) => ({ ...p, offering_id: val, mapel_id: "", mapel: "" }));
-  };
+  const dihapus = deleteId ? rows.find((r) => r.id === deleteId) : null;
 
   return (
-    <PageContainer title="Guru Mata Pelajaran" description="Guru Mata Pelajaran">
-      <ParentCard title="Guru Mata Pelajaran">
-        <Alerts error={error} success={success} />
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 2,
-            width: '100%',
-            mb: 3,
-            mt: -2
-          }}
-        >
-          <SearchButton
-            value={filters.nama}
-            onChange={handleSearchChange}
-            placeholder="Cari Nama Guru"
-          />
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-              Tambah Guru
-            </AddButton>
-            <FilterButton onClick={openFilter} />
-          </Box>
-        </Box>
+    <HalamanPenyusunan judul="Guru Mata Pelajaran" keterangan="Siapa mengajar mapel apa di tiap kelas" langkah="guru-mapel">
+      <Alerts error={error} success={success} />
+      <section className="kt js-kt2">
+        <div className="js-alat">
+          <KolomCari nilai={cari} onUbah={(v) => { setCari(v); setPage(0); }} petunjuk="Cari nama guru" label="Cari nama guru" />
+          <div className="js-sar">
+            <Dropdown abaikanPilihUlang
+              id="saring-kelas-guru" label="Saring kelas" teks={kelas ? `Kelas ${kelas}` : 'Semua kelas'}
+              opsi={pilihan(kelas, unik(offering.map((o) => o.nama_kelas)), 'Semua kelas', 'Kelas ')}
+              onPilih={saring(setKelas)} tinggiOpsi={44}
+            />
+          </div>
+          <div className="js-sar">
+            <Dropdown abaikanPilihUlang
+              id="saring-mapel-guru" label="Saring mata pelajaran" teks={mapel || 'Semua mapel'}
+              opsi={pilihan(mapel, unik(offering.map((o) => o.nama_mapel)), 'Semua mapel')}
+              onPilih={saring(setMapel)} tinggiOpsi={44}
+            />
+          </div>
+          <div className="js-sar">
+            <Dropdown abaikanPilihUlang
+              id="urut-guru" label="Urutan" teks={URUTAN.find((u) => u.nilai === urut).teks}
+              opsi={URUTAN.map((u) => ({ ...u, dipilih: u.nilai === urut }))}
+              onPilih={(v) => { setUrut(v); setPage(0); }} tinggiOpsi={44}
+            />
+          </div>
+          <TombolUtama onClick={handleAdd}>Tambah guru</TombolUtama>
+        </div>
+
+        {belum.length > 0 && (
+          <Info jenis="kurang">
+            <b>{`${belum.length} mapel kelas belum punya guru.`}</b>{' '}Mapel itu belum bisa dimasukkan ke jadwal.{' '}
+            <button type="button" className="js-ln" onClick={() => setDialog({ offeringId: String(belum[0].id) })}>Tambahkan</button>
+          </Info>
+        )}
 
         {semesterKosong ? (
           <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} />
         ) : (
           <GuruMapelTable
-            guruMapel={rows}
-            page={page}
-            rowsPerPage={rowsPerPage}
-            totalCount={totalCount}
-            handleChangePage={handleChangePage}
-            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            guruMapel={potongHalaman(tersaring, halaman, rowsPerPage)}
+            mulai={rowsPerPage < 0 ? 0 : halaman * rowsPerPage}
+            adaData={rows.length > 0}
             handleEdit={handleEdit}
-            handleDelete={handleOpenConfirmDialog}
+            handleDelete={setDeleteId}
             isLoading={isLoading}
             isError={isError}
             errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+            onUlang={refetch}
           />
         )}
-      </ParentCard>
+        {!semesterKosong && tersaring.length > 0 && (
+          <BarisPerHalaman
+            total={tersaring.length}
+            halaman={halaman}
+            perHalaman={rowsPerPage}
+            onHalaman={setPage}
+            onPerHalaman={(n) => { setRowsPerPage(n); setPage(0); }}
+          />
+        )}
+      </section>
 
-      {/* Filter Dialog: Nama + Offering (Mapel—Kelas) + Mapel (ID). Tanpa kelas. */}
-      <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
-        <DialogTitle>Filter Guru Mata Pelajaran</DialogTitle>
-        <DialogContent>
-          <CustomFormLabel htmlFor="nama" sx={{ mt: 1.85 }}>Nama Guru</CustomFormLabel>
-          <CustomSelect
-            id="nama"
-            name="nama"
-            value={draft.nama}
-            onChange={(e) => setDraft((p) => ({ ...p, nama: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Nama Guru" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Guru</MenuItem>
-            {guruOptions.map((g) => (
-              <MenuItem key={g.id} value={g.name}>{g.name}</MenuItem>
-            ))}
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="offering_id" sx={{ mt: 1.85 }}>Offering (Mapel dan Kelas)</CustomFormLabel>
-          <CustomSelect
-            id="offering_id"
-            name="offering_id"
-            value={draft.offering_id}
-            onChange={(e) => onSelectOffering(e.target.value)}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Offering" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Offering</MenuItem>
-            {offeringOptions.map((o) => (
-              <MenuItem key={o.id} value={o.id}>{o.label}</MenuItem>
-            ))}
-          </CustomSelect>
-          <CustomFormLabel htmlFor="sort_by" sx={{ mt: 1.85 }}>Urutkan Berdasarkan</CustomFormLabel>
-          <CustomSelect
-            id="sort_by"
-            name="sort_by"
-            value={draft.sort_by}
-            onChange={(e) => setDraft((p) => ({ ...p, sort_by: e.target.value }))}
-            fullWidth
-            displayEmpty
-          >
-            <MenuItem value="nama">Nama Guru</MenuItem>
-            <MenuItem value="mapel">Mata Pelajaran</MenuItem>
-            <MenuItem value="kode_offering">Kode Mapel</MenuItem>
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="sort_order" sx={{ mt: 1.85 }}>Arah Urutan</CustomFormLabel>
-          <CustomSelect
-            id="sort_order"
-            name="sort_order"
-            value={draft.sort_order}
-            onChange={(e) => setDraft((p) => ({ ...p, sort_order: e.target.value }))}
-            fullWidth
-            displayEmpty
-          >
-            <MenuItem value="asc">Naik (A→Z/Terlama)</MenuItem>
-            <MenuItem value="desc">Turun (Z→A/Terbaru)</MenuItem>
-          </CustomSelect>
-
-          <Box sx={{ mt: 3, mb: -2, display: "flex", gap: 1 }}>
-            <Button onClick={closeFilter}>Batal</Button>
-            <Button onClick={clearFilter} color="secondary" variant="outlined">Reset</Button>
-            <Button onClick={applyFilter} variant="contained">Terapkan</Button>
-          </Box>
-        </DialogContent>
-        <DialogActions />
-      </Dialog>
-
-      {/* Dialog Hapus */}
-      <Dialog
-        open={confirmDialogOpen}
-        onClose={handleCloseConfirmDialog}
-        maxWidth="sm"
-        fullWidth
-      >
-        <DialogContent>
-          <Box sx={{ display: 'flex', justifyContent: 'center', my: 1 }}>
-            {deleteMutation.isPending ? <CircularProgress size={28} /> : null}
-          </Box>
-          <Box sx={{ textAlign: 'center' }}>
-            Hapus guru mata pelajaran ini?
-          </Box>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-          <Button
-            sx={{ mr: 3 }}
-            variant="outlined"
-            color="secondary"
-            onClick={handleCloseConfirmDialog}
-            disabled={deleteMutation.isPending}
-          >
-            Batal
-          </Button>
-          <DeleteButton onClick={handleDelete} isLoading={deleteMutation.isPending}>
-            Hapus
-          </DeleteButton>
-        </DialogActions>
-      </Dialog>
-    </PageContainer>
+      {dialog && <DialogGuru id={dialog.id} offeringAwal={dialog.offeringId} onTutup={() => setDialog(null)} />}
+      {dihapus && (
+        <DialogLepasGuru
+          baris={dihapus}
+          jadwal={d.jadwal.data}
+          sibuk={deleteMutation.isPending}
+          onTutup={() => setDeleteId(null)}
+          onHapus={handleDelete}
+          onLihatJadwal={() => {
+            const kelasId = d.offering.data?.find((o) => o.kode_offering === dihapus.kode_offering)?.kelas_id;
+            navigate(`${layar.alamat('jadwal-mapel')}${kelasId ? `?kelas_id=${kelasId}` : ''}`);
+          }}
+        />
+      )}
+    </HalamanPenyusunan>
   );
 };
 

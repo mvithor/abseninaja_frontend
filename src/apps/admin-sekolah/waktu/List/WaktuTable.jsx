@@ -17,8 +17,15 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../../../../components/ui/Keadaan.jsx';
+import KolomJam from '../../penyusunan-jadwal/KolomJam.jsx';
 
+/** Dua tampilan: `hari` (kolom per hari, rancangan) dan `daftar` (tabel dengan cari, saringan, dan urutan). */
 const WaktuTable = ({
+  tampilan = 'daftar',
+  kolom = null,
+  onTambah,
+  onUlang,
   waktu,
   page,
   rowsPerPage,
@@ -32,6 +39,19 @@ const WaktuTable = ({
   isError,
   errorMessage,
 }) => {
+  if (tampilan === 'hari') {
+    if (isLoading) return <KeadaanMuat teks="Memuat jam pelajaran" />;
+    if (isError) return <KeadaanGagal judul="Jam pelajaran belum dapat dimuat" pesan={errorMessage} onUlang={onUlang} />;
+    if (!kolom?.length) {
+      return (
+        <KeadaanKosong ikon="jam" judul="Belum ada jam pelajaran" teks="Atur jam belajar dan istirahat tiap hari.">
+          <button type="button" className="dabt utama" onClick={() => onTambah('')}>Tambah jam</button>
+        </KeadaanKosong>
+      );
+    }
+    return <KolomJam hari={kolom} onUbah={handleEdit} onTambah={onTambah} />;
+  }
+
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -148,6 +168,10 @@ const WaktuTable = ({
 };
 
 WaktuTable.propTypes = {
+  tampilan: PropTypes.oneOf(['hari', 'daftar']),
+  kolom: PropTypes.array,
+  onTambah: PropTypes.func,
+  onUlang: PropTypes.func,
   waktu: PropTypes.array.isRequired,
   page: PropTypes.number.isRequired,
   rowsPerPage: PropTypes.number.isRequired,

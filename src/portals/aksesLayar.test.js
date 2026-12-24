@@ -22,7 +22,7 @@ describe('aksesLayar', () => {
     const waka = (layar) => aksesLayar(PORTAL_WAKA, layar);
     assert.equal(waka('waktu').boleh('hapus'), false);
     assert.equal(waka('waktu').boleh('tambah'), true);
-    assert.equal(waka('mata-pelajaran').boleh('hapus-pengampu'), false);
+    assert.equal(waka('mata-pelajaran').boleh('hapus-pengampu'), true);
     assert.equal(waka('mata-pelajaran').boleh('ubah'), true);
     assert.equal(waka('agenda-akademik').boleh('ubah-lampau'), false);
     assert.equal(waka('jadwal-mapel').boleh('hapus'), true);

@@ -90,10 +90,10 @@ describe('aksi yang disembunyikan untuk Waka', () => {
     assert.equal(cariNama(pasang(m.waktu.default, { data }).pohon(), 'WaktuTable').props.bisaHapus, true);
   });
 
-  it('kelas pengampu mapel: tanpa hapus; admin tetap bisa', () => {
+  it('kelas pengampu mapel: Waka dan admin sama-sama bisa menghapus (kontrak butir 8)', () => {
     const opsi = { params: { id: '2' }, data: () => [] };
     const props = (portal) => cariNama(pasang(m.offering.default, { ...opsi, portal }).pohon(), 'MataPelajaranTableDetail').props;
-    assert.equal(props(WAKA).bisaHapus, false);
+    assert.equal(props(WAKA).bisaHapus, true);
     assert.equal(props(undefined).bisaHapus, true);
   });
 

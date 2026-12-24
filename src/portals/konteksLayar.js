@@ -12,6 +12,12 @@ export const useLayar = (layar) => aksesLayar(useContext(KonteksPortalLayar), la
 export const KonteksSemesterSusun = createContext(null);
 
 /**
+ * Pemilih semester dan spanduknya, disediakan ruang semester Waka untuk kepala halaman layar bersemester:
+ * `[pemilih, spanduk]`. Di luar ruang itu null.
+ */
+export const KonteksPilihSemester = createContext(null);
+
+/**
  * Argumen konfigurasi axios untuk tulisan layar bersemester. Nilainya melekat pada layar yang memulai tindakan.
  * `undefined` di luar ruang semester Waka, sehingga permintaan admin tidak berubah.
  */

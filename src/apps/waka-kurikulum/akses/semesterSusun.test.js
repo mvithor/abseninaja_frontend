@@ -63,11 +63,11 @@ describe('rute yang diberi semester_id', () => {
       ['get', `${api}/jadwal-mapel?page=1`], ['post', `${api}/jadwal-mapel`], ['delete', `${api}/jadwal-mapel/x`],
       ['get', `${api}/jadwal-mapel/terpakai?kelas_id=1`], ['get', `${api}/guru-mapel?page=1`], ['post', `${api}/guru-mapel`],
       ['put', `${api}/guru-mapel/x`], ['get', `${api}/mata-pelajaran`], ['get', `${api}/mata-pelajaran/2/detail`],
-      ['put', `${api}/mata-pelajaran/2`], ['put', `${api}/mata-pelajaran/2/offering/9`], ['get', `${api}/dropdown/mapel`],
+      ['put', `${api}/mata-pelajaran/2`], ['put', `${api}/mata-pelajaran/2/offering/9`], ['delete', `${api}/mata-pelajaran/2/offering/9`], ['get', `${api}/dropdown/mapel`],
       ['get', `${api}/dropdown/offering?kelas_id=1`], ['get', `${api}/dropdown/guru-mapel`], ['get', `${api}/dropdown/hari/tersedia?kelas_id=1`],
     ];
     const tidak = [
-      ['delete', `${api}/guru-mapel/x`], ['delete', `${api}/mata-pelajaran/2/offering/9`], ['get', `${api}/waktu`],
+      ['delete', `${api}/guru-mapel/x`], ['delete', `${api}/mata-pelajaran/2`], ['get', `${api}/waktu`],
       ['get', `${api}/dropdown/guru`], ['get', `${api}/dropdown/hari`], ['get', `${api}/dropdown/kelas`],
       ['get', '/api/v1/waka-kurikulum/referensi/semester'], ['get', `${api}/agenda-akademik`],
     ];
@@ -111,7 +111,7 @@ const pasangRuang = (kunci, { didukung = true } = {}) => {
     diminta,
     bongkar: r.bongkar,
     ulang,
-    pemilih: () => cariNama(pohon, 'CustomSelect'),
+    pemilih: () => cariNama(pohon, 'PemilihSemesterSusun'),
     pilih: (nilai) => { layar.pemilih().props.onChange({ target: { value: nilai } }); ulang(); },
     pindah: (tujuanLayar) => { props = { ...props, kunci: tujuanLayar }; ulang(); },
     tarikPenanda: () => { props = { ...props, semesterDidukung: false }; ulang(); },
@@ -239,6 +239,10 @@ const TULISAN = [
   {
     nama: 'ubah kelas pengampu', modul: 'mapelRincian', ke: 1, isi: { mapelId: 'x1', offeringId: 'o1', kelas_id: 3 },
     metode: 'put', url: `${API}/mata-pelajaran/x1/offering/o1`,
+  },
+  {
+    nama: 'hapus kelas pengampu', modul: 'mapelRincian', isi: { mapelId: 'x1', offeringId: 'o1' },
+    metode: 'delete', url: `${API}/mata-pelajaran/x1/offering/o1?forceDetach=true`,
   },
 ];
 

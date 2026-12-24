@@ -12,7 +12,7 @@ const ATURAN = [
   [/^\/guru-mapel$/, ['get', 'post']],
   [/^\/guru-mapel\/[^/]+$/, ['put']],
   [/^\/mata-pelajaran(\/[^/]+(\/detail)?)?$/, ['get', 'post', 'put']],
-  [/^\/mata-pelajaran\/[^/]+\/offering\/[^/]+$/, ['put']],
+  [/^\/mata-pelajaran\/[^/]+\/offering\/[^/]+$/, ['put', 'delete']],
   [/^\/dropdown\/(guru-mapel|mapel|offering|hari\/tersedia)$/, ['get']],
 ];
 
