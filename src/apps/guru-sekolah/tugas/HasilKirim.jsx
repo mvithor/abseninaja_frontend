@@ -6,7 +6,8 @@ import { Link } from 'react-router-dom';
 import { RUTE_TUGAS_RINCIAN } from 'src/theme/admin/rute';
 import KartuGuru from 'src/apps/guru-sekolah/desain/KartuGuru';
 import DialogPemakaian from '../penilaian-bersama/DialogPemakaian';
-import { perluTindakan, ringkasKelas } from './kirimKelas.js';
+import BerkasGuru from './BerkasGuru';
+import { adaTertinggal, perluTindakan, ringkasKelas } from './kirimKelas.js';
 
 const teksTautan = (t) => {
   if (!t) return '';
@@ -18,7 +19,7 @@ const teksTautan = (t) => {
   return '';
 };
 
-const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertaut }) => {
+const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertaut, onHapus }) => {
   const [atur, setAtur] = useState(null);
   return (
     <KartuGuru id="tg-hasil" judul="Hasil kirim">
@@ -38,6 +39,12 @@ const HasilKirim = ({ daftar, namaKelas, api, userId, pemakaian, sibuk, onTertau
           </li>
         ))}
       </ul>
+      {daftar.filter(adaTertinggal).map((k) => (
+        <div key={k.offeringId}>
+          <p className="pn-ket">{`Lampiran di draf ${namaKelas(k.offeringId)} di luar berkas yang dipilih:`}</p>
+          <BerkasGuru lampiran={k.tertinggal} mati={sibuk} onHapus={(b) => onHapus(k, b)} />
+        </div>
+      ))}
       <DialogPemakaian
         buka={Boolean(atur)} api={api} userId={userId} offeringId={atur?.offeringId ?? ''} asal="TUGAS_MAPEL" asalRef={atur?.id ?? ''}
         kelas={atur ? namaKelas(atur.offeringId) : ''}
@@ -58,6 +65,7 @@ HasilKirim.propTypes = {
   pemakaian: PropTypes.object.isRequired,
   sibuk: PropTypes.bool.isRequired,
   onTertaut: PropTypes.func.isRequired,
+  onHapus: PropTypes.func.isRequired,
 };
 
 export default HasilKirim;

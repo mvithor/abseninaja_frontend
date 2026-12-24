@@ -68,28 +68,31 @@ const NilaiPage = () => {
       : <GalatKp judul="Daftar kelas belum bisa dimuat" pesan={pesanLayar(galat)} onUlang={() => kueri.refetch()} />;
   } else if (!kueri.data) {
     isi = <Memuat tinggi={[44, 320]} />;
-  } else if (daftar.length === 0) {
+  } else if (daftar.length === 0 && !diminta) {
     isi = <Kosong judul="Belum ada kelas" pesan="Belum ada kelas yang diampu pada semester berjalan." />;
   } else {
+    const kosong = daftar.length === 0;
     isi = (
       <>
-        <div className="pn-saring">
-          <label className="pn-bidang">
-            <span>Kelas dan mata pelajaran</span>
-            <select className="sel" value={offering?.offering_id ?? ''} onChange={(e) => pilih(e.target.value, kategori)}>
-              {!offering && <option value="" disabled>Pilih kelas</option>}
-              {daftar.map((o) => <option key={o.offering_id} value={o.offering_id}>{o.label}</option>)}
-            </select>
-          </label>
-          {offering && (
+        {!kosong && (
+          <div className="pn-saring">
             <label className="pn-bidang">
-              <span>Kategori</span>
-              <select className="sel" value={kategori} onChange={(e) => pilih(offering.offering_id, e.target.value)}>
-                {KATEGORI_NILAI.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              <span>Kelas dan mata pelajaran</span>
+              <select className="sel" value={offering?.offering_id ?? ''} onChange={(e) => pilih(e.target.value, kategori)}>
+                {!offering && <option value="" disabled>Pilih kelas</option>}
+                {daftar.map((o) => <option key={o.offering_id} value={o.offering_id}>{o.label}</option>)}
               </select>
             </label>
-          )}
-        </div>
+            {offering && (
+              <label className="pn-bidang">
+                <span>Kategori</span>
+                <select className="sel" value={kategori} onChange={(e) => pilih(offering.offering_id, e.target.value)}>
+                  {KATEGORI_NILAI.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
         {offering ? (
           <>
             <div className="gp-note mute" role="note"><p>{KETERANGAN_TABEL}</p></div>
@@ -101,9 +104,10 @@ const NilaiPage = () => {
           </>
         ) : (
           <div className="gp-note strong" role="alert">
-            <p>Kelas yang tadi dipilih tidak ada lagi di daftar. Isian yang belum disimpan untuk kelas itu tidak tersimpan. Pilih kelas.</p>
+            <p>{`Kelas yang tadi dipilih tidak ada lagi di daftar. Isian yang belum disimpan untuk kelas itu tidak tersimpan.${kosong ? '' : ' Pilih kelas.'}`}</p>
           </div>
         )}
+        {kosong && <Kosong judul="Belum ada kelas" pesan="Belum ada kelas yang diampu pada semester berjalan." />}
       </>
     );
   }

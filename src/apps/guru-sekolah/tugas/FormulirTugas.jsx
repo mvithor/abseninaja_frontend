@@ -20,7 +20,7 @@ import {
   wajibMuridTertentu,
 } from './aturanTugas.js';
 import { periksaBerkas, TIPE_DITERIMA } from './aturanBerkas.js';
-import { keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, perluTindakan } from './kirimKelas.js';
+import { keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, perluDilihat } from './kirimKelas.js';
 import BerkasGuru from './BerkasGuru';
 import PilihMurid from './PilihMurid';
 import HasilKirim from './HasilKirim';
@@ -112,7 +112,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
     if (tugas) klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, tugas.id] });
     if (!hasil.every((k) => k.selesai)) return;
     setSelesai(true);
-    if (hasil.some(perluTindakan)) return;
+    if (hasil.some(perluDilihat)) return;
     const tanpaLad = hasil.some((k) => k.tautan?.status === 'tanpa_kelas');
     const inti = terbitkan ? 'Tugas diterbitkan.' : 'Draf tersimpan.';
     onSelesai(hasil.length === 1 ? hasil[0].id : null, tanpaLad ? `${inti} Kelas yang belum ada di LAD tidak ditautkan.` : inti);
@@ -172,6 +172,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
           return data;
         },
         berkas,
+        terlihat: lampiranLama.map((l) => l.id),
         terbitkan,
         pemakaian,
         konfig: { sesiMasihSama: masihSah },
@@ -193,10 +194,12 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
     setPesan(null);
     const masihSah = rekamSesi();
     try {
-      await api.hapusLampiran(tugas.id, b.id, { sesiMasihSama: masihSah });
+      const tugasId = b.tugasId ?? tugas.id;
+      await api.hapusLampiran(tugasId, b.id, { sesiMasihSama: masihSah });
       if (!masihSah()) return;
       setLampiranLama((daftar) => daftar.filter((l) => l.id !== b.id));
-      klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, tugas.id] });
+      setDaftarKelas((daftar) => daftar?.map((k) => (k.id === tugasId ? { ...k, tertinggal: k.tertinggal.filter((l) => l.id !== b.id) } : k)) ?? null);
+      klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, tugasId] });
     } catch (e) {
       if (masihSah()) setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
     } finally {
@@ -341,10 +344,11 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
         </>
       )}
 
-      {daftarKelas && !(selesai && !daftarKelas.some(perluTindakan)) && (
+      {daftarKelas && !(selesai && !daftarKelas.some(perluDilihat)) && (
         <HasilKirim
           daftar={daftarKelas} namaKelas={namaKelas} api={api} userId={userId} pemakaian={pemakaian} sibuk={sibuk}
           onTertaut={(offeringId, tautan) => setDaftarKelas((d) => d.map((k) => (k.offeringId === offeringId ? { ...k, tautan } : k)))}
+          onHapus={(k, b) => setHapus({ ...b, tugasId: k.id })}
         />
       )}
 

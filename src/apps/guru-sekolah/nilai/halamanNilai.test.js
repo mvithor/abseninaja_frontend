@@ -62,6 +62,26 @@ describe('halaman Nilai', () => {
     });
   });
 
+  it('daftar kelas menjadi kosong: guru diberi tahu isian kelas tadi tidak tersimpan', () => {
+    let daftar = [kelas('o1')];
+    globalThis.__uji = { useQuery: () => ({ data: { data: daftar } }) };
+    const layar = renderDangkal(m.halaman.default);
+    assert.ok(cariNama(layar.render(), 'KelasNilai'));
+    daftar = [];
+    const pohon = layar.render();
+    assert.equal(cariNama(pohon, 'KelasNilai'), null);
+    assert.match(teksPohon(cariSemua(pohon, (e) => e.props.role === 'alert')), /tidak ada lagi.*belum disimpan.*tidak tersimpan/);
+    assert.equal(cariNama(pohon, 'Kosong').props.judul, 'Belum ada kelas');
+    assert.equal(cariSemua(pohon, (e) => e.type === 'select').length, 0);
+  });
+
+  it('belum pernah ada kelas: hanya keadaan kosong, tanpa peringatan', () => {
+    globalThis.__uji = { useQuery: () => ({ data: { data: [] } }) };
+    const pohon = renderDangkal(m.halaman.default).render();
+    assert.equal(cariNama(pohon, 'Kosong').props.judul, 'Belum ada kelas');
+    assert.equal(cariSemua(pohon, (e) => e.props.role === 'alert').length, 0);
+  });
+
   it('penahan isian dilepas saat tabel dilepas', () => {
     globalThis.__uji = { useQuery: () => ({ isError: false, data: undefined, dataUpdatedAt: 0, refetch: () => {} }) };
     const pergiRef = { current: null };
