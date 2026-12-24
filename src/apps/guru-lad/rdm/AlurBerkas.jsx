@@ -37,7 +37,7 @@ const petunjukUnggah = (jumlahKolom) => [
  * pilihan murid atau data nilai yang berubah membuat pratinjau usang, lalu templat diperiksa ulang.
  */
 export default function AlurBerkas({
-  kelasId, rdm, dasar, petaMurid, adaDraf, menyegarkan, tahan, onUsang,
+  kelasId, rdm, dasar, petaMurid, adaDraf, menyegarkan, tahan, onUsang, onMengisi,
 }) {
   const [berkas, setBerkas] = useState([]);
   const [pesanPilih, setPesanPilih] = useState('');
@@ -56,6 +56,10 @@ export default function AlurBerkas({
   const generasi = useRef(0);
   const terpasang = useRef(true);
   const pengontrol = useRef(null);
+  // Pengisian berkas yang sedang berjalan ({ dasar, gugur }) dan keadaan terkini untuk membandingkannya.
+  const isian = useRef(null);
+  const kini = useRef(null);
+  kini.current = { dasar, menyegarkan, tahan };
   // Halaman ditinggalkan: kiriman yang berjalan dibatalkan, termasuk yang sedang menunggu dikirim ulang.
   useEffect(() => {
     terpasang.current = true;
@@ -168,7 +172,29 @@ export default function AlurBerkas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasil, usang, sibuk, galat, tanda, dasar, menyegarkan]);
 
+  /** Nilai berubah atau sedang diperbarui sejak pengisian dimulai: berkasnya tidak boleh dipakai. */
+  const berubahSejak = (ini) => kini.current.dasar !== ini.dasar || Boolean(kini.current.menyegarkan) || Boolean(kini.current.tahan);
+  const gugurkan = (ini) => {
+    ini.gugur = true;
+    setCatatan({ teks: 'Nilai diperbarui selagi berkas diisi, jadi berkas tidak diunduh. Templat diperiksa ulang.', diperiksa: false });
+    setHasil((lama) => lama && { ...lama, tanda: null });
+  };
+  // Membatalkan kiriman, termasuk yang sedang menunggu dikirim ulang karena server sibuk.
+  useEffect(() => {
+    const ini = isian.current;
+    if (sibuk !== 'isi' || !berjalan.current || !ini || ini.gugur || !berubahSejak(ini)) return;
+    pengontrol.current?.abort();
+    gugurkan(ini);
+  }, [sibuk, dasar, menyegarkan, tahan]);
+
+  // Selama mengisi, penyegaran dari halaman induk dimatikan.
+  useEffect(() => { onMengisi?.(sibuk === 'isi'); }, [sibuk, onMengisi]);
+  useEffect(() => () => onMengisi?.(false), [onMengisi]);
+
   const unduh = (indeks) => {
+    if (berjalan.current) return undefined;
+    const ini = { dasar, gugur: false };
+    isian.current = ini;
     const info = pratinjau.berkas.find((b) => b.indeks === indeks);
     const file = berkas[indeks];
     const setuju = butirSetuju(pratinjau).filter((b) => centang.has(b.kunci)).map((b) => b.kode);
@@ -179,11 +205,14 @@ export default function AlurBerkas({
         berkas: file, konfirmasi: susunKonfirmasi(pilihan), sidik: info.sidik, setuju,
       }, opsi),
       (blob) => {
+        // Jawaban bisa tiba sebelum efek pembatalan sempat berjalan.
+        if (ini.gugur || berubahSejak(ini)) { gugurkan(ini); return; }
         // Nama sama dengan berkas yang diunggah, supaya guru mengenalinya saat mengunggah ke RDM.
         picuUnduhBlob(blob, file.name);
         setDiunduh(true);
       },
       (error) => {
+        if (ini.gugur) return;
         const data = error.response?.data;
         const pesan = pesanBerkas(error, 'Berkas belum dapat diisi. Coba lagi.', [file.name]);
         if (['PRATINJAU_USANG', 'BELUM_SIAP', 'BELUM_DISETUJUI'].includes(data?.kode)) {
@@ -351,5 +380,7 @@ AlurBerkas.propTypes = {
   menyegarkan: PropTypes.bool,
   /** Alasan unduhan ditahan karena nilai aplikasi belum dipastikan terbaru; kosong berarti tidak. */
   tahan: PropTypes.string,
+  /** Diberi tahu saat berkas mulai dan selesai diisi. */
+  onMengisi: PropTypes.func,
   onUsang: PropTypes.func.isRequired,
 };

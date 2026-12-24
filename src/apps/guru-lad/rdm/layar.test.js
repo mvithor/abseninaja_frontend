@@ -118,6 +118,7 @@ describe('unduhan menunggu nilai dari aplikasi', () => {
       kelasId: '30', kelas: { sumber: 'ABSENIN' }, kemampuan: ['nilai_aplikasi'], onAksesBerubah: () => {},
     });
     return {
+      pohon: () => r.render(),
       alur: () => cariNama(r.render(), 'AlurBerkas').props,
       perbarui: () => cariSemua(r.render(), (e) => e.props.action)
         .map((e) => e.props.action).find((a) => a?.props?.children === 'Perbarui nilai'),
@@ -151,6 +152,16 @@ describe('unduhan menunggu nilai dari aplikasi', () => {
     const p = pasang({ status: 'tersinkron', sedang: true });
     assert.equal(p.alur().menyegarkan, true);
     assert.match(p.alur().tahan, /Tunggu nilai dari aplikasi/);
+  });
+
+  it('selagi berkas diisi, "Periksa ulang" dan "Perbarui nilai" mati', () => {
+    const p = pasang({ status: 'gagal' });
+    const header = () => cariNama(p.pohon(), 'JudulTab').props.aksi.props.disabled;
+    assert.deepEqual([header(), p.perbarui().props.disabled], [false, false]);
+    p.alur().onMengisi(true);
+    assert.deepEqual([header(), p.perbarui().props.disabled], [true, true]);
+    p.alur().onMengisi(false);
+    assert.deepEqual([header(), p.perbarui().props.disabled], [false, false]);
   });
 
   it('"Perbarui nilai" mengulang penyegaran sebelum membaca ulang rapor', async () => {

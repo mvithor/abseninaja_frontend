@@ -573,3 +573,60 @@ describe('templat yang kuncinya dibuka', () => {
     p.r.bongkar();
   });
 });
+
+describe('pengisian berkas tidak berjalan bersamaan dengan penyegaran', () => {
+  const cocok = () => ({ data: pratinjau({ keadaan: 'COCOK' }) });
+  const teksBatal = 'selagi berkas diisi';
+  const mulaiUnduh = async (balasIsi) => {
+    const p = pasang((nama) => (nama === 'isi' ? balasIsi() : cocok()));
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    await giliran();
+    p.r.render();
+    return p;
+  };
+  const isiKe = (p) => p.kiriman.filter((k) => k.nama === 'isi').length;
+
+  it('induk diberi tahu selama mengisi', async () => {
+    let selesai;
+    const laporan = [];
+    const p = pasang((nama) => (nama === 'isi' ? new Promise((s) => { selesai = s; }) : cocok()));
+    p.r.render({ ...p.props, onMengisi: (v) => laporan.push(v) });
+    await p.mulai();
+    p.tombol('Unduh berkas Sumatif').props.onClick();
+    p.r.render();
+    assert.equal(laporan.at(-1), true);
+    await giliran();
+    selesai({ data: new Blob(['isi']) });
+    await giliran();
+    p.r.render();
+    assert.equal(laporan.at(-1), false);
+    p.r.bongkar();
+  });
+
+  it('penyegaran dimulai saat menunggu dikirim ulang (503): tidak dikirim ulang dan tidak diunduh', async () => {
+    const p = await mulaiUnduh(() => { throw tolakan(503, { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, { blob: true, headers: { 'retry-after': '7' } }); });
+    p.r.render({ ...p.props, menyegarkan: true, tahan: 'Tunggu.' });
+    mock.timers.tick(30_000);
+    await giliran();
+    assert.equal(isiKe(p), 1);
+    assert.deepEqual(globalThis.__unduh, []);
+    assert.ok(p.teksDi(4, 'warning').includes(teksBatal));
+    p.r.bongkar();
+  });
+
+  it('Blob yang tiba sesudah data berubah dibuang, lalu templat diperiksa ulang', async () => {
+    let selesai;
+    const p = await mulaiUnduh(() => new Promise((s) => { selesai = s; }));
+    p.r.render({ ...p.props, dasar: ['sesudah penyegaran'] });
+    selesai({ data: new Blob(['70']) });
+    await giliran();
+    assert.deepEqual(globalThis.__unduh, []);
+    assert.ok(p.teksDi(4, 'warning').includes(teksBatal));
+    p.r.render();
+    mock.timers.tick(1200);
+    await giliran();
+    assert.equal(p.kiriman.at(-1).nama, 'pratinjau');
+    p.r.bongkar();
+  });
+});

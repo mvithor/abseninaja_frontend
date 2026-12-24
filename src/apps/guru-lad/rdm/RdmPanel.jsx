@@ -37,6 +37,8 @@ export default function RdmPanel({
   const [kotorSas, setKotorSas] = useState(0);
   const simpanKotorPengaturan = useCallback((n) => setKotorPengaturan(n), []);
   const simpanKotorSas = useCallback((n) => setKotorSas(n), []);
+  // Selama berkas diisi, nilai tidak boleh disegarkan atau dibaca ulang dari tombol di halaman ini.
+  const [mengisi, setMengisi] = useState(false);
 
   // Halaman kelas menanyakan dulu sebelum pindah tab selama ada isian yang belum disimpan.
   const jumlahKotor = kotorPengaturan + kotorSas;
@@ -113,7 +115,7 @@ export default function RdmPanel({
         judul="Rapor (RDM)"
         keterangan="Isi templat dari Rapor Digital Madrasah dengan nilai kelas ini. Mengunggahnya ke RDM tetap dilakukan sendiri."
         aksi={(
-          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || menyegarkan || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+          <Button variant="outlined" startIcon={<IconRefresh size={18} />} onClick={muatLagi} disabled={memuat || menyegarkan || mengisi || rdm.isFetching || sas.isFetching} sx={{ width: { xs: '100%', sm: 'auto' } }}>
             Periksa ulang
           </Button>
         )}
@@ -122,7 +124,7 @@ export default function RdmPanel({
         <Alert
           severity={catatanSegar.severity}
           action={belumSinkron ? (
-            <Button color="inherit" onClick={muatLagi} disabled={menyegarkan}>{menyegarkan ? 'Memperbarui' : 'Perbarui nilai'}</Button>
+            <Button color="inherit" onClick={muatLagi} disabled={menyegarkan || mengisi}>{menyegarkan ? 'Memperbarui' : 'Perbarui nilai'}</Button>
           ) : undefined}
         >
           {catatanSegar.teks}
@@ -134,7 +136,7 @@ export default function RdmPanel({
         </Box>
       )}
       {!memuat && galat && (
-        <Alert severity="error" action={<Button color="inherit" onClick={muatLagi}>Coba lagi</Button>}>
+        <Alert severity="error" action={<Button color="inherit" onClick={muatLagi} disabled={mengisi}>Coba lagi</Button>}>
           {pesanGalat(galat, 'Keadaan rapor tidak dapat dibaca.')}
         </Alert>
       )}
@@ -155,6 +157,7 @@ export default function RdmPanel({
             menyegarkan={menyegarkan}
             tahan={tahan}
             onUsang={muatLagi}
+            onMengisi={setMengisi}
           />
         </>
       )}
