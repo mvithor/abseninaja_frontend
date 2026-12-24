@@ -4,6 +4,7 @@ import { PERSONA, hasPersona } from '../../portals/registry.js';
 import { AKAR_BK, pakaiIsiDesainBk, pakaiIsiDesainPresensi } from '../../theme/admin/rute.js';
 import { MEDIA } from '../../theme/admin/token.js';
 import BilahAtasBk from './BilahAtasBk.jsx';
+import LoncengNotifikasi from '../../apps/guru-sekolah/notifikasi/LoncengNotifikasi.jsx';
 import { gayaPanelCari, susunHasilBk, teksCariKosong } from './pencarianBk.js';
 import useHitunganBk from './useHitunganBk.js';
 import useMenuBk from './useMenuBk.js';
@@ -37,6 +38,7 @@ export const PORTAL_KERANGKA_BK = Object.freeze({
   isiDesain: pakaiIsiDesainBk,
   jarakDesain,
   Bilah: BilahAtasBk,
+  Lonceng: LoncengNotifikasi,
   // Rancangan BK tidak memuat jejak halaman di atas judul.
   tanpaJejak: true,
 });

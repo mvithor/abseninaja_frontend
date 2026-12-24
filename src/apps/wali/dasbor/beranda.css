@@ -196,17 +196,3 @@
 .bw .strip.tiga>.mt-w>.mt-i{border-left:0;border-radius:0}
 .bw .strip.tiga>.mt-w+.mt-w>.mt-i{border-top:1px solid var(--gr)}
 }
-
-/* Panel notifikasi di lonceng */
-.bw .nop-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:16px 20px 8px}
-.bw .nop-h h2{font:600 16px/1.4 'Poppins',sans-serif}
-.bw .bt{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:0;border-radius:var(--r-tag);background:transparent;color:var(--m600);font:600 13px/1 'Open Sans',sans-serif;white-space:nowrap}
-.bw .bt:hover{background:var(--m50)}
-.bw .bt:disabled{opacity:.5;cursor:default}
-.bw .nop-t{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--gr)}
-.bw .nop-t button{min-height:44px;padding:0 10px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:transparent;color:var(--t5);font:600 13px/1.4 'Open Sans',sans-serif}
-.bw .nop-t button[aria-selected=true]{color:var(--m600);border-color:var(--m500)}
-.bw .nop-l{max-height:min(420px,60vh);overflow:auto;padding:0 12px}
-.bw .nop-l>.catatan{padding:20px 8px}
-.bw .nop-f{display:flex;justify-content:center;border-top:1px solid var(--gr)}
-@media (max-width:720px){.bw .nop-l{max-height:56vh}}

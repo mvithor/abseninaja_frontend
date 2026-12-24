@@ -946,6 +946,7 @@ const Router = [
                     { path: 'laporan-kalender', element: <KepsekLaporanKalender /> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
                 ]
             },
             {
@@ -992,6 +993,7 @@ const Router = [
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
                     { path: 'beban-mengajar', element: <WakaBebanMengajar /> },
                     { path: 'cakupan-tp', element: <WakaCakupanTp /> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
                     // Layar Admin Sekolah yang juga dipakai Waka: komponen yang sama, tanpa salinan. Akses per layar ada di
                     // portals/aksesLayar.js; hanya layar yang sudah dibuka di sana yang punya rute.
                     {
@@ -1038,6 +1040,8 @@ const Router = [
                 path: 'dashboard/guru-bk',
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="guru-bk" />,
                 children: [
+                  // Kotak masuk pegawai, bukan data BK: tidak di belakang gerbang Tim BK.
+                  { path: 'notifikasi', element: <GuruNotifikasi /> },
                   {
                     // Bukan anggota Tim BK / akun BK nonaktif: tampilkan pesan, jangan muat halaman.
                     element: <GerbangKonteksBk />,

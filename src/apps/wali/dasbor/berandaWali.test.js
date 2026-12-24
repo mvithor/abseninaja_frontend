@@ -214,7 +214,9 @@ describe('ringkasan server /api/v1/wali/beranda', () => {
 
 describe('panel lonceng', () => {
   const bukaPanel = () => {
-    const { render } = renderDangkal(m.lonceng.default);
+    // Tombol dan panel ada di komponen bersama Lonceng.
+    const [inti] = cariSemua(renderDangkal(m.lonceng.default).render(), (el) => el.type?.name === 'Lonceng');
+    const { render } = renderDangkal(inti.type, inti.props);
     cariSemua(render(), (el) => typeof el.props['aria-haspopup'] === 'string')[0].props.onClick({ currentTarget: {} });
     const [panel] = cariSemua(render(), (el) => el.type?.name === 'PanelNotif');
     const pohon = renderDangkal(panel.type, panel.props).render();

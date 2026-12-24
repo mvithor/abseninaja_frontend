@@ -128,10 +128,11 @@ export const pakaiIsiDesainPresensi = halamanPresensi;
 export const AKAR_WAKA = '/dashboard/waka-kurikulum';
 export const pakaiKerangkaWaka = (jalur, bolehWaka) => Boolean(bolehWaka) && diBawah(rapikanJalur(jalur), AKAR_WAKA);
 /**
- * Halaman Waka yang ISINYA berdesain baru: Dashboard, menu Perangkat Ajar (beserta halaman anaknya), dan Laporan Kalender.
+ * Halaman Waka yang ISINYA berdesain baru: Dashboard, menu Perangkat Ajar (beserta halaman anaknya), Laporan Kalender,
+ * dan Notifikasi.
  * Bagian tanpa rancangan (Beban Mengajar, Cakupan TP, layar Admin Sekolah) tetap tampil seperti semula.
  */
-const RUTE_DESAIN_WAKA_PERSIS = Object.freeze([AKAR_WAKA, `${AKAR_WAKA}/laporan-kalender`]);
+const RUTE_DESAIN_WAKA_PERSIS = Object.freeze([AKAR_WAKA, `${AKAR_WAKA}/laporan-kalender`, `${AKAR_WAKA}/notifikasi`]);
 const RUTE_DESAIN_WAKA_BERANAK = Object.freeze([`${AKAR_WAKA}/perangkat-ajar`, `${AKAR_WAKA}/deadline`, `${AKAR_WAKA}/arsip`]);
 export const pakaiIsiDesainWaka = (jalur) => {
   const rapi = rapikanJalur(jalur);
@@ -150,7 +151,7 @@ export const pakaiKerangkaBk = (jalur, bolehBk) => Boolean(bolehBk) && diBawah(r
  */
 const RUTE_DESAIN_BK_PERSIS = Object.freeze([
   AKAR_BK, `${AKAR_BK}/pemetaan-siswa`, `${AKAR_BK}/pengaduan`, `${AKAR_BK}/jadwal`, `${AKAR_BK}/jurnal`,
-  `${AKAR_BK}/jurnal/tambah`, `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`,
+  `${AKAR_BK}/jurnal/tambah`, `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`, `${AKAR_BK}/notifikasi`,
 ]);
 const AWALAN_RINCIAN_BK = Object.freeze([
   `${AKAR_BK}/murid/`, `${AKAR_BK}/riwayat-siswa/`, `${AKAR_BK}/pengaduan/`, `${AKAR_BK}/jurnal/edit/`,

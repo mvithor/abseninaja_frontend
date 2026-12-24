@@ -5,8 +5,9 @@ import { IconClipboardList, IconInfoCircle } from '@tabler/icons-react';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { tujuanNotifikasi } from './tujuanNotif';
 import { waktuRingkas } from './dataBeranda';
+import BarisLonceng from 'src/components/ui/lonceng/BarisLonceng';
 
-const BarisNotif = ({ n, sekarang, timeZone, onBaca, onBuka }) => {
+const BarisNotif = ({ n, sekarang, timeZone, onBaca, onBuka, tebal = 1.8 }) => {
   const navigate = useNavigate();
   const Ikon = n.type === 'TASK' ? IconClipboardList : IconInfoCircle;
   const buka = () => {
@@ -17,23 +18,21 @@ const BarisNotif = ({ n, sekarang, timeZone, onBaca, onBuka }) => {
   };
   return (
     <li>
-      <button type="button" className={`row${n.read_at ? '' : ' unread'}`} onClick={buka}>
-        <span className="ico" aria-hidden="true"><Ikon size={18} stroke={1.8} /></span>
-        <span className="tx">
-          <span className="tt">{n.title}{!n.read_at && <span className="vh"> (belum dibaca)</span>}</span>
-          <span className="mt">
-            {n.short && <span>{n.short}</span>}
-            <span>{waktuRingkas(n.created_at, sekarang, timeZone)}</span>
-          </span>
-        </span>
-      </button>
+      <BarisLonceng
+        ikon={<Ikon size={18} stroke={tebal} />}
+        judul={n.title}
+        ket={n.short}
+        waktu={waktuRingkas(n.created_at, sekarang, timeZone)}
+        baru={!n.read_at}
+        onClick={buka}
+      />
     </li>
   );
 };
 
 BarisNotif.propTypes = {
   n: PropTypes.object.isRequired, sekarang: PropTypes.number.isRequired, timeZone: PropTypes.string,
-  onBaca: PropTypes.func.isRequired, onBuka: PropTypes.func,
+  onBaca: PropTypes.func.isRequired, onBuka: PropTypes.func, tebal: PropTypes.number,
 };
 
 export default BarisNotif;

@@ -3,6 +3,7 @@
 import { AKAR_KEPSEK, pakaiIsiDesainKepsek } from '../../theme/admin/rute.js';
 import { labelJabatanKepala } from '../../utils/sekolahSesi.js';
 import useMenuKepsek from './useMenuKepsek.js';
+import LoncengNotifikasi from '../../apps/guru-sekolah/notifikasi/LoncengNotifikasi.jsx';
 
 const TANPA_HITUNGAN = Object.freeze({});
 const TANPA_SUMBER = Object.freeze({ kataTertunda: '', sumber: Object.freeze({}) });
@@ -20,6 +21,7 @@ export const PORTAL_KEPSEK = Object.freeze({
   kertasPenuh: true,
   // Rancangan kepala sekolah tidak memuat jejak halaman di atas judul.
   tanpaJejak: true,
+  Lonceng: LoncengNotifikasi,
 });
 
 /** Halaman di luar portal kepala sekolah (Analitik Pembelajaran): kerangka dan menu sama, isinya tampil seperti semula. */
