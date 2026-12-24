@@ -26,6 +26,7 @@ const SELALU_KOSONG = /\.value = ''/g;
 
 // Berkas dengan input berkas -> jumlah pemanggilan pembantu di berkas itu, atau 'selalu' (input dikosongkan tanpa syarat).
 const CAKUPAN = {
+  'apps/admin-kantin/menu/MenuFormDialog.jsx': 1,
   'apps/admin-sekolah/prestasi-siswa/Add/PrestasiSiswaForm.jsx': 2,
   'apps/admin-sekolah/prestasi-madrasah/Add/PrestasiMadrasahForm.jsx': 2,
   'apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm.jsx': 2,

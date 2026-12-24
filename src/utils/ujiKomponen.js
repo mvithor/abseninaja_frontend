@@ -70,6 +70,7 @@ export const useNavigate = () => u().navigate || (() => {});
 export const useParams = () => u().params || {};
 export const useSearchParams = () => u().searchParams || [new URLSearchParams(), () => {}];
 export const useLocation = () => u().location || { pathname: '/', search: '' };
+export const useOutletContext = () => u().outletContext || {};
 export const Navigate = function Navigate() { return null; };
 export const Outlet = function Outlet() { return null; };
 export const Link = function Link() { return null; };

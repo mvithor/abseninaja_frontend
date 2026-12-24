@@ -102,6 +102,10 @@ const LAYAR = {
     },
     jalankan: lewatMutasi({ berkas: png, versi: 1 }, 1),
   },
+  simpanMenuKantin: {
+    berkas: 'src/views/apps/admin-kantin/MenuKantinPage.jsx',
+    jalankan: lewatMutasi(new FormData(), 0),
+  },
 };
 
 let m;
@@ -212,6 +216,7 @@ const LAYAR_MUTASI = {
   lampiranWord: [0, undefined],
   periksaBlankoLad: [0, { daftar: [{ file: xlsx }], meta: [] }],
   simpanBlankoLad: [1, { daftar: [{ file: xlsx }], meta: [] }],
+  simpanMenuKantin: [0, new FormData()],
 };
 
 describe('sepuluh mutasi unggah saat luring', () => {
@@ -251,7 +256,7 @@ describe('daftar pemanggil', () => {
   // Penjaga: pemanggil baru harus ditambahkan di atas, dan tidak boleh menyuntik klien atau pewaktu sendiri.
   it('semua berkas yang memanggil pembantu unggah tercakup', () => {
     const berkas = readdirSync(AKAR, { recursive: true })
-      .map((f) => `src/${f}`)
+      .map((f) => `src/${String(f).replaceAll('\\', '/')}`)
       .filter((f) => /\.(js|jsx)$/.test(f) && !f.endsWith('.test.js') && f !== 'src/utils/unggah.js')
       .filter((f) => /\bkirimUnggah\(|\bkirim = kirimUnggah\b/.test(readFileSync(AKAR + f.slice(4), 'utf8')));
     const lewatPembantu = {
@@ -260,9 +265,10 @@ describe('daftar pemanggil', () => {
       'src/apps/guru-lad/api.js': 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx',
       'src/apps/admin-sekolah/identitas-sekolah/logoSekolah.js':
         'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',
+      'src/apps/admin-kantin/api.js': 'src/views/apps/admin-kantin/MenuKantinPage.jsx',
     };
     const diuji = new Set(Object.values(LAYAR).map((l) => l.berkas));
-    assert.equal(berkas.length, 14);
+    assert.equal(berkas.length, 15);
     for (const f of berkas) {
       assert.ok(diuji.has(lewatPembantu[f] ?? f), `${f} belum diuji`);
       assert.ok(!/kirimUnggah\(\{[^}]*\b(klien|tunda)\s*:/s.test(readFileSync(AKAR + f.slice(4), 'utf8')), f);
