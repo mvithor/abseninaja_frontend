@@ -110,7 +110,7 @@ const IsiHalaman = () => {
   return (
     <BingkaiDaftar
       judul="Guru pengganti"
-      keterangan="Penggantian jam pelajaran yang dipilih guru piket atau admin sekolah."
+      keterangan="Penggantian jam pelajaran yang dipilih guru piket, admin sekolah, atau Waka Kurikulum."
       tombol="Tunjuk pengganti"
       onTombol={() => setDialog({ jenis: 'tunjuk' })}
       sebelum={<BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} />}
