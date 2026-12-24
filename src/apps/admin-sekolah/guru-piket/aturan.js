@@ -126,11 +126,14 @@ export const waktuJadwal = (nilai) => (
   typeof nilai === 'string' && nilai ? nilai.replace(/(\d{2}:\d{2}):\d{2}/g, '$1') : '-'
 );
 
-/** Peta id jadwal -> nama pengganti, untuk penggantian aktif pada tanggal itu. */
-export function penggantiPerSesi(daftar, tanggal) {
+/**
+ * Peta id jadwal -> nama pengganti, untuk penggantian aktif guru itu pada tanggal itu. Penggantian atas nama guru lain
+ * (jadwalnya sudah berpindah guru) tidak dihitung: server menutupnya saat ada penunjukan baru.
+ */
+export function penggantiPerSesi(daftar, tanggal, guruAsalId) {
   const peta = new Map();
   (daftar ?? []).forEach((p) => {
-    if (p?.status !== 'DIKONFIRMASI' || p.tanggal !== tanggal) return;
+    if (p?.status !== 'DIKONFIRMASI' || p.tanggal !== tanggal || Number(p.guru_asal?.pegawai_id) !== Number(guruAsalId)) return;
     (p.jadwal_ids ?? []).forEach((id) => peta.set(id, p.pengganti?.nama ?? '-'));
   });
   return peta;

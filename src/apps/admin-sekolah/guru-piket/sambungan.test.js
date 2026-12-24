@@ -456,6 +456,18 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     assert.equal(ke('post', PENGGANTIAN).length, 0);
   });
 
+  it('tunjuk: penggantian lama milik guru lain tidak mematikan jam; 409 server lama tetap tampil', async () => {
+    daftar = [entri({ kelompok_id: 'k7', jadwal_ids: ['j2'], guru_asal: { pegawai_id: 99, nama: 'Lama' }, pengganti: { pegawai_id: 13, nama: 'Tono' } })];
+    await pasang(m.HalamanPenggantian);
+    await tunjukLengkap();
+    assert.equal(Boolean(props(kotak('07:40 - 08:20')).disabled), false);
+    assert.doesNotMatch(teks(), /Sudah ada pengganti: Tono/);
+    jawab[`post ${PENGGANTIAN}`] = () => tolak(409, { kode: 'SUDAH_ADA_PENGGANTI', msg: 'Sudah ada pengganti lain' });
+    await tekan(simpanTunjuk());
+    assert.deepEqual(ke('post', PENGGANTIAN)[0][2].jadwal_pelajaran_ids, ['j1', 'j2']);
+    assert.match(teks(), /Sudah ada pengganti lain/);
+  });
+
   it('tunjuk: memilih lagi guru yang sama tidak menghapus jam yang sudah dicentang', async () => {
     await pasang(m.HalamanPenggantian);
     await isiTunjuk();
@@ -763,6 +775,21 @@ describe('perlu pengganti', () => {
     await pilih('piket-pengganti', 11);
     await tekan(simpanTunjuk());
     assert.deepEqual(ke('post', PENGGANTIAN)[0][2].jadwal_pelajaran_ids, ['f1']);
+  });
+
+  it('jam dari baris tidak dimatikan oleh daftar penggantian di layar', async () => {
+    daftar = [entri({ jadwal_ids: ['j1'], pengganti: { pegawai_id: 13, nama: 'Tono' } })];
+    perlu = [butuh()];
+    await pasang(m.HalamanPenggantian);
+    await pilihPertama();
+    assert.equal(Boolean(props(kotak('07:00 - 07:40')).disabled), false);
+    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
+    assert.doesNotMatch(teks(), /Sudah ada pengganti: Tono/);
+    await tunggu(700);
+    await tenang();
+    await pilih('piket-pengganti', 11);
+    await tekan(simpanTunjuk());
+    assert.deepEqual(ke('post', PENGGANTIAN)[0][2].jadwal_pelajaran_ids, ['j1', 'j2']);
   });
 
   it('"Tunjuk pengganti" manual tetap kosong sesudah dialog dari baris ditutup', async () => {

@@ -64,7 +64,9 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   else if (awal && isian.guruId === awal.guruId) namaAsal = awal.guruNama;
   const dariBaris = awal && isian.tanggal === awal.tanggal && isian.guruId === awal.guruId ? awal.sesi : [];
   const jamHariItu = tanggalSah ? sesiPadaTanggal(jadwal.data, isian.tanggal, dariBaris) : [];
-  const terganti = penggantiPerSesi(harian.data, isian.tanggal);
+  const terganti = penggantiPerSesi(harian.data, isian.tanggal, isian.guruId);
+  // Jam dari baris sudah dinyatakan server perlu pengganti: daftar di layar tidak mematikannya.
+  dariBaris.forEach((id) => terganti.delete(id));
   const sesi = isian.sesi.filter((id) => !terganti.has(id) && jamHariItu.some((j) => j.id === id));
   const kandidat = useKandidat({ tanggal: isian.tanggal, jadwalIds: sesi });
   const berizin = kandidat.guruAsal?.berizin;
