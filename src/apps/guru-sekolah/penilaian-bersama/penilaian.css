@@ -4,7 +4,7 @@
 .kp .pn.pn-lebar{max-width:1080px}
 .kp .pn-aksi{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .kp .pn-aksi a{text-decoration:none}
-.kp .pn-ket{margin:0;font-size:14px;line-height:1.55;color:var(--t5)}
+.kp .pn-ket{margin:0;font-size:14px;line-height:1.55;color:var(--t5);overflow-wrap:anywhere}
 .kp .pn-pesan{margin-top:16px}
 
 /* daftar nilai murid */

@@ -157,7 +157,7 @@ export const KartuTindak = ({ penugasanList, zona, hariIni, now, arsip = false, 
       {daftar.length === 0 ? (
         <Kosong judul="Tidak ada dokumen di sini" teks="Ganti penyaring untuk melihat dokumen lain." />
       ) : (
-        <ul className="gr-tl">
+        <ul className="gr-tl gr-ik">
           {tampil.map(({ penugasan, dokumen, kelompok }) => {
             const kategori = kategoriDokumen(dokumen, now);
             const rupa = RUPA[kategori] ?? RUPA[KATEGORI.BELUM_UNGGAH];
