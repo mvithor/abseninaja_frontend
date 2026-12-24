@@ -153,7 +153,9 @@ describe('sisa paginasi Indonesia: opsi "Semua" dan aria-label', () => {
       // Kaki daftar bersama menawarkan "Semua" (-1) dari satu daftar pilihan; tiap pemasangannya satu pemilih.
       jumlah += [...baca(nama).matchAll(/<BarisPerHalaman\b/g)].length;
     }
-    assert.ok(jumlah >= 70, `opsi "Semua" ditemukan ${jumlah}`);
+    // Batas 68, bukan 70: daftar Hari, Kategori Waktu, Tahun Ajaran, dan Semester tampil tanpa pembagian halaman sesuai
+    // rancangan (server mengembalikan semua barisnya).
+    assert.ok(jumlah >= 68, `opsi "Semua" ditemukan ${jumlah}`);
   });
 
   it('TablePaginationActions memakai aria-label Indonesia, dan menjadi bawaan tema', () => {
