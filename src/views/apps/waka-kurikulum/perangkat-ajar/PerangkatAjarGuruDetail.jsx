@@ -31,7 +31,7 @@ import {
 import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
 import { useToast } from "src/apps/admin-sekolah/dasbor/umum/konteksToast";
 import axiosInstance from "src/utils/axiosInstance";
-import { dukungPengingat } from "src/apps/waka-kurikulum/pengingat/pengingat";
+import { dukungPengingat, pengingatBisa } from "src/apps/waka-kurikulum/pengingat/pengingat";
 import TombolIngatkan from "src/apps/waka-kurikulum/pengingat/TombolIngatkan";
 import { useIngatkan } from "src/apps/waka-kurikulum/pengingat/useIngatkan";
 import "src/apps/waka-kurikulum/perangkat-ajar/Detail/detailGuru.css";
@@ -87,12 +87,15 @@ const IsiDetailGuru = () => {
   const tombolIngatkan = () => {
     if (isArsip || !dukungPengingat(data) || !(data.ringkasan?.belum_unggah > 0)) return null;
     const id = data.guru?.id ?? Number(safeId);
+    const terkirim = Boolean(data.diingatkan_pada) || pengingat.sudahGuru(id);
+    // Server akan menolak (409): tombol tidak ditawarkan; yang sudah diingatkan hari ini tetap bertanda.
+    if (!terkirim && !pengingatBisa(data)) return null;
     return (
       <TombolIngatkan
         kelas="dabt lunak"
         teks="Ingatkan guru"
         teksTerkirim="Pengingat terkirim"
-        terkirim={Boolean(data.diingatkan_pada) || pengingat.sudahGuru(id)}
+        terkirim={terkirim}
         sibuk={Boolean(pengingat.sedang)}
         onKirim={() => pengingat.kirim({ guruId: id, nama: data.guru?.nama || "Guru" })}
       />

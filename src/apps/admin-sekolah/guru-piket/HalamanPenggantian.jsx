@@ -28,6 +28,7 @@ import BagianPerlu from './BagianPerlu.jsx';
 import IsiDaftar from './IsiDaftar.jsx';
 import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
 import DialogGantiPengganti from './DialogGantiPengganti.jsx';
+import DialogPilihPengganti from './DialogPilihPengganti.jsx';
 import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
 import { segarkanPenggantian } from './muatUlangPenggantian.js';
 import DialogRincianPenggantian from './DialogRincianPenggantian.jsx';
@@ -78,7 +79,7 @@ const IsiHalaman = ({ tanggalAwal }) => {
   const tampil = (data) => (layar.disembunyikan('alasan')
     ? data.map((p) => (p.alasan_jenis === 'BERHALANGAN' && !p.alasan ? { ...p, alasan: TEKS_DISEMBUNYIKAN } : p))
     : data);
-  // { jenis: 'tunjuk' | 'ganti' | 'batal', sasaran?, awal? }
+  // { jenis: 'tunjuk' | 'pilih' | 'ganti' | 'batal', sasaran?, awal? }
   const [dialog, setDialog] = useState(null);
   const tutup = () => setDialog(null);
   // Daftar diambil ulang SESUDAH dialog lepas dan rentang pindah: tidak ada GET untuk tampilan yang segera dibuang.
@@ -108,10 +109,10 @@ const IsiHalaman = ({ tanggalAwal }) => {
     sesudahTulis({ judul: 'Pengganti ditunjuk', teks });
   };
 
-  // Baris "Perlu pengganti" membuka dialog tunjuk dengan tanggal, guru, dan jamnya sudah terisi.
-  const pilihPengganti = (p) => setDialog({
-    jenis: 'tunjuk',
-    awal: { tanggal: p.tanggal, guruId: String(p.guru_asal?.pegawai_id ?? ''), guruNama: p.guru_asal?.nama ?? '', sesi: p.jadwal_ids ?? [] },
+  // Baris "Perlu pengganti" membuka "Pilih pengganti": tanggal, guru, dan jamnya sudah tetap. `blok` = baris yang dipilih.
+  const pilihPengganti = (p, blok) => setDialog({
+    jenis: 'pilih',
+    awal: { tanggal: p.tanggal, guruNama: p.guru_asal?.nama ?? '', sesi: p.jadwal_ids ?? [], blok },
   });
 
   const sebutan = (p) => `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
@@ -199,7 +200,8 @@ const IsiHalaman = ({ tanggalAwal }) => {
           onBatal={bisaDiubah(rinci, hariIni) ? dariRinci('batal') : undefined}
         />
       )}
-      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti awal={dialog.awal} onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
+      {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
+      {dialog?.jenis === 'pilih' && <DialogPilihPengganti awal={dialog.awal} onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
       {dialog?.jenis === 'ganti' && (
         <DialogGantiPengganti
           sasaran={dialog.sasaran}

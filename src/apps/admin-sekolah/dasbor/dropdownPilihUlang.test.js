@@ -81,7 +81,7 @@ describe('pengganti select bawaan', () => {
 describe('setiap pemakai Dropdown sudah diputuskan', () => {
   // Pemakai yang aman dipanggil ulang dengan nilai sama (hanya menyetel nilai itu lagi, atau pilih ganda).
   const AMAN = {
-    'DialogSemuaKelas.jsx': 1, 'DialogUnduh.jsx': 1, 'PilihKandidat.jsx': 1,
+    'DialogSemuaKelas.jsx': 1, 'DialogUnduh.jsx': 1,
     'DialogBuatPengumuman.jsx': 1, 'KartuTren.jsx': 1, 'KehadiranPegawai.jsx': 2,
     // Tanpa butir terpasang: templat balasan BK selalu diterapkan, dan penambah kelas Tim BK selalu menambah.
     'PercakapanPelapor.jsx': 1, 'TimBkFormDialog.jsx': 1,

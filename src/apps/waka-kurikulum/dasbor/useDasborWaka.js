@@ -8,6 +8,7 @@ import {
   KUNCI_ANTREAN, ambilAntrean, paramsAntrean, ulangAntrean,
 } from '../perangkat-ajar/PermintaanBukaKunci/antreanBukaKunci.js';
 import { BATAS_BARIS } from './aturanDasborWaka.js';
+import { pengingatBisa } from '../pengingat/pengingat.js';
 
 export const KUNCI_RINGKASAN = 'waka-perangkat-ringkasan';
 // Guru bisa mengunggah kapan saja.
@@ -18,7 +19,10 @@ const ambil = async (jalur, params) => (await axiosInstance.get(`${WAKA_API}/per
 const ambilBaris = async (jalur, params) => {
   const badan = await ambil(jalur, params);
   const baris = Array.isArray(badan?.data) ? badan.data : [];
-  return { baris, total: badan?.meta?.total ?? baris.length };
+  // Hanya rute lewat tenggat yang menyebut `pengingat_bisa`.
+  return {
+    baris, total: badan?.meta?.total ?? baris.length, ...(!pengingatBisa(badan?.meta) && { pengingatBisa: false }),
+  };
 };
 
 // Server tanpa rute `lewat-tenggat` (404 tanpa `kode`): dirangkum per guru dari daftar guru seperti sebelumnya.

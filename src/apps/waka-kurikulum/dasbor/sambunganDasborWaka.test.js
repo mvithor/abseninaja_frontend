@@ -56,6 +56,17 @@ describe('permintaan dasbor', () => {
     assert.equal((await jalan(kueri('K'))).length, 3);
   });
 
+  it('lewat tenggat: `pengingat_bisa` diambil dari meta jawaban yang sama', async () => {
+    const hasil = async (meta) => {
+      const daftar = kueri('L', r(), () => ({ data: { data: [], meta: { total: 0, ...meta } } }));
+      return daftar.filter((q) => q.enabled).at(-1).queryFn();
+    };
+    assert.equal((await hasil({ pengingat_bisa: false })).pengingatBisa, false);
+    assert.equal('pengingatBisa' in await hasil({ pengingat_bisa: true }), false);
+    assert.equal('pengingatBisa' in await hasil({}), false);
+    assert.equal(globalThis.__uji.panggil.length, 1);
+  });
+
   it('server lama: lewat tenggat dan perlu revisi jatuh ke daftar guru dengan saringannya', async () => {
     const lama = (url) => {
       if (url.endsWith('/lewat-tenggat')) throw { response: { status: 404, data: {} } };
@@ -268,5 +279,35 @@ describe('kartu kelengkapan', () => {
     renderDangkal(() => { pohon = m.samping.KartuKelengkapan({ data: RINGKASAN, onBukaStatus: (s) => buka.push(s) }); return pohon; });
     cariSemua(pohon, (e) => e.type === 'button').forEach((b) => b.props.onClick());
     assert.deepEqual(buka, ['', 'disetujui', '']);
+  });
+});
+
+describe('tombol Ingatkan pada daftar lewat tenggat', () => {
+  const baris = (lain = {}) => ({ guru: { id: 7, nama: 'Sri' }, belum_unggah: 2, dokumen: [], diingatkan_pada: null, ...lain });
+  const gambar = (data) => {
+    globalThis.__uji = {};
+    const pohon = renderDangkal(() => m.kerja.default({
+      tab: 'L', onTab: () => {}, ringkasan: r(), daftar: [], antrean: {}, kunci: { data: { total: 0, list: [] } },
+      guruLewat: { data }, guruRevisi: {}, onPeriksa: () => {}, onSetujui: () => {}, onTolak: () => {}, onGuru: () => {},
+      onBukaStatus: () => {}, onBukaKunci: () => {}, pengingat: { sudahGuru: () => false, sedang: '', kirim: () => {} },
+    })).render();
+    const panel = cariNama(pohon, 'LewatTenggat');
+    const isi = renderDangkal(panel.type, panel.props).render();
+    return renderDangkal(isi.type, isi.props).render();
+  };
+  const tombol = (lain, b = baris()) => cariSemua(gambar({ rute: 'lewat', baris: [b], total: 1, ...lain }), (e) => e.type?.name === 'TombolIngatkan');
+
+  it('true dan tanpa kunci: ditawarkan; false: diganti Rincian dan ajakan pengingat hilang', () => {
+    assert.equal(tombol({ pengingatBisa: true }).length, 1);
+    assert.equal(tombol({}).length, 1);
+    assert.equal(tombol({ pengingatBisa: false }).length, 0);
+    const mati = gambar({ rute: 'lewat', baris: [baris()], total: 1, pengingatBisa: false });
+    assert.match(teksPohon(mati), /Rincian/);
+    assert.doesNotMatch(teksPohon(mati), /cukup satu pengingat/);
+  });
+
+  it('false: guru yang sudah diingatkan hari ini tetap bertanda', () => {
+    const [t] = tombol({ pengingatBisa: false }, baris({ diingatkan_pada: '2026-12-24T01:00:00Z' }));
+    assert.equal(t.props.terkirim, true);
   });
 });
