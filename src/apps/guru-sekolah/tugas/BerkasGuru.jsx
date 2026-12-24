@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import useObjectUrl from 'src/hooks/useObjectUrl';
-import { ambilBlobBerkas, ekstrakGalatUnduh, unduhBerkas } from 'src/utils/unduhBerkas';
+import { rekamSesi } from 'src/utils/cacheSesi';
+import { ambilBlobBerkas, ekstrakGalatUnduh } from 'src/utils/unduhBerkas';
 import { formatUkuranBerkas, jenisPratinjau } from 'src/utils/berkas';
+import useUnduhLampiran, { klienSesi } from '../penilaian/useUnduhLampiran';
 import { sumberLampiran } from './aturanBerkas.js';
 
 const Pratinjau = ({ b, onTutup }) => {
@@ -13,11 +15,13 @@ const Pratinjau = ({ b, onTutup }) => {
   const jalur = b.privat.unduh;
   useEffect(() => {
     const pengontrol = new AbortController();
-    ambilBlobBerkas(b.privat, { untukPratinjau: true, signal: pengontrol.signal })
-      .then((r) => !pengontrol.signal.aborted && setHasil({ blob: r.blob, galat: '' }))
+    const masihSah = rekamSesi();
+    const berlaku = () => !pengontrol.signal.aborted && masihSah();
+    ambilBlobBerkas(b.privat, { klien: klienSesi(masihSah), untukPratinjau: true, signal: pengontrol.signal })
+      .then((r) => berlaku() && setHasil({ blob: r.blob, galat: '' }))
       .catch(async (err) => {
         const info = await ekstrakGalatUnduh(err);
-        if (!pengontrol.signal.aborted && !info.dibatalkan) setHasil({ blob: null, galat: info.pesan });
+        if (berlaku() && !info.dibatalkan) setHasil({ blob: null, galat: info.pesan });
       });
     return () => pengontrol.abort();
     // `privat` dapat berupa objek baru tiap render; alamatnya yang menentukan.
@@ -37,19 +41,7 @@ const Pratinjau = ({ b, onTutup }) => {
 Pratinjau.propTypes = { b: PropTypes.object.isRequired, onTutup: PropTypes.func.isRequired };
 
 const Baris = ({ b, onLihat, onHapus, mati = false }) => {
-  const [sibuk, setSibuk] = useState(false);
-  const [galat, setGalat] = useState('');
-  const unduh = async () => {
-    setSibuk(true);
-    setGalat('');
-    try {
-      await unduhBerkas(b.privat);
-    } catch (err) {
-      setGalat((await ekstrakGalatUnduh(err)).pesan);
-    } finally {
-      setSibuk(false);
-    }
-  };
+  const { sibuk, galat, unduh } = useUnduhLampiran();
   return (
     <li>
       <span className="tg-nama">
@@ -58,7 +50,7 @@ const Baris = ({ b, onLihat, onHapus, mati = false }) => {
       </span>
       <span className="tg-tombol">
         {b.privat && b.pratinjau && <button type="button" className="bt tolak" onClick={() => onLihat(b)}>Lihat</button>}
-        {b.privat && <button type="button" className="bt" disabled={sibuk} onClick={unduh}>{sibuk ? 'Mengunduh...' : 'Unduh'}</button>}
+        {b.privat && <button type="button" className="bt" disabled={sibuk} onClick={() => unduh(b.privat)}>{sibuk ? 'Mengunduh...' : 'Unduh'}</button>}
         {b.url && <a className="bt tg-taut" href={b.url} target="_blank" rel="noopener noreferrer">Buka</a>}
         {!b.privat && !b.url && <small>Tidak dapat dibuka</small>}
         {onHapus && <button type="button" className="bt tolak" disabled={mati} onClick={() => onHapus(b)}>Hapus</button>}
