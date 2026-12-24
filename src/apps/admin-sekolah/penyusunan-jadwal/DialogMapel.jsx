@@ -6,8 +6,9 @@ import { KeadaanGagal, KeadaanMuat } from '../../../components/ui/Keadaan.jsx';
 import { useKonfigSemester } from '../../../portals/konteksLayar.js';
 import { useToast } from '../dasbor/umum/konteksToast.js';
 import { DialogJadwal, GalatDialog, Info, KakiDialog } from './Bagian.jsx';
+import { PESAN_DATA_BERUBAH, dataBerubah } from '../versiData.js';
 import { pesanGalat } from './susun.js';
-import { rincianMapel, tambahMapel, ubahMapel } from './tulisMapel.js';
+import { bacaMapel, rincianMapel, tambahMapel, ubahMapel } from './tulisMapel.js';
 import useSusunan, { segarkanSusunan } from './useSusunan.js';
 
 /** `diajarkan`: mapel kelas yang sudah ada saat dialog dibuka (kosong untuk tambah). */
@@ -19,24 +20,43 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
   const [nama, setNama] = useState(mapel?.nama_mapel ?? '');
   const [pilih, setPilih] = useState(() => new Set(diajarkan.map((o) => String(o.kelas_id))));
   const [galat, setGalat] = useState('');
+  // Versi yang dikirim; diganti sesudah PUT sendiri atau sesudah data terbaru ditampilkan.
+  const [versi, setVersi] = useState(mapel?.versi);
   const kelasIds = kelas.filter((k) => pilih.has(String(k.id))).map((k) => k.id);
   const dilepas = diajarkan.filter((o) => !pilih.has(String(o.kelas_id)));
 
+  const muatTerbaru = () => bacaMapel(mapel.id).then((kini) => {
+    setVersi(kini.versi);
+    setKode(kini.kode_mapel);
+    setNama(kini.nama_mapel);
+    setPilih(new Set(kini.kelas_terdaftar.map((o) => String(o.kelas_id))));
+  }).catch(() => setGalat(`${PESAN_DATA_BERUBAH} Data terbaru belum dapat dimuat, tutup lalu buka lagi.`));
+
   const simpan = useMutation({
     mutationFn: () => (mapel
-      ? ubahMapel(mapel, { kode, nama, kelasIds }, dilepas, konfig)
+      ? ubahMapel({ ...mapel, versi }, { kode, nama, kelasIds }, dilepas, konfig)
       : tambahMapel({ kode, nama, kelasIds, semuaKelas: kelasIds.length === kelas.length }, konfig)),
     onMutate: () => setGalat(''),
     onSuccess: (hasil) => {
       segarkanSusunan(queryClient);
       if (hasil?.gagal?.length) {
+        if (hasil.versi) setVersi(hasil.versi);
         setGalat(`Mata pelajaran disimpan, tetapi kelas ini belum dilepas. ${hasil.gagal.join(' ')}`);
-        return;
+        return hasil.basi ? muatTerbaru() : undefined;
       }
       toast({ judul: 'Mata pelajaran disimpan', teks: `${nama.trim()} siap dipilihkan gurunya.` });
       onTutup();
+      return undefined;
     },
-    onError: (err) => setGalat(pesanGalat(err, 'Terjadi kesalahan saat menyimpan mata pelajaran.')),
+    onError: (err) => {
+      if (mapel && dataBerubah(err)) {
+        segarkanSusunan(queryClient);
+        setGalat(PESAN_DATA_BERUBAH);
+        return muatTerbaru();
+      }
+      setGalat(pesanGalat(err, 'Terjadi kesalahan saat menyimpan mata pelajaran.'));
+      return undefined;
+    },
   });
 
   const ubahPilih = (id) => setPilih((lama) => {

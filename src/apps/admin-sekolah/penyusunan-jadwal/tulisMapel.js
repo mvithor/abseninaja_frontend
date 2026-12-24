@@ -13,9 +13,13 @@ export const pesanHapus = (err) => {
   return pesanGalat(err, 'Gagal menghapus mata pelajaran dari kelas.');
 };
 
-/** `kelas`: baris rincian mapel `{ id (mapel kelas), nama_kelas, versi }`. Hasil: `{ terhapus, gagal: ['Kelas X: pesan'] }`. */
+/**
+ * `kelas`: baris rincian mapel `{ id (mapel kelas), nama_kelas, versi }`. Hasil: `{ terhapus, gagal: ['Kelas X: pesan'], basi }`;
+ * `basi` = ada yang ditolak karena versinya usang.
+ */
 export async function lepasKelas(mapelId, kelas, konfig) {
   let terhapus = 0;
+  let basi = false;
   const gagal = [];
   for (const k of kelas) {
     try {
@@ -23,10 +27,11 @@ export async function lepasKelas(mapelId, kelas, konfig) {
       await axiosInstance.delete(denganVersi(`${JALUR}/${mapelId}/offering/${k.id}?forceDetach=true`, k.versi), konfig);
       terhapus += 1;
     } catch (err) {
+      basi = basi || dataBerubah(err);
       gagal.push(`${k.nama_kelas}: ${pesanHapus(err)}`);
     }
   }
-  return { terhapus, gagal };
+  return { terhapus, gagal, basi };
 }
 
 /** Tambah: tanpa `kelas_ids` berarti semua kelas, sama seperti formulir lama. */
@@ -36,11 +41,30 @@ export async function tambahMapel({ kode, nama, kelasIds, semuaKelas }, konfig) 
   return (await axiosInstance.post(JALUR, badan, konfig)).data;
 }
 
-/** Ubah: server hanya menambah kelas lewat PUT; kelas yang dilepas dihapus satu per satu sesudahnya. */
+/** Mapel sekarang beserta `versi`-nya dan versi tiap mapel kelas. */
+export const bacaMapel = async (id) => (await axiosInstance.get(`${JALUR}/${id}`)).data?.data;
+
+/**
+ * Ubah: server hanya menambah kelas lewat PUT; kelas yang dilepas dihapus satu per satu sesudahnya. PUT menulis ulang kode
+ * mapel kelas (bagian dari versinya), jadi versi dibaca ulang dulu. Kelas yang sudah dipindah orang lain memakai versi lama
+ * supaya ditolak server. Hasil `versi` = versi mapel sesudah PUT, untuk Simpan berikutnya di dialog yang sama.
+ */
 export async function ubahMapel(mapel, { kode, nama, kelasIds }, dilepas, konfig) {
   const badan = { kode_mapel: kode.trim().toUpperCase(), nama_mapel: nama.trim().replace(/\s+/g, ' '), kelas_ids: kelasIds };
   await axiosInstance.put(denganVersi(`${JALUR}/${mapel.id}`, mapel.versi), badan, konfig);
-  return lepasKelas(mapel.id, dilepas, konfig);
+  if (!dilepas.length) return { terhapus: 0, gagal: [] };
+  let kini;
+  try {
+    kini = await bacaMapel(mapel.id);
+  } catch {
+    return { terhapus: 0, gagal: dilepas.map((k) => `${k.nama_kelas}: Data terbaru belum dapat dimuat. Coba simpan lagi.`) };
+  }
+  const terbaru = new Map((kini?.kelas_terdaftar ?? []).map((o) => [String(o.offering_id), o]));
+  const segar = dilepas.map((k) => {
+    const o = terbaru.get(String(k.id));
+    return o && String(o.kelas_id) === String(k.kelas_id) ? { ...k, versi: o.versi } : k;
+  });
+  return { ...await lepasKelas(mapel.id, segar, konfig), versi: kini?.versi };
 }
 
 export const rincianMapel = (id) => ({

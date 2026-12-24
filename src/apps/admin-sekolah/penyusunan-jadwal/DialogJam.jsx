@@ -21,7 +21,7 @@ const keJam = (d) => (d && !Number.isNaN(d.getTime())
   ? `${String(d.getHours()).padStart(2, '0')}.${String(d.getMinutes()).padStart(2, '0')}`
   : '');
 
-const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, onTutup }) => {
+const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, galatAwal = '', onBasi, onTutup }) => {
   const queryClient = useQueryClient();
   const layar = useLayar('waktu');
   const toast = useToast();
@@ -36,7 +36,7 @@ const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, onTutup 
   const [tersimpan, setTersimpan] = useState('');
   const [buka, setBuka] = useState('');
   const [cari, setCari] = useState('');
-  const [galat, setGalat] = useState('');
+  const [galat, setGalat] = useState(galatAwal);
   const [akanHapus, setAkanHapus] = useState(false);
 
   const otomatis = jamLanjutan(hari, dipilih);
@@ -90,6 +90,7 @@ const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, onTutup 
     },
     onError: (err) => {
       if (dataBerubah(err)) {
+        onBasi();
         queryClient.invalidateQueries({ queryKey: ['waktu', id] });
         setGalat(PESAN_DATA_BERUBAH);
         return;
@@ -109,6 +110,7 @@ const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, onTutup 
     onError: (err) => {
       setAkanHapus(false);
       if (dataBerubah(err)) {
+        onBasi();
         queryClient.invalidateQueries({ queryKey: ['waktu', id] });
         setGalat(PESAN_DATA_BERUBAH);
         return;
@@ -224,12 +226,14 @@ const Isian = ({ id, awal, hariAwal, hari, semuaHari, kategori, jadwal, onTutup 
 Isian.propTypes = {
   id: PropTypes.string, awal: PropTypes.object, hariAwal: PropTypes.string, hari: PropTypes.array.isRequired,
   semuaHari: PropTypes.array.isRequired, kategori: PropTypes.array.isRequired, jadwal: PropTypes.array.isRequired,
-  onTutup: PropTypes.func.isRequired,
+  galatAwal: PropTypes.string, onBasi: PropTypes.func.isRequired, onTutup: PropTypes.func.isRequired,
 };
 
 /** `id`: jam yang diubah. `hariAwal`: hari yang sudah terpilih saat menambah dari kolomnya. */
 const DialogJam = ({ id, hariAwal, onTutup }) => {
   const d = useSusunan(['waktu', 'hari', 'jadwal']);
+  // Data terbaru memasang ulang isian (kunci = versi); pemberitahuannya disimpan di sini supaya tidak ikut hilang.
+  const [basi, setBasi] = useState(false);
   const kategori = useQuery({
     queryKey: ['kategoriWaktuOptions', 'susun'],
     queryFn: async () => daftar((await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kategori-waktu')).data?.data),
@@ -256,6 +260,8 @@ const DialogJam = ({ id, hariAwal, onTutup }) => {
         semuaHari={d.hari.data}
         kategori={kategori.data}
         jadwal={d.jadwal.data ?? []}
+        galatAwal={basi ? PESAN_DATA_BERUBAH : ''}
+        onBasi={() => setBasi(true)}
         onTutup={onTutup}
       />
     );
