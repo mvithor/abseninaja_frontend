@@ -27,11 +27,11 @@ const Forbidden = () => {
         if (pesanAkses) return pesanAkses;
         switch (role) {
             case 'super admin':
-                return 'Anda tidak memiliki izin untuk mengakses halaman ini. Silakan kembali ke dashboard admin.';
+                return 'Akun ini tidak memiliki izin untuk mengakses halaman ini. Silakan kembali ke dashboard admin.';
             case 'admin sekolah':
-                return 'Anda tidak memiliki izin untuk mengakses halaman ini. Silakan kembali ke dashboard admin sekolah';
+                return 'Akun ini tidak memiliki izin untuk mengakses halaman ini. Silakan kembali ke dashboard admin sekolah';
             default:
-                return 'Anda tidak memiliki izin untuk mengakses halaman ini.';
+                return 'Akun ini tidak memiliki izin untuk mengakses halaman ini.';
         }
     };
 
