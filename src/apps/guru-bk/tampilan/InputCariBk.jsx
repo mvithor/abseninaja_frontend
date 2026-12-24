@@ -33,7 +33,7 @@ const InputCariBk = ({ value, onChange, placeholder, label, sx, ...lainnya }) =>
           font: `400 15px/1.5 ${FONT_ISI}`,
           '&::placeholder': { color: t.t5, opacity: 1 },
           '&:hover': { borderColor: t.t7 },
-          '&:focus': { outline: 0, borderColor: t.m500, boxShadow: `0 0 0 3px ${t.m100}` },
+          '&:focus': { outline: 0, borderColor: t.m500 },
           [PONSEL_BK]: { minHeight: 44, fontSize: '16px' },
           [KASAR_BK]: { minHeight: 44 },
         }}

@@ -1,58 +1,36 @@
 import PropTypes from 'prop-types';
 import { Box, IconButton } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import FirstPageIcon from '@mui/icons-material/FirstPage';
-import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
-import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
-import LastPageIcon from '@mui/icons-material/LastPage';
+import { IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight } from '@tabler/icons-react';
+
+// Tombol halaman rancangan: pertama, sebelumnya, berikutnya, terakhir; 36 px bersudut 6 (area sentuh 44 px). Terpasang
+// bawaan di semua TablePagination lewat tema.
+const GAYA = {
+  width: 36, height: 36, p: 0, borderRadius: '6px', color: 'text.secondary', position: 'relative',
+  '&::after': { content: '""', position: 'absolute', inset: '-4px' },
+  '&.Mui-disabled': { opacity: 0.4, color: 'text.secondary' },
+};
 
 export default function TablePaginationActions({ count, page, rowsPerPage, onPageChange }) {
-  const theme = useTheme();
-
-  const validPage = typeof page === 'number' ? page : 0; 
-
-  const handleFirstPageButtonClick = (event) => {
-    onPageChange(event, 0);
-  };
-
-  const handleBackButtonClick = (event) => {
-    onPageChange(event, validPage - 1);
-  };
-
-  const handleNextButtonClick = (event) => {
-    onPageChange(event, validPage + 1);
-  };
-
-  const handleLastPageButtonClick = (event) => {
-    onPageChange(event, Math.max(0, Math.ceil(count / rowsPerPage) - 1));
-  };
+  const rtl = useTheme().direction === 'rtl';
+  const sekarang = typeof page === 'number' ? page : 0;
+  const akhir = rowsPerPage > 0 ? Math.max(0, Math.ceil(count / rowsPerPage) - 1) : 0;
+  const Awal = rtl ? IconChevronsRight : IconChevronsLeft;
+  const Kiri = rtl ? IconChevronRight : IconChevronLeft;
+  const Kanan = rtl ? IconChevronLeft : IconChevronRight;
+  const Ujung = rtl ? IconChevronsLeft : IconChevronsRight;
+  const tombol = (label, Ikon, tujuan, mati) => (
+    <IconButton onClick={(e) => onPageChange(e, tujuan)} disabled={mati} aria-label={label} sx={GAYA}>
+      <Ikon size={18} stroke={1.6} aria-hidden="true" />
+    </IconButton>
+  );
 
   return (
-    <Box sx={{ flexShrink: 0, ml: 2.5 }}>
-      <IconButton
-        onClick={handleFirstPageButtonClick}
-        disabled={validPage === 0}
-        aria-label="halaman pertama"
-      >
-        {theme.direction === 'rtl' ? <LastPageIcon /> : <FirstPageIcon />}
-      </IconButton>
-      <IconButton onClick={handleBackButtonClick} disabled={validPage === 0} aria-label="halaman sebelumnya">
-        {theme.direction === 'rtl' ? <KeyboardArrowRight /> : <KeyboardArrowLeft />}
-      </IconButton>
-      <IconButton
-        onClick={handleNextButtonClick}
-        disabled={validPage >= Math.ceil(count / rowsPerPage) - 1}
-        aria-label="halaman berikutnya"
-      >
-        {theme.direction === 'rtl' ? <KeyboardArrowLeft /> : <KeyboardArrowRight />}
-      </IconButton>
-      <IconButton
-        onClick={handleLastPageButtonClick}
-        disabled={validPage >= Math.ceil(count / rowsPerPage) - 1}
-        aria-label="halaman terakhir"
-      >
-        {theme.direction === 'rtl' ? <FirstPageIcon /> : <LastPageIcon />}
-      </IconButton>
+    <Box sx={{ display: 'flex', flexShrink: 0, gap: '4px', ml: '8px' }}>
+      {tombol('halaman pertama', Awal, 0, sekarang === 0)}
+      {tombol('halaman sebelumnya', Kiri, sekarang - 1, sekarang === 0)}
+      {tombol('halaman berikutnya', Kanan, sekarang + 1, sekarang >= akhir)}
+      {tombol('halaman terakhir', Ujung, akhir, sekarang >= akhir)}
     </Box>
   );
 }

@@ -1,5 +1,5 @@
-// Goresan ikon (atribut d, viewBox 24) disalin persis dari rancangan dasbor-waka-kurikulum.html.
-export const GORES_WAKA = Object.freeze({
+// Goresan ikon (atribut d, viewBox 24) disalin persis dari rancangan dasbor, dipakai semua dashboard.
+export const GORES = Object.freeze({
   home: 'M4 11l8 -7l8 7M6 9.5v9.5h12v-9.5M10 19v-5h4v5',
   buku: 'M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2zM9 12h6M9 16h6',
   users: 'M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 3.1a4 4 0 0 1 0 7.8M21 21v-2a4 4 0 0 0-3-3.9',

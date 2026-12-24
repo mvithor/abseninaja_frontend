@@ -33,7 +33,7 @@
 .bw.tgs-w .tkq .sl{flex:0 0 320px}
 .bw.tgs-w .tkq .sr svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--t5);pointer-events:none}
 .bw.tgs-w .inp{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 15px/1.5 'Open Sans',sans-serif}
-.bw.tgs-w .inp:focus{outline:2px solid var(--m500);outline-offset:1px;border-color:var(--m500)}
+.bw.tgs-w .inp:focus{outline:0;border-color:var(--m500);box-shadow:none}
 .bw.tgs-w .tkq .sr .inp{padding-left:42px}
 .bw.tgs-w .tkq .sl [role=combobox]{font-size:15px}
 .bw.tgs-w .tkq .btn-t{flex:0 0 auto}

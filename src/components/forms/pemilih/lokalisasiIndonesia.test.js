@@ -79,9 +79,9 @@ describe('teks pemilih Indonesia', () => {
 
 describe('paginasi Indonesia di tema', () => {
   it('label fungsi murni', () => {
-    assert.equal(LABEL_BARIS_PER_HALAMAN, 'Baris per halaman:');
-    assert.equal(labelBarisTampil({ from: 1, to: 5, count: 25 }), '1–5 dari 25');
-    assert.equal(labelBarisTampil({ from: 6, to: 10, count: -1 }), '6–10 dari lebih dari 10');
+    assert.equal(LABEL_BARIS_PER_HALAMAN, 'Baris per halaman');
+    assert.equal(labelBarisTampil({ from: 1, to: 5, count: 25 }), '1-5 dari 25');
+    assert.equal(labelBarisTampil({ from: 6, to: 10, count: -1 }), '6-10 dari lebih dari 10');
   });
 
   it('tema memasang defaultProps MuiTablePagination di mode terang dan gelap', () => {
@@ -90,7 +90,7 @@ describe('paginasi Indonesia di tema', () => {
       const bawaan = tema.components.MuiTablePagination?.defaultProps;
       assert.ok(bawaan, `defaultProps MuiTablePagination ada (${mode})`);
       assert.equal(bawaan.labelRowsPerPage, 'Baris per halaman:');
-      assert.equal(bawaan.labelDisplayedRows({ from: 1, to: 5, count: 25 }), '1–5 dari 25');
+      assert.equal(bawaan.labelDisplayedRows({ from: 1, to: 5, count: 25 }), '1-5 dari 25');
     }
   });
 

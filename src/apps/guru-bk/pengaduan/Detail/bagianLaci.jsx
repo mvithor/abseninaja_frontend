@@ -48,7 +48,7 @@ export const IsianTeks = ({ baris = 3, sx, ...lainnya }) => {
         color: t.t9,
         font: `400 14px/1.5 ${FONT_ISI}`,
         '&:hover': { borderColor: t.t7 },
-        '&.Mui-focused': { borderColor: t.m500, boxShadow: `0 0 0 3px ${t.m100}` },
+        '&.Mui-focused': { borderColor: t.m500 },
         '& textarea': { p: 0, resize: 'vertical' },
         '& textarea::placeholder': { color: t.t5, opacity: 1 },
         [PONSEL_BK]: { fontSize: '16px' },

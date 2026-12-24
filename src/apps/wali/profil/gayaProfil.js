@@ -16,7 +16,7 @@ export const gayaIsian = (theme) => {
   return {
     width: '100%', boxSizing: 'border-box', height: 48, px: '12px', border: `1px solid ${w.garisKontrol}`, borderRadius: '12px',
     bgcolor: w.kertas, color: w.teks, fontFamily: HURUF_ISI, fontSize: 15, lineHeight: 1.5,
-    '&:focus': { outline: `2px solid ${w.merek}`, outlineOffset: 1, borderColor: w.merek },
+    '&:focus': { outline: 0, borderColor: w.merek },
     '&[aria-invalid="true"]': { borderColor: w.galatTeks },
   };
 };

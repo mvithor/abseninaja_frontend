@@ -134,7 +134,7 @@ function komponenAdmin(theme) {
           borderRadius: RADIUS.tombol,
           '& .MuiOutlinedInput-notchedOutline': { borderColor: w.garisKontrol },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: w.tinta700 },
-          '&.Mui-focused': { boxShadow: `0 0 0 3px ${w.cincinIsian}` },
+          '&.Mui-focused': { boxShadow: 'none' },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: w.fokus, borderWidth: 1 },
           '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.error.main },
         },
