@@ -26,7 +26,7 @@ const BagianPerlu = ({ onPilih, aksiGanti, lewat }) => {
       className="dabt lunak gg-aksi"
       aria-haspopup="dialog"
       aria-label={`Pilih pengganti untuk ${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}, ${formatTanggal(p.tanggal)}, ${rentangJam(p)}`}
-      onClick={() => onPilih(p)}
+      onClick={() => onPilih(p, [p])}
     >
       Pilih pengganti
     </button>
@@ -75,7 +75,7 @@ const BagianPerlu = ({ onPilih, aksiGanti, lewat }) => {
                         className="dabt polos gg-semua"
                         aria-haspopup="dialog"
                         aria-label={`Satu pengganti untuk semua jam ${nama}, ${formatTanggal(tanggal)}`}
-                        onClick={() => onPilih({ ...awal, jadwal_ids: terbuka.flatMap((b) => b.jadwal_ids ?? []) })}
+                        onClick={() => onPilih({ ...awal, jadwal_ids: terbuka.flatMap((b) => b.jadwal_ids ?? []) }, terbuka)}
                       >
                         Satu pengganti untuk semua
                       </button>

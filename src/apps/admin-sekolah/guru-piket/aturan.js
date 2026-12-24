@@ -255,12 +255,28 @@ export const bisaDiubah = (p, hariIni) => (
 
 const bilangan = (nilai) => typeof nilai === 'number' && Number.isFinite(nilai);
 
-/** Keterangan di bawah nama kandidat; angka yang tidak dikirim server tidak ditampilkan. */
+/** Keterangan di bawah nama kandidat; angka yang tidak dikirim server tidak ditampilkan. "Mapel sama" menjadi tanda. */
 export const keteranganKandidat = (k) => [
-  bilangan(k?.jam_hari_ini) && `Jam mengajar: ${k.jam_hari_ini}`,
-  bilangan(k?.beban_penggantian) && `Penggantian: ${k.beban_penggantian}`,
-  k?.sama_mapel === true && 'Mapel sama',
-].filter(Boolean).join(' · ');
+  bilangan(k?.jam_hari_ini) && `${k.jam_hari_ini} jam mengajar`,
+  bilangan(k?.beban_penggantian) && `${k.beban_penggantian} penggantian`,
+].filter(Boolean).join(', ');
+
+/**
+ * Per guru pada satu tanggal dari `data[]` monitoring/sesi: jumlah jam pelajarannya dan, bila server menandainya
+ * berhalangan, "Izin" atau "Sakit".
+ */
+export function guruHari(sesi) {
+  const hasil = new Map();
+  (sesi ?? []).forEach((s) => {
+    if (!s?.guru) return;
+    const id = Number(s.guru.pegawai_id);
+    const lama = hasil.get(id) ?? { jam: 0, izin: '' };
+    let { izin } = lama;
+    if (s.guru.alasan) izin = s.guru.alasan === 'sakit' ? 'Sakit' : 'Izin';
+    hasil.set(id, { jam: lama.jam + (s.jadwal_ids?.length ?? 0), izin });
+  });
+  return hasil;
+}
 
 /**
  * Hari sekolah (1 = Senin) dari GET /hari: baris mingguan yang aktif dan bukan libur. `null` bila tidak diketahui

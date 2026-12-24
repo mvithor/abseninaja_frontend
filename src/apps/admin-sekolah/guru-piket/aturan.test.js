@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   LABEL_FASE, LABEL_PERAN, LABEL_SEBAB_BATAL, LABEL_STATUS, badanPiket, badanTunjuk, batasTunjuk, bisaDiubah, galatAlasan, galatRentang, galatTanggalTunjuk,
-  hariIso, jamGuru, keteranganKandidat, label, labelAlasan, labelPelaku, penggantiPerSesi, rentangJam, tambahHari, teksJadwalPiket,
+  guruHari, hariIso, jamGuru, keteranganKandidat, label, labelAlasan, labelPelaku, penggantiPerSesi, rentangJam, tambahHari, teksJadwalPiket,
   teksKosongPerlu, urutkanPenggantian, urutkanPiket,
   validasiPiket, validasiTunjuk,
 } from './aturan.js';
@@ -111,7 +111,7 @@ describe('jam pelajaran dan penggantian', () => {
     assert.equal(label(LABEL_FASE, 'BARU'), '-');
     assert.equal(rentangJam({ jam_mulai: '07:00:00', jam_selesai: '08:20:00' }), '07:00 sampai 08:20');
     assert.equal(rentangJam({}), '- sampai -');
-    assert.equal(keteranganKandidat({ jam_hari_ini: 0, beban_penggantian: 2, sama_mapel: true }), 'Jam mengajar: 0 · Penggantian: 2 · Mapel sama');
+    assert.equal(keteranganKandidat({ jam_hari_ini: 0, beban_penggantian: 2, sama_mapel: true }), '0 jam mengajar, 2 penggantian');
     assert.equal(keteranganKandidat({ sama_mapel: false }), '');
   });
 });
@@ -292,5 +292,17 @@ describe('papan minggu guru piket', () => {
     assert.equal(sudahDiJadwal(daftar, { jenis: 'mingguan', hari: '5', tanggal: '' }, '1'), false);
     assert.equal(sudahDiJadwal(daftar, { jenis: 'tanggal', hari: '', tanggal: '2026-12-25' }, 5), true);
     assert.equal(sudahDiJadwal(daftar, { jenis: 'tanggal', hari: '', tanggal: KAMIS }, 1), false);
+  });
+});
+
+describe('guruHari', () => {
+  it('menjumlah jam per guru dan menandai yang berhalangan', () => {
+    const hasil = guruHari([
+      { guru: { pegawai_id: 7 }, jadwal_ids: ['a', 'b'] },
+      { guru: { pegawai_id: 7, alasan: 'sakit' }, jadwal_ids: ['c'] },
+      { guru: { pegawai_id: 8, alasan: 'izin' }, jadwal_ids: ['d'] },
+      { guru: null, jadwal_ids: ['e'] },
+    ]);
+    assert.deepEqual([...hasil], [[7, { jam: 3, izin: 'Sakit' }], [8, { jam: 1, izin: 'Izin' }]]);
   });
 });

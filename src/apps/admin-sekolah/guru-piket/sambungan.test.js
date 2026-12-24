@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { pasangDomUji } from '../../../utils/ujiDom.js';
 import { hariIniSekolah } from '../../../utils/waktuSekolah.js';
+import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import { HARI, hariIso, tambahHari } from './aturan.js';
 
 const AKAR_SRC = fileURLToPath(new URL('../../../', import.meta.url));
@@ -222,7 +223,10 @@ const props = (el) => el[Object.keys(el).find((k) => k.startsWith('__reactProps'
 const tekan = async (el) => { await aksi(() => el.klik()); await tenang(); };
 const isi = (el, sasaran) => aksi(() => props(el).onChange({ target: sasaran }));
 const pilih = async (id, nilai) => { await tekan(ambil(id)); await tekan(ambil(`${id}-o-${nilai}`)); };
-const kotak = (nilai) => badan().querySelectorAll('input').find((el) => props(el)['data-checked'] !== undefined && el.parentNode.textContent.includes(nilai));
+const kotak = (nilai) => badan().querySelectorAll('input').find((el) => props(el).type === 'checkbox' && el.parentNode.textContent.includes(nilai));
+const dicentang = (nilai) => props(kotak(nilai)).checked;
+/** Nama dan keterangan calon pengganti yang terpilih; undefined bila belum ada. */
+const terpilih = () => badan().querySelectorAll('button').find((el) => (el.getAttribute('id') ?? '').startsWith('piket-pengganti-o-') && el.getAttribute('aria-checked') === 'true')?.textContent;
 const radio = (nama) => badan().querySelectorAll('input').find((el) => el.parentNode.textContent === nama);
 const ke = (metode, url) => kirim.filter(([md, u]) => md === metode && u === url);
 const berlabel = (awalan) => badan().querySelectorAll('button').filter((el) => (el.getAttribute('aria-label') ?? '').startsWith(awalan));
@@ -247,8 +251,8 @@ const alasan = async () => (await rinciSemua()).map((r) => [r.isi['Jenis alasan'
 const isiTunjuk = async () => {
   await tekan(tombol('Tunjuk pengganti')[0]);
   await pilih('piket-guru-asal', 7);
-  await isi(kotak('07:00 - 07:40'), { checked: true });
-  await isi(kotak('07:40 - 08:20'), { checked: true });
+  await isi(kotak('07:00 sampai 07:40'), { checked: true });
+  await isi(kotak('07:40 sampai 08:20'), { checked: true });
 };
 const simpanTunjuk = () => tombol('Tunjuk pengganti').at(-1);
 
@@ -302,8 +306,8 @@ describe('tunjuk pengganti', () => {
     kirim.length = 0;
     await isiTunjuk();
     assert.doesNotMatch(teks(), /JEDA/);
-    assert.match(teks(), /Sudah ada pengganti: Sari/);
-    assert.equal(props(kotak('09:00 - 09:40')).disabled, true);
+    assert.match(teks(), /Sudah diganti Sari/);
+    assert.equal(props(kotak('09:00 sampai 09:40')).disabled, true);
     await tunggu(700);
     await tenang();
     const kandidat = ke('get', `${ADMIN}/penggantian/kandidat`);
@@ -443,7 +447,7 @@ const muatUlang = () => kirim.filter(([md]) => md === 'get').map(([, u]) => u);
 const gantiDenganWati = async () => {
   await tekan(tombol('Ganti')[0]);
   await pilih('piket-pengganti', 11);
-  assert.match(ambil('piket-pengganti').textContent, /Wati/);
+  assert.match(terpilih(), /Wati/);
 };
 /** Dialog tunjuk dua jam dengan Wati. */
 const tunjukLengkap = async () => {
@@ -460,7 +464,8 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     jawab[`get ${KANDIDAT}`] = isiData([SARI, TONO]);
     jawab[`put ${PENGGANTIAN}/k1`] = () => tolak(409, { kode: 'PENGGANTI_BENTROK', msg: 'Pengganti bentrok' });
     await tekan(tombol('Simpan pengganti')[0]);
-    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+    assert.ok(ambil('piket-pengganti-o-9') || ambil('piket-pengganti-o-13'), 'daftar calon tetap tampil');
+    assert.equal(terpilih(), undefined);
     kirim.length = 0;
     await tekan(tombol('Simpan pengganti')[0]);
     assert.deepEqual(kirim, []);
@@ -503,7 +508,8 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     assert.ok(muatUlang().includes(SESI), 'sesi tanggal itu dimuat ulang');
     await tunggu(700);
     await tenang();
-    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+    assert.ok(ambil('piket-pengganti-o-9') || ambil('piket-pengganti-o-13'), 'daftar calon tetap tampil');
+    assert.equal(terpilih(), undefined);
     assert.deepEqual(ke('get', KANDIDAT).at(-1)[2].params, { jadwal_ids: 'j1', tanggal: HARI_INI });
     kirim.length = 0;
     await tekan(simpanTunjuk());
@@ -514,8 +520,8 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     daftar = [entri({ kelompok_id: 'k7', jadwal_ids: ['j2'], guru_asal: { pegawai_id: 99, nama: 'Lama' }, pengganti: { pegawai_id: 13, nama: 'Tono' } })];
     await pasang(m.HalamanPenggantian);
     await tunjukLengkap();
-    assert.equal(Boolean(props(kotak('07:40 - 08:20')).disabled), false);
-    assert.doesNotMatch(teks(), /Sudah ada pengganti: Tono/);
+    assert.equal(Boolean(props(kotak('07:40 sampai 08:20')).disabled), false);
+    assert.doesNotMatch(teks(), /Sudah diganti Tono/);
     jawab[`post ${PENGGANTIAN}`] = () => tolak(409, { kode: 'SUDAH_ADA_PENGGANTI', msg: 'Sudah ada pengganti lain' });
     await tekan(simpanTunjuk());
     assert.deepEqual(ke('post', PENGGANTIAN)[0][2].jadwal_pelajaran_ids, ['j1', 'j2']);
@@ -526,18 +532,19 @@ describe('pengganti terpilih selalu dari daftar terbaru', () => {
     await pasang(m.HalamanPenggantian);
     await isiTunjuk();
     await pilih('piket-guru-asal', 7);
-    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
-    assert.equal(props(kotak('07:40 - 08:20'))['data-checked'], 'true');
+    assert.equal(dicentang('07:00 sampai 07:40'), true);
+    assert.equal(dicentang('07:40 sampai 08:20'), true);
   });
 
   it('tunjuk: centang dilepas lalu dicentang lagi tidak menghidupkan pilihan lama', async () => {
     await pasang(m.HalamanPenggantian);
     await tunjukLengkap();
-    await isi(kotak('07:40 - 08:20'), { checked: false });
-    await isi(kotak('07:40 - 08:20'), { checked: true });
+    await isi(kotak('07:40 sampai 08:20'), { checked: false });
+    await isi(kotak('07:40 sampai 08:20'), { checked: true });
     await tunggu(700);
     await tenang();
-    assert.match(ambil('piket-pengganti').textContent, /^Pilih guru pengganti/);
+    assert.ok(ambil('piket-pengganti-o-9') || ambil('piket-pengganti-o-13'), 'daftar calon tetap tampil');
+    assert.equal(terpilih(), undefined);
   });
 });
 
@@ -549,7 +556,7 @@ describe('guru dan jam pelajaran dari server', () => {
     assert.doesNotMatch(teks(), /Tanpa Id/);
     assert.ok(ambil('piket-guru-asal-o-12'));
     await tekan(ambil('piket-guru-asal-o-7'));
-    assert.match(teks(), /07:00 - 07:40/);
+    assert.match(teks(), /07:00 sampai 07:40/);
     assert.doesNotMatch(teks(), /07:00:00/);
   });
 
@@ -640,7 +647,7 @@ describe('GET sesudah menulis', () => {
     await tenang();
     assert.equal(ke('get', `${ADMIN}/jadwal-mapel`).length, 1);
     assert.match(teks(), /IX C/);
-    await isi(kotak('11:00 - 11:40'), { checked: true });
+    await isi(kotak('11:00 sampai 11:40'), { checked: true });
     await tunggu(700);
     await tenang();
     await pilih('piket-pengganti', 11);
@@ -804,7 +811,7 @@ describe('nama bergelar', () => {
     daftar = [entri({ pengganti: { pegawai_id: 9, nama: ARIF }, guru_asal: { pegawai_id: 7, nama: RETNO } })];
     await pasang(m.HalamanPenggantian);
     await tekan(tombol('Ganti')[0]);
-    assert.match(teks(), /Pengganti sekarang: Arif, S\.Pd\./);
+    assert.match(teks(), /Pengganti sekarang Arif, S\.Pd\./);
     assert.doesNotMatch(teks(), /S\.Pd\.\./);
     await tekan(tombol('Batal')[0]);
 
@@ -833,8 +840,8 @@ describe('jam guru pada dialog tunjuk mengikuti sesi server', () => {
     sesiPerTanggal[HARI_INI] = [blok(['f1'], '11:00', '11:40')];
     await pasang(m.HalamanPenggantian);
     await bukaTunjuk();
-    assert.ok(kotak('11:00 - 11:40'), teks());
-    assert.equal(kotak('07:00 - 07:40'), undefined);
+    assert.ok(kotak('11:00 sampai 11:40'), teks());
+    assert.equal(kotak('07:00 sampai 07:40'), undefined);
   });
 
   it('sesi diminta sekali per tanggal: ganti guru dan kembali ke tanggal lama tidak meminta ulang', async () => {
@@ -866,10 +873,10 @@ describe('jam guru pada dialog tunjuk mengikuti sesi server', () => {
     await pasang(m.HalamanPenggantian);
     await bukaTunjuk();
     assert.match(teks(), /Sesi gagal dimuat\./);
-    assert.equal(kotak('07:00 - 07:40'), undefined);
+    assert.equal(kotak('07:00 sampai 07:40'), undefined);
     delete jawab[`get ${SESI}`];
     await tekan(tombol('Coba lagi')[0]);
-    assert.ok(kotak('07:00 - 07:40'));
+    assert.ok(kotak('07:00 sampai 07:40'));
   });
 
   it('jawaban sesi berbentuk asing tidak dibaca sebagai tidak ada jam', async () => {
@@ -894,6 +901,32 @@ describe('jam guru pada dialog tunjuk mengikuti sesi server', () => {
   });
 });
 
+describe('daftar guru dan calon pada dialog', () => {
+  const butir = (id) => ambil(id).textContent;
+
+  it('guru yang tidak hadir: jumlah jam hari itu dari satu permintaan sesi; yang tidak mengajar tidak bisa dipilih', async () => {
+    sesiPerTanggal[HARI_INI] = [blok(['j1', 'j2'], '07:00', '08:20', { guru: { pegawai_id: 7, nama: 'Rahma', alasan: 'sakit' } })];
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Tunjuk pengganti')[0]);
+    await tekan(ambil('piket-guru-asal'));
+    assert.equal(butir('piket-guru-asal-o-7'), 'Rahma2 jam pelajaran hari ituSakit');
+    assert.equal(butir('piket-guru-asal-o-12'), 'CadanganTidak mengajar hari itu');
+    assert.equal(props(ambil('piket-guru-asal-o-12')).disabled, true);
+    assert.deepEqual(sesiDiminta(), [{ tanggal: HARI_INI }]);
+  });
+
+  it('tanda Piket digabung dari GET /guru-piket, satu permintaan berapa pun calonnya', async () => {
+    piket = [{ id: 'p2', pegawai_id: 11, nama: 'Wati', hari_iso: null, tanggal: HARI_INI, catatan: null }];
+    await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Ganti')[0]);
+    await tunggu(700);
+    await tenang();
+    assert.match(butir('piket-pengganti-o-11'), /Piket$/);
+    assert.equal(ke('get', `${ADMIN}/guru-piket`).length, 1);
+    piket = [];
+  });
+});
+
 describe('tinjauan dialog tunjuk dan halaman', () => {
   // Kalender diubah sesudah daftar "Perlu pengganti" dibaca: barisnya lama, sesi tanggal itu baru.
   it('sesi menyatakan libur: jam dari baris lama tidak tampil dan kandidat tidak diminta', async () => {
@@ -904,8 +937,8 @@ describe('tinjauan dialog tunjuk dan halaman', () => {
     await tunggu(700);
     await tenang();
     assert.match(teks(), /Tanggal ini libur \(Maulid Nabi\)\. Tidak ada jam pelajaran\./);
-    assert.equal(kotak('07:00 - 07:40'), undefined);
-    assert.equal(kotak('07:40 - 08:20'), undefined);
+    assert.equal(kotak('07:00 sampai 07:40'), undefined);
+    assert.equal(kotak('07:40 sampai 08:20'), undefined);
     assert.equal(ke('get', KANDIDAT).length, 0);
     await tekan(simpanTunjuk());
     assert.equal(ke('post', PENGGANTIAN).length, 0);
@@ -916,8 +949,8 @@ describe('tinjauan dialog tunjuk dan halaman', () => {
     sesiPerTanggal[HARI_INI] = [blok(['n1', 'n2'], '07:00', '08:20')];
     await pasang(m.HalamanPenggantian);
     await bukaTunjuk();
-    assert.ok(kotak('07:00 - 08:20 (jam 1 dari 2)'), teks());
-    await isi(kotak('07:00 - 08:20 (jam 2 dari 2)'), { checked: true });
+    assert.ok(kotak('07:00 sampai 08:20 (jam 1 dari 2)'), teks());
+    await isi(kotak('07:00 sampai 08:20 (jam 2 dari 2)'), { checked: true });
     await tunggu(700);
     await tenang();
     assert.deepEqual(ke('get', KANDIDAT).map((k) => k[2].params.jadwal_ids), ['n2']);
@@ -955,10 +988,8 @@ describe('perlu pengganti', () => {
     await pasang(m.HalamanPenggantian);
     kirim.length = 0;
     await pilihPertama();
-    assert.equal(props(ambil('piket-tanggal-ganti'))['data-nilai'], HARI_INI);
-    assert.match(ambil('piket-guru-asal').textContent, /Rahma/);
-    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
-    assert.equal(props(kotak('07:40 - 08:20'))['data-checked'], 'true');
+    assert.equal(ambil('piket-subjek').textContent, 'VII A, IPA07:00 sampai 08:20, menggantikan Rahma');
+    assert.ok(teks().includes(formatTanggal(HARI_INI)));
     await tunggu(700);
     await tenang();
     assert.deepEqual(ke('get', KANDIDAT).map((k) => k[2].params), [{ jadwal_ids: 'j1,j2', tanggal: HARI_INI }]);
@@ -978,17 +1009,18 @@ describe('perlu pengganti', () => {
     perlu = [butuh({ tanggal: LUSA, jadwal_ids: ['f1'], guru_asal: { pegawai_id: 30, nama: 'Yanti' } })];
     await pasang(m.HalamanPenggantian);
     await pilihPertama();
-    assert.equal(props(ambil('piket-tanggal-ganti'))['data-nilai'], LUSA);
-    assert.match(ambil('piket-guru-asal').textContent, /Yanti/);
-    assert.equal(props(kotak('11:00 - 11:40'))['data-checked'], 'true');
+    assert.match(ambil('piket-subjek').textContent, /menggantikan Yanti$/);
+    assert.ok(teks().includes(formatTanggal(LUSA)));
+    await tunggu(700);
+    await tenang();
+    assert.deepEqual(ke('get', KANDIDAT).map((k) => k[2].params), [{ jadwal_ids: 'f1', tanggal: LUSA }]);
   });
 
   // Server menilai jam menurut kalender sekolah (mis. hari yang memakai jadwal hari lain), bukan nama hari tanggalnya.
-  it('jam dari baris tetap tercentang walau nama harinya lain dari tanggalnya', async () => {
+  it('jam dari baris tetap terkirim walau nama harinya lain dari tanggalnya', async () => {
     perlu = [butuh({ jadwal_ids: ['f1'], jumlah_jam: 1 })];
     await pasang(m.HalamanPenggantian);
     await pilihPertama();
-    assert.equal(props(kotak('11:00 - 11:40'))['data-checked'], 'true');
     await tunggu(700);
     await tenang();
     await pilih('piket-pengganti', 11);
@@ -1001,9 +1033,7 @@ describe('perlu pengganti', () => {
     perlu = [butuh()];
     await pasang(m.HalamanPenggantian);
     await pilihPertama();
-    assert.equal(Boolean(props(kotak('07:00 - 07:40')).disabled), false);
-    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
-    assert.doesNotMatch(teks(), /Sudah ada pengganti: Tono/);
+    assert.doesNotMatch(teks(), /Sudah diganti Tono/);
     await tunggu(700);
     await tenang();
     await pilih('piket-pengganti', 11);
@@ -1070,7 +1100,7 @@ describe('perlu pengganti', () => {
       await aksi(() => toko.dispatch({ type: 'ganti', isi: isiBaru }));
       await tenang();
       assert.equal(tombol('Pilih pengganti').length, 0);
-      assert.equal(ambil('piket-guru-asal'), null);
+      assert.equal(ambil('piket-subjek'), null);
     }
   });
 
@@ -1079,8 +1109,7 @@ describe('perlu pengganti', () => {
     await pasang(m.HalamanPenggantian, 'waka-kurikulum');
     assert.equal(ke('get', PERLU).length, 1);
     await pilihPertama();
-    assert.match(ambil('piket-guru-asal').textContent, /Rahma/);
-    assert.equal(props(kotak('07:00 - 07:40'))['data-checked'], 'true');
+    assert.match(ambil('piket-subjek').textContent, /menggantikan Rahma$/);
   });
 });
 
@@ -1169,7 +1198,7 @@ describe('pengganti yang ditunjuk tetapi tidak tersedia', () => {
     await pasang(m.HalamanPenggantian);
     assert.match(teks(), /1 penggantian aktif, penggantinya tidak tersedia/);
     await tekan(tabel().querySelectorAll('button').find((el) => el.textContent === 'Ganti'));
-    assert.match(teks(), /Pengganti sekarang: Sari/);
+    assert.match(teks(), /Pengganti sekarang Sari/);
     await pilih('piket-pengganti', 11);
     luas = [];
     kirim.length = 0;
