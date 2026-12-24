@@ -70,7 +70,9 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   else if (awal && isian.guruId === awal.guruId) namaAsal = awal.guruNama;
   const dariBaris = awal && isian.tanggal === awal.tanggal && isian.guruId === awal.guruId ? awal.sesi : [];
   const jamSiap = tanggalSah && Boolean(jadwal.data) && Boolean(sesiHari.data);
-  const jamHariItu = jamSiap ? jamGuru(sesiHari.data.sesi, isian.guruId, jadwal.data, dariBaris) : [];
+  // Sesi tanggal itu lebih baru daripada baris "Perlu pengganti": bila menyatakan libur, jam dari baris tidak dipakai.
+  const libur = jamSiap && sesiHari.data.keadaan === 'libur';
+  const jamHariItu = jamSiap && !libur ? jamGuru(sesiHari.data.sesi, isian.guruId, jadwal.data, dariBaris) : [];
   const terganti = penggantiPerSesi(harian.data, isian.tanggal, isian.guruId);
   // Jam dari baris sudah dinyatakan server perlu pengganti: daftar di layar tidak mematikannya.
   dariBaris.forEach((id) => terganti.delete(id));
@@ -118,7 +120,7 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
   else if (!tanggalSah) daftarJam = <Catatan>Pilih tanggal untuk melihat jam pelajaran.</Catatan>;
   else if (gagalMuat) daftarJam = <GalatMuatan kueri={gagalMuat} />;
   else if (!jamSiap) daftarJam = <Catatan>Memuat jam pelajaran</Catatan>;
-  else if (jamHariItu.length === 0 && sesiHari.data.keadaan === 'libur') {
+  else if (libur) {
     const ket = sesiHari.data.keteranganLibur;
     daftarJam = <Catatan>{`Tanggal ini libur${ket ? ` (${ket})` : ''}. Tidak ada jam pelajaran.`}</Catatan>;
   } else if (jamHariItu.length === 0) {
@@ -138,7 +140,9 @@ const DialogTunjukPengganti = ({ awal, onTutup, onBerhasil }) => {
         >
           <Box component="span" sx={{ display: 'block', py: 1, borderRadius: 0, overflowWrap: 'anywhere' }}>
             {`${j.kelas || '-'} · ${j.mata_pelajaran || '-'}`}
-            <Box component="small" sx={{ display: 'block', fontSize: '14px' }}>{waktuJadwal(j.waktu)}</Box>
+            <Box component="small" sx={{ display: 'block', fontSize: '14px' }}>
+              {j.bagian ? `${waktuJadwal(j.waktu)} (${j.bagian})` : waktuJadwal(j.waktu)}
+            </Box>
             {sudah && <Box component="small" sx={{ display: 'block', fontSize: '14px' }}>{`Sudah ada pengganti: ${sudah}`}</Box>}
           </Box>
         </KartuPilih>

@@ -856,6 +856,41 @@ describe('jam guru pada dialog tunjuk mengikuti sesi server', () => {
   });
 });
 
+describe('tinjauan dialog tunjuk dan halaman', () => {
+  // Kalender diubah sesudah daftar "Perlu pengganti" dibaca: barisnya lama, sesi tanggal itu baru.
+  it('sesi menyatakan libur: jam dari baris lama tidak tampil dan kandidat tidak diminta', async () => {
+    perlu = [butuh()];
+    jawab[`get ${SESI}`] = async () => jawabSesi([], { keadaan: 'libur', keterangan_libur: 'Maulid Nabi' });
+    await pasang(m.HalamanPenggantian);
+    await pilihPertama();
+    await tunggu(700);
+    await tenang();
+    assert.match(teks(), /Tanggal ini libur \(Maulid Nabi\)\. Tidak ada jam pelajaran\./);
+    assert.equal(kotak('07:00 - 07:40'), undefined);
+    assert.equal(kotak('07:40 - 08:20'), undefined);
+    assert.equal(ke('get', KANDIDAT).length, 0);
+    await tekan(simpanTunjuk());
+    assert.equal(ke('post', PENGGANTIAN).length, 0);
+    assert.match(teks(), /Pilih minimal satu jam pelajaran\./);
+  });
+
+  it('dua jam satu blok tanpa rincian jadwal dapat dibedakan dan dipilih sendiri-sendiri', async () => {
+    sesiPerTanggal[HARI_INI] = [blok(['n1', 'n2'], '07:00', '08:20')];
+    await pasang(m.HalamanPenggantian);
+    await bukaTunjuk();
+    assert.ok(kotak('07:00 - 08:20 (jam 1 dari 2)'), teks());
+    await isi(kotak('07:00 - 08:20 (jam 2 dari 2)'), { checked: true });
+    await tunggu(700);
+    await tenang();
+    assert.deepEqual(ke('get', KANDIDAT).map((k) => k[2].params.jadwal_ids), ['n2']);
+  });
+
+  it('pengantar halaman menyebut Waka Kurikulum', async () => {
+    await pasang(m.HalamanPenggantian);
+    assert.match(teks(), /dipilih guru piket, admin sekolah, atau Waka Kurikulum\./);
+  });
+});
+
 const kosongKarena = (alasan) => async () => ({ data: { data: [], meta: { ...RENTANG_PERLU, alasan_kosong: alasan } } });
 const pilihPertama = async () => { await tekan(tombol('Pilih pengganti')[0]); };
 

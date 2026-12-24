@@ -59,6 +59,16 @@ describe('jam pelajaran dan penggantian', () => {
     ]);
   });
 
+  it('satu blok tanpa rincian per jam: tiap jam diberi urutannya dalam blok', () => {
+    const hasil = jamGuru([sesiServer(7, ['x', 'y'])], '7', []);
+    assert.deepEqual(hasil.map((j) => [j.id, j.waktu, j.bagian]), [
+      ['x', '10:00 - 11:20', 'jam 1 dari 2'], ['y', '10:00 - 11:20', 'jam 2 dari 2'],
+    ]);
+    // Blok panjang tetap urut menurut jam, bukan menurut teks urutannya.
+    const banyak = Array.from({ length: 11 }, (_, i) => `n${i + 1}`);
+    assert.deepEqual(jamGuru([sesiServer(7, banyak)], '7', []).map((j) => j.id), banyak);
+  });
+
   it('jam dari baris "Perlu pengganti" ikut walau tidak ada pada sesi, tanpa ganda', () => {
     assert.deepEqual(jamGuru([sesiServer(7, ['a'])], '7', baris, ['a', 'c', 'hilang']).map((j) => j.id), ['a', 'c']);
   });

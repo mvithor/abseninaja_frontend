@@ -100,14 +100,16 @@ const bandingkanTeks = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 
 /**
  * Jam satu guru pada satu tanggal, urut jam. `sesi` = `data[]` monitoring/sesi tanggal itu: server yang menilai kalender
  * (jadwal hari lain, jadwal khusus, libur). `baris` = jadwal guru itu, sumber jam per jam; jam yang tidak ada di sana
- * memakai keterangan sesinya. `pasti` = id jam dari baris "Perlu pengganti".
+ * memakai keterangan sesinya, ditambah urutannya dalam blok (`bagian`) bila blok itu lebih dari satu jam. `pasti` = id
+ * jam dari baris "Perlu pengganti".
  */
 export function jamGuru(sesi, guruId, baris, pasti = []) {
   const jadwal = new Map((baris ?? []).filter((b) => b?.id).map((b) => [b.id, b]));
   const hasil = new Map();
   (sesi ?? []).filter((s) => s?.guru && Number(s.guru.pegawai_id) === Number(guruId)).forEach((s) => {
-    (s.jadwal_ids ?? []).forEach((id) => hasil.set(id, jadwal.get(id) ?? {
+    (s.jadwal_ids ?? []).forEach((id, urut, ids) => hasil.set(id, jadwal.get(id) ?? {
       id, kelas: s.kelas?.nama, mata_pelajaran: s.mapel?.nama, waktu: `${s.jam_mulai} - ${s.jam_selesai}`,
+      ...(ids.length > 1 && { bagian: `jam ${urut + 1} dari ${ids.length}` }),
     }));
   });
   pasti.filter((id) => jadwal.has(id)).forEach((id) => hasil.set(id, jadwal.get(id)));
