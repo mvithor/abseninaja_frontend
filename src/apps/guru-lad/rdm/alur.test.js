@@ -290,6 +290,23 @@ describe('kabar pemeriksaan pada daftar murid', () => {
   });
 });
 
+describe('nomor baris pada kartu murid', () => {
+  const teksKartu = (nomor) => {
+    globalThis.__uji = {};
+    const induk = renderDangkal(m.cocok.default, {
+      pratinjau: { ...pratinjau(), murid: [baris({ baris: nomor })] }, pilihan: {}, petaMurid: new Map(), onPilih: () => {}, onUbah: () => {},
+    });
+    const kartu = cariNama(induk.render(), 'BarisMurid');
+    return teksPohon(renderDangkal(kartu.type, kartu.props).render());
+  };
+
+  it('nomor yang sama di kedua templat ditulis sekali; yang berbeda ditulis keduanya', () => {
+    assert.ok(teksKartu([7, 7]).includes('Baris 7: DIMAS P'));
+    assert.ok(!teksKartu([7, 7]).includes('7 dan 7'));
+    assert.ok(teksKartu([7, 9]).includes('Baris 7 dan 9: DIMAS P'));
+  });
+});
+
 describe('halaman ditinggalkan saat server sibuk', () => {
   const sibuk = () => tolakan(503, { kode: 'UNGGAHAN_SIBUK', msg: 'Sibuk' }, { headers: { 'retry-after': '7' } });
   const lewatiJeda = async () => {

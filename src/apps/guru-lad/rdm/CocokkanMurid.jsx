@@ -78,10 +78,12 @@ function BarisMurid({
   const namaDipilih = dipilih && pilihan[baris.kunci] !== null ? petaMurid.get(pilihan[baris.kunci]) : null;
   const dilewati = dipilih ? pilihan[baris.kunci] === null : baris.keadaan === 'DILEWATI';
   const id = `rdm-baris-${baris.kunci}`;
+  // Templat Sumatif dan SAS sering menaruh murid di baris yang sama: nomornya cukup ditulis sekali.
+  const nomor = [...new Set(baris.baris ?? [])].join(' dan ');
   return (
     <Box component="li" aria-labelledby={id} sx={{ listStyle: 'none', border: `1px solid ${w.garis}`, borderRadius: '7px', p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 1 }}>
-        <Typography id={id} sx={{ fontSize: 13, color: w.sekunder }}>{`Baris ${(baris.baris ?? []).join(' dan ')}: ${baris.nama_rdm}`}</Typography>
+        <Typography id={id} sx={{ fontSize: 13, color: w.sekunder }}>{`Baris ${nomor}: ${baris.nama_rdm}`}</Typography>
         <Chip size="small" variant="outlined" color={menunggu ? 'default' : rupa.warna} label={menunggu ? 'Menunggu diperiksa' : rupa.label} />
       </Box>
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(3, minmax(0, 1fr))' }, gap: 1.5 }}>
@@ -113,7 +115,7 @@ function BarisMurid({
             id={`${id}-pilih`}
             label="Atau pilih murid lain"
             // Ada satu pilihan per baris: baris yang dimaksud disebut, juga bagi pembaca layar (aria-describedby).
-            bantuan={`Untuk baris ${(baris.baris ?? []).join(' dan ')}.`}
+            bantuan={`Untuk baris ${nomor}.`}
             pilih
             value=""
             disabled={sibuk}
