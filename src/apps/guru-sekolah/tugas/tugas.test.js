@@ -84,6 +84,18 @@ describe('berkas dan tautan', () => {
     const sisa = belumTerunggah([{ name: 'a', size: 1 }, { name: 'a', size: 1 }, { name: 'b', size: 2 }], [{ file_name: 'a', file_size: 1 }]);
     assert.deepEqual(sisa.map((b) => b.name), ['a', 'b']);
   });
+
+  it('gambar dikodekan ulang server (ukuran berubah) dan namanya dibersihkan: tetap dikenali; dokumen tetap menurut ukuran', () => {
+    const berkas = [
+      { name: ' .foto "1".JPG', size: 5000, type: 'image/jpeg' },
+      { name: 'papan.heic', size: 900, type: '' },
+      { name: 'soal.pdf', size: 20, type: 'application/pdf' },
+    ];
+    const sisa = belumTerunggah(berkas, [
+      { file_name: 'foto 1.JPG', file_size: 100 }, { file_name: 'papan.heic', file_size: 77 }, { file_name: 'soal.pdf', file_size: 10 },
+    ]);
+    assert.deepEqual(sisa.map((b) => b.name), ['soal.pdf']);
+  });
 });
 
 const galat = (status, data = {}) => Object.assign(new Error('x'), { response: { status, data, headers: {} } });
@@ -147,6 +159,29 @@ describe('kirim per kelas', () => {
     const k = await kirim(s, keadaanKelas('o1'), { berkas, terbitkan: true });
     assert.deepEqual(s.nama(), ['buat', 'rincian', 'ubah', 'terbit']);
     assert.equal(k.id, 'lama');
+  });
+
+  const foto = [{ name: 'image.jpg', size: 5000, type: 'image/jpeg' }];
+
+  it('gambar sudah tersimpan tetapi jawabannya hilang: ulang tidak mengunggah gambar yang sama lagi', async () => {
+    const tersimpan = [];
+    const s = server();
+    s.api.rincianTugas = async () => ({ status: 'DRAFT', lampiran: [...tersimpan] });
+    s.unggah = async () => { tersimpan.push({ id: 'l-baru', file_name: 'image.jpg', file_size: 800 }); throw new Error('putus'); };
+    const k = await kirim(s, keadaanKelas('o1', 't-1'), { berkas: foto, terbitkan: true });
+    assert.equal(k.selesai, false);
+    const lagi = [];
+    s.unggah = async (...a) => lagi.push(a);
+    const k2 = await kirim(s, k, { berkas: foto, terbitkan: true });
+    assert.deepEqual([lagi.length, k2.selesai, k2.status], [0, true, 'PUBLISHED']);
+  });
+
+  it('lampiran lama bernama sama tidak menggantikan gambar baru yang unggahannya gagal', async () => {
+    const s = server({ gagal: { unggah: new Error('putus') }, rincian: { lampiran: [{ id: 'l-lama', file_name: 'image.jpg', file_size: 800 }] } });
+    const k = await kirim(s, keadaanKelas('o1', 't-1'), { berkas: foto });
+    const k2 = await kirim(s, k, { berkas: foto });
+    assert.equal(s.nama().filter((n) => n === 'unggah').length, 2);
+    assert.equal(k2.selesai, true);
   });
 
   it('kelas gagal tidak menghentikan kelas lain; hanya yang belum selesai diulang', async () => {
