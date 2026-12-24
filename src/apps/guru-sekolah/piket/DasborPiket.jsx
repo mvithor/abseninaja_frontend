@@ -1,4 +1,4 @@
-// Isi dasbor piket: ringkasan, sesi hari ini beserta penggantinya, dan guru berhalangan.
+// Isi dasbor piket: ringkasan, sesi hari ini beserta penggantinya, dan guru izin atau sakit.
 import PropTypes from 'prop-types';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
@@ -30,7 +30,8 @@ export const BarisSesi = ({ b, terkunci, onAksi }) => {
         {p?.pengganti_tidak_tersedia && <small className="pk-cat">Guru pengganti tidak tersedia.</small>}
       </span>
       <span className="rt">
-        {TAG_KEBUTUHAN[b.kebutuhan] && <TagGuru {...TAG_KEBUTUHAN[b.kebutuhan]} />}
+        {b.izin && <TagGuru {...TAG_KEBUTUHAN.IZIN} teks={b.izin} />}
+        {b.kebutuhan === 'BELUM_ISI' && <TagGuru {...TAG_KEBUTUHAN.BELUM_ISI} />}
         {fase ? <TagGuru {...fase} /> : b.terisi && <TagGuru nada="m" ikon="chk" teks="Ada jam terisi" />}
         {bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
         {bolehGanti(b) && tombol('ganti', 'Ganti')}
@@ -47,9 +48,9 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
   const berhalangan = dasbor.guru_berhalangan ?? [];
 
   const daftarBerhalangan = (
-    <KartuGuru id="pk-guru" ikon="users" judul="Guru berhalangan">
+    <KartuGuru id="pk-guru" ikon="users" judul="Guru izin atau sakit">
       {berhalangan.length === 0 ? (
-        <div className="kx-ok"><span>Tidak ada guru berhalangan yang tercatat hari ini.</span></div>
+        <div className="kx-ok"><span>Tidak ada guru izin atau sakit yang tercatat hari ini.</span></div>
       ) : (
         <ul className="gr-tl">
           {berhalangan.map((g) => (
@@ -58,7 +59,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
                 <b>{g.nama || '-'}</b>
                 <small>{`${Number.isFinite(g.jumlah_sesi) ? g.jumlah_sesi : '-'} sesi`}</small>
               </span>
-              <span className="rt">{g.jenis_izin && <TagGuru teks={g.jenis_izin} />}</span>
+              <span className="rt"><TagGuru teks={g.jenis_izin || 'Izin'} /></span>
             </li>
           ))}
         </ul>

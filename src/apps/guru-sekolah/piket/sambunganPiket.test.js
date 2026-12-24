@@ -14,6 +14,7 @@ before(async () => {
     jeda: 'src/apps/guru-sekolah/piket/jedaPiket.js',
     agenda: 'src/apps/agenda-akademik/aturanAgenda.js',
     aturan: 'src/apps/guru-sekolah/piket/aturanPiket.js',
+    api: 'src/apps/guru-sekolah/piket/apiPiket.js',
   }, { tiruan: { 'utils/axiosInstance(\\.js)?$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });' } });
 });
 
@@ -102,6 +103,28 @@ describe('dasbor piket', () => {
     assert.equal(daftar.length, 1);
     const teks = teksPohon(cariSemua(pohon, (e) => e.type === 'ul' && e.props.className === 'gr-tl'));
     assert.match(teks, /Guru Satu2 sesi/);
+    assert.equal(cariNama(pohon, 'KartuGuru') && cariSemua(pohon, (_e, n) => n === 'KartuGuru').at(-1).props.judul, 'Guru izin atau sakit');
+  });
+
+  it('kartu guru izin: teks kosong, dan jenis "Izin" bila server tidak menyebutnya', () => {
+    assert.match(teksPohon(gambar(isiDasbor({ guru_berhalangan: [] })).pohon), /Tidak ada guru izin atau sakit yang tercatat hari ini\./);
+    const jenis = (jenis_izin) => cariSemua(
+      gambar(isiDasbor({ guru_berhalangan: [{ pegawai_id: 1, nama: 'Guru Satu', sebab: 'IZIN', jenis_izin, jumlah_sesi: 2 }] })).pohon,
+      (_e, n) => n === 'TagGuru',
+    ).map((e) => e.props.teks);
+    assert.deepEqual(jenis('Sakit'), ['Sakit']);
+    assert.deepEqual(jenis(undefined), ['Izin']);
+  });
+
+  it('tag baris: izin guru asal dan "Belum diisi" tampil sendiri-sendiri', () => {
+    const tag = (lain) => {
+      globalThis.__uji = { state };
+      let pohon;
+      renderDangkal(() => { pohon = m.dasbor.BarisSesi({ b: baris(lain), terkunci: false, onAksi: () => {} }); return null; });
+      return cariSemua(pohon, (_e, n) => n === 'TagGuru').map((e) => e.props.teks);
+    };
+    assert.deepEqual(tag({ kebutuhan: 'IZIN', izin: 'Sakit' }), ['Sakit']);
+    assert.deepEqual(tag({ izin: 'Tanpa izin (mendadak)' }), ['Tanpa izin (mendadak)', 'Belum diisi']);
   });
 
   it('keadaan kosong menurut meta.alasan_kosong', () => {
@@ -142,12 +165,12 @@ beforeEach(() => {
   globalThis.__klien = { post: layani('post'), put: layani('put'), delete: layani('delete'), get: layani('get') };
 });
 
-const dialog = (komponen, props, { hariKlien, kandidatGalat = null } = {}) => {
+const dialog = (komponen, props, { hariKlien, kandidatGalat = null, guruAsal = null } = {}) => {
   const catat = { muat: 0, tutup: 0, kandidat: 0 };
   globalThis.__uji = {
     state,
     useQuery: () => ({
-      data: kandidatGalat ? undefined : KANDIDAT, error: kandidatGalat, isPending: false, isError: Boolean(kandidatGalat), isSuccess: !kandidatGalat,
+      data: kandidatGalat ? undefined : { daftar: KANDIDAT, guruAsal }, error: kandidatGalat, isPending: false, isError: Boolean(kandidatGalat), isSuccess: !kandidatGalat,
       refetch: () => { catat.kandidat += 1; },
     }),
   };
@@ -182,25 +205,47 @@ describe('tunjuk, ganti, batalkan', () => {
     assert.deepEqual(kirim, []);
   });
 
-  it('BERHALANGAN mengirim alasan, tanpa tanggal; jam yang dilewati diberitahukan', async () => {
+  it('mengirim alasan, tanpa tanggal dan jenis alasan; jam yang dilewati diberitahukan', async () => {
     jawab.post = { kelompok_id: 'g1', dilewati_terisi: ['j1'] };
     const d = tunjuk();
     d.pilih(0);
     d.tulis('Rapat dinas');
     await d.tekan('Tugaskan');
     assert.deepEqual(kirim, [['post', 'penggantian', {
-      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan_jenis: 'BERHALANGAN', alasan: 'Rapat dinas',
+      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan: 'Rapat dinas',
     }]]);
     assert.deepEqual(d.catat, { muat: 1, tutup: 1, kandidat: 0 });
     assert.match(d.tindakan().hasil.pesan, /Guru Dua ditugaskan/);
     assert.match(d.tindakan().hasil.catatan, /Jam ke 1 .*sudah diisi/);
   });
 
+  it('guru_asal dari kandidat mengalahkan kebutuhan baris', async () => {
+    const wajib = tunjuk(baris({ kebutuhan: 'IZIN' }), { guruAsal: { pegawai_id: 1, berizin: false, jenis_izin: null } });
+    wajib.pilih(0);
+    await wajib.tekan('Tugaskan');
+    assert.match(wajib.alert(), /Alasan wajib diisi/);
+    assert.match(teksPohon(wajib.pohon()), /Alasan \(wajib, 5 sampai 300 karakter\)/);
+    assert.deepEqual(kirim, []);
+    const bebas = tunjuk(baris(), { guruAsal: { pegawai_id: 1, berizin: true, jenis_izin: 'Sakit' } });
+    assert.match(teksPohon(bebas.pohon()), /Alasan \(boleh kosong, guru sakit\)/);
+    bebas.pilih(1);
+    await bebas.tekan('Tugaskan');
+    assert.deepEqual(kirim.map((k) => k[2]), [{ jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4 }]);
+  });
+
+  it('kandidat: data tetap larik, guru_asal dibaca dari sebelahnya; server lama tanpa guru_asal', async () => {
+    const klien = (badan) => ({ get: async () => ({ data: badan }) });
+    const guruAsal = { pegawai_id: 1, berizin: true, jenis_izin: 'Izin' };
+    assert.deepEqual(await m.api.ambilKandidat(klien({ data: KANDIDAT, guru_asal: guruAsal }), ['j1']), { daftar: KANDIDAT, guruAsal });
+    assert.deepEqual(await m.api.ambilKandidat(klien({ data: KANDIDAT }), ['j1']), { daftar: KANDIDAT, guruAsal: null });
+    assert.deepEqual(await m.api.ambilKandidat(klien({}), ['j1']), { daftar: [], guruAsal: null });
+  });
+
   it('IZIN boleh tanpa alasan', async () => {
     const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
     d.pilih(1);
     await d.tekan('Tugaskan');
-    assert.deepEqual(kirim[0][2], { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4, alasan_jenis: 'IZIN' });
+    assert.deepEqual(kirim[0][2], { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4 });
   });
 
   it('pengganti bentrok: dialog tetap, pesan server, kandidat dibaca ulang', async () => {
@@ -306,7 +351,7 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
       const jenis = o.queryKey[2];
       opsi[jenis] = o;
       const dasar = { isPending: false, isError: false, isFetching: false, isSuccess: true };
-      if (jenis === 'kandidat') return { ...dasar, data: KANDIDAT, refetch: () => {} };
+      if (jenis === 'kandidat') return { ...dasar, data: { daftar: KANDIDAT, guruAsal: null }, refetch: () => {} };
       if (jenis === 'status') return { ...dasar, data: status, refetch: async () => { hitung.status += 1; } };
       return {
         ...dasar, data: isiKini, isError: Boolean(galatKini), error: galatKini, errorUpdatedAt: galatKini ? 1 : 0,
