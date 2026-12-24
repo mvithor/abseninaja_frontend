@@ -3,8 +3,17 @@
 // Validasi klien mencerminkan aturan abseninaja_backend/src/kantin/skema.js.
 
 import { keIsoSekolah } from '../admin-sekolah/pengumuman/aturan.js';
+import {
+  BATAS_GAMBAR_BYTE,
+  deteksiJenisBerkasUnggah,
+  validasiSatuBerkasUnggah,
+} from '../../utils/galatUnggah.js';
 
 export const KANTIN_API = '/api/v1/kantin';
+
+export const FORMAT_FOTO_MENU = Object.freeze(['jpeg', 'png', 'webp', 'heic']);
+export const ACCEPT_FOTO_MENU =
+  'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
 
 export const KUNCI_KANTIN = Object.freeze({
   profil: 'kantin-profil',
@@ -187,7 +196,20 @@ export const hitungRingkasanKeranjang = (keranjang) => {
 
 // ---------------- Validasi & Payload Builders ----------------
 
-export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
+export const validasiBerkasFotoMenu = (berkas) =>
+  validasiSatuBerkasUnggah(berkas, {
+    kategoriDiizinkan: ['gambar'],
+    formatDiizinkan: FORMAT_FOTO_MENU,
+    batasGambarByte: BATAS_GAMBAR_BYTE,
+    batasTotalByte: BATAS_GAMBAR_BYTE,
+  });
+
+export const bisaPratinjauFotoMenu = (berkas) => {
+  const info = deteksiJenisBerkasUnggah(berkas);
+  return Boolean(info && info.kategori === 'gambar' && info.format !== 'heic');
+};
+
+export const validasiMenu = ({ nama_menu, kategori, harga, foto_file }) => {
   const nama = String(nama_menu ?? '').trim();
   if (!nama) return 'Nama menu wajib diisi.';
   if (nama.length < BATAS_KANTIN.NAMA_MENU_MIN) {
@@ -203,29 +225,46 @@ export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
   if (harga === '' || harga === null || harga === undefined || !Number.isInteger(hargaNum) || hargaNum < 0) {
     return 'Harga menu harus berupa bilangan bulat rupiah minimal 0.';
   }
-  const url = String(foto_url ?? '').trim();
-  if (url) {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return 'URL foto menu harus diawali http:// atau https://.';
-      }
-    } catch {
-      return 'Format URL foto menu tidak valid.';
+  if (foto_file) {
+    const hasilFoto = validasiBerkasFotoMenu(foto_file);
+    if (!hasilFoto.valid) {
+      return hasilFoto.pesan || 'Berkas foto menu tidak valid.';
     }
   }
   return '';
 };
 
-export const bangunPayloadMenu = ({ nama_menu, kategori, harga, is_tersedia, foto_url }) => {
-  const url = String(foto_url ?? '').trim();
-  return {
+export const bangunPayloadMenu = ({ nama_menu, kategori, harga, is_tersedia, hapus_foto = false }) => {
+  const payload = {
     nama_menu: String(nama_menu ?? '').trim(),
     kategori,
     harga: Math.trunc(Number(harga)),
     is_tersedia: Boolean(is_tersedia),
-    foto_url: url || null,
   };
+  if (hapus_foto) payload.hapus_foto = true;
+  return payload;
+};
+
+export const bangunFormDataMenu = ({ nama_menu, kategori, harga, is_tersedia, foto_file = null, hapus_foto = false }) => {
+  const payload = bangunPayloadMenu({
+    nama_menu,
+    kategori,
+    harga,
+    is_tersedia,
+    hapus_foto: !foto_file && Boolean(hapus_foto),
+  });
+  const formData = new FormData();
+  formData.append('nama_menu', payload.nama_menu);
+  formData.append('kategori', payload.kategori);
+  formData.append('harga', String(payload.harga));
+  formData.append('is_tersedia', String(payload.is_tersedia));
+  if (payload.hapus_foto) {
+    formData.append('hapus_foto', 'true');
+  }
+  if (foto_file) {
+    formData.append('foto', foto_file);
+  }
+  return formData;
 };
 
 export const validasiPinForm = ({ pin_baru, pin_lama, punyaPin }) => {

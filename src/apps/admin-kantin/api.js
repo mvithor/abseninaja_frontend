@@ -1,4 +1,5 @@
 import axiosInstance from 'src/utils/axiosInstance';
+import { kirimUnggah } from 'src/utils/unggah';
 import { KANTIN_API } from './kantin';
 
 // Klien HTTP tipis untuk seluruh endpoint Portal Admin Kantin (/api/v1/kantin).
@@ -10,11 +11,27 @@ export const ambilProfilKantin = async () =>
 export const ambilDaftarMenu = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/menu`, { params })).data.data;
 
-export const buatMenuKantin = async (payload) =>
-  (await axiosInstance.post(`${KANTIN_API}/menu`, payload)).data;
+export const buatMenuKantin = async (payload, { onStatus, signal } = {}) =>
+  (
+    await kirimUnggah({
+      metode: 'post',
+      url: `${KANTIN_API}/menu`,
+      data: payload,
+      onStatus,
+      signal,
+    })
+  ).data;
 
-export const ubahMenuKantin = async ({ id, payload }) =>
-  (await axiosInstance.put(`${KANTIN_API}/menu/${id}`, payload)).data;
+export const ubahMenuKantin = async ({ id, payload, onStatus, signal }) =>
+  (
+    await kirimUnggah({
+      metode: 'put',
+      url: `${KANTIN_API}/menu/${id}`,
+      data: payload,
+      onStatus,
+      signal,
+    })
+  ).data;
 
 export const hapusMenuKantin = async (id) =>
   (await axiosInstance.delete(`${KANTIN_API}/menu/${id}`)).data;
