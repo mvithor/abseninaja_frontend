@@ -217,6 +217,7 @@ const badan = () => dom.dokumen.body;
 const teks = () => badan().textContent;
 const ambil = (id) => badan().querySelector(`[id="${id}"]`);
 const tombol = (nama) => badan().querySelectorAll('button').filter((el) => el.textContent === nama);
+const cabut = () => badan().querySelectorAll('button').filter((el) => (el.getAttribute('aria-label') ?? '').startsWith('Cabut jadwal piket '));
 const props = (el) => el[Object.keys(el).find((k) => k.startsWith('__reactProps'))];
 const tekan = async (el) => { await aksi(() => el.klik()); await tenang(); };
 const isi = (el, sasaran) => aksi(() => props(el).onChange({ target: sasaran }));
@@ -224,6 +225,23 @@ const pilih = async (id, nilai) => { await tekan(ambil(id)); await tekan(ambil(`
 const kotak = (nilai) => badan().querySelectorAll('input').find((el) => props(el)['data-checked'] !== undefined && el.parentNode.textContent.includes(nilai));
 const radio = (nama) => badan().querySelectorAll('input').find((el) => el.parentNode.textContent === nama);
 const ke = (metode, url) => kirim.filter(([md, u]) => md === metode && u === url);
+const berlabel = (awalan) => badan().querySelectorAll('button').filter((el) => (el.getAttribute('aria-label') ?? '').startsWith(awalan));
+const jumlahBarisDaftar = () => berlabel('Rincian ').length;
+/** Membuka "Rincian penggantian" baris ke-`i`, membaca pasangan label dan isi serta teks dialognya, lalu menutupnya. */
+const rinci = async (i) => {
+  await tekan(berlabel('Rincian ')[i]);
+  const isi = Object.fromEntries(badan().querySelectorAll('dt').map((dt) => [dt.textContent, dt.parentNode.querySelector('dd').textContent]));
+  const semua = teks();
+  await tekan(berlabel('Tutup')[0]);
+  assert.equal(badan().querySelectorAll('dt').length, 0, 'rincian tertutup');
+  return { isi, teks: semua };
+};
+const rinciSemua = async () => {
+  const hasil = [];
+  for (let i = 0; i < jumlahBarisDaftar(); i += 1) hasil.push(await rinci(i));
+  return hasil;
+};
+const alasan = async () => (await rinciSemua()).map((r) => [r.isi['Jenis alasan'], r.isi.Alasan]);
 
 /** Membuka dialog tunjuk dan memilih guru serta dua jam pelajaran. */
 const isiTunjuk = async () => {
@@ -240,11 +258,14 @@ describe('daftar penggantian', () => {
     assert.deepEqual(ke('get', `${ADMIN}/penggantian`).map((k) => k[2].params), [{ dari: HARI_INI, sampai: HARI_INI }, RENTANG_PERLU]);
     assert.equal(ke('get', `${ADMIN}/penggantian/perlu`).length, 1);
     assert.equal(kirim.length, 3);
-    assert.match(teks(), /Jadwal pelajaran berubah/);
-    assert.match(teks(), /Dipilih Budi \(Guru piket\)/);
-    // Tabel dan daftar ponsel sama-sama digambar, jadi satu baris aktif = dua tombol.
-    assert.equal(tombol('Ganti').length, 2);
-    assert.equal(tombol('Batalkan').length, 2);
+    // Satu baris aktif dan satu dibatalkan: hanya yang aktif bertombol.
+    assert.equal(tombol('Ganti').length, 1);
+    assert.equal(tombol('Batalkan').length, 1);
+    assert.equal(kirim.length, 3);
+    const [aktif, batal] = await rinciSemua();
+    assert.equal(aktif.isi['Dipilih oleh'], 'Budi (Guru piket)');
+    assert.equal(batal.isi['Sebab batal'], 'Jadwal pelajaran berubah');
+    assert.equal(kirim.length, 3, 'rincian tidak meminta data lagi');
   });
 
   it('tanggal awal dari tautan notifikasi menjadi rentang daftar', async () => {
@@ -255,6 +276,9 @@ describe('daftar penggantian', () => {
 
   it('rentang lebih dari 31 hari tidak dikirim ke server', async () => {
     await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Tanggal lain')[0]);
+    await isi(ambil('ganti-dari'), { value: HARI_INI });
+    await tenang();
     kirim.length = 0;
     await isi(ambil('ganti-sampai'), { value: tambahHari(HARI_INI, 31) });
     await tenang();
@@ -366,8 +390,10 @@ describe('ganti dan batalkan', () => {
 describe('jadwal piket', () => {
   it('cabut lewat konfirmasi lalu daftar dimuat ulang', async () => {
     await pasang(m.HalamanJadwalPiket);
-    assert.match(teks(), /Setiap Senin/);
-    await tekan(tombol('Cabut')[0]);
+    const senin = badan().querySelector('[aria-label="Senin"]');
+    assert.match(senin.textContent, /Rahma/);
+    assert.deepEqual(cabut().map((el) => el.getAttribute('aria-label')), ['Cabut jadwal piket Rahma, Setiap Senin']);
+    await tekan(cabut()[0]);
     assert.match(teks(), /Jadwal piket Rahma \(Setiap Senin\) akan dihapus\./);
     kirim.length = 0;
     await tekan(tombol('Ya, cabut')[0]);
@@ -593,6 +619,8 @@ describe('GET sesudah menulis', () => {
 
   it('tunjuk di dalam rentang banyak hari: tepat satu GET rentang yang tampil', async () => {
     await pasang(m.HalamanPenggantian);
+    await tekan(tombol('Tanggal lain')[0]);
+    await isi(ambil('ganti-dari'), { value: HARI_INI });
     await isi(ambil('ganti-sampai'), { value: tambahHari(HARI_INI, 6) });
     await tenang();
     await tunjukLengkap();
@@ -669,7 +697,7 @@ describe('hasil tidak pasti', () => {
 
   it('cabut piket 500: dialog tetap terbuka dengan peringatan, daftar dimuat ulang', async () => {
     await pasang(m.HalamanJadwalPiket);
-    await tekan(tombol('Cabut')[0]);
+    await tekan(cabut()[0]);
     jawab[`delete ${ADMIN}/guru-piket/p1`] = () => tolak(500, {});
     kirim.length = 0;
     await tekan(tombol('Ya, cabut')[0]);
@@ -688,8 +716,8 @@ describe('teks daftar', () => {
       entri({ kelompok_id: 'k3', jumlah_berhalangan_guru_asal: 2 }),
     ];
     await pasang(m.HalamanPenggantian);
-    // Tabel dan daftar ponsel sama-sama digambar: satu baris = dua kali.
-    assert.equal(teks().split('Pengganti ditunjuk mendadak untuk guru ini pada 2 penggantian aktif di rentang ini').length - 1, 2);
+    const MENDADAK = 'Pengganti ditunjuk mendadak untuk guru ini pada 2 penggantian aktif di rentang ini';
+    assert.deepEqual((await rinciSemua()).map((r) => r.teks.includes(MENDADAK)), [true, false, false]);
   });
 
   it('label alasan mengikuti jenis izin pegawai', async () => {
@@ -699,34 +727,38 @@ describe('teks daftar', () => {
       entri({ kelompok_id: 'c', alasan_jenis: 'BERHALANGAN', jenis_izin: null, alasan: 'Ban bocor' }),
     ];
     await pasang(m.HalamanPenggantian);
-    const sel = badan().querySelectorAll('td').map((el) => el.textContent);
-    assert.ok(sel.includes('RahmaSakit: Demam tinggi'), sel.join('|'));
-    assert.ok(sel.includes('RahmaIzin'));
-    assert.ok(sel.includes('RahmaTanpa izin (mendadak): Ban bocor'));
     assert.doesNotMatch(teks(), /[Bb]erhalangan/);
+    const hasil = await rinciSemua();
+    assert.deepEqual(hasil.map((r) => [r.isi['Jenis alasan'], r.isi.Alasan]), [
+      ['Sakit', 'Demam tinggi'], ['Izin', undefined], ['Tanpa izin (mendadak)', 'Ban bocor'],
+    ]);
+    for (const r of hasil) assert.doesNotMatch(r.teks, /[Bb]erhalangan/);
   });
 
   it('izin yang terisi mengalahkan BERHALANGAN, dan hitungan pengganti mendadak tidak ikut pada baris itu', async () => {
     daftar = [entri({ alasan_jenis: 'BERHALANGAN', jenis_izin: 'Sakit', alasan: 'Demam tinggi', jumlah_berhalangan_guru_asal: 2 })];
     await pasang(m.HalamanPenggantian);
-    assert.ok(badan().querySelectorAll('td').map((el) => el.textContent).includes('RahmaSakit: Demam tinggi'));
-    assert.doesNotMatch(teks(), /tanpa izin|Tanpa izin|ditunjuk mendadak/);
+    const r = await rinci(0);
+    assert.deepEqual([r.isi['Jenis alasan'], r.isi.Alasan], ['Sakit', 'Demam tinggi']);
+    assert.doesNotMatch(r.teks, /tanpa izin|Tanpa izin|ditunjuk mendadak/);
   });
 
-  it('dipilih_oleh null tanpa "-", dan aksi kosong tidak digambar di daftar sempit', async () => {
+  it('dipilih_oleh null tanpa "-", dan tanpa baris yang dapat diubah kolom Aksi tidak digambar', async () => {
     daftar = [entri({ status: 'DIBATALKAN', dipilih_oleh: null, peran_pemilih: 'ADMIN' })];
     await pasang(m.HalamanPenggantian);
-    assert.match(teks(), /Dipilih oleh admin sekolah/);
-    assert.doesNotMatch(teks(), /Dipilih -/);
-    const butir = badan().querySelector('li');
-    assert.doesNotMatch(butir.textContent, /-$/);
-    assert.equal(badan().querySelectorAll('td').at(-1).textContent, '-');
+    assert.deepEqual(
+      badan().querySelectorAll('th').map((el) => el.textContent),
+      ['Jam', 'Kelas', 'Guru tidak hadir', 'Diganti oleh', 'Status kelas'],
+    );
+    assert.deepEqual(
+      badan().querySelectorAll('td').map((el) => el.textContent),
+      ['09:00 sampai 09:40', 'VII A', 'Rahma', 'Sari', 'Dibatalkan'],
+    );
+    assert.equal((await rinci(0)).isi['Dipilih oleh'], 'admin sekolah');
   });
 });
 
 describe('alasan bagi Waka', () => {
-  const sel = () => badan().querySelectorAll('td').map((el) => el.textContent);
-
   it('teks tidak dikirim: BERHALANGAN ditulis disembunyikan, IZIN tanpa baris alasan', async () => {
     daftar = [
       entri({ kelompok_id: 'a', alasan: null }),
@@ -734,10 +766,7 @@ describe('alasan bagi Waka', () => {
       entri({ kelompok_id: 'c', alasan_jenis: 'BERHALANGAN', alasan: null }),
     ];
     await pasang(m.HalamanPenggantian, 'waka-kurikulum');
-    assert.ok(sel().includes('RahmaIzin'), sel().join('|'));
-    assert.ok(sel().includes('RahmaSakit'), sel().join('|'));
-    assert.ok(sel().includes('RahmaTanpa izin (mendadak): Disembunyikan'), sel().join('|'));
-    assert.equal(sel().filter((t) => t.includes('Disembunyikan')).length, 1);
+    assert.deepEqual(await alasan(), [['Izin', undefined], ['Sakit', undefined], ['Tanpa izin (mendadak)', 'Disembunyikan']]);
   });
 
   it('admin yang menerima teks tetap melihat teksnya', async () => {
@@ -746,8 +775,7 @@ describe('alasan bagi Waka', () => {
       entri({ kelompok_id: 'c', alasan_jenis: 'BERHALANGAN', alasan: 'Ban bocor' }),
     ];
     await pasang(m.HalamanPenggantian);
-    assert.ok(sel().includes('RahmaIzin: Rapat dinas'), sel().join('|'));
-    assert.ok(sel().includes('RahmaTanpa izin (mendadak): Ban bocor'), sel().join('|'));
+    assert.deepEqual(await alasan(), [['Izin', 'Rapat dinas'], ['Tanpa izin (mendadak)', 'Ban bocor']]);
     assert.doesNotMatch(teks(), /Disembunyikan/);
   });
 });
@@ -760,11 +788,11 @@ describe('peran Waka pada daftar', () => {
       entri({ kelompok_id: 'c', peran_pemilih: 'NILAI_BARU', dipilih_oleh: null, status: 'DIBATALKAN', sebab_batal: 'NILAI_BARU' }),
     ];
     await pasang(m.HalamanPenggantian);
-    assert.match(teks(), /Dipilih Budi \(Waka Kurikulum\)/);
-    assert.match(teks(), /Dipilih oleh Waka Kurikulum/);
-    assert.match(teks(), /Dibatalkan Waka Kurikulum/);
-    assert.match(teks(), /Dipilih oleh admin sekolah/);
-    assert.match(teks(), /Dibatalkan admin sekolah/);
+    assert.deepEqual((await rinciSemua()).map((r) => [r.isi['Dipilih oleh'], r.isi['Sebab batal']]), [
+      ['Budi (Waka Kurikulum)', undefined],
+      ['Waka Kurikulum', 'Dibatalkan Waka Kurikulum'],
+      ['admin sekolah', 'Dibatalkan admin sekolah'],
+    ]);
   });
 });
 
@@ -908,13 +936,16 @@ describe('perlu pengganti', () => {
   it('baris memuat tanggal berhari, guru, jenis izin, jam, jumlah jam, kelas, dan mata pelajaran', async () => {
     perlu = [butuh(), butuh({ tanggal: LUSA, jenis_izin: 'Izin', jadwal_ids: ['f1'], jumlah_jam: 1, kelas: 'IX C' })];
     await pasang(m.HalamanPenggantian);
-    const baris = badan().querySelectorAll('tr').map((el) => el.textContent).filter((t) => t.includes('Pilih pengganti'));
-    assert.equal(baris.length, 2);
-    for (const bagian of [NAMA_HARI, 'Rahma', 'Sakit', '07:00 sampai 08:20', '2 jam pelajaran', 'VII A', 'IPA']) {
-      assert.ok(baris[0].includes(bagian), `${bagian} pada ${baris[0]}`);
+    const hari = badan().querySelectorAll('div').filter((el) => el.getAttribute('data-tanggal'));
+    assert.deepEqual(hari.map((el) => el.getAttribute('data-tanggal')), [HARI_INI, LUSA]);
+    assert.equal(tombol('Pilih pengganti').length, 2);
+    const [kini, lusa] = hari.map((el) => el.textContent);
+    for (const bagian of ['Hari ini, ', NAMA_HARI, 'Rahma', 'Sakit', '07:00', 'sampai 08:20', '2 jam pelajaran', 'VII A', 'IPA']) {
+      assert.ok(kini.includes(bagian), `${bagian} pada ${kini}`);
     }
-    assert.ok(baris[1].includes(HARI[hariIso(LUSA)]));
-    assert.ok(baris[1].includes('Izin'));
+    assert.ok(lusa.includes(HARI[hariIso(LUSA)]));
+    assert.ok(lusa.includes('Izin'));
+    assert.ok(lusa.includes('IX C'));
     assert.equal(ke('get', PERLU).length, 1, 'satu permintaan berapa pun barisnya');
     assert.equal(ke('get', `${ADMIN}/jadwal-mapel`).length, 0);
   });
@@ -1008,7 +1039,7 @@ describe('perlu pengganti', () => {
     delete jawab[`get ${PERLU}`];
     perlu = [butuh()];
     await tekan(tombol('Coba lagi')[0]);
-    assert.equal(tombol('Pilih pengganti').length, 2);
+    assert.equal(tombol('Pilih pengganti').length, 1);
   });
 
   it('server lama (404): bagian disembunyikan tanpa galat, daftar penggantian tetap ada', async () => {
@@ -1187,7 +1218,6 @@ describe('pengganti yang ditunjuk tetapi tidak tersedia', () => {
 });
 
 describe('batas waktu Ganti dan Pilih pengganti', () => {
-  // Ada atau tidak: DOM mini memuat susunan tabel dan kartu sekaligus, jadi jumlah tombol bukan jumlah baris.
   const ada = () => ['Ganti', 'Pilih pengganti', 'Batalkan'].map((nama) => tombol(nama).length > 0);
 
   for (const portal of ['admin-sekolah', 'waka-kurikulum']) {

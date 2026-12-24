@@ -24,6 +24,7 @@ before(async () => {
     penanda: 'src/apps/admin-sekolah/sesi/PenandaStatus.jsx',
     toast: 'src/apps/admin-sekolah/sesi/ToastSesi.jsx',
     menu: 'src/layouts/full/vertical/sidebar/MenuItemsAdminSekolah.jsx',
+    laman: 'src/views/apps/admin-sekolah/sesi/SesiMengajarPage.jsx',
   }, {
     tiruan: {
       '^react-router-dom$': `
@@ -248,6 +249,12 @@ describe('TombolIngatkan', () => {
   let dihentikan = 0;
   const tekan = (layar) => layar.render().props.onClick({ stopPropagation: () => { dihentikan += 1; } });
 
+  it('jam yang seluruhnya sudah berpengganti tanpa tombol: server selalu menolak pengingatnya', () => {
+    const penggantian = (lengkap) => ({ lengkap, pengganti: [{ pegawaiId: 4, nama: 'Budi' }] });
+    assert.equal(pasangTombol({ penggantian: penggantian(true) }).layar.render(), null);
+    assert.equal(teksPohon(pasangTombol({ penggantian: penggantian(false) }).layar.render()), 'Ingatkan');
+  });
+
   it('kirim sekali walau diketuk dua kali, tanpa membuka baris di bawahnya', () => {
     const { layar, mutasi } = pasangTombol();
     assert.equal(teksPohon(layar.render()), 'Ingatkan');
@@ -353,7 +360,28 @@ describe('TombolIngatkan', () => {
   });
 });
 
+describe('halaman Sesi Mengajar bersama', () => {
+  it('memasang pengaturan admin, tetapi tidak menimpa pengaturan portal yang sudah ada (Waka)', () => {
+    pasang();
+    // PageContainer > Box > penyedia konteks.
+    const nilai = () => renderDangkal(m.laman.default, {}).render().props.children.props.children.props.value;
+    assert.deepEqual(nilai(), { statusTanpaIkon: true });
+    const waka = { hanyaBaca: true, useDaftar: () => null };
+    globalThis.__uji.konteks = waka;
+    assert.equal(nilai(), waka);
+  });
+});
+
 describe('PenandaStatus dan toast halaman', () => {
+  it('admin dan Waka: hanya tulisan; tanpa pengaturan itu (kepala sekolah) tetap berikon', () => {
+    pasang();
+    const gambar = () => renderDangkal(m.penanda.default, { status: 'belum_diisi' }).render();
+    assert.ok(cariNama(gambar(), 'IconClock'));
+    globalThis.__uji.konteks = { statusTanpaIkon: true };
+    assert.equal(cariNama(gambar(), 'IconClock'), null);
+    assert.equal(teksPohon(gambar()), 'Belum diisi');
+  });
+
   it('"Guru berhalangan" berikon kalender bersilang rancangan, bukan ikon guru nonaktif', () => {
     pasang();
     const gambar = (status) => renderDangkal(m.penanda.default, { status }).render();

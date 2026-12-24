@@ -261,3 +261,89 @@ export const keteranganKandidat = (k) => [
   bilangan(k?.beban_penggantian) && `Penggantian: ${k.beban_penggantian}`,
   k?.sama_mapel === true && 'Mapel sama',
 ].filter(Boolean).join(' · ');
+
+/**
+ * Hari sekolah (1 = Senin) dari GET /hari: baris mingguan yang aktif dan bukan libur. `null` bila tidak diketahui
+ * (belum termuat, gagal, atau kosong): semua hari tetap dapat dipilih.
+ */
+export function hariSekolah(daftar) {
+  const nomor = Object.fromEntries(Object.entries(HARI).map(([n, nama]) => [nama.toLowerCase(), Number(n)]));
+  const hasil = (Array.isArray(daftar) ? daftar : [])
+    .filter((h) => h?.is_aktif && !h.tanggal_khusus && h.kategori_hari !== 'Libur')
+    .map((h) => nomor[String(h.nama_hari).toLowerCase()])
+    .filter(Boolean);
+  return hasil.length ? [...new Set(hasil)].sort((a, b) => a - b) : null;
+}
+
+/** Berlaku pada tanggal itu: satu tanggal yang sama, atau mingguan pada harinya. */
+export const piketPada = (daftar, ymd) => daftar.filter((p) => (p.tanggal ? p.tanggal === ymd : p.hari_iso === hariIso(ymd)));
+
+/**
+ * Kolom papan: hari sekolah (bawaan Senin sampai Jumat) ditambah hari yang sudah punya piket. Tiap kolom memuat piket
+ * mingguan hari itu dan piket satu tanggal minggu ini yang belum lewat.
+ */
+export function papanMinggu(daftar, sekolah, hariIni) {
+  const awal = tambahHari(hariIni, 1 - hariIso(hariIni));
+  const akhir = tambahHari(awal, 6);
+  const mingguan = daftar.filter((p) => !p.tanggal);
+  const mingguIni = daftar.filter((p) => p.tanggal && p.tanggal >= hariIni && p.tanggal <= akhir);
+  const kolom = new Set([...(sekolah ?? [1, 2, 3, 4, 5]), ...mingguan.map((p) => p.hari_iso), ...mingguIni.map((p) => hariIso(p.tanggal))]);
+  return [...kolom].filter((h) => HARI[h]).sort((a, b) => a - b).map((hari) => ({
+    hari,
+    tanggal: tambahHari(awal, hari - 1),
+    baris: [
+      ...urutkanPiket(mingguan.filter((p) => p.hari_iso === hari)),
+      ...urutkanPiket(mingguIni.filter((p) => hariIso(p.tanggal) === hari)),
+    ],
+  }));
+}
+
+/**
+ * Peringatan hari ini: guru piket yang sedang izin atau sakit (`berhalangan_hari_ini`, tidak ada pada server lama).
+ * Hilang begitu ada piket tambahan hari ini dari guru yang tidak berhalangan.
+ */
+export function berhalanganHariIni(daftar, hariIni) {
+  const bertugas = piketPada(daftar, hariIni);
+  const izin = bertugas.filter((p) => p.berhalangan_hari_ini);
+  if (!izin.length || bertugas.some((p) => p.tanggal === hariIni && !p.berhalangan_hari_ini)) return null;
+  const nama = [...new Set(izin.map((p) => p.nama || '-'))];
+  return { nama, sisa: new Set(bertugas.filter((p) => !p.berhalangan_hari_ini).map((p) => p.pegawai_id)).size };
+}
+
+/** Guru itu sudah ada di jadwal yang sama (hari itu setiap minggu, atau tanggal itu). */
+export const sudahDiJadwal = (daftar, isian, pegawaiId) => daftar.some((p) => String(p.pegawai_id) === String(pegawaiId)
+  && (isian.jenis === 'mingguan' ? !p.tanggal && String(p.hari_iso) === isian.hari : p.tanggal === isian.tanggal));
+
+/**
+ * Status kelas satu penggantian dengan kata yang sama dengan Sesi Mengajar. `fase` server dipakai bila ada; "Belum diisi"
+ * dan keadaan pada server lama dihitung dari tanggal serta jam (menurut zona sekolah).
+ */
+export function statusKelas(p, zona, sekarang) {
+  if (p.status === 'DIBATALKAN') return 'Dibatalkan';
+  if (p.status !== 'DIKONFIRMASI') return '-';
+  if (p.fase === 'TERISI' || p.terisi) return 'Sudah diisi';
+  if (p.fase === 'TIDAK_TERISI') return 'Tidak diisi';
+  if (p.fase === 'MENUNGGU_JAM') return 'Belum mulai';
+  const hariKini = hariIniDiZona(zona, sekarang);
+  if (p.tanggal > hariKini) return 'Belum mulai';
+  if (p.tanggal < hariKini) return 'Tidak diisi';
+  const jamKini = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(sekarang);
+  if (jamKini > jam(p.jam_selesai)) return 'Belum diisi';
+  return p.fase === 'BERJALAN' || jamKini >= jam(p.jam_mulai) ? 'Berlangsung' : 'Belum mulai';
+}
+
+/** "Perlu pengganti" per tanggal lalu per guru, urutan baris server dipertahankan. */
+export function kelompokPerlu(baris) {
+  const hari = new Map();
+  urutkanPenggantian(baris).forEach((b) => {
+    if (!hari.has(b.tanggal)) hari.set(b.tanggal, new Map());
+    const guru = hari.get(b.tanggal);
+    const kunci = b.guru_asal?.pegawai_id ?? b.guru_asal?.nama;
+    if (!guru.has(kunci)) guru.set(kunci, []);
+    guru.get(kunci).push(b);
+  });
+  return [...hari].map(([tanggal, guru]) => ({ tanggal, guru: [...guru.values()] }));
+}
+
+/** Daftar rentang: tanggal terbaru di atas, lalu urut jam dan kelas. */
+export const urutkanDaftar = (daftar) => urutkanPenggantian(daftar).sort((a, b) => bandingkanTeks(b.tanggal, a.tanggal));

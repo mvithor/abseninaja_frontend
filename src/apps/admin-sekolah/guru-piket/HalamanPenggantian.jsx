@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, ButtonBase } from '@mui/material';
+import { Box } from '@mui/material';
 import { IconReplace } from '@tabler/icons-react';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import IsianTanggalString from '../../../components/forms/pemilih/IsianTanggalString.jsx';
@@ -14,23 +14,29 @@ import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
 import { useToast } from '../dasbor/umum/konteksToast.js';
 import { PONSEL, useSekarang } from '../dasbor/umum/layar.js';
 import { Bidang, Galat } from '../dasbor/umum/Isian.jsx';
-import { pemilihKotak, tombolKecil } from '../dasbor/umum/rancangan.js';
+import { pemilihKotak } from '../dasbor/umum/rancangan.js';
+import Bingkai from '../../../components/ui/Bingkai.jsx';
+import KepalaHalaman from '../../../components/ui/KepalaHalaman.jsx';
+import KeteranganSumber from '../../../components/ui/KeteranganSumber.jsx';
+import { Segmen } from '../../../components/ui/Alat.jsx';
+import { TombolTambah } from '../data-sekolah/bagian.jsx';
+import '../data-sekolah/dataSekolah.css';
+import './guruPiket.css';
 import { opsiPenggantian } from './api.js';
-import { bisaDiubah, galatRentang, lewatBatas, urutkanPenggantian } from './aturan.js';
+import { bisaDiubah, galatRentang, lewatBatas, statusKelas, tambahHari, urutkanDaftar, urutkanPenggantian } from './aturan.js';
 import BagianPerlu from './BagianPerlu.jsx';
-import BingkaiDaftar, { IsiDaftar } from './BingkaiDaftar.jsx';
-import DaftarResponsif from './DaftarResponsif.jsx';
+import IsiDaftar from './IsiDaftar.jsx';
 import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
 import DialogGantiPengganti from './DialogGantiPengganti.jsx';
 import DialogTunjukPengganti from './DialogTunjukPengganti.jsx';
 import { segarkanPenggantian } from './muatUlangPenggantian.js';
-import { KOLOM_PENGGANTIAN } from './kolomPenggantian.jsx';
+import DialogRincianPenggantian from './DialogRincianPenggantian.jsx';
+import TabelPenggantian from './TabelPenggantian.jsx';
 import { useLayar } from '../../../portals/konteksLayar.js';
 import { TEKS_DISEMBUNYIKAN } from '../../../portals/aksesLayar.js';
 
-// Di ponsel dua kolom hanya bila tiap kotak mendapat 200 px; lebih sempit dari itu tanggalnya terpotong, jadi satu kolom.
 const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
-  <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 170px))', gap: '8px', [PONSEL]: { width: '100%', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' } }}>
+  <div className="gg-rentang">
     {[['ganti-dari', 'Dari', dari, onDari], ['ganti-sampai', 'Sampai', sampai, onSampai]].map(([id, teks, nilai, ubah]) => (
       <Bidang key={id} label={teks} untuk={id}>
         <Box sx={pemilihKotak}>
@@ -38,12 +44,14 @@ const PilihanRentang = ({ dari, sampai, onDari, onSampai, galat }) => (
         </Box>
       </Bidang>
     ))}
-  </Box>
+  </div>
 );
 PilihanRentang.propTypes = {
   dari: PropTypes.string.isRequired, sampai: PropTypes.string.isRequired, onDari: PropTypes.func.isRequired,
   onSampai: PropTypes.func.isRequired, galat: PropTypes.string,
 };
+
+const INFO_DAFTAR = 'Siapa menggantikan siapa, dan apakah kelasnya sudah diisi. Belum mulai: jamnya belum tiba. Berlangsung: jamnya sedang berjalan. Sudah diisi: guru pengganti sudah mengisi kehadiran murid. Belum diisi: jam sudah lewat, kehadiran belum diisi. Tidak diisi: harinya sudah lewat tanpa diisi. Dibatalkan: penggantian dicabut. Ganti dan Batalkan ada selama kelas belum diisi, sampai pukul 19.00. Ketuk baris untuk rincian.';
 
 const IsiHalaman = ({ tanggalAwal }) => {
   const userId = useSelector((state) => state.user?.userId);
@@ -52,10 +60,17 @@ const IsiHalaman = ({ tanggalAwal }) => {
   // Berdetak tiap menit: tombol Ganti dan Pilih pengganti hilang saat batas server lewat, tanpa memuat ulang.
   const sekarang = useSekarang();
   const lewat = (p) => lewatBatas(p.tanggal, p.jam_selesai, zonaSah(zona), sekarang);
-  const [dari, setDari] = useState(tanggalAwal ?? hariIni);
-  const [sampai, setSampai] = useState(tanggalAwal ?? hariIni);
-  const galat = galatRentang(dari, sampai);
-  const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, dari, sampai), enabled: !galat });
+  // "Hari ini" (bawaan) atau "Tanggal lain" dengan rentang sendiri (awalnya sepekan terakhir).
+  // `tanggalAwal` selain hari ini (tautan notifikasi) membuka "Tanggal lain" pada satu tanggal itu.
+  const awalLain = Boolean(tanggalAwal) && tanggalAwal !== hariIni;
+  const [tampilan, setTampilan] = useState(awalLain ? 'lain' : 'ini');
+  const [dari, setDari] = useState(() => (awalLain ? tanggalAwal : tambahHari(hariIni, -7)));
+  const [sampai, setSampai] = useState(() => (awalLain ? tanggalAwal : tambahHari(hariIni, -1)));
+  const lain = tampilan === 'lain';
+  const rentang = lain ? [dari, sampai] : [hariIni, hariIni];
+  const galat = galatRentang(...rentang);
+  const kueri = useQuery({ ...opsiPenggantian(axiosInstance, userId, ...rentang), enabled: !galat });
+  const [rinci, setRinci] = useState(null);
   const toast = useToast();
   const layar = useLayar('guru-pengganti');
   // Server tidak mengirim teks alasan kepada Waka, termasuk ada tidaknya. BERHALANGAN selalu beralasan, jadi ditulis
@@ -79,10 +94,16 @@ const IsiHalaman = ({ tanggalAwal }) => {
   };
 
   const sesudahDitunjuk = (tanggal, teks) => {
-    // Penggantian di luar rentang yang tampil: rentang dipindah ke tanggalnya supaya terlihat.
-    if (galat || tanggal < dari || tanggal > sampai) {
-      setDari(tanggal);
-      setSampai(tanggal);
+    // Penggantian di luar yang tampil: tampilan dipindah ke tanggalnya supaya terlihat.
+    if (galat || tanggal < rentang[0] || tanggal > rentang[1]) {
+      if (tanggal === hariIni) setTampilan('ini');
+      else {
+        setTampilan('lain');
+        if (galatRentang(dari, sampai) || tanggal < dari || tanggal > sampai) {
+          setDari(tanggal);
+          setSampai(tanggal);
+        }
+      }
     }
     sesudahTulis({ judul: 'Pengganti ditunjuk', teks });
   };
@@ -94,55 +115,90 @@ const IsiHalaman = ({ tanggalAwal }) => {
   });
 
   const sebutan = (p) => `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
+  const bolehUbah = (p) => bisaDiubah(p, hariIni) && !lewat(p);
   const tombolGanti = (p) => (
-    <ButtonBase aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })} sx={tombolKecil(false)}>
+    <button type="button" className="dabt polos gg-mini" aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })}>
       Ganti
-    </ButtonBase>
+    </button>
   );
-  const aksiGanti = (p) => (bisaDiubah(p, hariIni) && !lewat(p) ? tombolGanti(p) : null);
-  const aksi = (p) => {
-    if (!bisaDiubah(p, hariIni)) return null;
-    return (
-      <Box sx={{ display: 'inline-flex', gap: '8px', justifyContent: 'flex-end', borderRadius: 0 }}>
-        {aksiGanti(p)}
-        <ButtonBase aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })} sx={tombolKecil(true)}>
-          Batalkan
-        </ButtonBase>
-      </Box>
-    );
+  const aksiGanti = (p) => (bolehUbah(p) ? tombolGanti(p) : null);
+  // Batalkan tidak dibatasi jam oleh server; hanya Ganti yang hilang sesudah batas.
+  const aksi = (p) => (bisaDiubah(p, hariIni) ? (
+    <>
+      {aksiGanti(p)}
+      <button type="button" className="dabt polos gg-mini" aria-haspopup="dialog" aria-label={`Batalkan penggantian ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'batal', sasaran: p })}>
+        Batalkan
+      </button>
+    </>
+  ) : null);
+  const status = (p) => statusKelas(p, zonaSah(zona), sekarang);
+  const dariRinci = (jenis) => () => {
+    const sasaran = rinci;
+    setRinci(null);
+    setDialog({ jenis, sasaran });
   };
 
-  return (
-    <BingkaiDaftar
-      judul="Guru pengganti"
-      keterangan="Penggantian jam pelajaran yang dipilih guru piket, admin sekolah, atau Waka Kurikulum."
-      tombol="Tunjuk pengganti"
-      onTombol={() => setDialog({ jenis: 'tunjuk' })}
-      sebelum={<BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} lewat={lewat} />}
-      judulKartu="Daftar penggantian"
-      idJudul="piket-judul-penggantian"
-      aksiKartu={<PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}
-    >
-      {galat ? <Galat>{galat}</Galat> : (
-        <IsiDaftar
-          kueri={kueri}
-          kosong={{ ikon: IconReplace, judul: 'Tidak ada penggantian', keterangan: 'Belum ada penggantian pada rentang tanggal ini.' }}
-        >
-          {(data) => (
-            <DaftarResponsif
-              key={`${dari}:${sampai}`}
-              label="Daftar penggantian"
-              satuan="penggantian"
-              kolom={KOLOM_PENGGANTIAN}
-              baris={urutkanPenggantian(tampil(data))}
-              kunci={(p) => p.kelompok_id}
-              ambang={900}
-              aksi={aksi}
-            />
-          )}
-        </IsiDaftar>
-      )}
+  let daftar;
+  if (galat) daftar = <Galat>{galat}</Galat>;
+  else {
+    daftar = (
+      <IsiDaftar
+        kueri={kueri}
+        kosong={{
+          ikon: IconReplace,
+          judul: 'Tidak ada penggantian',
+          keterangan: lain ? 'Belum ada penggantian pada rentang tanggal ini.' : 'Belum ada guru pengganti hari ini.',
+        }}
+      >
+        {(data) => (
+          <TabelPenggantian
+            key={rentang.join(':')}
+            baris={lain ? urutkanDaftar(tampil(data)) : urutkanPenggantian(tampil(data))}
+            perTanggal={lain}
+            hariIni={hariIni}
+            status={status}
+            aksi={aksi}
+            onRinci={setRinci}
+          />
+        )}
+      </IsiDaftar>
+    );
+  }
 
+  return (
+    <Bingkai kelas="ds gg">
+      <div className="ds-badan">
+        <KepalaHalaman judul="Guru Pengganti" sub={['Penggantian jam pelajaran yang dipilih guru piket, admin sekolah, atau Waka Kurikulum.']}>
+          <TombolTambah label="Tunjuk pengganti" onClick={() => setDialog({ jenis: 'tunjuk' })} />
+        </KepalaHalaman>
+        <BagianPerlu onPilih={pilihPengganti} aksiGanti={aksiGanti} lewat={lewat} />
+        <section className="kt gg-kartu">
+          <div className="gg-jd">
+            <div className="ds-lbl">
+              <h2>Daftar penggantian</h2>
+              <KeteranganSumber judul="Daftar penggantian" teks={INFO_DAFTAR} sumber="Penggantian dan kehadiran murid" />
+            </div>
+            <Segmen
+              label="Tanggal yang ditampilkan"
+              nilai={tampilan}
+              onPilih={setTampilan}
+              opsi={[{ nilai: 'ini', label: 'Hari ini' }, { nilai: 'lain', label: 'Tanggal lain' }]}
+            />
+          </div>
+          {lain && <PilihanRentang dari={dari} sampai={sampai} onDari={setDari} onSampai={setSampai} galat={galat} />}
+          {daftar}
+        </section>
+      </div>
+
+      {rinci && (
+        <DialogRincianPenggantian
+          baris={rinci}
+          status={status(rinci)}
+          onTutup={() => setRinci(null)}
+          onGanti={bolehUbah(rinci) ? dariRinci('ganti') : undefined}
+          onBatal={bisaDiubah(rinci, hariIni) ? dariRinci('batal') : undefined}
+        />
+      )}
       {dialog?.jenis === 'tunjuk' && <DialogTunjukPengganti awal={dialog.awal} onTutup={tutup} onBerhasil={sesudahDitunjuk} />}
       {dialog?.jenis === 'ganti' && (
         <DialogGantiPengganti
@@ -158,7 +214,7 @@ const IsiHalaman = ({ tanggalAwal }) => {
           onBerhasil={() => sesudahTulis({ judul: 'Penggantian dibatalkan' })}
         />
       )}
-    </BingkaiDaftar>
+    </Bingkai>
   );
 };
 

@@ -1,0 +1,162 @@
+/* Halaman Data Sekolah dan Izin Pegawai menurut rancangan Waka (ukuran dan jarak disalin), di dalam `.ui.ds`. */
+.ui.ds .ds-badan{display:flex;flex-direction:column;gap:24px;min-width:0}
+.ui.ds .ds-sub{display:flex;align-items:center;gap:2px}
+.ui.ds .kepala .sub .inf{position:relative;inset:auto;flex:none;margin:-12px 0}
+.ui.ds .ds-belum{font-weight:600;color:var(--terlambat-t)}
+.ui.ds .ds-tenang{color:var(--t5)}
+.ui.ds .ds-catat{margin:0;font-size:13px;color:var(--t5)}
+.ui.ds .ds-gelar{white-space:nowrap}
+.ui.ds .ds-bahaya{color:var(--alpa-t)}
+
+/* empat angka */
+.ui.ds .ds-empat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ui.ds .ds-angka{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:20px 22px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.ui.ds .ds-angka>span{font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.ui.ds .ds-angka>b{font:600 28px/1.15 'Poppins',sans-serif;color:var(--t9)}
+.ui.ds .ds-angka>small{font-size:13px;line-height:1.5;color:var(--t7)}
+@media (max-width:960px){.ui.ds .ds-empat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.ui.ds .ds-empat{gap:12px}.ui.ds .ds-angka{padding:14px 16px}.ui.ds .ds-angka>b{font-size:24px}}
+
+/* kartu daftar */
+.ui.ds .kt.ds-daftar{display:flex;flex-direction:column;gap:20px;container-type:inline-size}
+.ui.ds .ds-judul{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px}
+.ui.ds .ds-judul h2{margin:0;font:600 16px/1.4 'Poppins',sans-serif}
+.ui.ds .ds-lbl{display:flex;align-items:center;gap:4px;min-width:0;min-height:28px}
+.ui.ds .ds-lbl .inf{position:relative;inset:auto;flex:none;width:28px;height:28px}
+.ui.ds .ds-alat{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.ui.ds .ds-alat>.wcari{flex:1 1 220px;max-width:340px}
+.ui.ds .ds-pilih{flex:0 0 260px;width:260px}
+.ui.ds .ds-pilih.sedang{flex-basis:200px;width:200px}
+.ui.ds .ds-pilih>.ds-pilih{width:100%}
+
+/* segmen rancangan .cp-seg */
+.ui.ds .wseg-pilih{align-self:flex-start;border:1px solid var(--gr);background:transparent}
+.ui.ds .wseg-pilih button{position:relative;min-height:36px;padding:0 14px;border-radius:6px;gap:8px}
+.ui.ds .wseg-pilih button::after{content:"";position:absolute;inset:-4px 0}
+.ui.ds .wseg-pilih button span{min-width:0;padding:0;border-radius:0;background:transparent;color:inherit;font:600 13px/1.4 'Open Sans',sans-serif}
+.ui.ds .wseg-pilih button[aria-pressed=true]{background:var(--m100);color:var(--m600);box-shadow:none}
+
+/* tabel */
+.ui.ds .ds-tb{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ui.ds .ds-tb thead th{padding:12px;background:var(--kb);font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7);text-align:center;white-space:nowrap}
+.ui.ds .ds-tb td{height:60px;padding:10px 12px;border-bottom:1px solid var(--gr);text-align:center;vertical-align:middle;white-space:nowrap}
+.ui.ds .ds-tb td b{font-weight:600}
+.ui.ds .ds-tb .c-rk{display:none}
+.ui.ds .ds-tb .c-aksi{width:1%}
+.ui.ds .ds-aksi{display:flex;justify-content:center;gap:2px}
+/* Admin punya kolom Aksi tambahan: nama jurusan dan wali boleh turun baris supaya tabel tidak keluar kartu. */
+.ui.ds .ds-kls td{white-space:normal}
+.ui.ds .ds-kls td.c-nm{white-space:nowrap}
+.ui.ds .ds-kecil.dabt{min-width:0;min-height:32px;height:32px;padding:0 12px;font-size:13px}
+.ui.ds .ds-kecil.dabt::after{content:"";position:absolute;inset:-6px 0}
+@container (max-width:760px){
+ .ui.ds .ds-kls thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .ui.ds .ds-kls,.ui.ds .ds-kls tbody{display:block;width:100%}
+ .ui.ds .ds-kls tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm ak" "rk rk" "kl kl";align-items:center;gap:8px 12px;margin:0 0 8px;padding:14px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+ .ui.ds .ds-kls td{display:none;width:auto;height:auto;padding:0;border:0;white-space:normal;text-align:left}
+ .ui.ds .ds-kls td.c-nm{display:block;grid-area:nm;font-size:16px}
+ .ui.ds .ds-kls td.c-ak{display:block;grid-area:ak}
+ .ui.ds .ds-kls td.c-rk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;grid-area:rk;font-size:13px;line-height:1.5;color:var(--t7)}
+ .ui.ds .ds-kls td.c-aksi{display:block;grid-area:kl}
+ .ui.ds .ds-kls .ds-aksi{justify-content:flex-end}
+}
+@media (max-width:720px){
+ .ui.ds .ds-alat>.wcari,.ui.ds .ds-pilih,.ui.ds .ds-pilih.sedang{flex:1 1 100%;width:100%;max-width:none}
+ .ui.ds .kt.ds-daftar{padding:18px}
+ .ui.ds .kt.ds-daftar .wseg-pilih{display:grid;grid-template-columns:1fr 1fr;width:100%}
+}
+
+/* kartu tingkat dan jurusan */
+.ui.ds .ds-wadah{container-type:inline-size;min-width:0}
+.ui.ds .ds-kartu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ui.ds .kt.ds-satu{display:flex;flex-direction:column;gap:16px;padding:20px}
+.ui.ds .ds-atas{display:flex;align-items:center;gap:12px;min-width:0}
+.ui.ds .ds-atas>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ui.ds .ds-satu h2{margin:0;font:600 17px/1.45 'Poppins',sans-serif}
+.ui.ds .ds-atas small,.ui.ds .ds-orang small{font-size:13px;line-height:1.45;color:var(--t5)}
+.ui.ds .ds-ringkas{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0}
+.ui.ds .ds-ringkas div{display:flex;flex-direction:column;gap:2px}
+.ui.ds .ds-ringkas dt{font-size:13px;color:var(--t5)}
+.ui.ds .ds-ringkas dd{margin:0;font:600 24px/1.2 'Poppins',sans-serif;color:var(--t9)}
+.ui.ds .ds-isi{margin:0;padding:0;list-style:none;border-top:1px solid var(--gr)}
+.ui.ds .ds-isi li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--gr);font-size:13px;color:var(--t7)}
+.ui.ds .ds-isi li b{color:var(--t9)}
+.ui.ds .ds-isi li.sisa{color:var(--t5)}
+.ui.ds .ds-ket{margin:0;font-size:13px;color:var(--t7)}
+.ui.ds .ds-satu>.dabt{margin-top:auto}
+.ui.ds .ds-kode{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:36px;padding:0 8px;border-radius:8px;background:var(--m100);color:var(--m800);font:600 13px/1 'Open Sans',sans-serif}
+.ui.ds .ds-jurusan .ds-atas{min-height:66px}
+.ui.ds .ds-jurusan h2{font-size:16px;line-height:1.4}
+.ui.ds .ds-orang{display:flex;align-items:center;gap:12px;min-width:0}
+.ui.ds .ds-orang>span:last-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ui.ds .ds-orang b{font:600 14px/1.45 'Open Sans',sans-serif}
+.ui.ds .ds-jurusan>.ds-orang{padding:12px 0;border-top:1px solid var(--gr);border-bottom:1px solid var(--gr)}
+.ui.ds .ds-av{flex:0 0 36px;width:36px;height:36px;border-radius:50%;font-size:12px}
+.ui.ds .ds-av.nihil{background:var(--kb);color:var(--t5)}
+@media (max-width:960px){.ui.ds .ds-kartu{grid-template-columns:minmax(0,1fr)}}
+@container (min-width:1180px){.ui.ds .ds-kartu.ds-kartu-jurusan{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (max-width:840px){.ui.ds .ds-kartu.ds-kartu-jurusan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:960px){.ui.ds .ds-kartu.ds-kartu-jurusan{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:560px){
+ .ui.ds .ds-kartu.ds-kartu-jurusan{grid-template-columns:minmax(0,1fr)}
+ .ui.ds .ds-jurusan .ds-atas{min-height:0}
+}
+
+/* kartu wali kelas */
+.ui.ds .ds-bilah{position:relative;z-index:5;container-type:inline-size}
+.ui.ds .ds-saring{display:grid;grid-template-columns:minmax(0,1fr) 260px auto;grid-template-areas:"q dd sg";align-items:center;gap:12px}
+.ui.ds .ds-saring.tanpa-jurusan{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"q sg"}
+.ui.ds .ds-saring>.wcari{grid-area:q;min-width:0}
+.ui.ds .ds-saring>.ds-pilih{grid-area:dd;width:100%;min-width:0}
+.ui.ds .ds-saring>.wseg-pilih{grid-area:sg;align-self:center;min-height:44px;padding:3px}
+.ui.ds .ds-wali{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+.ui.ds .ds-wali>li{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.ui.ds .ds-wali p{margin:0;padding-top:12px;border-top:1px solid var(--gr);font-size:13px;line-height:1.6;color:var(--t7)}
+.ui.ds .ds-wali-kaki{display:flex;justify-content:flex-end;gap:2px;margin:-4px -8px -8px 0}
+@container (max-width:860px){
+ .ui.ds .ds-saring{grid-template-columns:minmax(0,1fr) 240px;grid-template-areas:"q dd" "sg sg"}
+ .ui.ds .ds-saring.tanpa-jurusan{grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "sg"}
+ .ui.ds .ds-saring>.wseg-pilih{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);align-self:stretch;width:100%}
+}
+@container (max-width:520px){
+ .ui.ds .ds-saring,.ui.ds .ds-saring.tanpa-jurusan{grid-template-columns:minmax(0,1fr);grid-template-areas:"q" "dd" "sg"}
+ .ui.ds .ds-saring.tanpa-jurusan{grid-template-areas:"q" "sg"}
+}
+
+/* Izin Pegawai (rancangan .ip-*) dan rincian dalam dialog */
+.ui.ds .ds-st,.ui.ui-dlg .ds-st{font:600 13px/1.4 'Open Sans',sans-serif;white-space:nowrap}
+.ui.ds .ds-st.disetujui,.ui.ui-dlg .ds-st.disetujui{color:var(--hadir-t)}
+.ui.ds .ds-st.menunggu,.ui.ui-dlg .ds-st.menunggu{color:var(--terlambat-t)}
+.ui.ds .ds-st.ditolak,.ui.ui-dlg .ds-st.ditolak{color:var(--alpa-t)}
+.ui.ds .ds-alat>.ds-pilih.sedang.sempit{flex-basis:176px;width:176px}
+.ui.ds .ds-alat>.pm-f{flex:0 0 200px;width:200px}
+.ui.ds .ds-izin thead th,.ui.ds .ds-izin td{padding-left:10px;padding-right:10px}
+.ui.ds .ds-izin td.c-nm{text-align:left}
+.ui.ds .ds-izin tbody tr{cursor:pointer}
+.ui.ds .ds-izin tbody tr:hover td{background:var(--kb)}
+.ui.ds .ds-nama{position:relative;min-height:28px;padding:0;border:0;background:transparent;text-align:left;font:600 14px/1.45 'Open Sans',sans-serif;color:var(--t9)}
+.ui.ds .ds-nama::after{content:"";position:absolute;inset:-8px 0}
+.ui.ds .ds-nama:hover{color:var(--m700);text-decoration:underline}
+@container (max-width:860px){
+ .ui.ds .ds-izin thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .ui.ds .ds-izin,.ui.ds .ds-izin tbody{display:block;width:100%}
+ .ui.ds .ds-izin tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm st" "rk rk" "kl kl";align-items:center;gap:6px 12px;margin:0 0 8px;padding:14px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+ .ui.ds .ds-izin td{display:none;width:auto;height:auto;padding:0;border:0}
+ .ui.ds .ds-izin tbody tr:hover td{background:transparent}
+ .ui.ds .ds-izin td.c-nm{display:block;grid-area:nm;text-align:left;white-space:normal}
+ .ui.ds .ds-izin td.c-st{display:block;grid-area:st;align-self:start;padding-top:8px}
+ .ui.ds .ds-izin td.c-rk{display:block;grid-area:rk;padding-left:48px;text-align:left;white-space:normal;font-size:13px;line-height:1.5;color:var(--t7)}
+ .ui.ds .ds-izin td.c-aksi{display:block;grid-area:kl;width:auto;text-align:right}
+}
+@media (max-width:720px){
+ .ui.ds .ds-alat>.pm-f{flex:1 1 100%;width:100%}
+ .ui.ds .ds-alat>.ds-pilih.sedang.sempit{flex:1 1 calc(50% - 6px);width:auto}
+}
+.ui.ui-dlg .ds-subjek{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ui.ui-dlg .ds-subjek>span:last-child{display:flex;flex-direction:column;min-width:0}
+.ui.ui-dlg .ds-subjek small{font-size:13px;color:var(--t5)}
+.ui.ui-dlg .ds-gelar{white-space:nowrap}
+.ui.ui-dlg .ds-dl{margin:0}
+.ui.ui-dlg .ds-dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--gr)}
+.ui.ui-dlg .ds-dl dt{color:var(--t5)}
+.ui.ui-dlg .ds-dl dd{margin:0;min-width:0;text-align:right;font-weight:600;overflow-wrap:anywhere;white-space:pre-line}

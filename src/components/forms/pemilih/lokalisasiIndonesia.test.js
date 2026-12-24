@@ -150,6 +150,8 @@ describe('sisa paginasi Indonesia: opsi "Semua" dan aria-label', () => {
         jumlah += 1;
         assert.equal(cocok[1], '-1', nama);
       }
+      // Kaki daftar bersama menawarkan "Semua" (-1) dari satu daftar pilihan; tiap pemasangannya satu pemilih.
+      jumlah += [...baca(nama).matchAll(/<BarisPerHalaman\b/g)].length;
     }
     assert.ok(jumlah >= 70, `opsi "Semua" ditemukan ${jumlah}`);
   });
