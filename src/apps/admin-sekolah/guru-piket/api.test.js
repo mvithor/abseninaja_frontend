@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   batalkanPenggantian, cabutPiket, gantiPengganti, opsiGuru, opsiGuruAsal, opsiJadwalGuru, opsiKandidat, opsiPenggantian,
-  opsiPiket, pesanMuat, tambahPiket, tunjukPengganti,
+  opsiPerlu, opsiPiket, pesanMuat, tambahPiket, tunjukPengganti,
 } from './api.js';
 import { bacaGalat } from '../../presensi-pegawai/apiPresensiPegawai.js';
 import { naikkanGenerasiSesi } from '../../../utils/cacheSesi.js';
@@ -53,6 +53,38 @@ describe('bacaan', () => {
     assert.equal(pesanMuat(galat), 'Semester aktif belum diatur.');
     assert.equal(opsiPiket({}, 1).retry(0, galat), false);
     assert.match(pesanMuat({}), /Periksa koneksi/);
+  });
+});
+
+describe('perlu pengganti dan kandidat', () => {
+  it('satu GET tanpa parameter; baris, alasan kosong, dan rentang diteruskan', async () => {
+    naikkanGenerasiSesi();
+    const klien = klienCatat({ data: { data: [], meta: { alasan_kosong: 'LIBUR', dari: '2026-12-21', sampai: '2027-01-04' } } });
+    assert.deepEqual(await opsiPerlu(klien, 1, 's1').queryFn(), {
+      baris: [], alasanKosong: 'LIBUR', dari: '2026-12-21', sampai: '2027-01-04',
+    });
+    assert.deepEqual(klien.panggilan, [['get', '/api/v1/admin-sekolah/penggantian/perlu', undefined]]);
+    assert.notDeepEqual(opsiPerlu({}, 1, 's1').queryKey, opsiPerlu({}, 2, 's1').queryKey);
+    assert.notDeepEqual(opsiPerlu({}, 1, 's1').queryKey, opsiPerlu({}, 1, 's2').queryKey);
+  });
+
+  it('404 (server lama) bukan galat; galat lain dilempar; bentuk asing ditolak', async () => {
+    naikkanGenerasiSesi();
+    const gagal = (status) => ({ get: async () => { throw Object.assign(new Error('x'), { response: { status, data: {} } }); } });
+    assert.deepEqual(await opsiPerlu(gagal(404), 1, 's1').queryFn(), { belumTersedia: true });
+    await assert.rejects(opsiPerlu(gagal(500), 1, 's1').queryFn());
+    const asing = await opsiPerlu(klienCatat({ data: '<html></html>' }), 1, 's1').queryFn().catch((e) => e);
+    assert.equal(asing.bentukAsing, true);
+  });
+
+  it('kandidat membawa guru_asal; tanpa itu (server lama) null', async () => {
+    naikkanGenerasiSesi();
+    const asal = { pegawai_id: 7, berizin: false, jenis_izin: null };
+    assert.deepEqual(
+      await opsiKandidat(klienCatat({ data: { data: [{ pegawai_id: 9 }], guru_asal: asal } }), 1, 't', 'a').queryFn(),
+      { daftar: [{ pegawai_id: 9 }], guruAsal: asal },
+    );
+    assert.deepEqual(await opsiKandidat(klienCatat(), 1, 't', 'a').queryFn(), { daftar: [], guruAsal: null });
   });
 });
 

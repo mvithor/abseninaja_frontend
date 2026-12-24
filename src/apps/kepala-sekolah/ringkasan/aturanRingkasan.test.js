@@ -31,7 +31,7 @@ describe('sesi hari ini', () => {
     assert.deepEqual([r.total, r.hitung.belum_diisi, r.hitung.berlangsung, r.hitung.sudah_diisi, r.hitung.belum_mulai], [7, 2, 1, 1, 1]);
     assert.deepEqual(r.belum.map((x) => x.sesiId), ['a', 'c']);
     assert.equal(r.tanpaGuru.jumlah, 2);
-    assert.equal(r.tanpaGuru.teks, '2 guru: 1 nonaktif, 1 berhalangan (izin atau sakit)');
+    assert.equal(r.tanpaGuru.teks, '2 guru: 1 nonaktif, 1 izin atau sakit');
   });
 });
 

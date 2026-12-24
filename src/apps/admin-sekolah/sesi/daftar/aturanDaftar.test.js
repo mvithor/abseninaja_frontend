@@ -34,17 +34,17 @@ describe('spanduk pengganti', () => {
   it('menyebut jumlah guru per sebab, tanpa nama', () => {
     assert.deepEqual(kalimatPengganti(ringkas([3, 1], [2, 1])), {
       judul: '5 sesi menunggu pengganti.',
-      teks: '1 guru nonaktif, 1 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.',
+      teks: '1 guru nonaktif, 1 guru izin atau sakit. Pengingat tidak dikirim.',
     });
     assert.equal(
       kalimatPengganti(ringkas([9, 3], [4, 2])).teks,
-      '3 guru nonaktif, 2 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.',
+      '3 guru nonaktif, 2 guru izin atau sakit. Pengingat tidak dikirim.',
     );
   });
 
   it('bagian yang nol dihilangkan; tanpa sesi, tanpa spanduk', () => {
     assert.equal(kalimatPengganti(ringkas([4, 1], [0, 0])).teks, '1 guru nonaktif. Pengingat tidak dikirim.');
-    assert.equal(kalimatPengganti(ringkas([0, 0], [2, 1])).teks, '1 guru berhalangan (izin atau sakit). Pengingat tidak dikirim.');
+    assert.equal(kalimatPengganti(ringkas([0, 0], [2, 1])).teks, '1 guru izin atau sakit. Pengingat tidak dikirim.');
     assert.equal(kalimatPengganti(ringkas([0, 0], [0, 0])), null);
   });
 
@@ -127,7 +127,7 @@ describe('opsi saringan', () => {
     assert.deepEqual(susunOpsiMapel(daftar, PILIHAN_AWAL.mapel).map((o) => o.teks), ['Semua mata pelajaran', 'IPA', 'Matematika']);
     const status = susunOpsiStatus('butuh');
     assert.equal(status.find((o) => o.dipilih).teks, 'Belum diisi dan berlangsung');
-    assert.ok(status.some((o) => o.teks === 'Guru berhalangan'));
+    assert.ok(status.some((o) => o.teks === 'Guru izin atau sakit'));
   });
 });
 

@@ -80,7 +80,7 @@ export function isiJurnal({ jurnal }) {
 const BUTUH_PENGINGAT = new Set(['belum_diisi', 'berlangsung', 'guru_nonaktif', 'guru_berhalangan']);
 const TANPA_RIWAYAT = Object.freeze({
   guru_nonaktif: 'Tidak ada pengingat untuk guru nonaktif.',
-  guru_berhalangan: 'Tidak ada pengingat untuk guru berhalangan.',
+  guru_berhalangan: 'Tidak ada pengingat untuk guru izin atau sakit.',
 });
 
 // Jam catatan antrean boleh beda sedikit dari jam kirim; jarak dua pengingat satu sesi sedikitnya 30 menit.
@@ -117,7 +117,7 @@ export function riwayatPengingat(sesi, meta, zona) {
 /** Kalimat di atas tombol kaki; '' bila tidak ada. */
 export function petunjukKaki(sesi, zona, sekarangMs) {
   if (sesi.status === 'guru_nonaktif') return 'Pengingat tidak tersedia untuk guru nonaktif.';
-  if (sesi.status === 'guru_berhalangan') return 'Pengingat tidak tersedia untuk guru berhalangan.';
+  if (sesi.status === 'guru_berhalangan') return 'Pengingat tidak tersedia untuk guru izin atau sakit.';
   const keadaan = keadaanIngatkan(sesi, sekarangMs);
   if (keadaan.jenis === 'tunggu') {
     return `Bisa diingatkan lagi pukul ${jamDiZona(zona, keadaan.bolehLagiPada)}. Batas: sekali tiap 30 menit.`;

@@ -2,7 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  angkaRingkasan, badanTunjuk, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, periksaAlasan, pesanDilewati, rentangJam, susunBarisPiket, teksKosong, teksTutup,
+  angkaRingkasan, badanTunjuk, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, guruBerizin, periksaAlasan, pesanDilewati, rentangJam, susunBarisPiket, teksKosong, teksTutup,
   uraiGalatPiket,
 } from './aturanPiket.js';
 
@@ -59,6 +59,9 @@ describe('baris sesi piket', () => {
     assert.equal(dipilihOleh({ dipilih_oleh: null }), '');
     assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'ADMIN' }), 'Dipilih oleh admin');
     assert.equal(dipilihOleh({ dipilih_oleh: 'Guru Tiga', peran_pemilih: 'PIKET' }), 'Dipilih oleh Guru Tiga (guru piket)');
+    assert.equal(dipilihOleh({ dipilih_oleh: 'Guru Tiga', peran_pemilih: 'WAKA' }), 'Dipilih oleh Guru Tiga (Waka Kurikulum)');
+    assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'WAKA' }), 'Dipilih oleh Waka Kurikulum');
+    assert.equal(dipilihOleh({ dipilih_oleh: null, peran_pemilih: 'NILAI_BARU' }), 'Dipilih oleh admin');
   });
 });
 
@@ -272,17 +275,33 @@ describe('blok dengan beberapa kelompok: cabang tambahan (putaran 2)', () => {
 describe('alasan dan badan penunjukan', () => {
   const [izin, lain] = susunBarisPiket({ sesi: [sesi(), sesi({ kelompok_kunci: 'k2', kebutuhan: 'BELUM_ISI' })] });
 
-  it('guru berizin: IZIN, alasan boleh kosong dan tidak dikirim', () => {
-    assert.equal(periksaAlasan('IZIN', '  '), '');
-    assert.deepEqual(badanTunjuk(izin, 2, '  '), { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan_jenis: 'IZIN' });
+  it('guru_asal dari kandidat menentukan; tanpa guru_asal menurut kebutuhan baris', () => {
+    assert.equal(guruBerizin(lain, { berizin: true }), true);
+    assert.equal(guruBerizin(izin, { berizin: false }), false);
+    for (const tidakAda of [undefined, null, {}]) {
+      assert.equal(guruBerizin(izin, tidakAda), true);
+      assert.equal(guruBerizin(lain, tidakAda), false);
+    }
   });
 
-  it('selain itu BERHALANGAN, alasan wajib 5 sampai 300 karakter', () => {
-    assert.match(periksaAlasan('BERHALANGAN', 'abcd'), /wajib/);
-    assert.equal(periksaAlasan('BERHALANGAN', ' abcde '), '');
-    assert.match(periksaAlasan('BERHALANGAN', 'a'.repeat(301)), /paling banyak 300/);
+  it('guru berizin: alasan boleh kosong; jenis alasan tidak pernah dikirim', () => {
+    assert.equal(periksaAlasan(true, '  '), '');
+    assert.deepEqual(badanTunjuk(izin, 2, '  '), { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2 });
+  });
+
+  it('guru berizin: alasan yang diisi harus 5 sampai 300 karakter, sama dengan halaman admin', () => {
+    for (const teks of ['a', ' abc ', 'abcd']) assert.equal(periksaAlasan(true, teks), 'Alasan paling sedikit 5 karakter, atau dikosongkan.');
+    assert.equal(periksaAlasan(true, ' abcde '), '');
+    assert.equal(periksaAlasan(true, 'a'.repeat(300)), '');
+    assert.match(periksaAlasan(true, 'a'.repeat(301)), /paling banyak 300/);
+  });
+
+  it('selain itu alasan wajib 5 sampai 300 karakter', () => {
+    assert.match(periksaAlasan(false, 'abcd'), /wajib/);
+    assert.equal(periksaAlasan(false, ' abcde '), '');
+    assert.match(periksaAlasan(false, 'a'.repeat(301)), /paling banyak 300/);
     assert.deepEqual(badanTunjuk(lain, 2, ' Rapat dinas '), {
-      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan_jenis: 'BERHALANGAN', alasan: 'Rapat dinas',
+      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan: 'Rapat dinas',
     });
   });
 
@@ -525,5 +544,44 @@ describe('blok dengan satu kelompok yang memegang sebagian jam', () => {
     const d = dasbor([blok2()], [g2], { butuh_pengganti: 2, sudah_ditugaskan: 1, belum_ditangani: 1, terisi: 0 });
     assert.equal(susun(d).length, 2);
     assert.deepEqual(['butuh_pengganti', 'sudah_ditugaskan', 'belum_ditangani', 'terisi'].map((k) => angkaRingkasan(d, k)), [2, 1, 1, 0]);
+  });
+});
+
+describe('label izin guru asal (jenis_izin)', () => {
+  const satu = (lainSesi, atas = []) => susunBarisPiket({ sesi: [sesi(lainSesi)], penggantian: atas })[0].izin;
+
+  it('sesi berizin: Izin atau Sakit menurut jenis_izin; tanpa jenis_izin (server lama) "Izin"', () => {
+    assert.equal(satu({ kebutuhan: 'IZIN', jenis_izin: 'Sakit' }), 'Sakit');
+    assert.equal(satu({ kebutuhan: 'IZIN', jenis_izin: 'Izin' }), 'Izin');
+    for (const jenis_izin of [undefined, null, '-']) assert.equal(satu({ kebutuhan: 'IZIN', jenis_izin }), 'Izin');
+    assert.equal(satu({ kebutuhan: 'BELUM_ISI' }), null);
+    assert.equal(satu({ kebutuhan: null }), null);
+  });
+
+  const ganti = (lain) => ({
+    kelompok_id: 'g1', status: 'DIKONFIRMASI', jadwal_ids: ['j1', 'j2'], jam_mulai: '07:10:00', jam_selesai: '08:40:00', ...lain,
+  });
+
+  it('entri penggantian: BERHALANGAN menjadi "Tanpa izin (mendadak)", IZIN mengikuti jenis_izin', () => {
+    const tempel = { kelompok_id: 'g1', status: 'DIKONFIRMASI' };
+    const pada = (atas, kebutuhan = null) => satu({ kebutuhan, penggantian: tempel }, [ganti(atas)]);
+    assert.equal(pada({ alasan_jenis: 'BERHALANGAN', jenis_izin: null }, 'BELUM_ISI'), 'Tanpa izin (mendadak)');
+    assert.equal(pada({ alasan_jenis: 'BERHALANGAN' }), 'Tanpa izin (mendadak)');
+    assert.equal(pada({ alasan_jenis: 'IZIN', jenis_izin: 'Sakit' }, 'IZIN'), 'Sakit');
+    assert.equal(pada({ alasan_jenis: 'IZIN', jenis_izin: null }), 'Izin');
+    // Izin guru asal yang baru disetujui sesudah penunjukan mendadak tetap disebut menurut izinnya.
+    assert.equal(pada({ alasan_jenis: 'BERHALANGAN', jenis_izin: 'Sakit' }, 'IZIN'), 'Sakit');
+    // jenis_izin hanya pada entri penggantian yang menempel di sesi.
+    assert.equal(satu({ kebutuhan: 'IZIN', penggantian: { ...tempel, jenis_izin: 'Sakit' } }), 'Sakit');
+  });
+
+  it('entri tanpa sesi dan jam sisa yang dipecah juga berlabel', () => {
+    const sendiri = susunBarisPiket({ penggantian: [ganti({ alasan_jenis: 'BERHALANGAN' })] });
+    assert.deepEqual(sendiri.map((b) => b.izin), ['Tanpa izin (mendadak)']);
+    const pecah = susunBarisPiket({
+      sesi: [sesi({ kebutuhan: 'IZIN', jenis_izin: 'Sakit' })],
+      penggantian: [ganti({ jadwal_ids: ['j1'], jam_selesai: '07:55:00', alasan_jenis: 'IZIN', jenis_izin: 'Sakit' })],
+    });
+    assert.deepEqual(pecah.map((b) => b.izin), ['Sakit', 'Sakit']);
   });
 });

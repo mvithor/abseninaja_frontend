@@ -1,6 +1,7 @@
 // Aturan murni layar guru piket dan guru pengganti admin sekolah. Tanpa React dan tanpa jaringan.
 // Tanggal berupa 'YYYY-MM-DD' (hari kalender sekolah), jam 'HH:mm:ss' dari server.
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
+import { nilaiTingkat } from '../../agenda-akademik/aturanCakupan.js';
 
 export const RENTANG_MAKS_HARI = 31;
 export const MAKS_HARI_TUNJUK = 14;
@@ -17,6 +18,7 @@ export const LABEL_STATUS = Object.freeze({ DIKONFIRMASI: 'Dikonfirmasi', DIBATA
 export const LABEL_SEBAB_BATAL = Object.freeze({
   PIKET: 'Dibatalkan guru piket',
   ADMIN: 'Dibatalkan admin sekolah',
+  WAKA: 'Dibatalkan Waka Kurikulum',
   DIGANTI_PILIHAN: 'Diganti dengan pilihan lain',
   JADWAL_BERUBAH: 'Jadwal pelajaran berubah',
 });
@@ -26,11 +28,41 @@ export const LABEL_FASE = Object.freeze({
   TERISI: 'Sudah diisi',
   TIDAK_TERISI: 'Tidak diisi',
 });
-export const LABEL_PERAN = Object.freeze({ PIKET: 'Guru piket', ADMIN: 'Admin sekolah' });
-export const LABEL_ALASAN = Object.freeze({ IZIN: 'Izin', BERHALANGAN: 'Berhalangan' });
+export const LABEL_PERAN = Object.freeze({ PIKET: 'Guru piket', ADMIN: 'Admin sekolah', WAKA: 'Waka Kurikulum' });
 
 /** Label enum; nilai yang tidak dikenal tidak diterjemahkan sendiri. */
 export const label = (peta, nilai) => (Object.hasOwn(peta, nilai ?? '') ? peta[nilai] : '-');
+/** Untuk `peran_pemilih` dan `sebab_batal`: menurut kontrak, nilai yang tidak dikenal diperlakukan seperti ADMIN. */
+export const labelPelaku = (peta, nilai) => (Object.hasOwn(peta, nilai ?? '') ? peta[nilai] : peta.ADMIN);
+
+/**
+ * Keadaan guru yang digantikan. `jenis_izin` pegawai yang terisi ("Izin" atau "Sakit") menang atas `alasan_jenis`;
+ * tanpa itu BERHALANGAN berarti tanpa izin, dan IZIN berarti "Izin". Urutan ini sama di semua layar.
+ */
+export const labelAlasan = (alasanJenis, jenisIzin) => {
+  if (jenisIzin) return jenisIzin === 'Sakit' ? 'Sakit' : 'Izin';
+  if (alasanJenis === 'BERHALANGAN') return 'Tanpa izin (mendadak)';
+  return alasanJenis === 'IZIN' ? 'Izin' : '-';
+};
+
+// Hanya menyatakan soal penunjukan: pengganti yang sudah ditunjuk bisa tidak tersedia (ditulis terpisah di atas daftar).
+const TIDAK_PERLU = Object.freeze({
+  judul: 'Tidak ada jam yang belum ditunjuk penggantinya',
+  keterangan: 'Berlaku untuk jam guru yang izin atau sakit sampai 14 hari ke depan.',
+});
+const KOSONG_PERLU = Object.freeze({
+  TIDAK_ADA_SEMESTER: Object.freeze({
+    judul: 'Belum ada semester aktif',
+    keterangan: 'Daftar ini terisi sesudah sekolah punya semester aktif.',
+  }),
+  LIBUR: Object.freeze({
+    judul: 'Sekolah libur',
+    keterangan: 'Semua tanggal dari hari ini sampai 14 hari ke depan libur.',
+  }),
+  TIDAK_PERLU,
+});
+/** Teks daftar "Perlu pengganti" yang kosong menurut `meta.alasan_kosong`; nilai lain memakai teks TIDAK_PERLU. */
+export const teksKosongPerlu = (alasan) => (Object.hasOwn(KOSONG_PERLU, alasan ?? '') ? KOSONG_PERLU[alasan] : TIDAK_PERLU);
 
 const POLA_YMD = /^\d{4}-\d{2}-\d{2}$/;
 const SEHARI_MS = 86_400_000;
@@ -45,14 +77,6 @@ export const tambahHari = (ymd, jumlah) => new Date(keMs(ymd) + jumlah * SEHARI_
 
 /** 1 = Senin .. 7 = Minggu. */
 export const hariIso = (ymd) => new Date(keMs(ymd)).getUTCDay() || 7;
-
-/** Nama hari dari server ("Senin", "Jum'at", "Ahad") menjadi hari ISO; null bila tidak dikenal. */
-export function hariDariNama(nama) {
-  const rapi = String(nama ?? '').toLowerCase().replace(/[^a-z]/g, '');
-  if (rapi === 'ahad') return 7;
-  const cocok = Object.entries(HARI).find(([, teks]) => teks.toLowerCase() === rapi);
-  return cocok ? Number(cocok[0]) : null;
-}
 
 /** '' bila rentang boleh dikirim; selain itu pesan untuk layar. Kedua ujung ikut dihitung. */
 export function galatRentang(dari, sampai) {
@@ -73,13 +97,21 @@ export function galatTanggalTunjuk(tanggal, hariIni) {
 
 const bandingkanTeks = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'id');
 
-/** Jam pelajaran KBM pada hari dari tanggal itu, urut jam. `baris` = jawaban jadwal mata pelajaran satu guru. */
-export function sesiPadaTanggal(baris, tanggal) {
-  if (!adalahYMD(tanggal)) return [];
-  const hari = hariIso(tanggal);
-  return (baris ?? [])
-    .filter((b) => b?.id && b.kategori === 'KBM' && hariDariNama(b.hari) === hari)
-    .sort((a, b) => bandingkanTeks(a.waktu, b.waktu));
+/**
+ * Jam satu guru pada satu tanggal, urut jam. `sesi` = `data[]` monitoring/sesi tanggal itu: server yang menilai kalender
+ * (jadwal hari lain, jadwal khusus, libur). `baris` = jadwal guru itu, sumber jam per jam; jam yang tidak ada di sana
+ * memakai keterangan sesinya. `pasti` = id jam dari baris "Perlu pengganti".
+ */
+export function jamGuru(sesi, guruId, baris, pasti = []) {
+  const jadwal = new Map((baris ?? []).filter((b) => b?.id).map((b) => [b.id, b]));
+  const hasil = new Map();
+  (sesi ?? []).filter((s) => s?.guru && Number(s.guru.pegawai_id) === Number(guruId)).forEach((s) => {
+    (s.jadwal_ids ?? []).forEach((id) => hasil.set(id, jadwal.get(id) ?? {
+      id, kelas: s.kelas?.nama, mata_pelajaran: s.mapel?.nama, waktu: `${s.jam_mulai} - ${s.jam_selesai}`,
+    }));
+  });
+  pasti.filter((id) => jadwal.has(id)).forEach((id) => hasil.set(id, jadwal.get(id)));
+  return [...hasil.values()].sort((a, b) => bandingkanTeks(a.waktu, b.waktu));
 }
 
 /** Baris guru yang punya id pegawai sah (`id`, cadangan `pegawai_id`); tanpa id tidak dapat dipilih. */
@@ -96,23 +128,29 @@ export const waktuJadwal = (nilai) => (
   typeof nilai === 'string' && nilai ? nilai.replace(/(\d{2}:\d{2}):\d{2}/g, '$1') : '-'
 );
 
-/** Peta id jadwal -> nama pengganti, untuk penggantian aktif pada tanggal itu. */
-export function penggantiPerSesi(daftar, tanggal) {
+/**
+ * Peta id jadwal -> nama pengganti, untuk penggantian aktif guru itu pada tanggal itu. Penggantian atas nama guru lain
+ * (jadwalnya sudah berpindah guru) tidak dihitung: server menutupnya saat ada penunjukan baru.
+ */
+export function penggantiPerSesi(daftar, tanggal, guruAsalId) {
   const peta = new Map();
   (daftar ?? []).forEach((p) => {
-    if (p?.status !== 'DIKONFIRMASI' || p.tanggal !== tanggal) return;
+    if (p?.status !== 'DIKONFIRMASI' || p.tanggal !== tanggal || Number(p.guru_asal?.pegawai_id) !== Number(guruAsalId)) return;
     (p.jadwal_ids ?? []).forEach((id) => peta.set(id, p.pengganti?.nama ?? '-'));
   });
   return peta;
 }
 
-export function galatAlasan(jenis, alasan) {
+/**
+ * `berizin` dari server; wajib diisi hanya bila `false`. Belum diketahui (server lama): server yang memutuskan. Teks yang
+ * diisi tetap harus memenuhi batas bawah, berizin atau tidak (server menolaknya).
+ */
+export function galatAlasan(berizin, alasan) {
   const teks = String(alasan ?? '').trim();
   if (teks.length > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
-  if (jenis === 'BERHALANGAN' && teks.length < MIN_ALASAN) {
-    return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
-  }
-  return '';
+  if (teks.length >= MIN_ALASAN) return '';
+  if (berizin === false) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
+  return teks ? `Alasan paling sedikit ${MIN_ALASAN} karakter, atau dikosongkan.` : '';
 }
 
 const hanyaGalat = (galat) => Object.fromEntries(Object.entries(galat).filter(([, pesan]) => pesan));
@@ -123,18 +161,16 @@ export const validasiTunjuk = (isian, hariIni) => hanyaGalat({
   sesi: (isian.sesi.length === 0 && 'Pilih minimal satu jam pelajaran.')
     || (isian.sesi.length > MAKS_SESI && `Paling banyak ${MAKS_SESI} jam pelajaran.`) || '',
   pengganti: isian.penggantiId ? '' : 'Pilih guru pengganti.',
-  jenis: isian.jenis ? '' : 'Pilih jenis alasan.',
-  alasan: galatAlasan(isian.jenis, isian.alasan),
+  alasan: galatAlasan(isian.berizin, isian.alasan),
 });
 
-/** Badan POST penggantian. Server menolak kunci tak dikenal, jadi `alasan` kosong tidak ikut. */
+/** Badan POST penggantian; jenis alasan ditentukan server. Server menolak kunci tak dikenal, jadi `alasan` kosong tidak ikut. */
 export function badanTunjuk(isian) {
   const alasan = isian.alasan.trim();
   return {
     tanggal: isian.tanggal,
     jadwal_pelajaran_ids: [...isian.sesi],
     pengganti_pegawai_id: Number(isian.penggantiId),
-    alasan_jenis: isian.jenis,
     ...(alasan && { alasan }),
   };
 }
@@ -170,8 +206,24 @@ export const urutkanPiket = (daftar) => [...daftar].sort((a, b) => (
   || bandingkanTeks(a.nama, b.nama)
 ));
 
+// Tingkat di awal nama kelas ("VII A", "7-B", "IXC", "X TKJ 2"), lalu sisanya sebagai rombel.
+const NAMA_KELAS = /^\s*(1[0-2]|[1-9]|XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)(?=$|[\s._/-]|[A-Z]$)[\s._/-]*(.*)$/i;
+const TANPA_TINGKAT = 99;
+
+const uraiKelas = (nama) => {
+  const cocok = NAMA_KELAS.exec(String(nama ?? ''));
+  return cocok ? [nilaiTingkat(cocok[1]), cocok[2]] : [TANPA_TINGKAT, String(nama ?? '')];
+};
+
+/** Menurut tingkat (I sampai XII atau 1 sampai 12), lalu rombel; nama tanpa tingkat di belakang. */
+function bandingkanKelas(a, b) {
+  const [tingkatA, rombelA] = uraiKelas(a);
+  const [tingkatB, rombelB] = uraiKelas(b);
+  return tingkatA - tingkatB || rombelA.localeCompare(rombelB, 'id', { numeric: true });
+}
+
 export const urutkanPenggantian = (daftar) => [...daftar].sort((a, b) => (
-  bandingkanTeks(a.tanggal, b.tanggal) || bandingkanTeks(a.jam_mulai, b.jam_mulai) || bandingkanTeks(a.kelas, b.kelas)
+  bandingkanTeks(a.tanggal, b.tanggal) || bandingkanTeks(a.jam_mulai, b.jam_mulai) || bandingkanKelas(a.kelas, b.kelas)
 ));
 
 export const jam = (nilai) => (typeof nilai === 'string' && nilai.length >= 5 ? nilai.slice(0, 5) : '-');
