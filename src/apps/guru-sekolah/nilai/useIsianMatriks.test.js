@@ -1,0 +1,112 @@
+// Sambungan useIsianMatriks: kiriman per kolom dengan `sebelumnya`, 409 NILAI_BERBEDA, murid terlewat, nilai pertama.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+
+let m;
+before(async () => {
+  globalThis.window = Object.assign(new EventTarget(), {
+    location: { href: 'http://web.tiruan/x', origin: 'http://web.tiruan', pathname: '/x' },
+    history: { length: 3, state: null, pushState: () => {}, back: () => {}, go: () => {} },
+  });
+  globalThis.document = new EventTarget();
+  m = await muatModulUji({ isian: 'src/apps/guru-sekolah/nilai/useIsianMatriks.js' });
+});
+
+const KOLOM = [{ id: 'k1', nama: 'Tugas 1', maks: 100 }, { id: 'k2', nama: 'Tugas 2', maks: 20 }];
+const BARIS = [
+  { siswa_id: 'a', nama: 'Murid A', nilai_per_sesi: { k1: 70, k2: null }, bisa_diisi: { k1: true, k2: true } },
+  { siswa_id: 'b', nama: 'Murid B', nilai_per_sesi: { k1: null, k2: null }, bisa_diisi: { k1: true, k2: false } },
+];
+const tunggu = () => new Promise((r) => setTimeout(r, 0));
+
+const pasang = ({ jawab = async () => ({ message: 'ok' }), ...lain } = {}) => {
+  globalThis.__uji = { navigate: () => {} };
+  const kirim = [];
+  const muat = [];
+  let nilai;
+  const opsi = {
+    kolom: KOLOM, baris: BARIS, versi: 1, muatUlang: () => muat.push(1),
+    kirim: (kolomId, badan) => { kirim.push({ kolomId, ...badan }); return jawab(badan, kirim.length); }, ...lain,
+  };
+  const layar = renderDangkal(() => { nilai = m.isian.default(opsi); return null; });
+  const lakukan = async (fn) => { const hasil = fn(nilai); await hasil; await tunggu(); layar.render(); };
+  return { nilai: () => nilai, kirim, muat, lakukan, bongkar: () => layar.bongkar() };
+};
+
+describe('useIsianMatriks', () => {
+  it('menyimpan satu kolom saja; kolom lain tetap tertunda', async () => {
+    const r = pasang();
+    await r.lakukan((n) => n.ubah('k1', 'b', '80'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    assert.deepEqual(r.nilai().tertunda.map((t) => [t.id, t.jumlah]), [['k1', 1], ['k2', 1]]);
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.deepEqual(r.kirim, [{ kolomId: 'k1', entries: [{ siswa_id: 'b', nilai: 80 }], sebelumnya: [{ siswa_id: 'b', nilai: null }] }]);
+    assert.deepEqual(r.nilai().tertunda.map((t) => t.id), ['k2']);
+    assert.equal(r.nilai().sel('k1', 'b').teks, '80');
+    assert.equal(r.nilai().hasil.jenis, 'berhasil');
+    assert.equal(r.muat.length, 1);
+    r.bongkar();
+  });
+
+  it('sel di luar sasaran tidak bisa diubah; angka di atas maks kolom ditahan', async () => {
+    const r = pasang();
+    await r.lakukan((n) => n.ubah('k2', 'b', '10'));
+    assert.equal(r.nilai().kotor, false);
+    await r.lakukan((n) => n.ubah('k2', 'a', '21'));
+    assert.equal(r.nilai().sel('k2', 'a').salah, true);
+    await r.lakukan((n) => n.simpan('k2'));
+    assert.equal(r.kirim.length, 0);
+    assert.equal(r.nilai().hasil.jenis, 'galat');
+    r.bongkar();
+  });
+
+  it('409: isian tetap, "Pakai isian saya" mengirim ulang dengan sebelumnya yang tersimpan', async () => {
+    const r = pasang({
+      jawab: async (_badan, ke) => {
+        if (ke === 1) throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'NILAI_BERBEDA', konflik: [{ siswa_id: 'a', nilai: 85 }] }, headers: {} } });
+        return { message: 'ok' };
+      },
+    });
+    await r.lakukan((n) => n.ubah('k1', 'a', '75'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.equal(r.nilai().konflik.daftar[0].tersimpan, 85);
+    assert.equal(r.nilai().konflik.daftar[0].isian, '75');
+    assert.equal(r.nilai().kotor, true);
+    await r.lakukan((n) => n.pakaiIsianSaya());
+    assert.deepEqual(r.kirim[1].sebelumnya, [{ siswa_id: 'a', nilai: 85 }]);
+    assert.equal(r.nilai().kotor, false);
+    r.bongkar();
+  });
+
+  it('murid yang dilewati server tetap tertunda dan disebut namanya', async () => {
+    const r = pasang({ jawab: async () => ({ kode: 'SEBAGIAN_NILAI_DILEWATI', dilewati: ['b'] }) });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k1', 'b', '50'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.deepEqual(r.nilai().tertunda.map((t) => t.jumlah), [1]);
+    assert.match(r.nilai().hasil.pesan, /1 murid tidak tersimpan: Murid B/);
+    r.bongkar();
+  });
+
+  it('nilai pertama sebuah tugas: tidak ada kiriman sebelum disetujui', async () => {
+    const r = pasang({ ingatTugas: true });
+    await r.lakukan((n) => n.ubah('k2', 'a', '12'));
+    await r.lakukan((n) => n.simpan('k2'));
+    assert.equal(r.nilai().tanya, 'k2');
+    assert.equal(r.kirim.length, 0);
+    await r.lakukan((n) => n.lanjutSimpan());
+    assert.equal(r.kirim.length, 1);
+    r.bongkar();
+  });
+
+  it('jaringan putus: isian dipertahankan', async () => {
+    const r = pasang({ jawab: async () => { throw new Error('putus'); } });
+    await r.lakukan((n) => n.ubah('k1', 'a', '71'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.equal(r.nilai().kotor, true);
+    assert.equal(r.nilai().sel('k1', 'a').teks, '71');
+    assert.equal(r.nilai().hasil.jenis, 'galat');
+    r.bongkar();
+  });
+});
