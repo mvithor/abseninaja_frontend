@@ -223,7 +223,8 @@ const PpdbPesertaTesList = () => {
     staleTime: (kueri) => (kueri.state.data?.tanpaPeriodeBuka ? 0 : 60 * 1000),
   });
 
-  const tanpaPeriodeBuka = !!sessionDropdown?.tanpaPeriodeBuka;
+  // Sesi dari tautan tetap dipakai walau periodenya sudah ditutup, jadi keadaan kosong hanya tanpa sesi terpilih.
+  const sesiTakTersedia = !!sessionDropdown?.tanpaPeriodeBuka && !sessionId;
 
   const sessionOptions = useMemo(() => {
     return Array.isArray(sessionDropdown?.data) ? sessionDropdown.data : [];
@@ -607,14 +608,14 @@ const PpdbPesertaTesList = () => {
                     }}
                     fullWidth
                     displayEmpty
-                    disabled={isLoadingSessions || tanpaPeriodeBuka}
+                    disabled={isLoadingSessions || sesiTakTersedia}
                     inputProps={{ 'aria-label': 'Pilih Sesi Tes' }}
                     MenuProps={MENU_PROPS}
                   >
                     <MenuItem value="">
                       {isLoadingSessions
                         ? 'Memuat sesi...'
-                        : tanpaPeriodeBuka
+                        : sesiTakTersedia
                           ? 'Belum ada periode PPDB yang dibuka'
                           : 'Semua Sesi Tes'}
                     </MenuItem>
@@ -623,10 +624,13 @@ const PpdbPesertaTesList = () => {
                         {s.title} — {String(s.mode || '').toUpperCase()} · {String(s.status || '').toUpperCase()}
                       </MenuItem>
                     ))}
+                    {sessionId && !selectedSession ? (
+                      <MenuItem value={sessionId}>Sesi dari tautan</MenuItem>
+                    ) : null}
                   </CustomSelect>
 
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    {tanpaPeriodeBuka ? (
+                    {sesiTakTersedia ? (
                       <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
                         Buka periode PPDB di menu Periode untuk memilih sesi.
                       </Link>
@@ -684,7 +688,7 @@ const PpdbPesertaTesList = () => {
                 </Grid>
               </Grid>
 
-              {tanpaPeriodeBuka ? null : !sessionId ? (
+              {sesiTakTersedia ? null : !sessionId ? (
                 <Box sx={{ mt: 1.5 }}>
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     Tips: pilih <b>Sesi Tes</b> agar daftar peserta lebih relevan. Tombol <b>Tambah Peserta</b> tetap bisa dipakai dan sesi dapat dipilih di halaman tambah.
@@ -764,7 +768,7 @@ const PpdbPesertaTesList = () => {
           errorMessage={error?.response?.data?.msg || error?.message}
           sessionId={sessionId}
           sessionRoomId={sessionRoomId}
-          tanpaPeriodeBuka={tanpaPeriodeBuka}
+          tanpaPeriodeBuka={sesiTakTersedia}
         />
 
         {/* ===================== ACTION DIALOGS ===================== */}

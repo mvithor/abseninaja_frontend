@@ -153,7 +153,10 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
     refetchOnWindowFocus: false,
   });
   const sessionOptions = sessionDropdown?.data || [];
-  const tanpaPeriodeBuka = !!sessionDropdown?.tanpaPeriodeBuka;
+  // Sesi dari tautan tetap dipakai: sesi DRAFT/PUBLISHED dari periode yang sudah ditutup masih menerima peserta.
+  const sesiTakTersedia = !!sessionDropdown?.tanpaPeriodeBuka && !formState.ppdb_test_session_id;
+  const sesiDiLuarDaftar = !!formState.ppdb_test_session_id
+    && !sessionOptions.some((s) => String(s.id) === String(formState.ppdb_test_session_id));
 
   const { data: sessionRoomOptions = [] } = useQuery({
     queryKey: ["ppdbTestSessionRoomOptions", formState.ppdb_test_session_id],
@@ -250,7 +253,6 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
 
   // ===================== VALIDATION =====================
   const canSubmit = useMemo(() => {
-    if (tanpaPeriodeBuka) return false;
     if (!formState.ppdb_test_session_id) return false;
     if (!formState.ppdb_test_session_room_id) return false;
     if (!Array.isArray(formState.ppdb_test_enrollment_ids)) return false;
@@ -260,7 +262,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
     if (assignContext && assignContext?.can_assign === false) return false;
 
     return true;
-  }, [formState, assignContext, tanpaPeriodeBuka]);
+  }, [formState, assignContext]);
 
   // ===================== MUTATION =====================
   const mutation = useMutation({
@@ -497,12 +499,12 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
           <CustomFormLabel sx={{ mt: 1.85 }}>Test Session</CustomFormLabel>
           <CustomSelect
             name="ppdb_test_session_id"
-            value={tanpaPeriodeBuka ? "" : formState.ppdb_test_session_id}
+            value={formState.ppdb_test_session_id}
             onChange={handleChange}
             fullWidth
             required
             displayEmpty
-            disabled={tanpaPeriodeBuka}
+            disabled={sesiTakTersedia}
             startAdornment={
               <InputAdornment position="start">
                 <IconCalendarEvent />
@@ -510,15 +512,20 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
             }
           >
             <MenuItem value="" disabled>
-              {tanpaPeriodeBuka ? "Belum ada periode PPDB yang dibuka" : "Pilih Session"}
+              {sesiTakTersedia ? "Belum ada periode PPDB yang dibuka" : "Pilih Session"}
             </MenuItem>
             {sessionOptions.map((s) => (
               <MenuItem key={s.id} value={s.id}>
                 {s.title || s.nama || s.id}
               </MenuItem>
             ))}
+            {sesiDiLuarDaftar ? (
+              <MenuItem value={formState.ppdb_test_session_id}>
+                {assignContext?.session?.title || "Sesi dari tautan"}
+              </MenuItem>
+            ) : null}
           </CustomSelect>
-          {tanpaPeriodeBuka ? (
+          {sesiTakTersedia ? (
             <Typography variant="caption" sx={{ color: "text.secondary" }}>
               <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
                 Buka periode PPDB di menu Periode untuk memilih sesi.
@@ -537,7 +544,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
             fullWidth
             required
             displayEmpty
-            disabled={!formState.ppdb_test_session_id || tanpaPeriodeBuka}
+            disabled={!formState.ppdb_test_session_id}
             startAdornment={
               <InputAdornment position="start">
                 <IconDoor />
