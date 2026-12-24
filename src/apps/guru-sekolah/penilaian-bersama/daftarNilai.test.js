@@ -127,3 +127,17 @@ describe('useIsianNilai', () => {
     r.bongkar();
   });
 });
+
+describe('useIsianNilai: tidak ada entri yang sah', () => {
+  it('400 TANPA_ENTRI_SAH: daftar murid dimuat ulang dan pesan server tampil', async () => {
+    const PESAN = 'Tidak ada entri valid untuk disimpan';
+    const r = pasang({
+      jawab: async () => { throw Object.assign(new Error('x'), { response: { status: 400, data: { kode: 'TANPA_ENTRI_SAH', msg: PESAN }, headers: {} } }); },
+    });
+    await r.lakukan((n) => n.ubahAngka('a', '90'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.muat.length, 1);
+    assert.equal(r.nilai().hasil.pesan, PESAN);
+    r.bongkar();
+  });
+});

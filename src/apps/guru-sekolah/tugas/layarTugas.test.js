@@ -192,3 +192,69 @@ describe('hapus draf yang sudah berisi nilai', () => {
   });
 });
 
+describe('hapus draf berhasil', () => {
+  it('rincian yang masih diamati tidak dibuang (memicu GET 404); cache-nya lepas sendiri bersama halaman', async () => {
+    const dibuang = [];
+    const pindah = [];
+    const opsi = {};
+    globalThis.__apiUji = { hapusTugas: async () => ({}) };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      searchParams: [new URLSearchParams({ id: 't-1' }), () => {}],
+      navigate: (ke) => pindah.push(ke),
+      queryClient: { invalidateQueries: () => {}, removeQueries: (f) => dibuang.push(f.queryKey[0]) },
+      useQuery: (o) => {
+        opsi[o.queryKey[0]] = o;
+        return o.queryKey[0] === 'guru-tugas-rincian'
+          ? { data: { id: 't-1', status: 'DRAFT', judul: 'Draf', lampiran: [] }, isError: false, refetch: () => {} }
+          : { data: undefined, isError: false, refetch: () => {} };
+      },
+    };
+    const layar = renderDangkal(m.rincian.default);
+    cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus draf')[0].props.onClick();
+    await cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Hapus')[0].props.onClick();
+    assert.equal(pindah.length, 1);
+    assert.deepEqual(dibuang, []);
+    assert.equal(opsi['guru-tugas-rincian'].gcTime, 0);
+  });
+});
+
+describe('kirim ulang draf', () => {
+  it('bidang yang sudah ditulis lalu dikembalikan ke nilai awal ikut ditulis lagi', async () => {
+    const badan = [];
+    let terbit = 0;
+    const api = {
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [] }),
+      ubahTugas: async (_id, d) => { badan.push(d); },
+      terbitkanTugas: async () => { terbit += 1; if (terbit === 1) throw new Error('putus'); },
+    };
+    const layar = pasangFormulir({ api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran: [] } });
+    const judul = (teks) => cariSemua(layar.render(), (e) => e.type === 'input' && e.props.maxLength === 255)[0]
+      .props.onChange({ target: { value: teks } });
+    judul('Latihan dua');
+    await tombol(layar, 'Terbitkan').props.onClick();
+    await tunggu();
+    judul('Latihan');
+    await tombol(layar, 'Coba terbitkan lagi').props.onClick();
+    await tunggu();
+    assert.deepEqual(badan.map((b) => b.judul), ['Latihan dua', 'Latihan']);
+  });
+});
+
+describe('semester terkunci saat formulir terbuka', () => {
+  it('409 SEMESTER_TERKUNCI: pesan server tampil, tidak dikirim ulang', async () => {
+    const PESAN = 'Semester sudah dikunci, tugas tidak bisa diubah.';
+    let jumlah = 0;
+    const api = {
+      buatTugas: async () => {
+        jumlah += 1;
+        throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'SEMESTER_TERKUNCI', msg: PESAN }, headers: {} } });
+      },
+    };
+    const layar = pasangFormulir({ api, awal: { ...AWAL, offeringIds: ['o-1'] } });
+    await tombol(layar, 'Simpan draf').props.onClick();
+    await tunggu();
+    assert.equal(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, PESAN);
+    assert.equal(jumlah, 1);
+  });
+});

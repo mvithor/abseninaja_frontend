@@ -7,18 +7,30 @@ import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
 export const keadaanKelas = (offeringId, id = null) => ({
-  offeringId, id, status: null, selesai: false, unggahDicoba: false, tahap: null, galat: '', jenisGalat: null, tautan: null,
+  offeringId, id, status: null, selesai: false, unggahDicoba: false, lampiranSebelum: [], tahap: null, galat: '',
+  jenisGalat: null, tautan: null,
 });
 
-/** Berkas yang belum ada di server, menurut nama dan ukuran (dipakai hanya sesudah unggahan yang hasilnya belum pasti). */
+// Sama dengan `sanitasiNama` di server: nama yang tersimpan bukan selalu nama berkas di perangkat.
+const namaTersimpan = (nama) => {
+  const dasar = String(nama ?? '').split(/[\\/]/).pop()
+    .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069"<>]/g, '') // eslint-disable-line no-control-regex
+    .replace(/^[.\s]+/, '').trimEnd();
+  return [...dasar].slice(0, 255).join('') || 'berkas';
+};
+// Gambar dikodekan ulang server sehingga ukurannya berubah: hanya namanya yang dapat dicocokkan.
+const gambar = (nama, tipe) => String(tipe ?? '').startsWith('image/') || /\.(jpe?g|png|hei[cf])$/i.test(nama);
+const sidik = (nama, ukuran, tipe) => (gambar(nama, tipe) ? nama : `${nama}|${Number(ukuran)}`);
+
+/** Berkas yang belum ada di server (dipakai hanya sesudah unggahan yang hasilnya belum pasti). */
 export function belumTerunggah(berkas, lampiran = []) {
   const ada = new Map();
   lampiran.forEach((l) => {
-    const kunci = `${l.file_name}|${Number(l.file_size)}`;
+    const kunci = sidik(l.file_name, l.file_size, l.mime_type);
     ada.set(kunci, (ada.get(kunci) ?? 0) + 1);
   });
   return berkas.filter((b) => {
-    const kunci = `${b.name}|${b.size}`;
+    const kunci = sidik(namaTersimpan(b.name), b.size, b.type);
     if (!ada.get(kunci)) return true;
     ada.set(kunci, ada.get(kunci) - 1);
     return false;
@@ -59,11 +71,15 @@ export async function kirimSatuKelas({
       if (k.status === 'DRAFT' && Object.keys(data).length > 0) await api.ubahTugas(k.id, data, konfig);
     }
     if (k.status === 'DRAFT') {
-      const sisa = k.unggahDicoba ? belumTerunggah(berkas, lampiran) : berkas;
+      const sisa = k.unggahDicoba
+        ? belumTerunggah(berkas, lampiran.filter((l) => !k.lampiranSebelum.includes(l.id)))
+        : berkas;
       if (sisa.length > 0) {
         k.tahap = 'unggah';
         // Unggahan terikat pada sesi saat dipanggil, jadi sesi akun semula diperiksa tepat sebelumnya.
         if (konfig?.sesiMasihSama?.() === false) throw galatSesiBerganti();
+        // Lampiran yang sudah ada sebelum unggahan pertama bukan hasil unggahan ini, walau namanya sama.
+        if (!k.unggahDicoba) k.lampiranSebelum = lampiran.map((l) => l.id);
         k.unggahDicoba = true;
         await unggah(k.id, sisa);
       }

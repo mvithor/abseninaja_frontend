@@ -1,58 +1,42 @@
 // Jawaban satu murid untuk satu tugas: teks, tautan, dan berkas. Berkas diambil dengan token sesi web (server memeriksa
 // pengampu), lalu disimpan ke perangkat. Tidak ada isi jawaban yang disimpan di peramban.
-import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
-import axiosInstance from 'src/utils/axiosInstance';
 import { formatUkuranBerkas, pilihSumberBerkas } from 'src/utils/berkas';
-import { rekamSesi } from 'src/utils/cacheSesi';
 import { statusKumpul, tautanAman } from './aturanSesi';
-import unduhLampiran from './unduhLampiran';
+import useUnduhLampiran from './useUnduhLampiran';
 
 const BarisLampiran = ({ lampiran }) => {
-  const [sibuk, setSibuk] = useState(false);
-  const [galat, setGalat] = useState('');
+  const { sibuk, galat, unduh } = useUnduhLampiran();
   const sumber = pilihSumberBerkas(lampiran.berkas, lampiran.file_url);
   const berkas = sumber?.jenis === 'berkas' ? sumber : null;
-  const nama = berkas?.nama ?? lampiran.berkas?.nama ?? 'Berkas';
-
-  const aktifRef = useRef(null);
-  // Dialog ditutup: unduhan yang masih berjalan dibatalkan dan tidak disimpan ke perangkat.
-  useEffect(() => () => aktifRef.current?.abort(), []);
-
-  const unduh = async () => {
-    const pengontrol = new AbortController();
-    aktifRef.current = pengontrol;
-    const masihSah = rekamSesi();
-    setSibuk(true);
-    setGalat('');
-    const pesan = await unduhLampiran(berkas.berkas, {
-      klien: { get: (url, cfg) => axiosInstance.get(url, { ...cfg, sesiMasihSama: masihSah }) },
-      signal: pengontrol.signal,
-      masihSah,
-    });
-    if (pengontrol.signal.aborted || !masihSah()) return;
-    setGalat(pesan);
-    setSibuk(false);
-  };
+  // Lampiran lama belum punya `berkas`: hanya alamat http atau https yang dibuka.
+  const warisan = sumber?.jenis === 'warisan' ? sumber.url : null;
+  const nama = berkas?.nama ?? lampiran.berkas?.nama ?? lampiran.file_name ?? 'Berkas';
+  let keterangan = 'Berkas belum dapat dibuka di web';
+  if (berkas) keterangan = formatUkuranBerkas(berkas.ukuran);
+  else if (warisan) keterangan = 'Berkas lama';
 
   return (
     <li>
       <div className="pn-info">
         <b>{nama}</b>
-        <small>{berkas ? formatUkuranBerkas(berkas.ukuran) : 'Berkas belum dapat dibuka di web'}</small>
+        <small>{keterangan}</small>
         {galat && <small className="pn-salah" role="alert">{galat}</small>}
       </div>
       {berkas && (
-        <button type="button" className="bt" disabled={sibuk} aria-label={`Unduh ${nama}`} onClick={unduh}>
+        <button type="button" className="bt" disabled={sibuk} aria-label={`Unduh ${nama}`} onClick={() => unduh(berkas.berkas)}>
           {sibuk ? 'Mengunduh...' : 'Unduh'}
         </button>
       )}
+      {warisan && <a className="bt pn-taut-berkas" href={warisan} target="_blank" rel="noopener noreferrer" aria-label={`Buka ${nama}`}>Buka</a>}
     </li>
   );
 };
 
-BarisLampiran.propTypes = { lampiran: PropTypes.shape({ berkas: PropTypes.object, file_url: PropTypes.string }).isRequired };
+BarisLampiran.propTypes = {
+  lampiran: PropTypes.shape({ berkas: PropTypes.object, file_url: PropTypes.string, file_name: PropTypes.string }).isRequired,
+};
 
 const JawabanMurid = ({ murid, zona, onTutup }) => {
   const tautan = tautanAman(murid.jawaban_link);

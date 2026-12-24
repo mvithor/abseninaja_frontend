@@ -117,7 +117,7 @@ const useIsianNilai = ({
       else {
         setHasil({ jenis: 'galat', pesan: u.pesan });
         // Daftar murid atau keadaan penilaian berubah di server: muat ulang supaya layar mengikuti.
-        if (['SISWA_TIDAK_AKTIF', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT'].includes(u.kode)) await segarkan();
+        if (['SISWA_TIDAK_AKTIF', 'TANPA_ENTRI_SAH', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT'].includes(u.kode)) await segarkan();
       }
     } finally {
       mengirimRef.current = false;

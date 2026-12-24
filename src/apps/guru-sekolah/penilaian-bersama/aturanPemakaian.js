@@ -9,7 +9,7 @@ export const MAKS_TP_GABUNGAN = 10;
 export const PILIHAN_PEMAKAIAN = Object.freeze([
   { kunci: 'TP', judul: 'Menilai tujuan pembelajaran (sumatif)', ket: 'Angkanya dipakai untuk nilai TP di LAD.' },
   { kunci: 'LATIHAN', judul: 'Latihan, tidak masuk nilai TP', ket: 'Tercatat sebagai latihan (formatif).' },
-  { kunci: 'PAS', judul: 'Penilaian akhir semester', ket: 'Dicatat sekarang, dihitung mulai Februari.' },
+  { kunci: 'PAS', judul: 'Penilaian akhir semester', ket: 'Angkanya disalin ke nilai SAS di LAD.' },
   { kunci: 'NANTI', judul: 'Nanti saja', ket: 'Muncul di LAD sebagai belum ditautkan.' },
 ]);
 

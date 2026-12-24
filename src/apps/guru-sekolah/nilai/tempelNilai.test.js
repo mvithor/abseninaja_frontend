@@ -65,6 +65,11 @@ describe('tempel dari Excel: cara dipilih guru', () => {
     assert.equal(h.terkunci, 1);
   });
 
+  it('kolom awal yang sudah tidak ada: tidak ada yang masuk ke kolom lain', () => {
+    assert.deepEqual(tempel('80\t15', 'urutan', { mulai: 'hilang' }).isi, []);
+    assert.deepEqual(tempel('Budi\t60', 'nama', { mulai: '' }).isi, []);
+  });
+
   it('nilai lama di pratinjau mengikuti isian layar yang belum disimpan', () => {
     const [s] = tempel('90', 'urutan', { sekarang: () => ({ teks: '75', berubah: true }) }).isi;
     assert.deepEqual([s.lama, s.belumDisimpan], ['75', true]);

@@ -11,6 +11,9 @@ const kunciNama = (teks) => String(teks ?? '').replace(/\s+/g, ' ').trim().toLow
 const tampakAngka = (teks) => /^\d+([.,]\d+)?$/.test(teks);
 const barisKosong = (sel) => sel.every((t) => t.trim() === '');
 
+/** Sidik sasaran pratinjau: ID dan urutan kolom serta murid. Berubah berarti pilihan guru harus diulang. */
+export const sidikSasaran = (kolom, baris) => JSON.stringify([kolom.map((k) => k.id), baris.map((m) => m.siswa_id)]);
+
 /** Cara urutan: seluruh blok ditolak bila ada tanda barisnya bergeser. */
 function periksaUrutan(data, jumlahMurid) {
   const salah = [];
@@ -65,7 +68,9 @@ export function susunTempel({ teks, baris, kolom, mulai, cara, sekarang }) {
   const hasil = { isi: [], salah: [], terkunci: 0, terpotong: 0 };
   let data = uraiTempel(teks);
   while (data.length > 0 && barisKosong(data[data.length - 1])) data.pop();
-  if (!Object.values(CARA_COCOK).includes(cara) || data.length === 0) return hasil;
+  // Kolom awal yang tidak ada di daftar tidak digantikan kolom lain: tidak ada yang masuk.
+  const awal = kolom.findIndex((k) => k.id === mulai);
+  if (!Object.values(CARA_COCOK).includes(cara) || data.length === 0 || awal < 0) return hasil;
 
   let tujuan = data.map((_, i) => i);
   if (cara === CARA_COCOK.URUTAN) {
@@ -76,7 +81,6 @@ export function susunTempel({ teks, baris, kolom, mulai, cara, sekarang }) {
     data = data.map((sel) => sel.slice(1));
   }
 
-  const awal = Math.max(0, kolom.findIndex((k) => k.id === mulai));
   data.forEach((sel, n) => {
     if (tujuan[n] < 0) return;
     const grid = terapkanTempel({

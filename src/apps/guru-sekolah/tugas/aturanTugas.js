@@ -139,16 +139,22 @@ const BOLEH_SESUDAH_TERBIT = ['judul', 'instruksi', 'due_at', 'allow_late', 'lat
 const PASANGAN = [['allow_late', 'late_until'], ['target_mode', 'target_siswa_ids']];
 const beda = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
 
-/** Hanya bidang yang berubah (kontrak 10.2); tenggat lama yang sudah lewat ditolak server walau tidak berubah. */
-export function badanUbah(isian, awal, { sudahTerbit = false, metadata = null } = {}) {
+/**
+ * Hanya bidang yang berubah (kontrak 10.2); tenggat lama yang sudah lewat ditolak server walau tidak berubah. `dikirim`:
+ * bidang yang sudah pernah dikirim pada percobaan sebelumnya. Isinya di server tidak lagi sama dengan `awal`, jadi tetap
+ * ditulis walau guru mengembalikannya.
+ */
+export function badanUbah(isian, awal, { sudahTerbit = false, metadata = null, dikirim = new Set() } = {}) {
   const lama = badanIsi(awal, metadata);
   const baru = badanIsi(isian, metadata);
   const bidang = sudahTerbit ? BOLEH_SESUDAH_TERBIT : Object.keys(baru);
-  const berubah = new Set(bidang.filter((k) => beda(lama[k], baru[k])));
+  const berubah = new Set(bidang.filter((k) => dikirim.has(k) || beda(lama[k], baru[k])));
   PASANGAN.forEach((pasang) => {
     if (pasang.some((k) => berubah.has(k))) pasang.forEach((k) => berubah.add(k));
   });
   const hasil = Object.fromEntries([...berubah].map((k) => [k, baru[k]]));
-  if (!sudahTerbit && awal.offeringIds[0] !== isian.offeringIds[0]) hasil.offering_id = isian.offeringIds[0];
+  if (!sudahTerbit && (dikirim.has('offering_id') || awal.offeringIds[0] !== isian.offeringIds[0])) {
+    hasil.offering_id = isian.offeringIds[0];
+  }
   return hasil;
 }

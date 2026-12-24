@@ -149,3 +149,12 @@ describe('DialogPemakaian', () => {
     assert.equal(r.tombol('Simpan pemakaian').props.disabled, true);
   });
 });
+
+describe('teks pilihan penilaian akhir semester', () => {
+  it('menyebut nilai SAS yang disalin, bukan janji dihitung mulai Februari', async () => {
+    const { PILIHAN_PEMAKAIAN } = await import('./aturanPemakaian.js');
+    const { ket } = PILIHAN_PEMAKAIAN.find((p) => p.kunci === 'PAS');
+    assert.match(ket, /disalin ke nilai SAS di LAD/);
+    assert.doesNotMatch(ket, /Februari/);
+  });
+});
