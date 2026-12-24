@@ -449,6 +449,15 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
         });
     });
 
+    // Server menolak jam bermata pelajaran tanpa guru dengan pesan teknis: dicegah di sini.
+    const tanpaGuru = jadwalItems.find((item) => item.offering_id && !item.guru_id);
+    if (tanpaGuru) {
+      const nama = (hariAktif || []).find((h) => h.id === tanpaGuru.hari_id)?.nama_hari;
+      setError(`Pilih guru untuk setiap jam pelajaran hari ${nama} yang mata pelajarannya sudah diisi.`);
+      setTimeout(() => setError(""), 6000);
+      return;
+    }
+
     // 2) AUTO: tambahkan Non-KBM (offering_id & guru_id = null) berdasarkan definisi "waktu"
     const autoNonKbm = (hariTersedia || []).flatMap((hariNama) =>
       buildNonKbmPayloadForDay(hariNama)

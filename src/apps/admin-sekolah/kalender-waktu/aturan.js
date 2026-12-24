@@ -51,6 +51,8 @@ function satuHari({ kunci, nama, baris, waktu, kini }) {
     aktif,
     kategori: ada ? baris.kategori_hari : 'Belum diatur',
     keterangan: aktif ? baris.deskripsi_hari || 'Tanpa keterangan' : `Dianggap ${kecil(nama) === 'minggu' ? 'libur' : 'tanpa KBM'}`,
+    // Teks tersimpan hari nonaktif tetap terbaca di kartu, di bawah keterangan.
+    catatan: ada && !aktif ? baris.deskripsi_hari || '' : '',
     rentang,
     jumlahJam,
     tipe: ada ? baris.tipe_hari || '-' : 'Tidak ada',

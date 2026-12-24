@@ -430,17 +430,17 @@ describe('pesan akses 403 DK-B di tujuan yang bertahan', () => {
   it('403 dari halaman kepala lain (Ringkasan) tetap memakai pesan terlarang umum', async () => {
     const l = await pasang({ awal: [RINGKASAN], jawab: () => galatHttp(403, { kode: 'AKSES_DITOLAK' }) });
     await l.tungguSampai(() => l.router.state.location.pathname === '/forbidden', 'dialihkan ke halaman terlarang');
-    await l.tungguSampai(() => /Anda tidak memiliki izin untuk mengakses halaman ini\./.test(l.teks()), 'pesan umum tampil');
+    await l.tungguSampai(() => /Akun ini tidak memiliki izin untuk mengakses halaman ini\./.test(l.teks()), 'pesan umum tampil');
   });
 
   it('pesan di state navigasi yang bukan teks atau terlalu panjang tidak dipakai', async () => {
     const l = await pasang({ awal: [GURU], jawab: () => ({}) });
     await l.tungguSampai(() => /Portal Guru/.test(l.teks()), 'portal guru tampil');
     await l.pindah('/forbidden', { state: { pesanAkses: { x: 1 } } });
-    await l.tungguSampai(() => /Anda tidak memiliki izin/.test(l.teks()), 'pesan umum tampil');
+    await l.tungguSampai(() => /Akun ini tidak memiliki izin/.test(l.teks()), 'pesan umum tampil');
     await l.pindah('/forbidden', { state: { pesanAkses: 'x'.repeat(500) }, replace: true });
     await l.tenang();
-    assert.match(l.teks(), /Anda tidak memiliki izin/);
+    assert.match(l.teks(), /Akun ini tidak memiliki izin/);
     assert.doesNotMatch(l.teks(), /xxxxx/);
   });
 });

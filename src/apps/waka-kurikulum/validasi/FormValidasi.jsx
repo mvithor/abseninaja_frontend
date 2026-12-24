@@ -24,7 +24,7 @@ export const InfoDokumen = ({ dokumen, timezone }) => (
 InfoDokumen.propTypes = { dokumen: PropTypes.object.isRequired, timezone: PropTypes.string };
 
 // Form keputusan validasi (setujui / minta revisi) untuk satu dokumen berstatus menunggu_validasi.
-const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonflik }) => {
+const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonflik, tanpaBerkas = false }) => {
   const queryClient = useQueryClient();
   const [keputusan, setKeputusan] = useState('');
   const [catatan, setCatatan] = useState('');
@@ -149,6 +149,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
       </div>
 
       {isRevisi && <p className="tg-pra">Guru akan bisa mengunggah ulang dokumen ini setelah catatan dikirim.</p>}
+      {tanpaBerkas && <p className="tg-pra" role="status">Berkas dokumen ini tidak ditemukan, jadi tidak bisa disetujui.</p>}
       {konfirmasiSetuju && (
         <p className="tg-awas" role="status">
           <span>
@@ -159,7 +160,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
 
       <div className="wsd-f">
         <button type="button" className="dabt lunak wk-tutup" onClick={onBatal} disabled={mutation.isPending}>Batal</button>
-        <button type="button" className="dabt utama" onClick={handleSimpan} disabled={!keputusan || mutation.isPending}>
+        <button type="button" className="dabt utama" onClick={handleSimpan} disabled={!keputusan || mutation.isPending || (tanpaBerkas && !isRevisi)}>
           {labelKirim}
         </button>
       </div>
@@ -174,6 +175,7 @@ FormValidasi.propTypes = {
   onBatal: PropTypes.func.isRequired,
   onSibuk: PropTypes.func,
   onKonflik: PropTypes.func,
+  tanpaBerkas: PropTypes.bool,
 };
 
 export default FormValidasi;

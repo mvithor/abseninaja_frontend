@@ -10,6 +10,7 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [kodeGalat, setKodeGalat] = useState('');
+  const [statusGalat, setStatusGalat] = useState(null);
 
   useEffect(() => {
     if (!aktif || !fileUrl) return undefined;
@@ -19,6 +20,7 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
     setIsLoading(true);
     setError('');
     setKodeGalat('');
+    setStatusGalat(null);
 
     ambilPdfUntukPratinjau(fileUrl)
       .then(({ blob }) => {
@@ -32,6 +34,7 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
         if (dibatalkan) return;
         setError(pesan);
         setKodeGalat(bukanPdf ? KODE_BUKAN_PDF : '');
+        setStatusGalat(err?.response?.status ?? null);
       })
       .finally(() => {
         if (!dibatalkan) setIsLoading(false);
@@ -44,5 +47,5 @@ export const usePdfObjectUrl = (fileUrl, aktif = true) => {
     };
   }, [aktif, fileUrl]);
 
-  return { objectUrl, isLoading, error, kodeGalat };
+  return { objectUrl, isLoading, error, kodeGalat, statusGalat };
 };

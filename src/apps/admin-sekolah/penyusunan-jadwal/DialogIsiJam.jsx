@@ -10,15 +10,35 @@ import { useToast } from '../dasbor/umum/konteksToast.js';
 import { muatUlangAngkaDasbor } from '../kunciAngkaDasbor.js';
 import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from '../versiData.js';
 import { DialogJadwal, GalatDialog, KakiDialog, Subjek } from './Bagian.jsx';
+import { susunNonKbmHari } from '../jadwal-mapel/barisNonKbm.js';
 import {
-  KBM, guruSibuk, jamOffering, kunciSel, pengampuPerOffering, pesanGalat, petaJadwal,
+  KBM, barisDiSel, daftar, guruSibuk, jamOffering, kunciSel, pengampuPerOffering, pesanGalat, petaJadwal,
 } from './susun.js';
-import { segarkanSusunan } from './useSusunan.js';
+import { opsiSusunan, segarkanSusunan } from './useSusunan.js';
 
-const JALUR = '/api/v1/admin-sekolah/jadwal-mapel';
+const API = '/api/v1/admin-sekolah';
+const JALUR = `${API}/jadwal-mapel`;
+
+/**
+ * Jam bukan pelajaran yang ikut disimpan, dengan syarat yang sama seperti jalur lain: hanya untuk hari yang belum punya
+ * jadwal di kelas ini, dan hanya jam yang belum tersimpan. Paling banyak dua bacaan.
+ */
+async function nonKbmHari({ kelasId, hariId, dipilih }) {
+  const tersedia = daftar((await axiosInstance.get(`${API}/dropdown/hari/tersedia?kelas_id=${kelasId}`)).data?.data);
+  const hari = tersedia.find((h) => String(h.id) === String(hariId));
+  if (!hari) return [];
+  const jalur = `${JALUR}/terpakai?kelas_id=${kelasId}&hari_id=${hariId}&includeAll=true`;
+  const waktu = daftar((await axiosInstance.get(jalur)).data?.data);
+  return susunNonKbmHari({
+    hari,
+    waktu: waktu.map((w) => ({ ...w, hari_id: hari.id })),
+    terpakai: waktu.filter((w) => w.terpakai === true).map((w) => w.id),
+    dipilih,
+  });
+}
 
 /** `isi`: baris jadwal yang sudah ada di jam ini, atau null. */
-const DialogIsiJam = ({ kelas, hari, jam, isi, jadwal, offering, guruMapel, onTutup }) => {
+const DialogIsiJam = ({ kelas, hari, jam, isi: isiAwal, jadwal, offering, guruMapel, onTutup }) => {
   const navigate = useNavigate();
   const layar = useLayar('jadwal-mapel');
   const konfig = useKonfigSemester();
@@ -31,9 +51,12 @@ const DialogIsiJam = ({ kelas, hari, jam, isi, jadwal, offering, guruMapel, onTu
   const pilihan = offering.filter((o) => o.nama_kelas === kelas).flatMap((o) => (
     pengampu.get(String(o.id))?.map((g) => ({ kunci: String(g.id), o, guru: g })) ?? [{ kunci: `tanpa-${o.id}`, o, guru: null }]
   ));
-  const [pilih, setPilih] = useState(() => pilihan.find(
-    (p) => isi && p.o.kode_offering === isi.kode_offering && p.guru?.nama_guru === isi.nama_guru,
-  )?.kunci ?? '');
+  const kunciBaris = (baris) => pilihan.find(
+    (p) => baris && p.o.kode_offering === baris.kode_offering && p.guru?.nama_guru === baris.nama_guru,
+  )?.kunci ?? '';
+  // Potret baris saat dialog dibuka: versinya hanya berganti sesudah pengguna diberi tahu (lihat `gagal`).
+  const [isi, setIsi] = useState(isiAwal);
+  const [pilih, setPilih] = useState(() => kunciBaris(isiAwal));
   const [lanjut, setLanjut] = useState(false);
   const [galat, setGalat] = useState('');
   const dipilih = pilihan.find((p) => p.kunci === pilih);
@@ -51,17 +74,27 @@ const DialogIsiJam = ({ kelas, hari, jam, isi, jadwal, offering, guruMapel, onTu
     if (dataBerubah(err)) {
       selesai();
       setGalat(PESAN_DATA_BERUBAH);
-      return;
+      return muatTerbaru();
     }
     setGalat(pesanGalat(err, cadangan));
+    return undefined;
   };
+  // Sesudah versi ditolak, dialog menampilkan isi jam ini yang sekarang supaya diperiksa sebelum disimpan lagi.
+  const muatTerbaru = () => queryClient.fetchQuery({ ...opsiSusunan('jadwal'), staleTime: 0 }).then((baru) => {
+    const diSel = barisDiSel(baru, kelas, hari.nama, jam.mulai);
+    const kini = diSel.find((r) => r.id === isi?.id) ?? (diSel.length === 1 ? diSel[0] : null);
+    setIsi(kini);
+    setPilih(kunciBaris(kini));
+    setLanjut(false);
+  }).catch(() => setGalat(`${PESAN_DATA_BERUBAH} Data terbaru belum dapat dimuat, tutup lalu buka lagi jam ini.`));
 
   const simpan = useMutation({
     mutationFn: async () => {
       const baris = (w) => ({ hari_id: hari.id, waktu_id: w.id, offering_id: dipilih.o.id, guru_id: dipilih.guru.id });
       if (isi) return (await axiosInstance.put(denganVersi(`${JALUR}/${isi.id}`, isi.versi), baris(jam), konfig)).data;
       const jamDiisi = lanjut && bisaLanjut ? [jam, sesudah] : [jam];
-      return (await axiosInstance.post(JALUR, { jadwal: jamDiisi.map(baris) }, konfig)).data;
+      const lain = await nonKbmHari({ kelasId: dipilih.o.kelas_id, hariId: hari.id, dipilih: jamDiisi.map((w) => w.id) });
+      return (await axiosInstance.post(JALUR, { jadwal: [...jamDiisi.map(baris), ...lain] }, konfig)).data;
     },
     onMutate: () => setGalat(''),
     onSuccess: () => {

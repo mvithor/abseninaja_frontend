@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import { gantiPengganti } from './api.js';
-import { rentangJam } from './aturan.js';
+import { kelasBesertaJam, kelasPenggantian, mapelPenggantian, rentangJam } from './aturan.js';
 import { DialogPengganti } from './bagianDialog.jsx';
 import PilihKandidat from './PilihKandidat.jsx';
 import muatUlangPenggantian from './muatUlangPenggantian.js';
@@ -41,8 +41,8 @@ const DialogGantiPengganti = ({ sasaran, onTutup, onBerhasil }) => {
       onTutup={onTutup}
     >
       <div className="gg-subjek">
-        <b>{sasaran.kelas || '-'}, {sasaran.mata_pelajaran || '-'}</b>
-        <small>{`${rentangJam(sasaran)}. Pengganti sekarang ${sasaran.pengganti?.nama || '-'}`}</small>
+        <b>{kelasPenggantian(sasaran)}, {mapelPenggantian(sasaran)}</b>
+        <small>{`${kelasBesertaJam(sasaran) ?? rentangJam(sasaran)}. Pengganti sekarang ${sasaran.pengganti?.nama || '-'}`}</small>
       </div>
       <PilihKandidat
         kandidat={kandidat}

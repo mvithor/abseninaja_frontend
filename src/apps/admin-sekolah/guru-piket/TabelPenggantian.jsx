@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import BarisPerHalaman from '../../../components/ui/BarisPerHalaman.jsx';
 import { BARIS_AWAL, potongHalaman } from '../../../components/ui/barisPerHalaman.js';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
-import { rentangJam } from './aturan.js';
+import { kelasPenggantian, rentangJam } from './aturan.js';
 
 /** Status dan peringatan yang perlu terlihat tanpa membuka rincian. */
 export const StatusKelas = ({ baris: p, status }) => (
@@ -48,13 +48,13 @@ const TabelPenggantian = ({ baris, perTanggal, hariIni, status, aksi, onRinci })
                     type="button"
                     className="ds-nama"
                     aria-haspopup="dialog"
-                    aria-label={`Rincian ${rentangJam(p)}, ${p.kelas || '-'}`}
+                    aria-label={`Rincian ${rentangJam(p)}, ${kelasPenggantian(p)}`}
                     onClick={(e) => { e.stopPropagation(); onRinci(p); }}
                   >
                     {rentangJam(p)}
                   </button>
                 </td>
-                <td className="c-kl">{p.kelas || '-'}</td>
+                <td className="c-kl">{kelasPenggantian(p)}</td>
                 <td className="c-asal">{p.guru_asal?.nama || '-'}</td>
                 <td className="c-gt"><b>{p.pengganti?.nama || '-'}</b></td>
                 <td className="c-st"><StatusKelas baris={p} status={status(p)} /></td>

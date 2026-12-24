@@ -219,6 +219,13 @@ const KalenderAgenda = ({
           '& .rbc-date-cell:hover .tambah-sel, & .kepala-tanggal:focus-within .tambah-sel': { display: 'inline' },
           '& .rbc-date-cell:hover .keterangan-sel, & .kepala-tanggal:focus-within .keterangan-sel': { display: 'none' },
         }),
+        // Sel ponsel sekitar 40 px: nomor tanggal di atas, keterangan ("Libur") di barisnya sendiri, judul acara lebih kecil.
+        '@media (max-width:599.95px)': {
+          '& .kepala-tanggal': { flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 0 },
+          '& .kepala-kiri': { gap: '2px', maxWidth: '100%' },
+          '& .keterangan-sel': { fontSize: '0.6875rem', lineHeight: 1.3 },
+          '& .rbc-event': { padding: '2px', fontSize: '0.6875rem' },
+        },
         '& .rbc-event:focus': { outline: 'none' },
         '& .rbc-event:focus-visible': { outline: `2px solid ${palette.primary.main}`, outlineOffset: '1px' },
         '& .rbc-show-more': {

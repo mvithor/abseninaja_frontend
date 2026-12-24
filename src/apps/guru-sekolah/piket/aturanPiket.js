@@ -1,6 +1,8 @@
 // Aturan murni layar Piket: susunan baris sesi, alasan, teks keadaan, dan galat. Data yang tidak ada ditulis "-".
 import { adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, teksServerAman } from '../../../utils/hasilTidakPasti.js';
-import { bandingkanKelas, lewatBatas } from '../../admin-sekolah/guru-piket/aturan.js';
+import {
+  bandingkanKelas, kelasBesertaJam, kelasPenggantian, lewatBatas, mapelPenggantian,
+} from '../../admin-sekolah/guru-piket/aturan.js';
 import { titikJam } from '../dasbor/presensiDasbor.js';
 import { jamMenit } from '../isi-absensi/aturanRiwayat.js';
 
@@ -9,6 +11,13 @@ export const MAKS_ALASAN = 300;
 
 export const jamTampil = (nilai) => titikJam(jamMenit(nilai)) ?? '-';
 export const rentangJam = (baris) => `${jamTampil(baris.jamMulai)} sampai ${jamTampil(baris.jamSelesai)}`;
+
+/** Sesi yang sedang digantikan. Ganti dan Batalkan berlaku untuk seluruh penunjukan, jadi semua kelasnya disebut. */
+export function sesiGantiTeks(b) {
+  const penunjukan = { jam: b.jamGanti, mata_pelajaran: b.mapel };
+  const rinci = kelasBesertaJam(penunjukan, (j) => rentangJam({ jamMulai: j.jam_mulai, jamSelesai: j.jam_selesai }));
+  return rinci ? `${mapelPenggantian(penunjukan)} · ${rinci}` : `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
+}
 
 const TUTUP = {
   BUKAN_JADWAL: ['Bukan jadwal piket hari ini', 'Halaman Piket hanya terbuka pada hari jadwal piket.'],
@@ -74,6 +83,8 @@ const baris = (s, penggantian, kunci, kebutuhan, rinci) => ({
   izin: izinBaris(s, penggantian, rinci, kebutuhan),
   terisi: Boolean(s.terisi),
   penggantian,
+  // Rincian per jam ada pada entri `penggantian[]` tingkat atas; yang menempel pada sesi tidak membawanya.
+  ...(penggantian && Array.isArray((rinci ?? penggantian).jam) ? { jamGanti: (rinci ?? penggantian).jam } : {}),
 });
 
 const menit = (nilai) => {
@@ -209,7 +220,7 @@ export function susunBarisPiket(dasbor) {
   });
   const lain = atas
     .filter((p) => p.kelompok_id && aktifAtas(p) && !tercakup.has(p.kelompok_id))
-    .map((p) => baris(p, p, `ganti-${p.kelompok_id}`, null));
+    .map((p) => baris({ ...p, kelas: kelasPenggantian(p), mata_pelajaran: mapelPenggantian(p) }, p, `ganti-${p.kelompok_id}`, null));
   return [...sesi, ...lain];
 }
 

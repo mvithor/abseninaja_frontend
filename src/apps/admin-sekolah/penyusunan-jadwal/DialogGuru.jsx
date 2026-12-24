@@ -15,7 +15,7 @@ import useSusunan, { segarkanSusunan, useGuruSemua } from './useSusunan.js';
 const JALUR = '/api/v1/admin-sekolah/guru-mapel';
 
 /** `awal`: `{ pegawaiId, offeringId, versi }` baris yang diubah, atau null untuk tambah. */
-const Isian = ({ id, awal, offeringAwal, kelasAwal, d, guru, onTutup }) => {
+const Isian = ({ id, awal, offeringAwal, kelasAwal, d, guru, galatAwal = '', onBasi, onTutup }) => {
   const queryClient = useQueryClient();
   const konfig = useKonfigSemester();
   const toast = useToast();
@@ -31,7 +31,7 @@ const Isian = ({ id, awal, offeringAwal, kelasAwal, d, guru, onTutup }) => {
   const [pegawaiId, setPegawaiId] = useState(String(awal?.pegawaiId ?? ''));
   const [cari, setCari] = useState('');
   const [buka, setBuka] = useState('');
-  const [galat, setGalat] = useState('');
+  const [galat, setGalat] = useState(galatAwal);
 
   const dipilih = offering.find((o) => String(o.id) === offeringId);
   const namaLama = awal ? guru.find((g) => String(g.id) === String(awal.pegawaiId))?.nama ?? '' : '';
@@ -55,6 +55,7 @@ const Isian = ({ id, awal, offeringAwal, kelasAwal, d, guru, onTutup }) => {
     },
     onError: (err) => {
       if (dataBerubah(err)) {
+        onBasi();
         segarkanSusunan(queryClient);
         queryClient.invalidateQueries({ queryKey: ['guruMapelById', id] });
         setGalat(PESAN_DATA_BERUBAH);
@@ -163,13 +164,16 @@ const Isian = ({ id, awal, offeringAwal, kelasAwal, d, guru, onTutup }) => {
 
 Isian.propTypes = {
   id: PropTypes.string, awal: PropTypes.object, offeringAwal: PropTypes.string, kelasAwal: PropTypes.string,
-  d: PropTypes.object.isRequired, guru: PropTypes.array.isRequired, onTutup: PropTypes.func.isRequired,
+  d: PropTypes.object.isRequired, guru: PropTypes.array.isRequired, galatAwal: PropTypes.string,
+  onBasi: PropTypes.func.isRequired, onTutup: PropTypes.func.isRequired,
 };
 
 /** `id`: baris yang diubah. `offeringAwal`/`kelasAwal`: isian awal saat menambah. */
 const DialogGuru = ({ id, offeringAwal, kelasAwal, onTutup }) => {
   const d = useSusunan(['offering', 'guruMapel', 'jadwal']);
   const guru = useGuruSemua();
+  // Data terbaru memasang ulang isian (kunci = versi); pemberitahuannya disimpan di sini supaya tidak ikut hilang.
+  const [basi, setBasi] = useState(false);
   const baris = useQuery({
     queryKey: ['guruMapelById', id],
     queryFn: async () => (await axiosInstance.get(`${JALUR}/${id}`)).data?.data ?? null,
@@ -184,6 +188,7 @@ const DialogGuru = ({ id, offeringAwal, kelasAwal, onTutup }) => {
       <Isian
         key={awal ? String(awal.versi) : 'baru'}
         id={id} awal={awal} offeringAwal={offeringAwal} kelasAwal={kelasAwal} d={d} guru={guru.data} onTutup={onTutup}
+        galatAwal={basi ? PESAN_DATA_BERUBAH : ''} onBasi={() => setBasi(true)}
       />
     );
   }

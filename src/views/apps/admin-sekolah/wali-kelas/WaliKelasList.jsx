@@ -96,6 +96,13 @@ const WaliKelasList = () => {
     const ubahSaring = (ubah) => setSaring((lama) => ({ ...lama, ...ubah }));
     const tampilJurusan = fiturJurusan.data?.enabled === true;
     const semua = susunWaliKelas(kelas.data ?? [], wali ?? []);
+    // Pilihan yang sudah hilang dari data kembali ke "Semua", supaya label dan isi daftar sama.
+    const jurusanHilang = (kelas.data?.length ?? 0) > 0 && saring.jurusanId !== ''
+        && !pilihanJurusan(kelas.data).some(([id]) => id === saring.jurusanId);
+    const tingkatHilang = semua.length > 0 && saring.tingkat !== '' && !semua.map((x) => tingkatKelas(x.kelas)).includes(saring.tingkat);
+    if (jurusanHilang || tingkatHilang) {
+        setSaring((lama) => ({ ...lama, ...(jurusanHilang && { jurusanId: '' }), ...(tingkatHilang && { tingkat: '' }) }));
+    }
     const kata = saring.q.trim().toLowerCase();
     const jurusanId = tampilJurusan ? saring.jurusanId : '';
     const tampil = semua.filter(({ kelas: k, wali: w }) => (

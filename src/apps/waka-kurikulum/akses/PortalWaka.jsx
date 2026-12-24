@@ -33,7 +33,7 @@ const PortalWaka = () => {
 
   // `key` akun: isian, pilihan semester, dan isi layar tidak terbawa ke akun lain.
   const isi = (
-    <RuangSemester key={userId} userId={userId} kunci={kunciLayar(pathname)} semesterDidukung={semesterSusun}>
+    <RuangSemester key={userId} kunci={kunciLayar(pathname)} semesterDidukung={semesterSusun}>
       <Outlet />
     </RuangSemester>
   );

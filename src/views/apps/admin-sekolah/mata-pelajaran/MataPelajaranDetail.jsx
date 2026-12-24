@@ -91,7 +91,8 @@ const MataPelajaranDetail = () => {
       const details = err.response?.data?.errors || [];
       const msg = err.response?.data?.msg || "Gagal menghapus offering";
       setError(details.length ? details.join(", ") : msg);
-      setTimeout(() => setError(""), 3000);
+      // Alasan penolakan karena riwayat panjang: diberi waktu baca yang sama dengan pemberitahuan versi usang.
+      setTimeout(() => setError(""), err.response?.data?.kode === "OFFERING_PUNYA_RIWAYAT" ? 6000 : 3000);
     },
   });
 
@@ -277,7 +278,7 @@ const MataPelajaranDetail = () => {
       <Dialog open={confirmDialogOpen} onClose={handleDeleteClose} maxWidth="sm" fullWidth>
         <DialogContent>
           <Typography variant="h6" align="center" sx={{ mt: 1, mb: 2 }}>
-            Hapus offering? Jadwal terkait akan dilepas
+            Hapus mata pelajaran dari kelas ini? Guru dilepas dan jam di jadwalnya ikut dihapus.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>

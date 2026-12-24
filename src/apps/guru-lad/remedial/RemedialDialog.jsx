@@ -6,7 +6,7 @@ import {
 import KolomIsian from '../komponen/KolomIsian';
 import { tambahRemedial, ubahRemedial, hapusRemedial, pesanGalat } from '../api';
 import { tampilNilai } from '../nilai/tempel';
-import { tampilAngka } from '../rentang';
+import { adaKktpTp, batasTuntas, tampilAngka } from '../rentang';
 import { tanggalRingkas } from '../kehadiran/kehadiran';
 import {
   kunciRemedial, kelompokkanRemedial, mencapaiKktp, catatanBatas, periksaSkor, periksaTanggal,
@@ -72,11 +72,16 @@ export default function RemedialDialog({
   );
   const tpTerpilih = daftarTp.find((t) => t.id === tpId) ?? null;
   const riwayat = siswaId !== '' && tpId !== '' ? (kelompok.get(kunciRemedial(siswaId, tpId)) ?? []) : [];
-  const kktpTeks = tampilAngka(Number(kelas.kktp));
+  // Batas TP terpilih (KKTP TP bila ada); sebelum TP dipilih, KKTP kelas.
+  const batas = batasTuntas(tpTerpilih, kelas.kktp);
+  const kktpTeks = tampilAngka(Number(batas));
+  const batasPengantar = !tpTerpilih && adaKktpTp(lm)
+    ? `TP itu (KKTP kelas ${kktpTeks} bila TP tidak punya KKTP sendiri)`
+    : `(${kktpTeks})`;
 
   const hasilSkor = periksaSkor(skor);
   const hasilTanggal = periksaTanggal(tanggal);
-  const catatanSkor = hasilSkor.nilai !== undefined ? catatanBatas(hasilSkor.nilai, kelas.kktp) : null;
+  const catatanSkor = hasilSkor.nilai !== undefined ? catatanBatas(hasilSkor.nilai, batas) : null;
   const siap = siswaId !== '' && tpId !== '' && !hasilSkor.galat && !hasilTanggal.galat;
 
   const ubahSiswa = (v) => { setSiswaId(v); setTpId(''); bersihkanForm(); setInfo(null); setGalat(''); };
@@ -103,7 +108,7 @@ export default function RemedialDialog({
         const hasil = await tambahRemedial(kelasId, {
           siswa_id: siswaId, tp_id: tpId, nilai_remedial: hasilSkor.nilai, tanggal: hasilTanggal.tanggal, catatan: catatan.trim() || null,
         });
-        const tuntas = mencapaiKktp(hasilSkor.nilai, kelas.kktp);
+        const tuntas = mencapaiKktp(hasilSkor.nilai, batas);
         const teks = tuntas
           ? `Remedial tersimpan. Skor ${tampilAngka(hasilSkor.nilai)} mencapai KKTP (${kktpTeks}), jadi TP ini dianggap tuntas dan tidak lagi memicu penanda.`
           : `Remedial tersimpan, tetapi skor ${tampilAngka(hasilSkor.nilai)} masih di bawah KKTP (${kktpTeks}). TP ini tetap ditandai sampai ada remedial yang mencapai KKTP.`;
@@ -147,7 +152,7 @@ export default function RemedialDialog({
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Typography variant="body2" color="text.secondary">
             Remedial tidak mengubah nilai asli TP. Yang menentukan penanda adalah remedial terbaru: bila skornya
-            mencapai KKTP ({kktpTeks}), TP itu dianggap tuntas.
+            mencapai KKTP {batasPengantar}, TP itu dianggap tuntas.
           </Typography>
           <KolomIsian
             id="remedial-murid"
@@ -179,7 +184,7 @@ export default function RemedialDialog({
             <MenuItem value="" disabled>Pilih TP</MenuItem>
             {daftarTp.map((t) => (
               <MenuItem key={t.id} value={t.id}>
-                {`${t.label}, nilai ${tampilNilai(t.nilai)}${t.bawahKktp ? ', di bawah KKTP' : ''}`}
+                {`${t.label}, nilai ${tampilNilai(t.nilai)}${t.bawahKktp ? `, di bawah KKTP${t.kktp == null ? '' : ` ${tampilAngka(t.kktp)}`}` : ''}`}
               </MenuItem>
             ))}
           </KolomIsian>
@@ -198,7 +203,7 @@ export default function RemedialDialog({
                         {`Ke-${r.urutan}: ${tampilNilai(r.nilai_remedial)} pada ${r.tanggal}`}
                       </Typography>
                       {i === riwayat.length - 1 && (
-                        <Chip size="small" sx={{ borderRadius: '6px' }} label={mencapaiKktp(r.nilai_remedial, kelas.kktp) ? 'Terbaru, mencapai KKTP' : 'Terbaru, di bawah KKTP'} />
+                        <Chip size="small" sx={{ borderRadius: '6px' }} label={mencapaiKktp(r.nilai_remedial, batas) ? 'Terbaru, mencapai KKTP' : 'Terbaru, di bawah KKTP'} />
                       )}
                       {r.catatan && <Typography variant="caption" color="text.secondary">{r.catatan}</Typography>}
                       {hapusId === r.id ? (

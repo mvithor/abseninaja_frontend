@@ -2,7 +2,9 @@
 import PropTypes from 'prop-types';
 import KerangkaDialog from '../../../components/ui/Dialog.jsx';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
-import { LABEL_SEBAB_BATAL, labelAlasan, labelPelaku, rentangJam } from './aturan.js';
+import {
+  LABEL_SEBAB_BATAL, kelasBesertaJam, kelasPenggantian, labelAlasan, labelPelaku, mapelPenggantian, rentangJam,
+} from './aturan.js';
 import { teksPemilih } from './kolomPenggantian.jsx';
 import { StatusKelas } from './TabelPenggantian.jsx';
 
@@ -32,8 +34,8 @@ const DialogRincianPenggantian = ({ baris: p, status, onTutup, onGanti, onBatal 
       ) : <button type="button" className="dabt polos" onClick={onTutup}>Tutup</button>}
     >
       <div className="gg-subjek">
-        <b>{p.kelas || '-'}, {p.mata_pelajaran || '-'}</b>
-        <small>{rentangJam(p)}{p.jumlah_jam > 0 ? `, ${p.jumlah_jam} jam pelajaran` : ''}</small>
+        <b>{kelasPenggantian(p)}, {mapelPenggantian(p)}</b>
+        <small>{kelasBesertaJam(p) ?? rentangJam(p)}{p.jumlah_jam > 0 ? `, ${p.jumlah_jam} jam pelajaran` : ''}</small>
       </div>
       <dl className="ds-dl">
         {isi.map(([label, nilai]) => <div key={label}><dt>{label}</dt><dd>{nilai}</dd></div>)}

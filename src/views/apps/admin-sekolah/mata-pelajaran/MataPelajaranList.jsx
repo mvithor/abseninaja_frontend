@@ -38,6 +38,8 @@ const MataPelajaranList = () => {
         queryFn: fetchMataPelajaran
     });
     const d = useSusunan(['offering', 'guruMapel', 'kelas']);
+    // Kelas terpilih yang sudah dihapus kembali ke "Semua kelas", supaya label dan isi daftar sama.
+    if (kelas && d.kelas.data && !d.kelas.data.some((k) => String(k.id) === kelas)) setKelas('');
 
     const semua = Array.isArray(data) ? data : [];
     const offering = d.offering.data ?? [];
@@ -58,6 +60,10 @@ const MataPelajaranList = () => {
         const milik = offering.filter((o) => String(o.mata_pelajaran_id) === String(m.id));
         return { kelas: milik.length, terisi: milik.filter((o) => berguru.has(String(o.id))).length };
     };
+
+    // Saringan kelas butuh mapel tiap kelas: belum ada = memuat atau gagal, bukan "tidak ada yang cocok".
+    const tungguKelas = Boolean(kelas) && !d.offering.data;
+    const gagalKelas = tungguKelas && Boolean(d.offering.galat);
 
     const tutup = () => setDialog(null);
     const namaKelas = d.kelas.data?.find((k) => String(k.id) === kelas)?.nama_kelas;
@@ -98,10 +104,10 @@ const MataPelajaranList = () => {
                     onRinci={(mapel) => setDialog({ jenis: 'rinci', mapel })}
                     onUbah={(mapel) => setDialog({ jenis: 'isi', mapel })}
                     onHapus={(mapel) => setDialog({ jenis: 'hapus', mapel })}
-                    isLoading={isLoading}
-                    isError={isError}
+                    isLoading={isLoading || (tungguKelas && !gagalKelas)}
+                    isError={isError || gagalKelas}
                     errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-                    onUlang={refetch}
+                    onUlang={() => { if (isError) refetch(); if (gagalKelas) d.offering.ulang(); }}
                 />
                 {tersaring.length > 0 && (
                     <BarisPerHalaman

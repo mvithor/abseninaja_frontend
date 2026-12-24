@@ -16,7 +16,7 @@ import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sek
 import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
 import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
-import { HalamanPenyusunan, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
+import { DialogJadwal, HalamanPenyusunan, KakiDialog, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
 import KisiJadwal, { Terisi } from "src/apps/admin-sekolah/penyusunan-jadwal/KisiJadwal";
 import DialogIsiJam from "src/apps/admin-sekolah/penyusunan-jadwal/DialogIsiJam";
 import DialogGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogGuru";
@@ -77,6 +77,8 @@ const JadwalMapelList = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   // { hari, jam, isi } = isi jam; { offeringId } = pilih guru
   const [dialog, setDialog] = useState(null);
+  // Baris Daftar yang menunggu persetujuan hapus.
+  const [akanDihapus, setAkanDihapus] = useState(null);
 
   const [filters, setFilters] = useState({
     q: "",
@@ -99,9 +101,10 @@ const JadwalMapelList = () => {
   const d = useSusunan(PERLU_KISI);
   const daftarKelas = d.kelas.data ?? [];
   // `?kelas_id=` (mis. dari tombol Lihat jadwal di halaman Kelas): kisi menampilkan kelas itu dan saringan daftar
-  // mengikutinya sejak awal. Nilai yang tidak ada di daftar kelas diabaikan.
-  const [kelasTautan] = useState(() => searchParams.get('kelas_id'));
-  const kelasSaring = filters.kelas_id ?? (daftarKelas.some((k) => String(k.id) === kelasTautan) ? kelasTautan : '');
+  // mengikutinya, juga sesudah kelas di kisi diganti (alamat ikut berubah). Nilai yang tidak ada di daftar kelas diabaikan.
+  const [dariTautan] = useState(() => searchParams.get('kelas_id') !== null);
+  const kelasAlamat = dariTautan ? searchParams.get('kelas_id') : null;
+  const kelasSaring = filters.kelas_id ?? (daftarKelas.some((k) => String(k.id) === kelasAlamat) ? kelasAlamat : '');
   const saringan = { ...filters, kelas_id: kelasSaring };
 
   const { data, isLoading, isError, error: queryError, refetch } = useQuery({
@@ -128,6 +131,11 @@ const JadwalMapelList = () => {
     },
     enabled: daftarBuka,
   });
+
+  // Pilihan yang sudah hilang dari opsinya kembali ke "Semua", supaya label dan isi daftar sama.
+  const hilang = [['kelas_id', d.kelas.data], ['hari_id', d.hari.data], ['offering_id', d.offering.data], ['guru_id', guru.data]]
+    .filter(([kunci, opsi]) => filters[kunci] && Array.isArray(opsi) && !opsi.some((x) => String(x.id) === String(filters[kunci])));
+  if (hilang.length) atur(Object.fromEntries(hilang.map(([kunci]) => [kunci, ''])));
 
   const rows = data?.rows ?? [];
   const meta = data?.meta ?? { page: 1, limit: effectiveLimit, total: 0, total_pages: 0 };
@@ -165,7 +173,7 @@ const JadwalMapelList = () => {
       setError("Jadwal mata pelajaran tidak ditemukan");
       return;
     }
-    deleteMutation.mutate(id);
+    setAkanDihapus(rows.find((r) => r.id === id) ?? { id });
   };
 
   // pagination handlers
@@ -230,6 +238,7 @@ const JadwalMapelList = () => {
         guruMapel={d.guruMapel.data}
         onPilih={(h, jam, isi) => setDialog({ hari: h, jam, isi })}
         onPilihGuru={(offeringId) => setDialog({ offeringId })}
+        onGanda={() => { atur({ kelas_id: String(daftarKelas[posisi].id) }); setTampilan('daftar'); }}
       />
     );
   }
@@ -320,6 +329,25 @@ const JadwalMapelList = () => {
         />
       )}
       {dialog?.offeringId && <DialogGuru offeringAwal={dialog.offeringId} onTutup={() => setDialog(null)} />}
+      {akanDihapus && (
+        <DialogJadwal
+          onTutup={() => setAkanDihapus(null)}
+          judul="Hapus jadwal ini?"
+          sub="Jam ini menjadi kosong"
+          kaki={(
+            <KakiDialog
+              onBatal={() => setAkanDihapus(null)}
+              onSimpan={() => { deleteMutation.mutate(akanDihapus.id); setAkanDihapus(null); }}
+              teks="Hapus"
+              bahaya
+            />
+          )}
+        >
+          <p className="js-pt">
+            {`${akanDihapus.mata_pelajaran || 'Mata pelajaran'} di kelas ${akanDihapus.kelas || '-'}, ${akanDihapus.hari || '-'} ${akanDihapus.waktu || ''}, dihapus dari jadwal. Tindakan ini tidak bisa dibatalkan.`}
+          </p>
+        </DialogJadwal>
+      )}
     </HalamanPenyusunan>
   );
 };

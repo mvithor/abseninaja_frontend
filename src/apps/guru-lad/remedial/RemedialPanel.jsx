@@ -12,7 +12,7 @@ import PetunjukTab from '../komponen/PetunjukTab';
 import TandaKeluar from '../komponen/TandaKeluar';
 import { gayaKartu, warnaRingkasan } from '../ringkasan/gayaRingkasan';
 import { tampilNilai } from '../nilai/tempel';
-import { tampilAngka } from '../rentang';
+import { adaKktpTp, batasTuntas, tampilAngka } from '../rentang';
 import { tanggalRingkas } from '../kehadiran/kehadiran';
 import { barisRemedial, mencapaiKktp } from './remedial';
 
@@ -74,7 +74,9 @@ export default function RemedialPanel({
       <PetunjukTab
         butir={[
           'Nilai asli TP tidak berubah; remedial dicatat terpisah dari nilai asli.',
-          `Penanda "Kesulitan pada TP tertentu" padam untuk sebuah TP bila remedial terbarunya mencapai KKTP (${kktp}).`,
+          adaKktpTp(lm)
+            ? `Penanda "Kesulitan pada TP tertentu" padam untuk sebuah TP bila remedial terbarunya mencapai KKTP TP itu (KKTP kelas ${kktp} bila TP tidak punya KKTP sendiri).`
+            : `Penanda "Kesulitan pada TP tertentu" padam untuk sebuah TP bila remedial terbarunya mencapai KKTP (${kktp}).`,
           'Remedial juga dapat dicatat langsung dari rincian murid di tab Perlu Perhatian.',
         ]}
       />
@@ -112,7 +114,7 @@ export default function RemedialPanel({
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{tanggalRingkas(b.tanggal)}</TableCell>
                     <TableCell sx={{ minWidth: 220 }}>
-                      <LencanaStatus b={b} kktp={kelas.kktp} w={w} />
+                      <LencanaStatus b={b} kktp={batasTuntas(b, kelas.kktp)} w={w} />
                       {b.catatan && <Typography sx={{ mt: 0.75, fontSize: 15, lineHeight: '1.4rem' }}>{b.catatan}</Typography>}
                     </TableCell>
                     {!readOnly && (
@@ -155,7 +157,7 @@ export default function RemedialPanel({
                   <Angka label="Skor" nilai={tampilNilai(b.skor)} w={w} />
                 </Box>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', borderRadius: 0 }}>
-                  <LencanaStatus b={b} kktp={kelas.kktp} w={w} />
+                  <LencanaStatus b={b} kktp={batasTuntas(b, kelas.kktp)} w={w} />
                 </Box>
                 {b.catatan && <Typography sx={{ fontSize: '1rem', lineHeight: '1.5rem' }}>{b.catatan}</Typography>}
                 {!readOnly && (

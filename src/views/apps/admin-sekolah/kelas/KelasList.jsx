@@ -195,6 +195,13 @@ const KelasList = () => {
     // Daftar wali yang belum atau gagal dimuat = tidak diketahui, bukan "belum ada wali".
     const peta = wali.data && !wali.isError ? petaWali(wali.data) : null;
     const tampilJurusan = fiturJurusan.data?.enabled === true;
+    // Pilihan yang sudah hilang dari data kembali ke "Semua", supaya label dan isi daftar sama.
+    const jurusanHilang = semua.length > 0 && saring.jurusanId !== ''
+        && !pilihanJurusan(semua).some(([id]) => id === saring.jurusanId);
+    const tingkatHilang = semua.length > 0 && saring.tingkat !== '' && !semua.map(tingkatKelas).includes(saring.tingkat);
+    if (jurusanHilang || tingkatHilang) {
+        setSaring((lama) => ({ ...lama, ...(jurusanHilang && { jurusanId: '' }), ...(tingkatHilang && { tingkat: '' }) }));
+    }
     const aktif = { ...saring, jurusanId: tampilJurusan ? saring.jurusanId : '' };
     const ringkas = ringkasanKelas(semua, peta);
     const cocok = saringKelas(semua, aktif, peta);

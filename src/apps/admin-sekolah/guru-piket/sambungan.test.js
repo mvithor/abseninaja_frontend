@@ -278,6 +278,20 @@ describe('daftar penggantian', () => {
     assert.equal(ambil('ganti-dari').getAttribute('data-nilai'), LUSA);
   });
 
+  for (const portal of ['admin-sekolah', 'waka-kurikulum']) {
+    it(`"Tanggal lain" awalnya sepekan lalu sampai dua minggu ke depan (${portal})`, async () => {
+      await pasang(m.HalamanPenggantian, portal);
+      kirim.length = 0;
+      await tekan(tombol('Tanggal lain')[0]);
+      await tenang();
+      const rentang = { dari: tambahHari(HARI_INI, -7), sampai: DUA_MINGGU };
+      assert.equal(ambil('ganti-dari').getAttribute('data-nilai'), rentang.dari);
+      assert.equal(ambil('ganti-sampai').getAttribute('data-nilai'), rentang.sampai);
+      assert.deepEqual(ke('get', `${ADMIN}/penggantian`).map((k) => k[2].params), [rentang]);
+      assert.doesNotMatch(teks(), /Rentang paling lama|tidak boleh sesudah|Isi tanggal awal/);
+    });
+  }
+
   it('rentang lebih dari 31 hari tidak dikirim ke server', async () => {
     await pasang(m.HalamanPenggantian);
     await tekan(tombol('Tanggal lain')[0]);
@@ -642,6 +656,12 @@ describe('GET sesudah menulis', () => {
 
   it('tunjuk tanggal mendatang: jadwal tidak diminta ulang, rentang pindah, satu GET rentang baru', async () => {
     await pasang(m.HalamanPenggantian);
+    // Rentang pilihan sendiri yang tidak memuat tanggal yang akan ditunjuk, lalu kembali ke "Hari ini".
+    await tekan(tombol('Tanggal lain')[0]);
+    await isi(ambil('ganti-dari'), { value: tambahHari(HARI_INI, -7) });
+    await isi(ambil('ganti-sampai'), { value: tambahHari(HARI_INI, -1) });
+    await tekan(tombol('Hari ini')[0]);
+    await tenang();
     await isiTunjuk();
     await isi(ambil('piket-tanggal-ganti'), { value: LUSA });
     await tenang();
@@ -664,6 +684,21 @@ describe('GET sesudah menulis', () => {
       [RENTANG_PERLU, { dari: LUSA, sampai: LUSA }],
     );
     assert.equal(props(ambil('ganti-dari'))['data-nilai'], LUSA);
+  });
+
+  it('tunjuk tanggal mendatang dari "Hari ini": daftar pindah ke rentang awal yang memuat tanggal itu', async () => {
+    await pasang(m.HalamanPenggantian);
+    await isiTunjuk();
+    await isi(ambil('piket-tanggal-ganti'), { value: LUSA });
+    await tenang();
+    await isi(kotak('11:00 sampai 11:40'), { checked: true });
+    await tunggu(700);
+    await tenang();
+    await pilih('piket-pengganti', 11);
+    await tekan(simpanTunjuk());
+    await tenang();
+    assert.equal(ambil('ganti-dari').getAttribute('data-nilai'), tambahHari(HARI_INI, -7));
+    assert.equal(ambil('ganti-sampai').getAttribute('data-nilai'), DUA_MINGGU);
   });
 
   for (const kode of ['ALASAN_TIDAK_COCOK', 'ALASAN_WAJIB', 'HARI_LIBUR', 'TANGGAL_DI_LUAR_BATAS', 'SEDANG_DIPROSES']) {
