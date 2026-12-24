@@ -1,5 +1,7 @@
 // Sambungan layar tab "Rapor (RDM)": urutan baca, tab per kelas, pengaturan, dan nilai SAS.
-import { before, describe, it } from 'node:test';
+import {
+  afterEach, before, describe, it,
+} from 'node:test';
 import assert from 'node:assert/strict';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -8,7 +10,14 @@ import {
 
 let m;
 before(async () => {
-  globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.window = Object.assign(new EventTarget(), {
+    location: { href: 'http://web.tiruan/dashboard/guru-lad/kelas/30', origin: 'http://web.tiruan', pathname: '/dashboard/guru-lad/kelas/30' },
+    history: { length: 3, state: null, pushState: () => {}, back: () => {}, go: () => {} },
+  });
+  globalThis.document = new EventTarget();
+  // EventTarget Node tidak melepas pendengar capture bila opsinya ditulis `true` (peramban melepasnya).
+  const lepas = document.removeEventListener.bind(document);
+  document.removeEventListener = (jenis, f, opsi) => lepas(jenis, f, typeof opsi === 'boolean' ? { capture: opsi } : opsi);
   const server = 'export default { get: (u) => globalThis.__server("get", u), put: (u, b) => globalThis.__server("put", u, b), post: (u, b) => globalThis.__server("post", u, b) };';
   m = await muatModulUji(
     {
@@ -585,6 +594,8 @@ describe('akses ditolak sesudah data pernah tampil', () => {
 });
 
 describe('pindah tab saat isian Rapor belum disimpan', () => {
+  const terpasang = [];
+  afterEach(() => terpasang.splice(0).forEach((r) => r.bongkar()));
   const buka = () => {
     globalThis.__akses = { boleh: true, izin: {}, kemampuan: [] };
     const data = {
@@ -595,8 +606,10 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
       state: { user: { userId: 7 } },
       queryClient: klienTiruan(),
       useQuery: (o) => ({ data: o.queryKey.at(-1) === 'masukan' ? data : undefined, refetch: () => {} }),
+      navigate: (ke) => globalThis.__navigasi?.push(ke),
     };
     const r = renderDangkal(m.halaman.default);
+    terpasang.push(r);
     const pohon = () => r.render();
     const keTab = (v) => cariNama(pohon(), 'Tabs').props.onChange(null, v);
     keTab('rdm');
@@ -606,8 +619,15 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
       tab: () => cariNama(pohon(), 'Tabs').props.value,
       terbuka: () => cariNama(pohon(), 'Dialog').props.open,
       tekan: (teks) => cariSemua(pohon(), (e) => e.props.onClick && e.props.children === teks)[0].props.onClick(),
-      kotor: (n) => cariNama(pohon(), 'RdmPanel').props.onKotor(n),
+      kotor: (n) => { cariNama(pohon(), 'RdmPanel').props.onKotor(n); pohon(); },
+      tahan: () => cariNama(pohon(), 'DialogTinggalkan').props.tahan,
     };
+  };
+  const klikMenu = (alamat) => {
+    document.closest = () => ({ href: `http://web.tiruan${alamat}`, target: '', hasAttribute: () => false });
+    const peristiwa = Object.assign(new Event('click', { cancelable: true }), { button: 0 });
+    document.dispatchEvent(peristiwa);
+    return peristiwa.defaultPrevented;
   };
 
   it('bertanya dulu; "Tetap di sini" mempertahankan tab, "Buang dan pindah" meneruskan', () => {
@@ -629,15 +649,48 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
     const p = buka();
     p.kotor(1);
     p.tekan('Semua kelas');
-    assert.deepEqual([globalThis.__navigasi, p.terbuka()], [[], true]);
-    p.tekan('Tetap di sini');
-    assert.deepEqual([globalThis.__navigasi, p.tab(), p.terbuka()], [[], 'rdm', false]);
+    assert.deepEqual([globalThis.__navigasi, p.tahan().ditahan], [[], true]);
+    p.tahan().tetap();
+    assert.deepEqual([globalThis.__navigasi, p.tab(), p.tahan().ditahan], [[], 'rdm', false]);
     p.tekan('Semua kelas');
-    p.tekan('Buang dan pindah');
-    assert.deepEqual([globalThis.__navigasi, p.terbuka()], [['/dashboard/guru-lad'], false]);
+    p.tahan().tinggalkan();
+    assert.deepEqual([globalThis.__navigasi, p.tahan().ditahan], [['/dashboard/guru-lad'], false]);
     p.kotor(0);
     p.tekan('Semua kelas');
-    assert.deepEqual([globalThis.__navigasi.length, p.terbuka()], [2, false]);
+    assert.deepEqual([globalThis.__navigasi.length, p.tahan().ditahan], [2, false]);
+  });
+
+  it('tautan menu samping dan buka kelas lain ditahan selama isian belum disimpan', () => {
+    globalThis.__navigasi = [];
+    const p = buka();
+    assert.equal(klikMenu('/dashboard/guru-lad/profil'), false, 'tanpa isian tidak dicegat');
+    p.kotor(2);
+    assert.equal(klikMenu('/dashboard/guru-lad/profil'), true);
+    assert.equal(p.tahan().ditahan, true);
+    p.tahan().tetap();
+    cariNama(p.pohon(), 'PanelSinkron').props.onBukaKelas(31);
+    assert.deepEqual([globalThis.__navigasi, p.tahan().ditahan], [[], true]);
+    p.tahan().tinggalkan();
+    assert.deepEqual(globalThis.__navigasi, ['/dashboard/guru-lad/kelas/31']);
+  });
+
+  it('tombol kembali peramban ditahan; "Tinggalkan" mundur, atau ke beranda LAD bila tidak ada riwayat', () => {
+    const mundur = [];
+    window.history.go = (n) => mundur.push(n);
+    globalThis.__navigasi = [];
+    const p = buka();
+    p.kotor(1);
+    window.dispatchEvent(new Event('popstate'));
+    assert.deepEqual([p.tahan().ditahan, mundur], [true, []]);
+    p.tahan().tinggalkan();
+    assert.deepEqual(mundur, [-2]);
+    window.history.length = 2;
+    const q = buka();
+    q.kotor(1);
+    window.dispatchEvent(new Event('popstate'));
+    q.tahan().tinggalkan();
+    window.history.length = 3;
+    assert.equal(globalThis.__navigasi.at(-1), '/dashboard/guru-lad');
   });
 
   // Shallow render tidak menghitung tata letak: yang dijaga hanya gaya yang membuat bilah simpan bisa menempel.

@@ -12,6 +12,7 @@ let akun = 100;
 
 before(async () => {
   globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.document = { addEventListener: () => {}, removeEventListener: () => {} }; // penahan navigasi halaman kelas
   globalThis.__apiJaga = (metode, url) => { kirim.push([metode, url]); return jawab(metode, url); };
   m = await muatModulUji(
     {

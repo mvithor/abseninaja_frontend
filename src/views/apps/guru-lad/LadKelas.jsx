@@ -9,6 +9,11 @@ import {
 import { useTheme } from '@mui/material/styles';
 import { IconArrowLeft } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
+import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
+import DialogTinggalkan from 'src/apps/guru-sekolah/penilaian-bersama/DialogTinggalkan';
+// Gaya tombol DialogTinggalkan; halaman LAD tidak memakai HalamanKepsek yang biasanya memuatnya.
+import 'src/apps/kepala-sekolah/desain/dasar.css';
+import 'src/apps/kepala-sekolah/desain/dasar2.css';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import SiswaPanel from 'src/apps/guru-lad/kelas/SiswaPanel';
 import StrukturPanel from 'src/apps/guru-lad/kelas/StrukturPanel';
@@ -99,6 +104,8 @@ export default function LadKelas() {
   // Isian tab Rapor (RDM) yang belum disimpan, dan tab tujuan yang menunggu persetujuan untuk membuangnya.
   const [rdmKotor, setRdmKotor] = useState(0);
   const [tundaPindah, setTundaPindah] = useState(null);
+  // Meninggalkan halaman (menu samping, tombol kembali, tutup tab, menu akun) selama isian itu ada ditanyakan dulu.
+  const tahan = useTahanPergi(rdmKotor > 0, DASAR);
   // Berpindah kelas lewat tautan tidak membongkar halaman ini, jadi pilihan di atas diatur ulang di sini, sedangkan
   // panel dan dialog di bawah diberi `key={kelasId}`: tidak ada isian, pesan, atau pilihan kelas lama yang terbawa.
   const [kelasDibuka, setKelasDibuka] = useState(kelasId);
@@ -197,16 +204,6 @@ export default function LadKelas() {
     if (tab === 'rdm' && tujuan !== 'rdm' && rdmKotor > 0) setTundaPindah({ tujuan, opsi });
     else bukaTab(tujuan, opsi);
   };
-  // `keluar`: meninggalkan halaman kelas, bukan pindah tab.
-  const keluar = () => {
-    if (tab === 'rdm' && rdmKotor > 0) setTundaPindah({ keluar: true });
-    else navigate(DASAR);
-  };
-  const buang = () => {
-    if (!tundaPindah.keluar) { bukaTab(tundaPindah.tujuan, tundaPindah.opsi); return; }
-    setTundaPindah(null);
-    navigate(DASAR);
-  };
   const bukaProfil = (siswaId) => navigate(`${DASAR}/kelas/${kelasId}/siswa/${siswaId}`, { state: { dari: 'ringkasan' } });
   const aturanVersi = ringkasan.data?.aturan_versi ?? akses.aturanVersi;
   const meta = [
@@ -226,7 +223,7 @@ export default function LadKelas() {
             variant="contained"
             color="secondary"
             startIcon={<IconArrowLeft size={20} />}
-            onClick={keluar}
+            onClick={() => tahan.pergi(DASAR)}
             sx={{ minHeight: 40, px: 3, borderRadius: '7px', textTransform: 'none', fontSize: 14, fontWeight: 500, boxShadow: 'none', color: 'secondary.contrastText' }}
           >
             Semua kelas
@@ -258,7 +255,7 @@ export default function LadKelas() {
           <PanelSinkron
             sinkron={sinkron}
             kelasKini={kelas.id}
-            onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
+            onBukaKelas={(id) => tahan.pergi(`${DASAR}/kelas/${id}`)}
           />
           {!readOnly && kelas.sumber === 'ABSENIN' && (
             <SambunganKelas
@@ -437,9 +434,11 @@ export default function LadKelas() {
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setTundaPindah(null)}>Tetap di sini</Button>
-            <Button variant="contained" color="error" onClick={buang}>Buang dan pindah</Button>
+            <Button variant="contained" color="error" onClick={() => bukaTab(tundaPindah.tujuan, tundaPindah.opsi)}>Buang dan pindah</Button>
           </DialogActions>
         </Dialog>
+
+        <DialogTinggalkan tahan={tahan} keterangan="Isian yang belum disimpan akan hilang." />
 
         {!readOnly && (
           <RemedialDialog

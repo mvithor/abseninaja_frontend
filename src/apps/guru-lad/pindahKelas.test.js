@@ -6,6 +6,8 @@ import { muatModulUji, namaElemen, renderDangkal } from '../../utils/ujiKomponen
 
 let m;
 before(async () => {
+  globalThis.window = new EventTarget(); // penahan navigasi halaman kelas
+  globalThis.document = new EventTarget();
   m = await muatModulUji(
     { halaman: 'src/views/apps/guru-lad/LadKelas.jsx' },
     {
