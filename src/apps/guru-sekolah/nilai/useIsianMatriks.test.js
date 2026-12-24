@@ -109,4 +109,41 @@ describe('useIsianMatriks', () => {
     assert.equal(r.nilai().hasil.jenis, 'galat');
     r.bongkar();
   });
+
+  it('jumlah dilewati tanpa daftar id: isian dipertahankan dan tidak dinyatakan tersimpan', async () => {
+    const r = pasang({ jawab: async () => ({ summary: { invalid: 2 } }) });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.equal(r.nilai().kotor, true);
+    assert.equal(r.nilai().hasil.jenis, 'galat');
+    assert.match(r.nilai().hasil.pesan, /2 murid tidak tersimpan/);
+    r.bongkar();
+  });
+
+  it('murid dilewati yang lalu terkunci tidak menahan kolom dan tidak ikut terkirim lagi', async () => {
+    const baris = structuredClone(BARIS);
+    const r = pasang({ baris, jawab: async () => ({ dilewati: ['b'] }) });
+    await r.lakukan((n) => n.ubah('k1', 'b', '50'));
+    await r.lakukan((n) => n.simpan('k1'));
+    baris[1].bisa_diisi.k1 = false;
+    await r.lakukan(() => {});
+    assert.equal(r.nilai().kotor, false);
+    assert.deepEqual(r.nilai().tertunda, []);
+    assert.equal(r.nilai().sel('k1', 'b').teks, '');
+    await r.lakukan((n) => n.ubah('k1', 'a', '71'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.deepEqual(r.kirim[1].entries, [{ siswa_id: 'a', nilai: 71 }]);
+    r.bongkar();
+  });
+
+  it('isian yang dikembalikan ke nilai awal tidak menutupi nilai baru dari server', async () => {
+    const baris = structuredClone(BARIS);
+    const r = pasang({ baris });
+    await r.lakukan((n) => n.ubah('k1', 'a', '700'));
+    await r.lakukan((n) => n.ubah('k1', 'a', '70'));
+    baris[0].nilai_per_sesi.k1 = 95;
+    await r.lakukan(() => {});
+    assert.equal(r.nilai().sel('k1', 'a').teks, '95');
+    r.bongkar();
+  });
 });

@@ -37,6 +37,8 @@ const PenilaianPage = () => {
     retry: ulangiMuat,
   });
   const terkunci = semester.data?.is_locked === true;
+  // Selama status semester belum terbaca, tombol tulis ditahan.
+  const tahanTulis = terkunci || Boolean(semester.isLoading);
 
   const ubahParams = (baru) => setParams(baru, { replace: true });
   const tutup = () => {
@@ -53,7 +55,7 @@ const PenilaianPage = () => {
         aksi={(
           <>
             <button type="button" className="btn-s" onClick={() => navigate(AKAR_GURU)}>Kembali</button>
-            {tab === 'langsung' && !terkunci && (
+            {tab === 'langsung' && !tahanTulis && (
               <button type="button" className="btn-p" onClick={() => buat({ jenis: saringan === 'HARIAN' ? 'PRAKTIK' : saringan })}>
                 Buat penilaian
               </button>
@@ -70,7 +72,7 @@ const PenilaianPage = () => {
         <DaftarSesi
           // Dipasang ulang saat berganti antara daftar per sesi dan per kelas: bentuk barisnya berbeda.
           key={satuPerKelas(saringan) ? saringan : 'sesi'}
-          api={api} userId={userId} zona={zona} saringan={saringan} terkunci={terkunci}
+          api={api} userId={userId} zona={zona} saringan={saringan} terkunci={tahanTulis}
           onSaringan={(jenis) => ubahParams({ tab: 'langsung', jenis })}
           onBuat={buat}
           onUbah={(sesi) => setDialog({ jenis: 'ubah', sesi })}

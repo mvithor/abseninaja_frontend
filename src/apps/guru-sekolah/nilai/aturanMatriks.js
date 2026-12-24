@@ -1,7 +1,5 @@
 // Aturan murni tabel Nilai (murid x penilaian satu kategori, `GET /nilai/roster`). Satu kolom = satu sesi atau satu
 // tugas, disimpan sendiri lewat `POST /nilai/submit`.
-import { dilewati } from '../penilaian-bersama/aturanNilai.js';
-
 export const KATEGORI_NILAI = Object.freeze([
   ['TUGAS_HARIAN', 'Tugas Harian', 'Tugas'], ['PRAKTIK', 'Praktik', 'Praktik'], ['TES_LISAN', 'Tes Lisan', 'Tes Lisan'],
   ['TES_TERTULIS', 'Tes Tertulis', 'Tes Tertulis'], ['PTS', 'Mid Semester (PTS)', 'PTS'], ['PAS', 'Ujian Semester (PAS)', 'PAS'],
@@ -40,11 +38,5 @@ export const badanKolom = (writeTarget, kolomId, { entries, sebelumnya }) => ({
   entries,
   sebelumnya,
 });
-
-/**
- * Murid yang tidak tersimpan walau jawaban 200. `nilai/submit` menjawab `dilewati: [siswa_id]`
- * (SEBAGIAN_NILAI_DILEWATI), bukan `summary.invalid` seperti dua rute simpan lain.
- */
-export const idDilewati = (jawaban) => (Array.isArray(jawaban?.dilewati) ? jawaban.dilewati.map(String) : dilewati(jawaban).ids);
 
 export const namaBerkasPdf = (meta) => `Nilai_${meta?.mata_pelajaran ?? 'Mapel'}_${meta?.kelas ?? 'Kelas'}.pdf`.replace(/\s+/g, '_');

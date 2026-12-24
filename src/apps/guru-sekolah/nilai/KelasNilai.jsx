@@ -1,6 +1,6 @@
 // Satu kelas dan satu kategori: satu permintaan `GET /nilai/roster` (semua kolom dan murid sekaligus), lalu simpan per
 // kolom. Dipasang ulang tiap pilihan berganti, sehingga isian tidak terbawa ke kelas lain.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -39,8 +39,12 @@ const KelasNilai = ({ api, userId, offeringId, kategori, zona, pergiRef }) => {
     kotorRef,
     ingatTugas: meta?.write_target === 'tugas_mapel',
   });
-  // Pilihan kelas dan kategori ada di halaman: pindahnya tetap lewat penahan isian milik tabel ini.
-  pergiRef.current = isian.tahan.pergi;
+  // Pilihan kelas dan kategori ada di halaman: pindahnya tetap lewat penahan isian milik tabel ini. Dilepas bersama
+  // tabelnya, supaya tombol halaman tidak memanggil penahan yang sudah tidak terpasang.
+  useEffect(() => {
+    pergiRef.current = isian.tahan.pergi;
+    return () => { pergiRef.current = null; };
+  });
   const tugas = kategori === 'TUGAS_HARIAN';
   const semesterTerkunci = meta?.semester_terkunci === true;
   const buka = (k) => isian.tahan.pergi(`${RUTE_PENILAIAN_ISI}?${tugas ? 'tugas' : 'id'}=${encodeURIComponent(k.id)}`);
@@ -75,7 +79,7 @@ const KelasNilai = ({ api, userId, offeringId, kategori, zona, pergiRef }) => {
       <SimpanNilai isian={isian} />
       {tempel && (
         <DialogTempel
-          kolom={kolom} baris={data.data} onTutup={() => setTempel(false)}
+          kolom={kolom} baris={data.data} sekarang={isian.sel} onTutup={() => setTempel(false)}
           onTerapkan={(isi) => {
             isi.forEach((s) => isian.ubah(s.kolomId, s.muridId, String(s.baru)));
             setTempel(false);

@@ -1,6 +1,6 @@
 // Menu Nilai: tabel murid x penilaian satu kelas dan kategori, diisi lalu disimpan per kolom, dan diunduh sebagai PDF
 // lewat rute arsip rekap. Pilihan disimpan di alamat.
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
@@ -35,7 +35,12 @@ const NilaiPage = () => {
     retry: ulangiMuat,
   });
   const daftar = kueri.data?.data ?? [];
-  const offering = daftar.find((o) => o.offering_id === params.get('offering')) ?? daftar[0];
+  // Kelas yang sedang tampil dipegang: tanpa `?offering=`, urutan daftar yang berubah saat dimuat ulang tidak boleh
+  // memasang ulang tabel dan membuang isian.
+  const [dipegang, setDipegang] = useState(null);
+  const cari = (id) => daftar.find((o) => o.offering_id === id);
+  const offering = cari(params.get('offering')) ?? cari(dipegang) ?? daftar[0];
+  if (offering && offering.offering_id !== dipegang) setDipegang(offering.offering_id);
   const kategori = bacaKategori(params.get('kategori'));
   const pilih = (offeringId, kat) => {
     const ke = `${RUTE_NILAI}?offering=${encodeURIComponent(offeringId)}&kategori=${kat}`;

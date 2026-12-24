@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alasanBacaSaja, badanSesi, belumAdaNilai, bisaHapus, jenisDiminta, judulBawaan, muridSesi, muridTugas, periksaSesi,
-  pesanLayar, statusKumpul, tautanAman, ubahanSesi,
+  kunciBuat, periksaUbah, pesanLayar, statusKumpul, tautanAman, ubahanSesi,
 } from './aturanSesi.js';
 
 const HARI_INI = '2026-12-24';
@@ -90,5 +90,23 @@ describe('daftar dan murid', () => {
   it('galat akses memakai kalimat tanpa sapaan', () => {
     assert.doesNotMatch(pesanLayar({ jenis: 'akses', pesan: 'Anda tidak mengajar' }), /Anda/);
     assert.equal(pesanLayar({ jenis: 'ditolak', pesan: 'x' }), 'x');
+  });
+});
+
+describe('dialog ubah dan kunci buat', () => {
+  const sesi = { judul: 'A', tanggal: '2026-12-01' };
+
+  it('menolak tanggal dikosongkan atau sesudah hari ini', () => {
+    assert.match(periksaUbah(sesi, { judul: 'A', tanggal: null }, HARI_INI), /Isi tanggal/);
+    assert.match(periksaUbah(sesi, { judul: 'A', tanggal: '2026-12-25' }, HARI_INI), /sesudah hari ini/);
+    assert.match(periksaUbah(sesi, { judul: ' ', tanggal: '2026-12-01' }, HARI_INI), /judul/);
+    assert.equal(periksaUbah(sesi, { judul: 'B', tanggal: '2026-12-02' }, HARI_INI), '');
+    assert.equal(periksaUbah({ judul: 'PTS', tanggal: null }, { judul: 'PTS 2', tanggal: null }, HARI_INI), '');
+  });
+
+  it('tanpa randomUUID tetap menghasilkan UUID v4', () => {
+    const tanpa = { getRandomValues: (a) => crypto.getRandomValues(a) };
+    assert.match(kunciBuat(tanpa), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.notEqual(kunciBuat(tanpa), kunciBuat(tanpa));
   });
 });

@@ -8,7 +8,7 @@ import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian';
-import { pesanLayar, ubahanSesi } from './aturanSesi';
+import { periksaUbah, pesanLayar, ubahanSesi } from './aturanSesi';
 
 /** Satu kiriman pada satu waktu; jawaban untuk sesi masuk lain diabaikan. */
 const useKirim = (onSelesai) => {
@@ -39,8 +39,10 @@ export const DialogUbahSesi = ({ api, sesi, hariIni, onSelesai, onTutup }) => {
   const [tanggal, setTanggal] = useState(() => ymdKeTanggal(sesi.tanggal));
   const { sibuk, galat, kirim, setGalat } = useKirim(onSelesai);
   const simpan = () => {
-    if (!judul.trim()) { setGalat('Isi judul penilaian.'); return; }
-    const ubah = ubahanSesi(sesi, { judul, tanggal: tanggalKeYMD(tanggal) });
+    const isian = { judul, tanggal: tanggalKeYMD(tanggal) };
+    const salah = periksaUbah(sesi, isian, hariIni);
+    if (salah) { setGalat(salah); return; }
+    const ubah = ubahanSesi(sesi, isian);
     if (!ubah) { onTutup(); return; }
     kirim((konfig) => api.ubahPenilaian(sesi.penilaian_id, ubah, konfig));
   };

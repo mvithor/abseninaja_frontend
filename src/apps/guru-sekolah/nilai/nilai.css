@@ -29,6 +29,12 @@
 .kp .pn-tempel{display:flex;flex-direction:column;gap:12px;min-width:0}
 .kp .pn-tempel textarea{width:100%;font-variant-numeric:tabular-nums}
 .kp .pn-tempel p{margin:0;font-size:13px;line-height:1.5;color:var(--t7)}
+.kp .pn-cara{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.kp .pn-cara legend{padding:0 0 6px;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7)}
+.kp .pn-cara label{display:flex;align-items:flex-start;gap:10px;min-height:44px}
+.kp .pn-cara input{width:20px;height:20px;margin:2px 0 0;flex:0 0 auto;accent-color:var(--m600)}
+.kp .pn-cara span{display:flex;flex-direction:column;min-width:0;font-size:14px;line-height:1.45}
+.kp .pn-cara small{font-size:13px;color:var(--t5)}
 .kp .pn-salah-daftar{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--alpa-t);overflow-wrap:anywhere}
 
 @media (max-width:720px){

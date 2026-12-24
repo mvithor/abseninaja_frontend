@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { badanKolom, bacaKategori, idDilewati, kolomDari, muridKolom, namaBerkasPdf } from './aturanMatriks.js';
+import { badanKolom, bacaKategori, kolomDari, muridKolom, namaBerkasPdf } from './aturanMatriks.js';
 
 describe('aturan tabel Nilai', () => {
   it('kolom bernomor menurut urutan server; maks kosong 100', () => {
@@ -21,12 +21,6 @@ describe('aturan tabel Nilai', () => {
     assert.equal(badanKolom('tugas_mapel', 'k', kiriman).tugas_id, 'k');
     assert.equal(badanKolom('penilaian_langsung', 'k', kiriman).penilaian_id, 'k');
     assert.equal('tugas_id' in badanKolom('penilaian_langsung', 'k', kiriman), false);
-  });
-
-  it('membaca murid terlewat dari `dilewati` maupun `results`', () => {
-    assert.deepEqual(idDilewati({ kode: 'SEBAGIAN_NILAI_DILEWATI', dilewati: ['a'] }), ['a']);
-    assert.deepEqual(idDilewati({ summary: { invalid: 1 }, results: [{ siswa_id: 'b', status: 'invalid' }] }), ['b']);
-    assert.deepEqual(idDilewati({ message: 'ok' }), []);
   });
 
   it('kategori asing kembali ke Tugas Harian; nama PDF tanpa spasi', () => {

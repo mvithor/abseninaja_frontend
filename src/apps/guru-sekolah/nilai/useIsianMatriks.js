@@ -4,12 +4,12 @@
 import { useRef, useState } from 'react';
 import useTahanPergi from '../isi-absensi/useTahanPergi.js';
 import {
-  buangDraf, nilaiTerkirim, pakaiDasarKonflik, susunKiriman, teksAngka, tulisDraf,
+  buangDraf, dilewati, drafBerlaku, nilaiTerkirim, pakaiDasarKonflik, susunKiriman, teksAngka, tulisDraf,
 } from '../penilaian-bersama/aturanNilai.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { pesanLayar } from '../penilaian/aturanSesi.js';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
-import { BIDANG_MATRIKS, idDilewati, muridKolom } from './aturanMatriks.js';
+import { BIDANG_MATRIKS, muridKolom } from './aturanMatriks.js';
 
 const KOSONG = Object.freeze({});
 const PERLU_MUAT = ['SISWA_TIDAK_AKTIF', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT', 'SESI_TIDAK_DITEMUKAN'];
@@ -36,9 +36,10 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
 
   const peta = new Map(kolom.map((k) => {
     const dasar = muridKolom(baris, k.id).map((m) => (lapis[k.id]?.[m.id] ? { ...m, ...lapis[k.id][m.id] } : m));
-    const { salah, berubah } = susunKiriman(draf[k.id] ?? KOSONG, BIDANG_MATRIKS, k.maks);
+    const berlaku = drafBerlaku(draf[k.id] ?? KOSONG, dasar);
+    const { salah, berubah } = susunKiriman(berlaku, BIDANG_MATRIKS, k.maks);
     return [k.id, {
-      kolom: k, dasar, salah: new Set(salah), berubah: new Set(berubah), murid: new Map(dasar.map((m) => [m.id, m])),
+      kolom: k, dasar, draf: berlaku, salah: new Set(salah), berubah: new Set(berubah), murid: new Map(dasar.map((m) => [m.id, m])),
     }];
   }));
   const tertunda = [...peta.values()].filter((p) => p.berubah.size > 0)
@@ -50,7 +51,7 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
   const sel = (kolomId, muridId) => {
     const p = peta.get(kolomId);
     const m = p.murid.get(muridId);
-    const teks = draf[kolomId]?.[muridId]?.angka ?? teksAngka(m.angka);
+    const teks = p.draf[muridId]?.angka ?? teksAngka(m.angka);
     return {
       teks, terkunci: m.terkunci, berubah: p.berubah.has(String(muridId)), salah: p.salah.has(String(muridId)),
     };
@@ -67,8 +68,10 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
 
   const kirimKolom = async (kolomId, dipakai) => {
     if (mengirimRef.current) return;
-    const { kolom: k } = peta.get(kolomId);
-    const susun = susunKiriman(dipakai, BIDANG_MATRIKS, k.maks);
+    const p = peta.get(kolomId);
+    if (!p) return;
+    const k = p.kolom;
+    const susun = susunKiriman(drafBerlaku(dipakai, p.dasar), BIDANG_MATRIKS, k.maks);
     const catat = (jenis, pesan) => setHasil({ jenis, pesan: `${k.nama}: ${pesan}` });
     if (susun.salah.length > 0) { catat('galat', 'ada angka yang belum sah. Perbaiki lalu simpan lagi.'); return; }
     if (susun.entries.length === 0) { gantiDraf(kolomId, () => KOSONG); catat('info', 'tidak ada perubahan nilai.'); return; }
@@ -79,17 +82,20 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
     try {
       const jawaban = await kirim(kolomId, { entries: susun.entries, sebelumnya: susun.sebelumnya }, { sesiMasihSama: masihSah });
       if (!masihSah()) return;
-      const lewat = idDilewati(jawaban);
-      const tersimpan = susun.entries.filter((en) => !lewat.includes(String(en.siswa_id)));
-      gantiDraf(kolomId, (lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
-      setTerkirim((lama) => ({
-        versi: lama.versi,
-        nilai: { ...lama.nilai, [kolomId]: { ...lama.nilai[kolomId], ...nilaiTerkirim(tersimpan, BIDANG_MATRIKS) } },
-      }));
+      const lewat = dilewati(jawaban);
+      const tersimpan = susun.entries.filter((en) => !lewat.ids.includes(String(en.siswa_id)));
+      // Tanpa daftar id, murid yang dilewati tidak dapat ditunjuk: isian dipertahankan seluruhnya.
+      if (lewat.jumlah === 0 || lewat.ids.length >= lewat.jumlah) {
+        gantiDraf(kolomId, (lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
+        setTerkirim((lama) => ({
+          versi: lama.versi,
+          nilai: { ...lama.nilai, [kolomId]: { ...lama.nilai[kolomId], ...nilaiTerkirim(tersimpan, BIDANG_MATRIKS) } },
+        }));
+      }
       setKonflik(null);
-      if (lewat.length > 0) {
-        const nama = (baris ?? []).filter((m) => lewat.includes(String(m.siswa_id))).map((m) => m.nama);
-        catat('galat', `${lewat.length} murid tidak tersimpan${nama.length ? `: ${nama.join(', ')}` : ''}. Periksa lagi daftarnya.`);
+      if (lewat.jumlah > 0) {
+        const nama = (baris ?? []).filter((m) => lewat.ids.includes(String(m.siswa_id))).map((m) => m.nama);
+        catat('galat', `${lewat.jumlah} murid tidak tersimpan${nama.length ? `: ${nama.join(', ')}` : ''}. Periksa lagi daftarnya.`);
       } else {
         catat(susun.sisa > 0 ? 'info' : 'berhasil', susun.sisa > 0
           ? `${susun.entries.length} murid tersimpan. Tekan Simpan lagi untuk ${susun.sisa} murid berikutnya.`

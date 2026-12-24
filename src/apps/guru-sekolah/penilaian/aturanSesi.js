@@ -119,3 +119,24 @@ export function statusKumpul(m, zona) {
   const tanggal = tanggalTampil(m.submitted_at, zona);
   return `Mengumpulkan ${tanggal}${m.is_late ? ' (terlambat)' : ''}`;
 }
+
+/** Galat isian dialog ubah; kosong bila boleh disimpan. Tanggal lama yang tidak disentuh tidak diperiksa ulang. */
+export function periksaUbah(sesi, { judul, tanggal }, hariIni) {
+  if (!String(judul).trim()) return 'Isi judul penilaian.';
+  if (sesi.tanggal && !tanggal) return 'Isi tanggal pelaksanaan.';
+  if (tanggal && tanggal !== sesi.tanggal && tanggal > hariIni) return 'Tanggal pelaksanaan tidak boleh sesudah hari ini.';
+  return '';
+}
+
+/**
+ * UUID v4 untuk `kunci_buat` (server menolak bentuk lain). `randomUUID` hanya ada di konteks aman (HTTPS atau localhost);
+ * `getRandomValues` tersedia juga di luar itu.
+ */
+export function kunciBuat(kripto = globalThis.crypto) {
+  if (typeof kripto?.randomUUID === 'function') return kripto.randomUUID();
+  const b = kripto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] % 16) + 64;
+  b[8] = (b[8] % 64) + 128;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

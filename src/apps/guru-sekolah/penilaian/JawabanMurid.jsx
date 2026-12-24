@@ -1,13 +1,13 @@
 // Jawaban satu murid untuk satu tugas: teks, tautan, dan berkas. Berkas diambil dengan token sesi web (server memeriksa
 // pengampu), lalu disimpan ke perangkat. Tidak ada isi jawaban yang disimpan di peramban.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import axiosInstance from 'src/utils/axiosInstance';
 import { formatUkuranBerkas, pilihSumberBerkas } from 'src/utils/berkas';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { ekstrakGalatUnduh, unduhBerkas } from 'src/utils/unduhBerkas';
 import { statusKumpul, tautanAman } from './aturanSesi';
+import unduhLampiran from './unduhLampiran';
 
 const BarisLampiran = ({ lampiran }) => {
   const [sibuk, setSibuk] = useState(false);
@@ -16,17 +16,24 @@ const BarisLampiran = ({ lampiran }) => {
   const berkas = sumber?.jenis === 'berkas' ? sumber : null;
   const nama = berkas?.nama ?? lampiran.berkas?.nama ?? 'Berkas';
 
+  const aktifRef = useRef(null);
+  // Dialog ditutup: unduhan yang masih berjalan dibatalkan dan tidak disimpan ke perangkat.
+  useEffect(() => () => aktifRef.current?.abort(), []);
+
   const unduh = async () => {
+    const pengontrol = new AbortController();
+    aktifRef.current = pengontrol;
+    const masihSah = rekamSesi();
     setSibuk(true);
     setGalat('');
-    const sesiMasihSama = rekamSesi();
-    try {
-      await unduhBerkas(berkas.berkas, { klien: { get: (url, cfg) => axiosInstance.get(url, { ...cfg, sesiMasihSama }) } });
-    } catch (err) {
-      setGalat((await ekstrakGalatUnduh(err)).pesan);
-    } finally {
-      setSibuk(false);
-    }
+    const pesan = await unduhLampiran(berkas.berkas, {
+      klien: { get: (url, cfg) => axiosInstance.get(url, { ...cfg, sesiMasihSama: masihSah }) },
+      signal: pengontrol.signal,
+      masihSah,
+    });
+    if (pengontrol.signal.aborted || !masihSah()) return;
+    setGalat(pesan);
+    setSibuk(false);
   };
 
   return (

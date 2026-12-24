@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import useTahanPergi from '../isi-absensi/useTahanPergi.js';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
 import {
-  buangDraf, dilewati, nilaiTerkirim, pakaiDasarKonflik, susunKiriman, teksAngka, tulisDraf,
+  buangDraf, dilewati, drafBerlaku, nilaiTerkirim, pakaiDasarKonflik, susunKiriman, teksAngka, tulisDraf,
 } from './aturanNilai.js';
 import { uraiGalatNilai } from './galatPenilaian.js';
 
@@ -35,7 +35,7 @@ const useIsianNilai = ({
   const lapis = terkirim.versi === versi ? terkirim.nilai : KOSONG;
   const dasar = murid.map((m) => (lapis[m.id] ? { ...m, ...lapis[m.id] } : m));
 
-  const { salah, berubah } = susunKiriman(draf, bidang, maks);
+  const { salah, berubah } = susunKiriman(drafBerlaku(draf, dasar), bidang, maks);
   const kotor = berubah.length > 0;
   if (kotorRef) kotorRef.current = kotor;
   const tahan = useTahanPergi(kotor);
@@ -62,7 +62,7 @@ const useIsianNilai = ({
 
   const kirimDraf = async (dipakai) => {
     if (mengirimRef.current) return;
-    const k = susunKiriman(dipakai, bidang, maks);
+    const k = susunKiriman(drafBerlaku(dipakai, dasar), bidang, maks);
     if (k.salah.length > 0) {
       setHasil({ jenis: 'galat', pesan: 'Ada angka yang belum sah. Perbaiki lalu simpan lagi.' });
       return;

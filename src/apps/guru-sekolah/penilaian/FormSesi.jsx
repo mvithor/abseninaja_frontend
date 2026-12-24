@@ -1,6 +1,6 @@
 // Dialog "Buat penilaian": satu sesi untuk satu kelas dan mapel, lalu ditautkan ke LAD sesuai pilihan guru. `kunci_buat`
 // dibuat sekali per jenis selama dialog terbuka, sehingga kirim ulang sesudah jaringan putus tidak membuat sesi ganda.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { Box } from '@mui/material';
@@ -8,13 +8,14 @@ import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { pemakaianLengkap, PEMAKAIAN_AWAL } from '../penilaian-bersama/aturanPemakaian';
+import { pemakaianLengkap, PEMAKAIAN_AWAL, peranTautan } from '../penilaian-bersama/aturanPemakaian';
+import DialogPemakaian from '../penilaian-bersama/DialogPemakaian';
 import DialogTimpaIsian from '../penilaian-bersama/DialogTimpaIsian';
 import { uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
 import PemakaianPenilaian from '../penilaian-bersama/PemakaianPenilaian';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan';
 import usePilihanTp from '../penilaian-bersama/usePilihanTp';
-import { badanSesi, judulBawaan, LABEL_JENIS, periksaSesi, pesanLayar, satuPerKelas } from './aturanSesi';
+import { badanSesi, judulBawaan, kunciBuat, LABEL_JENIS, periksaSesi, pesanLayar, satuPerKelas } from './aturanSesi';
 
 const BELUM_PASTI = 'Hasil belum pasti. Tekan Buat lagi; sesi yang sama tidak akan dibuat dua kali.';
 
@@ -30,8 +31,16 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
   const [galat, setGalat] = useState('');
   const [sibuk, setSibuk] = useState(false);
   const [timpa, setTimpa] = useState(null);
+  // Sesi yang ternyata sudah ada: tautannya dibaca dulu lewat dialog pemakaian, tidak ditimpa dari formulir ini.
+  const [sudahAda, setSudahAda] = useState(null);
   const sibukRef = useRef(false);
   const kunciRef = useRef({});
+  const tertautRef = useRef(false);
+  const hidupRef = useRef(true);
+  useEffect(() => {
+    hidupRef.current = true;
+    return () => { hidupRef.current = false; };
+  }, []);
 
   const kueriKelas = useQuery({
     queryKey: ['guru-penilaian-offering', userId],
@@ -45,9 +54,12 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
   const tp = usePilihanTp(api, userId, offeringId);
 
   const tautkan = async ({ id, pesan }, konfirmasiTimpa) => {
+    const masihSah = rekamSesi();
     const h = await tautkanPenilaian({
-      api, offeringId, asal: 'PENILAIAN_LANGSUNG', asalRef: id, pemakaian, konfirmasiTimpa, konfig: { sesiMasihSama: rekamSesi() },
+      api, offeringId, asal: 'PENILAIAN_LANGSUNG', asalRef: id, pemakaian, konfirmasiTimpa, konfig: { sesiMasihSama: masihSah },
     });
+    // Sesi masuk berganti atau dialog sudah dilepas: tidak ada yang dipindahkan ke layar lain.
+    if (!masihSah() || !hidupRef.current) return;
     if (h.status === 'konfirmasi') { setTimpa({ id, pesan, jumlah: h.jumlah }); return; }
     if (h.status === 'tertaut') onSelesai(id, `${pesan} Sudah tertaut ke LAD.`);
     else if (h.status === 'tidak_perlu' || h.status === 'tanpa_kelas') onSelesai(id, pesan);
@@ -72,7 +84,7 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
       return;
     }
     const masihSah = rekamSesi();
-    kunciRef.current[jenis] ??= crypto.randomUUID();
+    kunciRef.current[jenis] ??= kunciBuat();
     let jawab;
     try {
       jawab = await api.buatPenilaian(badanSesi(isian, kunciRef.current[jenis]), { sesiMasihSama: masihSah });
@@ -82,14 +94,15 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
       setGalat(u.jenis === 'jaringan' || u.jenis === 'server' ? BELUM_PASTI : pesanLayar(u));
       return;
     }
-    if (!masihSah()) return;
+    if (!masihSah() || !hidupRef.current) return;
     const sesi = jawab.data;
     const pesan = jawab.already_exists
       ? `Sesi ini sudah ada, jadi yang dibuka sesi tersimpan "${sesi.judul}". Tidak ada sesi baru.`
       : 'Sesi penilaian dibuat.';
-    // Kelas tanpa LAD (atau sekolah tanpa LAD): tidak ada yang ditautkan.
-    if (tp.data?.tersedia && sesi.jenis === jenis) await tautkan({ id: sesi.id, pesan }, false);
-    else onSelesai(sesi.id, pesan);
+    // Kelas tanpa LAD (atau sekolah tanpa LAD), atau tidak ada yang dipilih: tidak ada yang ditautkan.
+    if (!tp.data?.tersedia || sesi.jenis !== jenis || !peranTautan(pemakaian)) onSelesai(sesi.id, pesan);
+    else if (jawab.already_exists) setSudahAda({ id: sesi.id, pesan, masihSah });
+    else await tautkan({ id: sesi.id, pesan }, false);
   });
 
   const galatKelas = kueriKelas.isError ? uraiGalatNilai(kueriKelas.error) : null;
@@ -97,7 +110,7 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
   return (
     <>
       <DialogLaporan
-        buka={!timpa} onTutup={() => !sibukRef.current && onTutup()} judul="Buat penilaian"
+        buka={!timpa && !sudahAda} onTutup={() => !sibukRef.current && onTutup()} judul="Buat penilaian"
         keterangan="Nilai diisi sesudah sesi dibuat."
         kaki={(
           <>
@@ -167,6 +180,17 @@ const FormSesi = ({ api, userId, awal, hariIni, onSelesai, onTutup }) => {
           {galat && <div className="kx-er" role="alert">{galat}</div>}
         </div>
       </DialogLaporan>
+      {sudahAda && (
+        <DialogPemakaian
+          buka api={api} userId={userId} offeringId={offeringId} asal="PENILAIAN_LANGSUNG" asalRef={sudahAda.id}
+          kelas={offering ? `${offering.kelas?.nama_kelas} · ${offering.mapel?.nama_mapel}` : ''} awal={pemakaian}
+          onSelesai={() => { tertautRef.current = true; }}
+          onTutup={() => {
+            if (!sudahAda.masihSah() || !hidupRef.current) return;
+            onSelesai(sudahAda.id, `${sudahAda.pesan} ${tertautRef.current ? 'Pemakaian di LAD disimpan.' : 'Pemakaian di LAD tidak diubah.'}`);
+          }}
+        />
+      )}
       <DialogTimpaIsian
         buka={Boolean(timpa)} jumlah={timpa?.jumlah} sibuk={sibuk}
         onTimpa={() => jalankan(() => tautkan(timpa, true))}

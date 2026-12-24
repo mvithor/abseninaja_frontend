@@ -1,0 +1,74 @@
+// Formulir buat penilaian: sesi yang sudah ada tidak ditimpa tautannya, dan sesi masuk yang berganti tidak memindahkan layar.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+const PILIHAN_TP = { tersedia: true, kelas_mapel_id: 7, lm: [] };
+const KELAS = { offering_id: 'o1', mapel: { nama_mapel: 'Matematika' }, kelas: { nama_kelas: 'VIII A' } };
+const tunggu = () => new Promise((r) => setTimeout(r, 0));
+
+let m;
+before(async () => {
+  m = await muatModulUji({ form: 'src/apps/guru-sekolah/penilaian/FormSesi.jsx', sesi: 'src/utils/cacheSesi.js' });
+});
+
+const pasang = ({ jawab, saatTautkan = () => {} }) => {
+  const tulis = [];
+  const selesai = [];
+  globalThis.__uji = {
+    useQuery: (opsi) => (opsi.queryKey[0] === 'guru-pilihan-tp'
+      ? { data: PILIHAN_TP, isSuccess: true }
+      : { data: { data: [KELAS] } }),
+  };
+  const api = {
+    buatPenilaian: async () => jawab,
+    pilihanTp: async () => PILIHAN_TP,
+    tautkanTp: async (id, data) => { saatTautkan(); tulis.push([id, data]); },
+  };
+  // PAS memilih "Penilaian akhir semester" sendiri, jadi ada yang akan ditautkan.
+  const layar = renderDangkal(m.form.default, {
+    api, userId: 1, awal: { jenis: 'PAS', offeringId: 'o1' }, hariIni: '2026-12-24',
+    onSelesai: (id, pesan) => selesai.push([id, pesan]), onTutup: () => {},
+  });
+  const buat = async () => {
+    await cariSemua(layar.render(), (el) => el.type === 'button' && teksPohon(el) === 'Buat dan isi nilai')[0].props.onClick();
+    await tunggu();
+    return layar.render();
+  };
+  return { layar, buat, tulis, selesai };
+};
+
+const SESI = { data: { id: 's9', jenis: 'PAS', judul: 'PAS lama' } };
+
+describe('FormSesi', () => {
+  it('sesi baru langsung ditautkan', async () => {
+    const r = pasang({ jawab: SESI });
+    await r.buat();
+    assert.equal(r.tulis.length, 1);
+    assert.match(r.selesai[0][1], /tertaut ke LAD/);
+  });
+
+  it('sesi yang sudah ada: tautan tidak ditulis, dialog pemakaian dibuka, menutupnya tidak mengubah apa pun', async () => {
+    const r = pasang({ jawab: { ...SESI, already_exists: true } });
+    const pohon = await r.buat();
+    assert.deepEqual(r.tulis, []);
+    assert.deepEqual(r.selesai, []);
+    const dialog = cariNama(pohon, 'DialogPemakaian');
+    assert.equal(dialog.props.asalRef, 's9');
+    assert.equal(dialog.props.awal.pilihan, 'PAS');
+    dialog.props.onTutup();
+    assert.match(r.selesai[0][1], /Pemakaian di LAD tidak diubah/);
+  });
+
+  it('sesi masuk berganti saat menautkan: layar tidak dipindahkan', async () => {
+    const r = pasang({ jawab: SESI, saatTautkan: () => m.sesi.naikkanGenerasiSesi() });
+    await r.buat();
+    assert.deepEqual(r.selesai, []);
+  });
+
+  it('dialog sudah dilepas saat jawaban tiba: layar tidak dipindahkan', async () => {
+    const r = pasang({ jawab: SESI, saatTautkan: () => r.layar.bongkar() });
+    await r.buat();
+    assert.deepEqual(r.selesai, []);
+  });
+});
