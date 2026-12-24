@@ -554,6 +554,17 @@ describe('rincian guru: pengingat dan lampiran Word', () => {
     assert.equal(tombol({ ...DETAIL, diingatkan_pada: '2026-12-24T01:00:00Z' }).aksi().props.terkirim, true);
   });
 
+  it('pengingat_bisa: true dan tanpa kunci menawarkan tombol; false menyembunyikannya, tanpa permintaan tambahan', () => {
+    const belum = { ...DETAIL, diingatkan_pada: null };
+    assert.equal(tombol({ ...belum, pengingat_bisa: true }).aksi().props.terkirim, false);
+    assert.equal(tombol(belum).aksi().props.terkirim, false);
+    const mati = tombol({ ...belum, pengingat_bisa: false });
+    assert.equal(mati.aksi(), null);
+    assert.deepEqual(mati.r.post, []);
+    // Sudah diingatkan hari ini tetap bertanda.
+    assert.equal(tombol({ ...DETAIL, diingatkan_pada: '2026-12-24T01:00:00Z', pengingat_bisa: false }).aksi().props.terkirim, true);
+  });
+
   it('riwayat: baris Word hanya bila server mengirimnya', () => {
     const versi = { versi: 1, nama_file: 'a.pdf', ukuran: 10, diunggah_pada: null, keputusan: null };
     const label = (data) => {

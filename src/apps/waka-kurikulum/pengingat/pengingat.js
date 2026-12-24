@@ -8,6 +8,9 @@ export const JALUR_INGATKAN = `${WAKA_API}/perangkat-ajar/ingatkan`;
 /** Server mendukung pengingat bila barisnya membawa kunci `diingatkan_pada`, walau nilainya null. */
 export const dukungPengingat = (baris) => Boolean(baris) && 'diingatkan_pada' in baris;
 
+/** `pengingat_bisa: false` = POST akan dijawab 409 untuk semester itu. Tanpa kuncinya (server lama) tetap ditawarkan. */
+export const pengingatBisa = (wadah) => wadah?.pengingat_bisa !== false;
+
 export const badanPengingat = ({ semesterId, guruId, jenis }) => ({
   semester_ajaran_id: semesterId,
   ...(guruId ? { guru_ids: [guruId] } : { semua: true }),

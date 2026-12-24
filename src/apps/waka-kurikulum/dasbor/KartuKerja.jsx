@@ -164,10 +164,11 @@ BukaKunci.propTypes = {
 const singkatJenis = (daftar, jenis) => daftar.find((q) => q.kode === jenis?.kode)?.singkat ?? jenis?.label;
 
 /** Baris dari rute `lewat-tenggat`: satu guru, dokumen yang belum diunggah disebut satu per satu. */
-const barisLewat = (b, { daftar, arsip, pengingat, onGuru }) => {
+const barisLewat = (b, { daftar, arsip, pengingat, bisaKirim, onGuru }) => {
   const guru = b.guru ?? {};
   const belum = b.belum_unggah || 0;
-  const bisaIngatkan = !arsip && belum > 0 && pengingat && dukungPengingat(b);
+  const terkirim = Boolean(b.diingatkan_pada) || Boolean(pengingat?.sudahGuru(guru.id));
+  const bisaIngatkan = !arsip && belum > 0 && pengingat && dukungPengingat(b) && (bisaKirim || terkirim);
   return (
     <Baris
       key={guru.id}
@@ -186,7 +187,7 @@ const barisLewat = (b, { daftar, arsip, pengingat, onGuru }) => {
           kelas="dabt lunak tetap"
           ikon=""
           label={`Ingatkan ${guru.nama}`}
-          terkirim={Boolean(b.diingatkan_pada) || pengingat.sudahGuru(guru.id)}
+          terkirim={terkirim}
           sibuk={Boolean(pengingat.sedang)}
           onKirim={() => pengingat.kirim({ guruId: guru.id, nama: guru.nama })}
         />
@@ -229,14 +230,14 @@ const LewatTenggat = ({ jumlah, kueri, daftar, arsip, pengingat, onGuru, onSemua
     judulGagal="Daftar lewat tenggat belum bisa dimuat"
     kosong={{ judul: 'Tidak ada yang lewat tenggat', teks: 'Semua dokumen masuk tepat waktu.' }}
   >
-    {(baris, total, { rute }) => (
+    {(baris, total, { rute, pengingatBisa = true }) => (
       <>
         <p className="wcat">
-          {rute === 'lewat' && !arsip ? 'Dikelompokkan per guru supaya cukup satu pengingat.' : 'Dikelompokkan per guru.'}
+          {rute === 'lewat' && !arsip && pengingatBisa ? 'Dikelompokkan per guru supaya cukup satu pengingat.' : 'Dikelompokkan per guru.'}
         </p>
         <ul className="wls">
           {baris.map((b) => (rute === 'lewat'
-            ? barisLewat(b, { daftar, arsip, pengingat, onGuru })
+            ? barisLewat(b, { daftar, arsip, pengingat, bisaKirim: pengingatBisa, onGuru })
             : barisLewatGuru(b, { daftar, onGuru })))}
         </ul>
         <div className="wsisa">
