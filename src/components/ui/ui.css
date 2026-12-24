@@ -72,17 +72,17 @@
 .ui .sR{background:color-mix(in srgb,var(--terlambat-t) 62%,var(--kp))}
 .ui .sB{background:color-mix(in srgb,var(--alpa-t) 55%,var(--kp))}
 
-/* tombol */
+/* tombol; `:where` supaya pengecualian nonaktif tidak menaikkan kekhususan aturan sorot */
 .ui .dabt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:112px;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-btn);font:600 13px/1.4 'Open Sans',sans-serif;white-space:nowrap;position:relative}
 .ui .dabt.utama{background:var(--m500);color:var(--kp)}
-.ui .dabt.utama:hover{background:var(--m600)}
+.ui .dabt.utama:hover:not(:where(:disabled)){background:var(--m600)}
 .ui .dabt.lunak{background:var(--m100);color:var(--m800)}
-.ui .dabt.lunak:hover{background:var(--m200)}
+.ui .dabt.lunak:hover:not(:where(:disabled)){background:var(--m200)}
 /* Batal dan Tutup di dialog: berbingkai, bukan lunak */
 .ui .dabt.lunak[data-tutup],.ui .dabt.lunak.ui-tutup{border:1px solid var(--gr);background:var(--kp)}
 .ui .dabt.lunak[data-tutup]:hover,.ui .dabt.lunak.ui-tutup:hover{background:var(--kb)}
 .ui .dabt.polos{min-width:0;background:transparent;color:var(--t7)}
-.ui .dabt.polos:hover{background:var(--kb)}
+.ui .dabt.polos:hover:not(:where(:disabled)){background:var(--kb)}
 .ui .dabt:disabled{background:var(--kb);color:var(--t7);box-shadow:inset 0 0 0 1px var(--gr);cursor:default;gap:6px}
 .ui .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:var(--r-btn);border:1px solid var(--gr);background:var(--kp);color:var(--t9);font:600 13px/1 'Open Sans',sans-serif;white-space:nowrap}
 .ui .btn:hover{background:var(--kb);border-color:var(--t4)}

@@ -47,7 +47,8 @@
  .ui.ds .ds-kls td.c-nm{display:block;grid-area:nm;font-size:16px}
  .ui.ds .ds-kls td.c-ak{display:block;grid-area:ak}
  .ui.ds .ds-kls td.c-rk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;grid-area:rk;font-size:13px;line-height:1.5;color:var(--t7)}
- .ui.ds .ds-kls td.c-aksi{display:block;grid-area:kl}
+ /* `width:auto` sekali lagi di sini: `.ds-tb .c-aksi{width:1%}` lebih khusus daripada aturan sel kartu di atas. */
+ .ui.ds .ds-kls td.c-aksi{display:block;grid-area:kl;width:auto}
  .ui.ds .ds-kls .ds-aksi{justify-content:flex-end}
 }
 @media (max-width:720px){
