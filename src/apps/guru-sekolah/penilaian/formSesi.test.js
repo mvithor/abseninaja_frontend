@@ -104,4 +104,3 @@ describe('FormSesi', () => {
     assert.match(teksPohon(cariSemua(pohon, (el) => el.props.role === 'alert')), /tidak bisa dibuat/);
   });
 });
-
