@@ -73,7 +73,7 @@ export default function NilaiSas({
   };
 
   // Salinan bisa disetujui admin kapan saja, juga atas permintaan dari tab lain yang belum terbaca di sini. Karena itu
-  // setiap simpan membaca nilai dulu. Jeda antara bacaan ini dan PUT hanya bisa ditutup oleh server.
+  // server tanpa `cek_nilai_sebelum` dibaca dulu pada setiap simpan. Server yang punya memeriksanya sendiri di dalam PUT.
   const nilaiBergeser = async (sel, masihSah) => {
     const kunci = kunciNilaiSas(kelasId);
     let baru;
@@ -95,6 +95,25 @@ export default function NilaiSas({
     return true;
   };
 
+  // PUT ditolak utuh karena ada nilai tersimpan yang sudah lain: draf dipertahankan, nilai terbaru ditampilkan.
+  const tampilkanBentrok = async (error, kirim, masihSah) => {
+    const kunci = kunciNilaiSas(kelasId);
+    const bentrok = (error.response.data.galat ?? [])
+      .filter((g) => kirim[g.indeks])
+      .map((g) => ({ ...kirim[g.indeks], nilai_sekarang: g.nilai_sekarang ?? null }));
+    await qc.cancelQueries({ queryKey: kunci });
+    if (!masihSah()) return;
+    const sekarang = new Map(bentrok.map((s) => [s.siswa_id, s.nilai_sekarang]));
+    // Nilai asal diganti dengan yang dikirim, supaya simpan berikutnya pasti meminta konfirmasi ganti.
+    setAsal((lama) => ({ ...lama, ...Object.fromEntries(bentrok.map((s) => [String(s.siswa_id), s.nilai_sebelum])) }));
+    qc.setQueryData(kunci, (lama) => lama && {
+      ...lama,
+      nilai_sas: lama.nilai_sas.map((n) => (sekarang.has(n.siswa_id) ? { ...n, nilai: sekarang.get(n.siswa_id) } : n)),
+    });
+    setPesan({ jenis: 'warning', teks: `${bentrok.length} nilai SAS sudah berubah sejak tampil di layar, jadi belum ada yang disimpan. Periksa barisnya, lalu simpan lagi.` });
+    muatUlangKelas(qc, kelasId);
+  };
+
   const simpan = async () => {
     setKonfirmasi(null);
     if (mengirim.current) return;
@@ -105,10 +124,13 @@ export default function NilaiSas({
     setPesan(null);
     const masihSah = rekamSesi();
     const kunci = kunciNilaiSas(kelasId);
+    // Server lama menolak kunci asing, jadi `nilai_sebelum` hanya dikirim bila diminta tegas.
+    const diperiksaServer = sas.cek_nilai_sebelum === true;
+    const kirim = diperiksaServer ? sel.map((s) => ({ ...s, nilai_sebelum: server.get(String(s.siswa_id)) ?? null })) : sel;
     try {
       // Hanya server yang punya salin SAS yang mengirim `hanya_baca`.
-      if (sas.hanya_baca === false && await nilaiBergeser(sel, masihSah)) return;
-      await simpanNilaiSas(kelasId, sel, masihSah);
+      if (!diperiksaServer && sas.hanya_baca === false && await nilaiBergeser(sel, masihSah)) return;
+      await simpanNilaiSas(kelasId, kirim, masihSah);
       if (!masihSah()) return;
       const baru = new Map(sel.map((s) => [s.siswa_id, s.nilai]));
       await qc.cancelQueries({ queryKey: kunci });
@@ -132,6 +154,10 @@ export default function NilaiSas({
         setEdit((lama) => Object.fromEntries(Object.entries(lama).filter(([k]) => !ditolak.includes(k))));
         setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, false, sel.length > ditolak.length) });
         muatUlangKelas(qc, kelasId);
+        return;
+      }
+      if (error?.response?.data?.kode === 'NILAI_BERUBAH') {
+        await tampilkanBentrok(error, kirim, masihSah);
         return;
       }
       setPesan(pesanSimpanGagal(error, { teksPasti: istilahMurid(pesanGalat(error, 'Nilai SAS belum tersimpan. Coba lagi.')), objek: 'nilai SAS' }));
@@ -255,7 +281,9 @@ export default function NilaiSas({
 
 NilaiSas.propTypes = {
   kelasId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
-  sas: PropTypes.shape({ nilai_sas: PropTypes.array, penilaian_tertaut: PropTypes.number, hanya_baca: PropTypes.bool }).isRequired,
+  sas: PropTypes.shape({
+    nilai_sas: PropTypes.array, penilaian_tertaut: PropTypes.number, hanya_baca: PropTypes.bool, cek_nilai_sebelum: PropTypes.bool,
+  }).isRequired,
   petaMurid: PropTypes.instanceOf(Map).isRequired,
   onKotor: PropTypes.func.isRequired,
 };
