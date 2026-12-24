@@ -84,7 +84,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
               {siswa?.nama || '-'}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              NIS: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
+              NISN: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
             </Typography>
             <Typography variant="body2" sx={{ mt: 1 }}>
               Saldo saat ini: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
@@ -206,7 +206,7 @@ export const AturPinDialog = ({ buka, siswa, dompet, sibuk = false, errorServer 
             </Alert>
           )}
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Siswa: <strong>{siswa?.nama || '-'}</strong> ({siswa?.nis || 'Tanpa NIS'})
+            Murid: <strong>{siswa?.nama || '-'}</strong> ({siswa?.nis || 'Tanpa NISN'})
           </Typography>
           <Stack spacing={2}>
             {punyaPin && (
@@ -374,7 +374,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup })
                 <Box>
                   <Typography variant="h6">{detail.siswa?.nama || '-'}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    NIS: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'}
+                    NISN: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'}
                   </Typography>
                 </Box>
                 <Chip size="small" label={status.label} color={status.color} />

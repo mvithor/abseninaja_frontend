@@ -76,7 +76,7 @@ const keMurid = (baris) => ({
   ...foto(baris),
   id: `murid:${baris.id}`,
   judul: baris.User?.name || '-',
-  keterangan: gabung(baris.Kelas?.nama_kelas, baris.nis && `NIS ${baris.nis}`),
+  keterangan: gabung(baris.Kelas?.nama_kelas, baris.nis && `NISN ${baris.nis}`),
   href: tujuan('siswa/edit', baris.id),
 });
 const kePegawai = (jenis, label) => (baris) => ({

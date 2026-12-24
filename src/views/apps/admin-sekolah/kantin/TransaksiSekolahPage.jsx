@@ -295,7 +295,7 @@ const TransaksiSekolahPage = () => {
                             {trx.siswa?.nama || '-'}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            NIS: {trx.siswa?.nis || '-'}
+                            NISN: {trx.siswa?.nis || '-'}
                           </Typography>
                         </TableCell>
                         <TableCell align="right">

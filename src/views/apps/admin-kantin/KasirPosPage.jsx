@@ -355,7 +355,7 @@ const KasirPosPage = () => {
                   size="small"
                   options={saranSiswaQuery.data?.items || []}
                   loading={saranSiswaQuery.isFetching}
-                  getOptionLabel={(opt) => `${opt.nama || '-'} (${opt.nis || 'Tanpa NIS'})`}
+                  getOptionLabel={(opt) => `${opt.nama || '-'} (${opt.nis || 'Tanpa NISN'})`}
                   onInputChange={(_, val) => setCariSiswaInput(val)}
                   onChange={(_, val) => {
                     if (val?.id) {
@@ -364,7 +364,7 @@ const KasirPosPage = () => {
                     }
                   }}
                   renderInput={(params) => (
-                    <CustomTextField {...params} label="Atau cari nama / NIS siswa" placeholder="Ketik minimal 1 huruf..." />
+                    <CustomTextField {...params} label="Atau cari nama / NISN murid" placeholder="Ketik minimal 1 huruf..." />
                   )}
                 />
 
@@ -391,7 +391,7 @@ const KasirPosPage = () => {
                           {siswaTerpilih.nama}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
-                          NIS: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
+                          NISN: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
                         </Typography>
                       </Box>
                       <Chip size="small" label={statusDompet.label} color={statusDompet.color} />

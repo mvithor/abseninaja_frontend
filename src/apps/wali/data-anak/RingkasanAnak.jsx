@@ -25,7 +25,7 @@ const RingkasanAnak = ({ anak, data, draf = {}, onBuka }) => {
   const [dipilih, setDipilih] = useState(undefined);
   const terbuka = dipilih === undefined ? berikut : dipilih;
   const waktu = formatWaktu(data.diperbarui_pada, zona);
-  const keterangan = [anak.nis && `NIS ${anak.nis}`, waktu && `Terakhir diperbarui ${waktu}`].filter(Boolean).join(' · ');
+  const keterangan = [anak.nis && `NISN ${anak.nis}`, waktu && `Terakhir diperbarui ${waktu}`].filter(Boolean).join(' · ');
   const daftarEkskul = data.ekskul?.daftar;
 
   return (

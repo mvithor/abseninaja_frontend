@@ -126,7 +126,7 @@ const DaftarMurid = ({
           <InputCariBk
             value={cari || ''}
             onChange={onCari}
-            placeholder="Cari nama atau NIS"
+            placeholder="Cari nama atau NISN"
             sx={{ flex: 'none', width: '100%', [PONSEL_BK]: { flex: '1 1 0', width: 'auto' } }}
           />
 

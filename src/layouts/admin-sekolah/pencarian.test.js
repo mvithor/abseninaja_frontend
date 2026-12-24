@@ -32,7 +32,7 @@ describe('susunHasil', () => {
       '/dashboard/admin-sekolah/siswa/edit/m-0', '/dashboard/admin-sekolah/pegawai/guru/edit/g-0',
       '/dashboard/admin-sekolah/kelas/detail/k0', '/dashboard/admin-sekolah/b1',
     ]);
-    assert.equal(grup[0].item[0].keterangan, 'VII A, NIS 770');
+    assert.equal(grup[0].item[0].keterangan, 'VII A, NISN 770');
     const staf = hasilUntuk('budi s 4').grup.find((g) => g.kunci === 'pegawai').item[0];
     assert.equal(staf.href, '/dashboard/admin-sekolah/pegawai/staf/edit/s-4');
     assert.equal(staf.keterangan, 'Staf, NIP 194');

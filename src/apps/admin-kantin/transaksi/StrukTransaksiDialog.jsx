@@ -86,7 +86,7 @@ const StrukTransaksiDialog = ({
               {transaksi.siswa && (
                 <BarisInfo
                   label="Siswa"
-                  nilai={`${transaksi.siswa.nama || '-'}${transaksi.siswa.nis ? ` (NIS ${transaksi.siswa.nis})` : ''}`}
+                  nilai={`${transaksi.siswa.nama || '-'}${transaksi.siswa.nis ? ` (NISN ${transaksi.siswa.nis})` : ''}`}
                 />
               )}
               {transaksi.kantin?.nama_kantin && (
