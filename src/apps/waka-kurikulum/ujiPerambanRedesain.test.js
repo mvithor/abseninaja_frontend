@@ -181,6 +181,12 @@ describe('gaya temuan uji peramban', () => {
     assert.match(css, /\.wk \.bm-potong\{display:inline-block;max-width:200px/);
   });
 
+  it('nama guru panjang boleh turun baris di semua lebar, supaya tabel tidak melebarkan halaman', () => {
+    const css = sumber('apps/waka-kurikulum/beban/beban.css');
+    assert.match(css, /\.wk \.bm-org b\{font-weight:600\}/);
+    assert.doesNotMatch(css, /\.bm-org b\{[^}]*nowrap/);
+  });
+
   it('P3-7: di ponsel keterangan hari pada kalender agenda punya baris sendiri', () => {
     const kode = sumber('apps/admin-sekolah/agenda-akademik/Kalender/KalenderAgenda.jsx');
     assert.match(kode, /@media \(max-width:599\.95px\)/);

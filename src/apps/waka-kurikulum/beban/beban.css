@@ -13,7 +13,7 @@
 .wk .bm-tb td.gr{text-align:left}
 .wk .bm-tb td.jp b{font:600 17px/1.3 'Poppins',sans-serif}
 .wk .bm-sat{font-size:13px;color:var(--t5)}
-.wk .bm-org{display:flex;align-items:center;gap:12px}.wk .bm-org b{font-weight:600;white-space:nowrap}
+.wk .bm-org{display:flex;align-items:center;gap:12px}.wk .bm-org b{font-weight:600}
 .wk .bm-satu{display:inline-flex;align-items:center;justify-content:center;gap:8px;max-width:100%;white-space:nowrap}
 .wk .bm-potong{display:inline-block;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
 .wk .bm-more{font-size:13px;font-weight:600;color:var(--t5)}
