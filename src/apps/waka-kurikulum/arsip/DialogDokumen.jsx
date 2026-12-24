@@ -21,6 +21,22 @@ import './arsip.css';
 const LAYAR_PENUH = '@media (max-width:900px)';
 const IKON_RIWAYAT = Object.freeze({ D: 'check', M: 'jam', R: 'revisi', U: 'unggah' });
 
+const BerkasVersi = ({ berkas, label, sibuk, onUnduh }) => (
+  <div className="wte-f">
+    <span className="wte-fn">
+      <IkonWaka nama="buku" />
+      <span><b>{berkas.nama}</b><small>{berkas.ukuran}</small></span>
+    </span>
+    <button type="button" className="wib" aria-label={label} disabled={sibuk} onClick={onUnduh}>
+      <IkonWaka nama="unduh" />
+    </button>
+  </div>
+);
+BerkasVersi.propTypes = {
+  berkas: PropTypes.object.isRequired, label: PropTypes.string.isRequired, sibuk: PropTypes.bool.isRequired,
+  onUnduh: PropTypes.func.isRequired,
+};
+
 const Riwayat = ({ dokumen, zona, onUnduhVersi, sibuk }) => {
   const { data, isLoading, isError, refetch, fetchStatus } = useQuery({
     queryKey: ['perangkat-ajar-riwayat', WAKA_API, dokumen.dokumen_id],
@@ -58,22 +74,14 @@ const Riwayat = ({ dokumen, zona, onUnduhVersi, sibuk }) => {
             </div>
             <p className="wte-m">{p.keterangan}</p>
             {p.catatan && <p className="wte-q">{p.catatan}</p>}
-            {p.berkas && (
-              <div className="wte-f">
-                <span className="wte-fn">
-                  <IkonWaka nama="buku" />
-                  <span><b>{p.berkas.nama}</b><small>{p.berkas.ukuran}</small></span>
-                </span>
-                <button
-                  type="button"
-                  className="wib"
-                  aria-label={`Unduh versi ${p.versi}`}
-                  disabled={sibuk}
-                  onClick={() => onUnduhVersi(p.versi, p.berkas.nama)}
-                >
-                  <IkonWaka nama="unduh" />
-                </button>
-              </div>
+            {p.berkas && <BerkasVersi berkas={p.berkas} label={`Unduh versi ${p.versi}`} sibuk={sibuk} onUnduh={() => onUnduhVersi(p.versi, p.berkas.nama)} />}
+            {p.word && (
+              <BerkasVersi
+                berkas={p.word}
+                label={`Unduh Word versi ${p.versi}`}
+                sibuk={sibuk}
+                onUnduh={() => onUnduhVersi(p.versi, p.word.nama, 'word')}
+              />
             )}
           </div>
         </li>
@@ -98,17 +106,21 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
   const urlFile = `${WAKA_API}/perangkat-ajar/dokumen/${d.dokumen_id}/file`;
   const namaFile = d.file?.nama;
   const tanggal = tanggalDokumen(d, zona);
+  const word = d.word;
+  const pdfnya = [urlFile, namaFile];
+  const wordnya = [`${urlFile}?berkas=word`, word?.nama];
 
   // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu unduhan.
   const mengunduhRef = useRef(false);
 
-  const unduh = async (url, cadangan) => {
+  // `berkas`: satu atau beberapa [alamat, nama cadangan], diunduh berurutan.
+  const unduh = async (...berkas) => {
     if (mengunduhRef.current) return;
     mengunduhRef.current = true;
     setSedang(true);
     setGalat('');
     try {
-      await unduhFile(url, cadangan);
+      for (const [url, cadangan] of berkas) await unduhFile(url, cadangan);
     } catch (err) {
       setGalat(await pesanGalatFile(err, 'File gagal diunduh. Silakan coba lagi.'));
     } finally {
@@ -172,7 +184,24 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
                   <b>{namaFile || '-'}</b>
                   <small>{`PDF · ${formatUkuran(d.file?.ukuran)}`}</small>
                 </span>
+                {word && (
+                  <button type="button" className="dabt lunak" aria-label="Unduh berkas PDF" disabled={sedang} onClick={() => unduh(pdfnya)}>
+                    Unduh
+                  </button>
+                )}
               </li>
+              {word && (
+                <li>
+                  <LembarPdf word />
+                  <span className="ar-fn">
+                    <b>{word.nama || '-'}</b>
+                    <small>{`Word · ${formatUkuran(word.ukuran)}`}</small>
+                  </span>
+                  <button type="button" className="dabt lunak" aria-label="Unduh berkas Word" disabled={sedang} onClick={() => unduh(wordnya)}>
+                    Unduh
+                  </button>
+                </li>
+              )}
             </ul>
           </section>
           <section className="ar-rw" aria-labelledby={`${id}-riwayat`}>
@@ -181,15 +210,22 @@ const DialogDokumen = ({ dokumen, zona, onTutup }) => {
               dokumen={d}
               zona={zona}
               sibuk={sedang}
-              onUnduhVersi={(versi, namaVersi) => unduh(`${urlFile}?versi=${versi}`, namaVersi)}
+              onUnduhVersi={(versi, namaVersi, berkas) => unduh(
+                [`${urlFile}?versi=${versi}${berkas ? `&berkas=${berkas}` : ''}`, namaVersi],
+              )}
             />
           </section>
           <div className="wsd-f">
             {galat && <p className="ar-galat" role="alert">{galat}</p>}
             <button type="button" className="dabt lunak wk-tutup" onClick={onTutup}>Tutup</button>
-            <button type="button" className="dabt utama" disabled={sedang} onClick={() => unduh(urlFile, namaFile)}>
+            <button
+              type="button"
+              className="dabt utama"
+              disabled={sedang}
+              onClick={() => (word ? unduh(pdfnya, wordnya) : unduh(pdfnya))}
+            >
               <IkonWaka nama="unduh" />
-              {sedang ? 'Mengunduh...' : 'Unduh PDF'}
+              {sedang ? 'Mengunduh...' : word ? 'Unduh keduanya' : 'Unduh PDF'}
             </button>
           </div>
         </div>

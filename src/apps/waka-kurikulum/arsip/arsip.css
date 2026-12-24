@@ -1,6 +1,9 @@
 /* Gaya halaman Arsip Perangkat Ajar, disalin dari rancangan dasbor-waka-kurikulum.html. Menu unduh dan dialog dirender
    di luar pohon halaman, jadi memasang kelas .wk sendiri. */
-.wk.wk-arsip,.wk.ar-dlg{--berkas-pdf:var(--alpa-t);--berkas-pdf-l:var(--alpa-l)}
+.wk.wk-arsip,.wk.ar-dlg{--berkas-pdf:var(--alpa-t);--berkas-pdf-l:var(--alpa-l);--berkas-word:var(--izin-t);--berkas-word-l:var(--izin-l)}
+.wk .ar-fl.word{--w:var(--berkas-word);--wl:var(--berkas-word-l)}
+.wk .ar-cp.word{background:var(--berkas-word-l);color:var(--berkas-word)}
+.wk.ar-dlg .ar-bk .dabt{margin:0;min-width:0}
 
 .wk .ar-kt .walat{row-gap:12px}
 .wk .ar-kt .walat .wcari{flex:1 1 240px;max-width:340px}

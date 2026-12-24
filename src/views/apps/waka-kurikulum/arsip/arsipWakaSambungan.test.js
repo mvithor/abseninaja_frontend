@@ -188,3 +188,36 @@ describe('Arsip Waka', () => {
     assert.equal(r.semua('DialogDokumen').length, 0);
   });
 });
+
+describe('Arsip Waka dengan lampiran Word', () => {
+  const word = { nama: 'a.docx', ukuran: 1024 };
+  const BARU = [dok('a', { word }), dok('b', { word: null })];
+
+  it('ZIP memuat PDF dan Word; hitungan menyebut Word', async () => {
+    const r = render(BARU);
+    assert.equal(r.menu().butir[0].ket, '2 dokumen · 1 Word · 3 KB');
+    await r.jalankan('zip');
+    assert.deepEqual(alamat(), ['unduh-zip?semester_ajaran_id=s-1&status=disetujui&berkas=semua']);
+  });
+
+  it('folder guru punya ZIP yang menyaring guru itu', async () => {
+    const r = render(BARU);
+    cariSemua(r.pohon(), (e) => e.type === 'button' && teksPohon(e) === 'Per guru')[0].props.onClick();
+    r.perbarui();
+    r.semua('DaftarFolder')[0].props.onBuka('g:1');
+    r.perbarui();
+    cariSemua(r.pohon(), (e) => e.type === 'button' && teksPohon(e).includes('Unduh folder (ZIP)'))[0].props.onClick();
+    await new Promise((ok) => { setTimeout(ok, 0); });
+    assert.deepEqual(alamat(), ['unduh-zip?semester_ajaran_id=s-1&guru_id=1&berkas=semua']);
+  });
+
+  it('pop up dokumen: "Unduh keduanya" mengunduh PDF lalu Word', async () => {
+    render(BARU);
+    globalThis.__uji.useQuery = () => ({ data: [], isLoading: false, isError: false });
+    let pohon;
+    const d = renderDangkal(() => { pohon = m.dialog.default({ dokumen: BARU[0], zona: 'Asia/Jakarta', onTutup: () => {} }); return pohon; });
+    dibuka.push(d);
+    await cariSemua(pohon, (e) => e.type === 'button' && teksPohon(e).includes('Unduh keduanya'))[0].props.onClick();
+    assert.deepEqual(globalThis.__uji.unduh.map(([url]) => url.split('/dokumen/')[1]), ['a/file', 'a/file?berkas=word']);
+  });
+});

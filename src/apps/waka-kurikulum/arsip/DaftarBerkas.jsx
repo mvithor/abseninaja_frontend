@@ -2,7 +2,7 @@
 // dan riwayat versi.
 import PropTypes from 'prop-types';
 import LabelStatus from '../tampilan/LabelStatus.jsx';
-import { formatUkuran, tanggalDokumen } from './aturanArsip.js';
+import { formatUkuran, tanggalDokumen, ukuranDokumen } from './aturanArsip.js';
 import LembarPdf from './LembarPdf.jsx';
 
 /** `denganJenis` di luar folder jenis; `denganSemester` saat lingkupnya lebih dari satu semester. */
@@ -16,7 +16,10 @@ const DaftarBerkas = ({ dokumen, zona, denganJenis = false, denganSemester = fal
       ].filter(Boolean).join(' · ');
       return (
         <li key={d.dokumen_id}>
-          <span className="ar-tp" role="img" aria-label="PDF"><LembarPdf /></span>
+          <span className="ar-tp" role="img" aria-label={d.word ? 'PDF dan lampiran Word' : 'PDF'}>
+            <LembarPdf />
+            {d.word && <LembarPdf word />}
+          </span>
           <span className="ar-fn">
             <b>{d.file?.nama || `${jenis} ${lingkup}`}</b>
             <small>{ket}</small>
@@ -26,7 +29,7 @@ const DaftarBerkas = ({ dokumen, zona, denganJenis = false, denganSemester = fal
             {d.terlambat && <LabelStatus nada="l" teks="Terlambat" />}
           </span>
           <span className="ar-dv">
-            <b>{`v${d.versi_terakhir} · ${formatUkuran(d.file?.ukuran)}`}</b>
+            <b>{`v${d.versi_terakhir} · ${formatUkuran(ukuranDokumen(d))}`}</b>
             <small>{tanggalDokumen(d, zona).teks}</small>
           </span>
           <button

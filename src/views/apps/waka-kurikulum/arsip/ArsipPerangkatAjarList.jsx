@@ -24,6 +24,7 @@ import { KolomCari } from 'src/apps/waka-kurikulum/tampilan/Alat';
 import IkonWaka from 'src/apps/waka-kurikulum/tampilan/IkonWaka';
 import { KeadaanGagal, KeadaanKosong, Rangka } from 'src/apps/waka-kurikulum/tampilan/Keadaan';
 import {
+  dukungWord,
   folderGuru,
   folderJenis,
   formatUkuran,
@@ -121,6 +122,9 @@ const IsiArsip = () => {
   // Luring: kueri ditahan tanpa galat. Tanpa ini arsip terbaca kosong, atau masih menampilkan hasil saringan lama.
   const luring = arsip.fetchStatus === 'paused' && (!arsip.data || usang);
   const disaring = Boolean(filters.jenis || filters.status);
+  // Server dengan Word: ZIP memuat PDF dan lampirannya, dan bisa disaring per guru.
+  const adaWord = useMemo(() => dukungWord(dokumen), [dokumen]);
+  const berkasZip = adaWord ? { berkas: 'semua' } : {};
   const semuaSemester = lingkup.startsWith('t:');
   const daftarFolder = useMemo(() => {
     if (kelompok === 'guru') return folderGuru(dokumen);
@@ -161,7 +165,8 @@ const IsiArsip = () => {
       setSedang(false);
     }
   };
-  const unduhZip = (params) => unduh('unduh-zip', params, 'arsip-perangkat-ajar.zip', 'Unduhan disiapkan');
+  const unduhZip = (params) =>
+    unduh('unduh-zip', { ...params, ...berkasZip }, 'arsip-perangkat-ajar.zip', 'Unduhan disiapkan');
   const unduhRekap = (format) =>
     unduh('rekap', { ...filterParams, format }, `rekap-perangkat-ajar.${format}`, 'Rekap disiapkan');
 
@@ -271,14 +276,17 @@ const IsiArsip = () => {
               <b aria-current="page">{folderTerbuka.judul}</b>
             </nav>
             <span>{hitungan(folderTerbuka.dokumen)}</span>
-            {/* Rute ZIP tidak menyaring per guru, jadi tombol ini hanya ada di folder jenis. */}
-            {!folderTerbuka.guru && (
+            {/* Server lama tidak menyaring ZIP per guru, jadi di folder guru tombolnya hanya ada pada server baru. */}
+            {(!folderTerbuka.guru || adaWord) && (
               <button
                 type="button"
                 className="dabt lunak"
                 disabled={sedang || usang || besar || folderTerbuka.dokumen.length === 0}
                 title={besar ? TERLALU_BESAR : undefined}
-                onClick={() => unduhZip({ ...filterParams, jenis: folderTerbuka.kode })}
+                onClick={() => unduhZip({
+                  ...filterParams,
+                  ...(folderTerbuka.guru ? { guru_id: folderTerbuka.kunci.slice(2) } : { jenis: folderTerbuka.kode }),
+                })}
               >
                 <IkonWaka nama="unduh" s={16} />
                 Unduh folder (ZIP)
@@ -308,7 +316,7 @@ const IsiArsip = () => {
         <MenuUnduh
           butir={butir}
           sedang={sedang}
-          catatan={`ZIP berisi PDF dari dokumen berstatus ${labelZip}, sesuai semester dan pencarian.`}
+          catatan={`ZIP berisi ${adaWord ? 'PDF dan lampiran Word' : 'PDF'} dari dokumen berstatus ${labelZip}, sesuai semester dan pencarian.`}
         />
       </KepalaHalaman>
 
