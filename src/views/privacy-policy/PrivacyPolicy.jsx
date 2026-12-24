@@ -48,6 +48,9 @@ export default function PrivacyPolicySection() {
         <Typography variant="h4" gutterBottom>
           Kebijakan Privasi – Abseninaja
         </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          Berlaku sejak 25 Desember 2026
+        </Typography>
         {/* Ringkasan */}
         <Box sx={{ mb: 2, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
           <Chip size="small" label="Ringkasan" color="default" />
@@ -276,7 +279,10 @@ export default function PrivacyPolicySection() {
         {/* 9. Penghapusan Akun & Data */}
         <SectionHeading id="hapus">9. Penghapusan Akun & Data</SectionHeading>
         <Box component="ol" sx={{ pl: 3, "& li": { mb: 0.5 } }}>
-          <li>Ajukan via menu akun di aplikasi atau email.</li>
+          <li>
+            Ajukan via menu akun di aplikasi atau email ke{" "}
+            <Link href="mailto:halo@abseninaja.com">halo@abseninaja.com</Link>.
+          </li>
           <li>Verifikasi kepemilikan.</li>
           <li>Nonaktifkan akun & hentikan notifikasi.</li>
           <li>
