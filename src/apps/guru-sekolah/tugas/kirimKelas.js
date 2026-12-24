@@ -149,6 +149,24 @@ export function ringkasKelas(k) {
   return `Gagal ${TAHAP[k.tahap] ?? 'mengirim'}. ${k.galat}`;
 }
 
+/**
+ * Keterangan satu berkas pilihan menurut keadaan per kelas. "Diterima" hanya bila server membalas ID-nya. Berkas yang
+ * jawaban unggahannya hilang perlu diperiksa selama lampiran barunya (`ragu`) masih ada; sesudah dihapus, berkas itu
+ * tidak diunggah lagi dengan sendirinya.
+ */
+export function keteranganBerkas(berkas, daftar = []) {
+  const jumlah = daftar.length;
+  const diterima = daftar.filter((k) => Object.values(k.asal).includes(berkas));
+  const tanpaJawaban = daftar.filter((k) => k.terkirim.includes(berkas) && !diterima.includes(k));
+  const periksa = tanpaJawaban.filter((k) => k.ragu.length > 0).length;
+  const dihapus = tanpaJawaban.length - periksa;
+  const bagian = [];
+  if (diterima.length > 0) bagian.push(jumlah === 1 ? 'sudah dikirim' : `sudah diterima ${diterima.length} dari ${jumlah} kelas`);
+  if (periksa > 0) bagian.push(`belum pasti sampai${jumlah === 1 ? '' : ` di ${periksa} kelas`}, periksa lampiran di draf`);
+  if (dihapus > 0) bagian.push(`lampirannya sudah dihapus${jumlah === 1 ? '' : ` di ${dihapus} kelas`}, batalkan lalu pilih lagi untuk mengirim ulang`);
+  return bagian.join('; ') || 'belum diunggah';
+}
+
 /** UUID v4; `randomUUID` tidak tersedia di alamat http biasa. */
 export function kunciBaru() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();

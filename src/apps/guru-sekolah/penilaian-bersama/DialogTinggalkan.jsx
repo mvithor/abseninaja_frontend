@@ -2,9 +2,9 @@
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 
-const DialogTinggalkan = ({ tahan }) => (
+const DialogTinggalkan = ({ tahan, keterangan = 'Isian yang belum dikirim akan hilang.' }) => (
   <DialogLaporan
-    buka={tahan.ditahan} onTutup={tahan.tetap} judul="Tinggalkan isian?" keterangan="Isian yang belum dikirim akan hilang."
+    buka={tahan.ditahan} onTutup={tahan.tetap} judul="Tinggalkan isian?" keterangan={keterangan}
     kaki={(
       <>
         <button type="button" className="btn-s" onClick={tahan.tinggalkan}>Tinggalkan</button>
@@ -16,6 +16,7 @@ const DialogTinggalkan = ({ tahan }) => (
 
 DialogTinggalkan.propTypes = {
   tahan: PropTypes.shape({ ditahan: PropTypes.bool, tetap: PropTypes.func, tinggalkan: PropTypes.func }).isRequired,
+  keterangan: PropTypes.string,
 };
 
 export default DialogTinggalkan;

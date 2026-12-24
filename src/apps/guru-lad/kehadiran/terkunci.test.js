@@ -7,6 +7,7 @@ import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../
 let m;
 before(async () => {
   globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.document = { addEventListener: () => {}, removeEventListener: () => {} }; // penahan navigasi halaman kelas
   m = await muatModulUji(
     {
       panel: 'src/apps/guru-lad/kehadiran/KehadiranPanel.jsx',
