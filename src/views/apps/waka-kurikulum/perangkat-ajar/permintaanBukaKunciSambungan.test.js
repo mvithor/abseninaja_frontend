@@ -87,6 +87,35 @@ const kartu = (daftar, lain = {}) => {
 };
 const tombolAsli = (pohon, teks) => cariSemua(pohon, (e, n) => n === 'button' && teksPohon(e) === teks);
 
+describe('tab sudah diputuskan (server baru)', () => {
+  const baru = (lain = {}) => ({ list: [butir(1)], total: 1, hitungan: { menunggu: 1, diputuskan: 4 }, keadaan: 'menunggu', ...lain });
+
+  it('server lama: hanya tab Menunggu', () => {
+    const r = halaman({ data: { list: [butir(1)], total: 1 } });
+    assert.deepEqual(r.satu('Segmen').opsi.map((o) => o.nilai), ['menunggu']);
+  });
+
+  it('dua tab berhitungan; memilih "Sudah diputuskan" mengirim keadaan itu', async () => {
+    const r = halaman({ data: baru() });
+    assert.deepEqual(r.satu('Segmen').opsi.map((o) => [o.label, o.jumlah]), [['Menunggu', 1], ['Sudah diputuskan', 4]]);
+    r.satu('Segmen').onPilih('diputuskan');
+    r.render();
+    await r.kueriDibuat.at(-1).queryFn();
+    assert.equal(r.get.at(-1)[1].params.keadaan, 'diputuskan');
+    // Jawaban lama (tab Menunggu) tidak ditampilkan sebagai keputusan.
+    assert.equal(r.satu('DaftarKeputusan'), undefined);
+    assert.equal(r.daftar(), undefined);
+  });
+
+  it('pencarian dikerjakan server: daftar tidak disaring lagi di layar', () => {
+    const r = halaman({ data: baru() });
+    r.satu('KolomCari').onUbah('zzz');
+    r.render();
+    assert.equal(r.daftar().daftar.length, 1);
+    assert.equal(r.satu('KolomCari').petunjuk, 'Cari guru, mapel, atau kelas');
+  });
+});
+
 describe('halaman daftar', () => {
   it('jumlah permintaan tetap satu berapa pun jumlah baris', async () => {
     for (const n of [1, 25]) {
@@ -96,7 +125,7 @@ describe('halaman daftar', () => {
       // Ringkasan hanya ditanyakan saat antrean kosong.
       assert.equal(r.kueriRingkasan[0].enabled, false);
       await r.kueriDibuat[0].queryFn();
-      assert.deepEqual(r.get, [[RUTE, { params: { semester_ajaran_id: 's-1', page: 1, limit: 10 } }]]);
+      assert.deepEqual(r.get, [[RUTE, { params: { semester_ajaran_id: 's-1', page: 1, limit: 10, keadaan: 'menunggu' } }]]);
       // Daftar dengan n kartu tidak membuat kueri atau permintaan tambahan.
       const k = kartu(r.daftar().daftar);
       assert.equal(tombolAsli(k.pohon, 'Setujui').length, n);

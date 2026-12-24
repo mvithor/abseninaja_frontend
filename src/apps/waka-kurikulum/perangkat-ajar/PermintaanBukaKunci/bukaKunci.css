@@ -9,6 +9,8 @@
 .wk .bk-or>div span{font-size:13px;line-height:1.6;color:var(--t5)}
 .wk .bk-um{display:inline-flex;flex:none;align-self:flex-start;align-items:center;gap:5px;min-height:24px;padding:2px 8px;border-radius:var(--r-tag);background:var(--kb);color:var(--t7);font:600 12px/1.3 'Open Sans',sans-serif;white-space:nowrap}
 .wk .bk-um.lama{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .bk-um.ya{background:var(--sakit-l);color:var(--sakit-t)}
+.wk .bk-um.tidak{background:var(--alpa-l);color:var(--alpa-t)}
 .wk .bk-al{display:flex;flex-direction:column;gap:6px}
 .wk .bk-al>span{font:600 12px/1.5 'Open Sans',sans-serif;color:var(--t5)}
 .wk .bk-al p{margin:0;font-size:14px;line-height:1.75;color:var(--t9);white-space:pre-wrap;overflow-wrap:anywhere}
@@ -19,11 +21,20 @@
 .wk .bk-f>span{font-size:13px;color:var(--t5)}
 .wk .bk-ak{display:flex;gap:10px;margin-left:auto}
 .wk .bk-ak .dabt{margin:0}
+/* sudah diputuskan */
+.wk .bk-rw ul{margin:0;padding:0;list-style:none}
+.wk .bk-rw li{display:flex;flex-direction:column;gap:16px;padding:20px 0;border-top:1px solid var(--gr)}
+.wk .bk-rw li:first-child{border-top:0;padding-top:0}
+.wk .bk-rw li:last-child{padding-bottom:0}
+.wk .bk-rb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.7fr);gap:16px;padding-left:52px}
+.wk .bk-rb span{display:block;font-size:12px;color:var(--t5)}
+.wk .bk-rb b{display:block;margin-top:2px;font:600 14px/1.55 'Open Sans',sans-serif}
+.wk .bk-rb p{margin:2px 0 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 /* dialog */
 .wk.wk-bk .inp{min-width:0;font-size:14px}
 .wk .tg-cepat button[aria-pressed=true]{background:var(--m100);color:var(--m800);border-color:var(--m300)}
 .wk .bk-ket{margin:0;font-size:12px;color:var(--t5)}
 @container (max-width:860px){.wk .bk-grid{grid-template-columns:minmax(0,1fr)}}
-@container (max-width:560px){.wk .bkm .bk-cari{flex:1 1 100%}}
+@container (max-width:560px){.wk .bk-rb{grid-template-columns:minmax(0,1fr);padding-left:0}.wk .bkm .bk-cari{flex:1 1 100%}}
 @media (max-width:480px){.wk .bk-um-k{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 @media (max-width:720px){.wk .bk-ak{width:100%}.wk .bk-ak .dabt{flex:1 1 0;min-width:0}}
