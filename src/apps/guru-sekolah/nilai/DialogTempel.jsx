@@ -16,7 +16,7 @@ const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
     hasil.terpotong > 0 ? `${hasil.terpotong} sel di luar tabel dan dilewati.` : '',
   ].filter(Boolean);
   const pilihan = [
-    [CARA_COCOK.NAMA, 'Kolom pertama berisi nama murid', 'Tiap baris masuk ke murid dengan nama yang sama persis.'],
+    [CARA_COCOK.NAMA, 'Kolom pertama berisi nama murid', 'Tiap baris masuk ke murid dengan nama yang sama.'],
     [CARA_COCOK.URUTAN, 'Hanya angka, menurut urutan daftar', `Baris pertama untuk ${baris[0].nama}, lalu berurutan ke bawah.`],
   ];
 
