@@ -231,6 +231,28 @@ export const urutkanPenggantian = (daftar) => [...daftar].sort((a, b) => (
 export const jam = (nilai) => (typeof nilai === 'string' && nilai.length >= 5 ? nilai.slice(0, 5) : '-');
 export const rentangJam = (p) => `${jam(p?.jam_mulai)} sampai ${jam(p?.jam_selesai)}`;
 
+// Satu penggantian bisa mencakup dua kelas. Server baru merincinya di `jam` (urut waktu); tanpa itu dipakai `kelas`.
+const rincianJam = (p) => (Array.isArray(p?.jam) ? p.jam : []);
+const unik = (p, bidang) => [...new Set(rincianJam(p).map((j) => j[bidang]).filter(Boolean))];
+export const kelasPenggantian = (p) => unik(p, 'kelas').join(', ') || p?.kelas || '-';
+export const mapelPenggantian = (p) => unik(p, 'mata_pelajaran').join(', ') || p?.mata_pelajaran || '-';
+
+/**
+ * "VII A (07:15 sampai 07:55) dan IX A (08:35 sampai 09:55)": tiap kelas beserta jamnya, jam yang bersambung digabung.
+ * `null` bila hanya satu kelas.
+ */
+export function kelasBesertaJam(p) {
+  if (unik(p, 'kelas').length < 2) return null;
+  const blok = [];
+  rincianJam(p).forEach((j) => {
+    const lalu = blok.at(-1);
+    if (lalu && lalu.kelas === j.kelas && lalu.jam_selesai === j.jam_mulai) lalu.jam_selesai = j.jam_selesai;
+    else blok.push({ ...j });
+  });
+  const teks = blok.map((b) => `${b.kelas || '-'} (${rentangJam(b)})`);
+  return teks.length > 2 ? `${teks.slice(0, -1).join(', ')}, dan ${teks.at(-1)}` : teks.join(' dan ');
+}
+
 // Batas server untuk menunjuk dan mengganti (hitungJendela): yang lebih lambat antara pukul 19.00 dan jam selesai + 10 menit.
 const BATAS_HARI_MENIT = 19 * 60;
 const KELONGGARAN_MENIT = 10;

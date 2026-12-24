@@ -1,7 +1,7 @@
 // Kolom daftar pengganti yang tidak tersedia dan teks "Dipilih". Isian yang tidak dikirim server tampil "-" atau tidak digambar.
 import { Typography } from '@mui/material';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
-import { LABEL_PERAN, labelPelaku, rentangJam } from './aturan.js';
+import { LABEL_PERAN, kelasPenggantian, labelPelaku, mapelPenggantian, rentangJam } from './aturan.js';
 import { Keterangan, Utama } from './Teks.jsx';
 
 const PERAN_DALAM_KALIMAT = Object.freeze({ PIKET: 'guru piket', ADMIN: 'admin sekolah', WAKA: 'Waka Kurikulum' });
@@ -28,8 +28,8 @@ const KELAS = {
   judul: 'Kelas',
   isi: (p) => (
     <>
-      <Typography variant="body2">{p.kelas || '-'}</Typography>
-      <Keterangan>{p.mata_pelajaran || '-'}</Keterangan>
+      <Typography variant="body2">{kelasPenggantian(p)}</Typography>
+      <Keterangan>{mapelPenggantian(p)}</Keterangan>
     </>
   ),
 };

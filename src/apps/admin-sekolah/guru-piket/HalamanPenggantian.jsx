@@ -23,7 +23,9 @@ import { TombolTambah } from '../data-sekolah/bagian.jsx';
 import '../data-sekolah/dataSekolah.css';
 import './guruPiket.css';
 import { opsiPenggantian } from './api.js';
-import { bisaDiubah, galatRentang, lewatBatas, statusKelas, tambahHari, urutkanDaftar, urutkanPenggantian } from './aturan.js';
+import {
+  bisaDiubah, galatRentang, kelasPenggantian, lewatBatas, statusKelas, tambahHari, urutkanDaftar, urutkanPenggantian,
+} from './aturan.js';
 import BagianPerlu from './BagianPerlu.jsx';
 import IsiDaftar from './IsiDaftar.jsx';
 import DialogBatalPenggantian from './DialogBatalPenggantian.jsx';
@@ -115,7 +117,7 @@ const IsiHalaman = ({ tanggalAwal }) => {
     awal: { tanggal: p.tanggal, guruNama: p.guru_asal?.nama ?? '', sesi: p.jadwal_ids ?? [], blok },
   });
 
-  const sebutan = (p) => `${p.guru_asal?.nama || '-'} di ${p.kelas || '-'}`;
+  const sebutan = (p) => `${p.guru_asal?.nama || '-'} di ${kelasPenggantian(p)}`;
   const bolehUbah = (p) => bisaDiubah(p, hariIni) && !lewat(p);
   const tombolGanti = (p) => (
     <button type="button" className="dabt polos gg-mini" aria-haspopup="dialog" aria-label={`Ganti pengganti untuk ${sebutan(p)}`} onClick={() => setDialog({ jenis: 'ganti', sasaran: p })}>

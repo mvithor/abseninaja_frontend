@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import { batalkanPenggantian } from './api.js';
-import { MAKS_ALASAN, rentangJam } from './aturan.js';
+import { MAKS_ALASAN, kelasBesertaJam, rentangJam } from './aturan.js';
 import { DialogPengganti, Label } from './bagianDialog.jsx';
 import muatUlangPenggantian from './muatUlangPenggantian.js';
 import useKirim from './useKirim.js';
@@ -33,7 +33,7 @@ const DialogBatalPenggantian = ({ sasaran, onTutup, onBerhasil }) => {
       onTutup={onTutup}
     >
       <p className="gg-pt">
-        {`${sasaran.pengganti?.nama || '-'} tidak lagi menggantikan ${sasaran.guru_asal?.nama || '-'} di ${sasaran.kelas || '-'}, ${rentangJam(sasaran)}.`}
+        {`${sasaran.pengganti?.nama || '-'} tidak lagi menggantikan ${sasaran.guru_asal?.nama || '-'} di ${kelasBesertaJam(sasaran) ?? `${sasaran.kelas || '-'}, ${rentangJam(sasaran)}`}.`}
       </p>
       <div className="gg-f">
         <Label untuk="piket-alasan-batal" teks="Alasan pembatalan (opsional)"><span className="gg-n">{alasan.length}/{MAKS_ALASAN}</span></Label>
