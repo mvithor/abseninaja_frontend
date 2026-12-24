@@ -79,6 +79,12 @@ describe('jawaban simpan', () => {
     assert.deepEqual(dilewati({}), { jumlah: 0, ids: [] });
   });
 
+  it('larik dilewati dari POST nilai/submit dibaca apa adanya', () => {
+    const jawaban = { message: 'Sebagian nilai tidak disimpan', kode: 'SEBAGIAN_NILAI_DILEWATI', dilewati: ['a', 'b', 'a'] };
+    assert.deepEqual(dilewati(jawaban), { jumlah: 2, ids: ['a', 'b'] });
+    assert.deepEqual(dilewati({ message: 'Nilai berhasil disimpan' }), { jumlah: 0, ids: [] });
+  });
+
   it('nilai terkirim dipakai sebagai tampilan sampai muatan berikutnya', () => {
     assert.deepEqual(nilaiTerkirim([{ siswa_id: 'a', score: null }, { siswa_id: 'b', feedback: '' }], BIDANG), { a: { angka: null }, b: { catatan: null } });
     assert.deepEqual(buangDraf({ a: {}, b: {} }, ['a']), { b: {} });
@@ -96,6 +102,14 @@ describe('uraiGalatNilai', () => {
     assert.equal(uraiGalatNilai(galat(403)).jenis, 'akses');
     assert.equal(uraiGalatNilai(galat(500, { msg: 'Internal Server Error' })).jenis, 'server');
     assert.equal(uraiGalatNilai({}).jenis, 'jaringan');
+  });
+
+  it('pesan 403 aplikasi ponsel yang memakai kata ganti diganti teks web', () => {
+    const u = uraiGalatNilai(galat(403, { message: 'Anda tidak mengajar offering ini pada semester berjalan' }));
+    assert.equal(u.jenis, 'akses');
+    assert.equal(u.pesan, 'Akun ini tidak memiliki akses ke data ini.');
+    assert.equal(uraiGalatNilai(galat(422, { msg: 'Data anda belum lengkap' })).pesan, 'Permintaan ditolak server.');
+    assert.equal(uraiGalatNilai(galat(403, { msg: 'Semester sudah dikunci' })).pesan, 'Semester sudah dikunci');
   });
 });
 
