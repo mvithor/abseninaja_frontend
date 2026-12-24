@@ -3,13 +3,14 @@
 import PropTypes from 'prop-types';
 
 /** `ikon`: elemen ikon 18px. */
-const BarisLonceng = ({ ikon, judul, ket, waktu, baru, onClick }) => (
+const BarisLonceng = ({ ikon, judul, ket, keadaan, waktu, baru, onClick }) => (
   <button type="button" className={`row${baru ? ' unread' : ''}`} onClick={onClick}>
     <span className="ico" aria-hidden="true">{ikon}</span>
     <span className="tx">
       <span className="tt">{judul}{baru && <span className="vh"> (belum dibaca)</span>}</span>
       <span className="mt">
         {ket && <span>{ket}</span>}
+        {keadaan && <span>{keadaan}</span>}
         <span>{waktu}</span>
       </span>
     </span>
@@ -17,7 +18,8 @@ const BarisLonceng = ({ ikon, judul, ket, waktu, baru, onClick }) => (
 );
 
 BarisLonceng.propTypes = {
-  ikon: PropTypes.node.isRequired, judul: PropTypes.string, ket: PropTypes.string, waktu: PropTypes.string,
+  ikon: PropTypes.node.isRequired, judul: PropTypes.string, ket: PropTypes.string, keadaan: PropTypes.string,
+  waktu: PropTypes.string,
   baru: PropTypes.bool.isRequired, onClick: PropTypes.func.isRequired,
 };
 

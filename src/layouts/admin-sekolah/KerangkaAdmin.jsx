@@ -2,7 +2,7 @@
 // di /dashboard/admin-sekolah, dan (lewat `portal`) untuk kepala sekolah di portalnya (layouts/kepala-sekolah); portal
 // lain tidak melewati berkas ini.
 //
-// `portal` kosong = admin sekolah. Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
+// `portal` kosong = admin sekolah (PORTAL_ADMIN: hanya loncengnya). Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
 //   useMenu, useHitungan, useSumber   hook pengganti sumber data admin
 //   akar, labelAkun(user), labelMenu, teksCari, hanyaMenu   teks, tautan beranda, dan lingkup pencarian
 //   jalurMenu(location)   alamat yang dicocokkan menu samping (bawaan: pathname), bila butirnya dibedakan lewat ?kueri
@@ -28,6 +28,7 @@ import { tanpaGerak } from './gayaBersama.js';
 import SidebarAdmin from './SidebarAdmin.jsx';
 import BilahAtasAdmin from './BilahAtasAdmin.jsx';
 import useMenuAdmin from './useMenuAdmin.js';
+import LoncengAdmin from '../../apps/admin-sekolah/notifikasi/LoncengAdmin.jsx';
 import JejakHalaman from './JejakHalaman.jsx';
 import { toggleMobileSidebar } from '../../store/customizer/CustomizerSlice.js';
 
@@ -51,7 +52,10 @@ const gayaIsiDesain = (boxed) => (theme) => ({
   ...tanpaGerak,
 });
 
-const KerangkaAdmin = ({ halaman, portal = {} }) => {
+// Bawaan hanya untuk admin sekolah: portal lain selalu memberi `portal` sendiri, jadi lonceng admin tidak ikut.
+const PORTAL_ADMIN = Object.freeze({ Lonceng: LoncengAdmin });
+
+const KerangkaAdmin = ({ halaman, portal = PORTAL_ADMIN }) => {
   const {
     useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false, tanpaJejak = false, Bilah = BilahAtasAdmin, jarakDesain,
   } = portal;

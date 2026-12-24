@@ -247,6 +247,12 @@ describe('daftar penggantian', () => {
     assert.equal(tombol('Batalkan').length, 2);
   });
 
+  it('tanggal awal dari tautan notifikasi menjadi rentang daftar', async () => {
+    await pasang(() => m.React.createElement(m.HalamanPenggantian, { tanggalAwal: LUSA }));
+    assert.deepEqual(ke('get', `${ADMIN}/penggantian`)[0][2].params, { dari: LUSA, sampai: LUSA });
+    assert.equal(ambil('ganti-dari').getAttribute('data-nilai'), LUSA);
+  });
+
   it('rentang lebih dari 31 hari tidak dikirim ke server', async () => {
     await pasang(m.HalamanPenggantian);
     kirim.length = 0;
