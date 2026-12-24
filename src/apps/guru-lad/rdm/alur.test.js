@@ -167,14 +167,14 @@ describe('baris dengan NISN sama tetapi nama beda ejaan', () => {
 describe('Bandingkan', () => {
   it('masalah tetap tampil walau sesuai', async () => {
     const mapel = { kode: 'MAPEL_BERBEDA', tingkat: 'perlu_setuju', pesan: 'Nama mapel berbeda ejaan' };
-    globalThis.__server = async () => ({ data: { sama: 32, sesuai: true, masalah: [mapel] } });
+    globalThis.__server = async () => ({ data: { berkas: [{ jenis: 'SUMATIF' }], sama: 32, sesuai: true, masalah: [mapel] } });
     const r = renderDangkal(m.banding.default, { kelasId: '12', konfirmasi: [], petaMurid: new Map() });
     cariNama(r.render(), 'PemilihBerkas').props.onTambah([XLSX]);
     cariSemua(r.render(), (e) => e.props.onClick && e.props.children === 'Bandingkan')[0].props.onClick();
     await giliran();
     const hasil = cariNama(r.render(), 'HasilBanding');
     const pohon = renderDangkal(hasil.type, hasil.props).render();
-    assert.ok(teksPohon(pohon).includes('32 murid sama. Isi RDM sesuai.'));
+    assert.ok(teksPohon(pohon).includes('Nilai Sumatif sama: 32 murid tanpa perbedaan. SAS belum dibandingkan.'));
     assert.deepEqual(cariNama(pohon, 'DaftarMasalah').props.masalah, [mapel]);
   });
 });

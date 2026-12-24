@@ -96,6 +96,24 @@ export function halanganUnduh({
   return '';
 }
 
+// ---- perbandingan
+
+/**
+ * Kalimat utama hasil "Bandingkan". Yang dinilai server hanya jenis berkas yang diunggah, jadi jenis lain disebut belum
+ * dibandingkan. `sama` adalah banyak murid tanpa satu pun perbedaan, bukan banyak nilai.
+ */
+export function ringkasBanding(hasil) {
+  const diunggah = new Set((hasil.berkas ?? []).map((b) => b.jenis));
+  const nama = (ada) => Object.keys(NAMA_JENIS).filter((j) => diunggah.has(j) === ada).map((j) => NAMA_JENIS[j]).join(' dan ');
+  const dibandingkan = nama(true);
+  const belum = diunggah.size > 0 ? nama(false) : '';
+  const murid = `${hasil.sama} murid tanpa perbedaan`;
+  const utama = hasil.sesuai
+    ? `Nilai ${dibandingkan || 'di RDM'} sama: ${murid}.`
+    : `${murid}. Ada yang perlu diperiksa.`;
+  return belum ? `${utama} ${belum} belum dibandingkan.` : utama;
+}
+
 // ---- penolakan
 
 /**

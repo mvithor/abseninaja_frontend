@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  butirSetuju, halanganUnduh, pesanBerkas, susunKonfirmasi, tambahBerkas, tindakanBaris,
+  butirSetuju, halanganUnduh, pesanBerkas, ringkasBanding, susunKonfirmasi, tambahBerkas, tindakanBaris,
 } from './berkas.js';
 
 const berkas = (name, size = 10) => ({ name, size });
@@ -45,6 +45,20 @@ describe('pilihan murid', () => {
   it('konfirmasi hanya memuat pilihan guru', () => {
     assert.deepEqual(susunKonfirmasi({}), []);
     assert.deepEqual(susunKonfirmasi({ b: null, a: 4 }), [{ kunci: 'a', siswa_id: 4 }, { kunci: 'b', siswa_id: null }]);
+  });
+});
+
+describe('hasil perbandingan', () => {
+  const hasil = (jenis, sesuai = true, sama = 32) => ({ berkas: jenis.map((j) => ({ jenis: j })), sesuai, sama });
+
+  it('menyebut jenis yang belum dibandingkan', () => {
+    assert.equal(ringkasBanding(hasil(['SUMATIF'])), 'Nilai Sumatif sama: 32 murid tanpa perbedaan. SAS belum dibandingkan.');
+    assert.equal(ringkasBanding(hasil(['SAS'])), 'Nilai SAS sama: 32 murid tanpa perbedaan. Sumatif belum dibandingkan.');
+    assert.equal(ringkasBanding(hasil(['SAS', 'SUMATIF'])), 'Nilai Sumatif dan SAS sama: 32 murid tanpa perbedaan.');
+  });
+
+  it('`sama` dihitung per murid, juga saat ada yang berbeda', () => {
+    assert.equal(ringkasBanding(hasil(['SUMATIF'], false, 31)), '31 murid tanpa perbedaan. Ada yang perlu diperiksa. SAS belum dibandingkan.');
   });
 });
 

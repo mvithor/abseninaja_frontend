@@ -5,7 +5,7 @@ import {
 } from '@mui/material';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { cocokkanRdm } from './api';
-import { pesanBerkas, tambahBerkas } from './berkas';
+import { pesanBerkas, ringkasBanding, tambahBerkas } from './berkas';
 import Bagian from './Bagian';
 import DaftarMasalah from './DaftarMasalah';
 import PemilihBerkas from './PemilihBerkas';
@@ -31,7 +31,7 @@ function HasilBanding({ hasil, petaMurid }) {
   return (
     <>
       <Alert severity={hasil.sesuai ? 'success' : 'warning'} role="status">
-        {hasil.sesuai ? `${hasil.sama} murid sama. Isi RDM sesuai.` : `${hasil.sama} murid sama. Ada yang perlu diperiksa.`}
+        {ringkasBanding(hasil)}
       </Alert>
       <Daftar
         judul="Nilai berbeda"
