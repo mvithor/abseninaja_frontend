@@ -6,6 +6,8 @@ import { kirimBerkunci } from '../penilaian-bersama/kirimBerkunci.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
+const BERUBAH = 'Lampiran tugas ini berubah di tempat lain.';
+
 export const keadaanKelas = (offeringId, id = null) => ({
   offeringId, id, status: null, selesai: false, unggahan: null, asal: {}, terkirim: [], ragu: [], tertinggal: [], tahap: null, galat: '',
   jenisGalat: null, tautan: null, dibaca: null, terbitBelumPasti: false,
@@ -63,19 +65,18 @@ export async function kirimSatuKelas({
   };
   // Server menolak terbit (LAMPIRAN_BERUBAH): rincian dibaca sekali lalu ditampilkan. Tidak diterbitkan ulang sendiri.
   const lampiranBerubah = async (dilihat) => {
-    const awalan = 'Lampiran tugas ini berubah di tempat lain.';
     const hasil = { ...k, selesai: false, jenisGalat: 'lampiran' };
     const asal = k.asal;
     let lampiran;
     try {
       lampiran = await bacaDraf();
     } catch {
-      return { ...hasil, galat: `${awalan} Daftar terbarunya belum bisa dimuat. Tekan Coba terbitkan lagi; lampiran diperiksa ulang sebelum terbit.` };
+      return { ...hasil, galat: `${BERUBAH} Daftar terbarunya belum bisa dimuat. Tekan Coba terbitkan lagi; lampiran diperiksa ulang sebelum terbit.` };
     }
     const { tertinggal } = pilahUnggahan(berkas, lampiran, k.asal, terlihat, k.terkirim);
     const dibaca = lampiran.map((l) => l.id);
     const hilang = dilihat.filter((id) => !dibaca.includes(id));
-    const bagian = [awalan];
+    const bagian = [BERUBAH];
     if (tertinggal.length > 0) bagian.push(`Periksa lampiran di draf: ${tertinggal.map((l) => l.file_name).join(', ')}. Hapus yang tidak ingin ikut terbit.`);
     if (hilang.length > 0) bagian.push('Ada lampiran yang sudah dihapus dari draf.');
     if (hilang.some((id) => berkas.includes(asal[id]))) bagian.push('Berkas pilihan yang lampirannya dihapus akan diunggah lagi; tekan Batal bila tidak ingin ikut terbit.');
@@ -123,13 +124,15 @@ export async function kirimSatuKelas({
         if (tertinggal.some((l) => !diketahui.has(l.id))) {
           const nama = tertinggal.map((l) => l.file_name).join(', ');
           const belumPasti = tertinggal.some((l) => k.ragu.includes(l.id));
+          // Bukan unggahan tab ini dan belum pernah ditampilkan: ditambahkan dari tempat lain.
+          const dariLuar = tertinggal.some((l) => !diketahui.has(l.id) && !(l.id in k.asal));
           return {
             ...k,
             selesai: false,
             jenisGalat: 'lampiran',
             galat: belumPasti
               ? `Jawaban unggahan sebelumnya tidak diterima, jadi berkas yang sudah dikirim tidak diunggah lagi. Periksa lampiran di draf: ${nama}. Hapus yang tidak ingin ikut terbit. Bila ada berkas yang kurang, batalkan pilihannya lalu pilih lagi. Sesudah itu tekan Coba terbitkan lagi.`
-              : `Draf masih memuat lampiran di luar berkas yang dipilih: ${nama}. Hapus yang tidak ingin ikut terbit, lalu tekan Coba terbitkan lagi.`,
+              : `${dariLuar ? `${BERUBAH} Periksa lampiran di draf` : 'Draf masih memuat lampiran di luar berkas yang dipilih'}: ${nama}. Hapus yang tidak ingin ikut terbit, lalu tekan Coba terbitkan lagi.`,
           };
         }
         // Semua yang tampil di layar: daftar di formulir, daftar di hasil kirim, dan lampiran berkas pilihan.
