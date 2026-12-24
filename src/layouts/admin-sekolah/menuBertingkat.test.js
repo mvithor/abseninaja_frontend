@@ -10,7 +10,7 @@ import { alihBuka, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
 import { menuDatar } from './pencarian.js';
 
 const AKAR = '/dashboard/admin-sekolah';
-// Ke-76 alamat yang ada di menu sebelum disusun ulang (disalin dari berkas menu lama), ditambah Pengumuman, Sesi Mengajar, Guru piket, Guru pengganti, dan Beban mengajar.
+// Ke-76 alamat yang ada di menu sebelum disusun ulang (disalin dari berkas menu lama), ditambah Pengumuman, Sesi Mengajar, Guru piket, Guru pengganti, Beban mengajar, dan Salin nilai SAS.
 const ALAMAT = [
   '', 'identitas-sekolah', 'absensi-siswa', 'absensi', 'siswa', 'siswa/nonaktif', 'wali-siswa', 'alumni', 'generate-student-card',
   'pengaturan-jam', 'status-kehadiran', 'perizinan-pegawai', 'perizinan-siswa', 'pegawai/guru', 'pegawai/staf', 'pegawai/nonaktif',
@@ -23,10 +23,10 @@ const ALAMAT = [
   'ppdb-jalur', 'ppdb-jalur-gelombang', 'ppdb-tahapan', 'ppdb-jadwal-tahapan', 'ppdb-panitia', 'ppdb-test-component',
   'ppdb-persyaratan-tes', 'ppdb-pendaftar', 'ppdb-berkas', 'ppdb-sesi-jadwal', 'ppdb-room', 'ppdb-sesi-room', 'ppdb-proctors',
   'ppdb-peserta-tes', 'ppdb-nilai', 'ppdb-input-nilai', 'pengumuman', 'sesi',
-  'guru-piket', 'guru-pengganti', 'beban-mengajar',
+  'guru-piket', 'guru-pengganti', 'beban-mengajar', 'salin-sas',
 ].map((ekor) => (ekor ? `${AKAR}/${ekor}` : AKAR));
 
-const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai'] };
+const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai', 'lad'] };
 
 let asli;
 let mod;
@@ -47,8 +47,8 @@ const cari = (menu, nama) => rata(menu).find((i) => i.title === nama);
 const kedalaman = (menu) => Math.max(0, ...menu.filter((i) => !i.subheader).map((i) => 1 + (i.children ? kedalaman(i.children) : 0)));
 
 describe('susunan yang disetujui', () => {
-  it('81 halaman masing-masing tampil tepat sekali dengan alamat lama', () => {
-    assert.equal(ALAMAT.length, 81);
+  it('82 halaman masing-masing tampil tepat sekali dengan alamat lama', () => {
+    assert.equal(ALAMAT.length, 82);
     assert.deepEqual(alamat(tampil()).toSorted(), ALAMAT.toSorted());
   });
 
@@ -105,7 +105,9 @@ describe('susunan yang disetujui', () => {
     assert.ok(!judul(tanpa).includes('Jurusan'));
     assert.ok(judul(tanpa).includes('Presensi pegawai'));
     assert.deepEqual(cari(tanpa, 'Notifikasi').children.map((i) => i.title), ['Template aplikasi']);
-    assert.equal(alamat(tanpa).length, ALAMAT.length - 4);
+    // Empat karena jurusan dan WhatsApp, satu karena fitur LAD (Salin nilai SAS).
+    assert.ok(!judul(tanpa).includes('Salin nilai SAS'));
+    assert.equal(alamat(tanpa).length, ALAMAT.length - 5);
     assert.ok(judul(tampil()).includes('Kelas dan jurusan'));
   });
 
