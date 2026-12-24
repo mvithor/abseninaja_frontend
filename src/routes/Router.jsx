@@ -402,6 +402,13 @@ const GuruIsiAbsensi = Loadable(lazy(() => import('../views/apps/guru-sekolah/Is
 const GuruRiwayatJurnal = Loadable(lazy(() => import('../views/apps/guru-sekolah/RiwayatJurnalPage')));
 // Guru piket
 const GuruPiket = Loadable(lazy(() => import('../views/apps/guru-sekolah/PiketPage')));
+// Tugas, Penilaian, dan Nilai
+const GuruTugas = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasPage')));
+const GuruTugasForm = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasFormPage')));
+const GuruTugasRincian = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasRincianPage')));
+const GuruPenilaian = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianPage')));
+const GuruPenilaianIsi = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianIsiPage')));
+const GuruNilai = Loadable(lazy(() => import('../views/apps/guru-sekolah/NilaiPage')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
 // Dashboard kepala sekolah (DK-A)
 const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
@@ -889,6 +896,13 @@ const Router = [
                     { path: 'riwayat-jurnal', element: <GuruRiwayatJurnal/> },
                     // Guru piket: isinya ditentukan status dari server.
                     { path: 'piket', element: <GuruPiket /> },
+                    // Tugas, Penilaian, dan Nilai
+                    { path: 'tugas', element: <GuruTugas /> },
+                    { path: 'tugas/form', element: <GuruTugasForm /> },
+                    { path: 'tugas/rincian', element: <GuruTugasRincian /> },
+                    { path: 'penilaian', element: <GuruPenilaian /> },
+                    { path: 'penilaian/isi', element: <GuruPenilaianIsi /> },
+                    { path: 'nilai', element: <GuruNilai /> },
                 ]
             },
             {

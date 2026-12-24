@@ -45,6 +45,15 @@ const pilihBerkasWord = (render) => {
   cariSemua(render(), (_e, n) => n === 'PilihBerkas')[0].props.onPilih(new File(['PK'], 'kktp.docx'));
 };
 
+const pdf = new File(['%PDF'], 'soal.pdf', { type: 'application/pdf' });
+
+/** Formulir tugas mengirim sendiri (tanpa useMutation): pilih berkas lalu tekan "Simpan draf". */
+const lewatFormulirTugas = async (layar) => {
+  cariSemua(layar.render(), (e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [pdf], value: '' } });
+  const simpan = cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === 'Simpan draf')[0];
+  return { kirim: () => simpan.props.onClick() };
+};
+
 const imporLayar = (berkas) => ({ berkas, props: {}, jalankan: lewatTombolImpor });
 
 const LAYAR = {
@@ -94,6 +103,17 @@ const LAYAR = {
     berkas: 'src/apps/guru-lad/impor/ImporBlankoDialog.jsx', props: { buka: true },
     jalankan: lewatMutasi({ daftar: [{ file: xlsx }], meta: [] }, 1),
   },
+  formulirTugas: {
+    berkas: 'src/apps/guru-sekolah/tugas/FormulirTugas.jsx', jalankan: lewatFormulirTugas,
+    props: {
+      api: { buatTugas: async () => ({ data: { id: 't-1', status: 'DRAFT' } }) }, userId: 7, hariIni: '2026-12-24', mode: 'baru',
+      awal: {
+        offeringIds: ['o-1'], judul: 'Latihan', instruksi: '', kategori: 'HARIAN', sifat: '', kkm: '', jenisSoal: '', mode: 'FILE',
+        maksLampiran: '3', tenggat: '2026-12-30', terlambat: false, batasTerlambat: '', nilaiMaks: '', sasaran: 'FULL_CLASS', murid: [],
+      },
+      kelasList: [], onSelesai: () => {},
+    },
+  },
   logoSekolah: {
     berkas: 'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx', komponen: 'IsiIdentitas',
     props: {
@@ -107,8 +127,13 @@ const LAYAR = {
 let m;
 
 before(async () => {
-  globalThis.window = { location: { pathname: '/dashboard', search: '' } };
-  globalThis.document = { getElementById: () => null };
+  // Formulir tugas memasang penahan pergi, jadi jendela tiruan perlu pendengar dan riwayat.
+  const diam = () => {};
+  globalThis.window = {
+    location: { pathname: '/dashboard', search: '' }, addEventListener: diam, removeEventListener: diam,
+    history: { state: null, pushState: diam, back: diam },
+  };
+  globalThis.document = { getElementById: () => null, addEventListener: diam, removeEventListener: diam };
   const modul = { kunci: 'src/utils/hasilTidakPasti.js' };
   for (const [nama, layar] of Object.entries(LAYAR)) modul[nama] = layar.berkas;
   m = await muatModulUji(modul, {
@@ -262,7 +287,7 @@ describe('daftar pemanggil', () => {
         'src/views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah.jsx',
     };
     const diuji = new Set(Object.values(LAYAR).map((l) => l.berkas));
-    assert.equal(berkas.length, 14);
+    assert.equal(berkas.length, 15);
     for (const f of berkas) {
       assert.ok(diuji.has(lewatPembantu[f] ?? f), `${f} belum diuji`);
       assert.ok(!/kirimUnggah\(\{[^}]*\b(klien|tunda)\s*:/s.test(readFileSync(AKAR + f.slice(4), 'utf8')), f);

@@ -161,7 +161,7 @@ describe('susunan menu', () => {
   it('mengikuti rancangan: Arsip tepat sesudah Perangkat Ajar, menu lain guru tetap ada', () => {
     const { hasil, kueri } = menu(akun(['guru_mapel', 'guru_lad', 'presensi_pegawai']));
     assert.deepEqual(grup(hasil), [
-      ['Dashboard Guru Sekolah', ['Dashboard', 'Perangkat Ajar', 'Arsip', 'Laporan Kalender', 'Pengumuman']],
+      ['Dashboard Guru Sekolah', ['Dashboard', 'Perangkat Ajar', 'Arsip', 'Tugas', 'Penilaian', 'Nilai', 'Laporan Kalender', 'Pengumuman']],
       ['Analitik Pembelajaran', ['Kelas Saya', 'Profil Laporan']],
       ['Presensi Pegawai', ['Presensi', 'Unduh']],
     ]);

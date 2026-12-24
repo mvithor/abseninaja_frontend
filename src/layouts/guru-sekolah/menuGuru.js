@@ -2,10 +2,12 @@
 // disaring gerbang persona dan fitur); di sini hanya urutan Arsip dan ikon. "Laporan Kalender" dan "Pengumuman" tidak
 // ada di rancangan, tetapi menunya wajib tetap ada. Sidebar lama di halaman peran lain tidak berubah.
 import {
-  AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI, RUTE_PIKET, RUTE_UNDUH_PRESENSI,
+  AKAR_GURU, AKAR_GURU_ARSIP, AKAR_GURU_LAD, AKAR_PRESENSI_PEGAWAI, RUTE_NILAI, RUTE_PENILAIAN, RUTE_PIKET, RUTE_TUGAS,
+  RUTE_UNDUH_PRESENSI,
 } from '../../theme/admin/rute.js';
 import {
-  IkonArsip, IkonDasbor, IkonKelasSaya, IkonPerangkatAjar, IkonPiket, IkonPresensiHariIni, IkonProfilLaporan, IkonUnduh,
+  IkonArsip, IkonDasbor, IkonKelasSaya, IkonNilai, IkonPenilaian, IkonPerangkatAjar, IkonPiket, IkonPresensiHariIni,
+  IkonProfilLaporan, IkonTugas, IkonUnduh,
 } from './ikonMenu.jsx';
 
 const RUTE_PERANGKAT = `${AKAR_GURU}/perangkat-ajar`;
@@ -15,6 +17,9 @@ const IKON = Object.freeze({
   [AKAR_GURU]: IkonDasbor,
   [RUTE_PERANGKAT]: IkonPerangkatAjar,
   [RUTE_ARSIP]: IkonArsip,
+  [RUTE_TUGAS]: IkonTugas,
+  [RUTE_PENILAIAN]: IkonPenilaian,
+  [RUTE_NILAI]: IkonNilai,
   [AKAR_GURU_ARSIP]: IkonArsip,
   [AKAR_GURU_LAD]: IkonKelasSaya,
   [`${AKAR_GURU_LAD}/profil`]: IkonProfilLaporan,

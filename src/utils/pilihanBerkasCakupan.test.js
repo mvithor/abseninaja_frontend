@@ -42,6 +42,7 @@ const CAKUPAN = {
   'components/perangkat-ajar/PilihBerkas.jsx': 'selalu',
   'apps/wali/izin/FormIzin.jsx': 'selalu',
   'views/apps/wali/ProfilWali.jsx': 'selalu',
+  'apps/guru-sekolah/tugas/FormulirTugas.jsx': 'selalu',
 };
 
 describe('cakupan pengosongan pilihan berkas yang ditolak', () => {
