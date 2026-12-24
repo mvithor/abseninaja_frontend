@@ -1,6 +1,7 @@
 // Salin nilai SAS dari kelas guru sebelumnya, kelas lepas baca saja, dan penjagaan draf.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
   cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon,
 } from '../../../utils/ujiKomponen.js';
@@ -488,6 +489,113 @@ describe('pemeriksaan nilai_sebelum di server', () => {
     await p.simpan();
     assert.equal(p.kiriman.length, 1);
     assert.equal(p.dialog(), true);
+  });
+});
+
+describe('permintaan tab pada kelas lepas', () => {
+  const LEPAS = { sumber: 'ABSENIN', sambungan: { lepas_pada: '2026-12-01T00:00:00+07:00' } };
+  const TERSAMBUNG = { sumber: 'ABSENIN', sambungan: { lepas_pada: null } };
+  const RDM = { kelas: {}, murid: [], masalah: [], lembar: [] };
+
+  // Cache TanStack asli: yang dihitung adalah permintaan yang benar-benar berangkat.
+  const buka = ({ kelas, sas, galatSas, gantung = false }) => {
+    const kiriman = [];
+    const klien = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const pengamat = new Map();
+    const jawaban = { sas };
+    globalThis.__server = async (metode, url) => {
+      const rute = url.split('/').pop();
+      kiriman.push(rute);
+      if (gantung) return new Promise(() => {});
+      if (rute === 'nilai-sas') {
+        if (galatSas) throw galatSas;
+        return { data: jawaban.sas };
+      }
+      if (rute === 'rdm') {
+        if (jawaban.sas?.hanya_baca === true || galatSas) throw tolakan(409, 'KELAS_LEPAS', 'Kelas terputus');
+        return { data: RDM };
+      }
+      return { data: { sumber: [], permintaan: null } };
+    };
+    globalThis.__uji = {
+      state: { user: { userId: 7 } },
+      queryClient: klien,
+      useQuery: (o) => {
+        const kunci = JSON.stringify(o.queryKey);
+        let p = pengamat.get(kunci);
+        if (!p) {
+          p = new QueryObserver(klien, o);
+          pengamat.set(kunci, p);
+          p.subscribe(() => {});
+        } else p.setOptions(o);
+        return p.getCurrentResult();
+      },
+    };
+    const r = renderDangkal(m.panel.default, {
+      kelasId: '30', kelas, kemampuan: [], onAksesBerubah: () => {},
+    });
+    const diam = async () => {
+      for (let i = 0; i < 6; i += 1) { r.render(); await tunggu(); }
+      return r.render();
+    };
+    const periksaUlang = async () => {
+      kiriman.length = 0;
+      await cariNama(r.render(), 'JudulTab').props.aksi.props.onClick();
+      return diam();
+    };
+    const tutup = () => { r.bongkar(); klien.clear(); };
+    return {
+      kiriman, jawaban, diam, periksaUlang, tutup,
+    };
+  };
+
+  it('kelas yang sudah diketahui lepas tidak pernah meminta rdm, dan nilainya tetap tampil', async () => {
+    const p = buka({ kelas: LEPAS, sas: { hanya_baca: true, nilai_sas: MURID } });
+    let pohon = await p.diam();
+    assert.deepEqual(p.kiriman, ['nilai-sas']);
+    assert.ok(cariNama(pohon, 'NilaiSasBacaSaja'));
+    pohon = await p.periksaUlang();
+    assert.deepEqual(p.kiriman, ['nilai-sas']);
+    assert.ok(cariNama(pohon, 'NilaiSasBacaSaja'));
+    p.tutup();
+  });
+
+  it('kelas biasa meminta rdm dan nilai-sas sekaligus, tanpa menunggu satu sama lain', async () => {
+    const p = buka({ kelas: TERSAMBUNG, sas: { hanya_baca: false, nilai_sas: MURID }, gantung: true });
+    await p.diam();
+    assert.deepEqual([...p.kiriman].sort(), ['nilai-sas', 'rdm']);
+    p.tutup();
+  });
+
+  it('baru ketahuan lepas dari server: rdm sekali saat dibuka, tidak diulang oleh "Periksa ulang"', async () => {
+    const p = buka({ kelas: TERSAMBUNG, sas: { hanya_baca: true, nilai_sas: MURID } });
+    let pohon = await p.diam();
+    assert.deepEqual([...p.kiriman].sort(), ['nilai-sas', 'rdm']);
+    assert.ok(cariNama(pohon, 'NilaiSasBacaSaja'));
+    pohon = await p.periksaUlang();
+    assert.deepEqual(p.kiriman, ['nilai-sas']);
+    assert.ok(cariNama(pohon, 'NilaiSasBacaSaja'));
+    p.tutup();
+  });
+
+  it('kelas yang tersambung lagi membaca rdm kembali', async () => {
+    const p = buka({ kelas: LEPAS, sas: { hanya_baca: true, nilai_sas: MURID } });
+    await p.diam();
+    p.jawaban.sas = { hanya_baca: false, nilai_sas: MURID };
+    const pohon = await p.periksaUlang();
+    assert.ok(p.kiriman.includes('rdm'), p.kiriman.join());
+    assert.ok(cariNama(pohon, 'NilaiSas'));
+    p.tutup();
+  });
+
+  it('server lama: jawaban tanpa hanya_baca tetap membaca rdm, dan 409 nilai-sas tetap diterangkan', async () => {
+    const lama = buka({ kelas: LEPAS, sas: { nilai_sas: MURID } });
+    assert.ok(cariNama(await lama.diam(), 'NilaiSas'));
+    assert.ok(lama.kiriman.includes('rdm'));
+    lama.tutup();
+    const ditolak = buka({ kelas: LEPAS, galatSas: tolakan(409, 'KELAS_LEPAS', 'Kelas terputus') });
+    assert.match(teks(await ditolak.diam()), /Kelas terputus/);
+    ditolak.tutup();
   });
 });
 

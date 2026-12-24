@@ -28,7 +28,7 @@ import AlurBerkas from './AlurBerkas';
 /**
  * Tab "Rapor (RDM)". Urutannya: segarkan nilai dari aplikasi, baru baca keadaan rapor dan nilai SAS, supaya nilai
  * terbaru ikut. Tiga permintaan saat tab dibuka, tidak bertambah menurut jumlah murid atau TP; tiap pemeriksaan,
- * unduhan, atau perbandingan berkas satu permintaan.
+ * unduhan, atau perbandingan berkas satu permintaan. Kelas yang sudah diketahui lepas hanya membaca nilai SAS.
  */
 export default function RdmPanel({
   kelasId, kelas, kemampuan, onAksesBerubah, onKotor,
@@ -65,11 +65,14 @@ export default function RdmPanel({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  const rdm = useQuery({
-    queryKey: kunciRdm(kelasId), queryFn: () => bacaRdm(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
-  });
   const sas = useQuery({
     queryKey: kunciNilaiSas(kelasId), queryFn: () => bacaNilaiSas(kelasId), enabled: segar.isFetched, retry: false, refetchOnMount: 'always',
+  });
+  // Rute rapor menolak kelas lepas, jadi tidak diminta bila sudah diketahui: dari data kelas sebelum nilai SAS dijawab,
+  // lalu dari `hanya_baca`. Tanpa menunggu nilai SAS, supaya kelas biasa tetap meminta keduanya sekaligus.
+  const lewatiRdm = sas.data ? sas.data.hanya_baca === true : kelasLepas(kelas);
+  const rdm = useQuery({
+    queryKey: kunciRdm(kelasId), queryFn: () => bacaRdm(kelasId), enabled: segar.isFetched && !lewatiRdm, retry: false, refetchOnMount: 'always',
   });
 
   // Hanya kelas yang tegas `hanya_baca: false`: kelas lepas ditolak, dan server lama belum punya rutenya.
@@ -119,11 +122,12 @@ export default function RdmPanel({
   // Kelas lepas: rute rapor menolak (409), tetapi nilai SAS masih boleh dibaca.
   const lepas = sas.data?.hanya_baca === true && !aksesDitolak(sas.error) && ![403, 404].includes(rdm.error?.response?.status);
   // Selama belum ada bacaan baru sejak tab dibuka, data lama tidak ditampilkan untuk diisi.
-  const memuat = !segar.isFetched || !rdm.isFetchedAfterMount || !sas.isFetchedAfterMount;
+  const memuat = !segar.isFetched || !sas.isFetchedAfterMount || (!lewatiRdm && !rdm.isFetchedAfterMount);
   // Penyegaran sumber diulang dan ditunggu dulu, baru keadaan rapor dibaca.
   const muatLagi = async () => {
     await segar.refetch();
-    rdm.refetch();
+    // `refetch` menembus `enabled`, jadi dijaga di sini. Kelas yang tersambung lagi dibaca begitu kuerinya hidup.
+    if (!lewatiRdm) rdm.refetch();
     sas.refetch();
     if (bisaSalin) salin.refetch();
   };
