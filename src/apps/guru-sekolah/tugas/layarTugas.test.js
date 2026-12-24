@@ -330,3 +330,55 @@ describe('berkas yang sama dipilih lagi', () => {
     assert.deepEqual([diunggah.length, terbit], [1, 2]);
   });
 });
+
+describe('keterangan berkas pada kirim ke beberapa kelas', () => {
+  const pasang = (api, awal) => {
+    const layar = pasangFormulir({ api, ...(awal ? { awal } : {}) });
+    const cari = (cocok) => cariSemua(layar.render(), cocok);
+    const berkas = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
+    cari((e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [berkas], value: '' } });
+    const keterangan = () => String(cari((e) => e.type === 'small' && String(e.props.children).startsWith('100'))[0].props.children);
+    const tekan = async (teks) => { await tombol(layar, teks).props.onClick(); await tunggu(); };
+    return { layar, cari, keterangan, tekan };
+  };
+
+  it('menyebut berapa kelas yang sudah menerima, bukan "belum diunggah"', async () => {
+    const api = {
+      buatTugas: async (d) => {
+        if (d.offering_id === 'o-2') throw Object.assign(new Error('x'), { response: { status: 429, data: {}, headers: {} } });
+        return { data: { id: 't-1', status: 'DRAFT' } };
+      },
+      terbitkanTugas: async () => {},
+      pilihanTp: async () => ({}),
+    };
+    globalThis.__unggahUji = () => ({ data: { data: [{ id: 'l-1' }] } });
+    const p = pasang(api);
+    assert.match(p.keterangan(), /belum diunggah$/);
+    await p.tekan('Simpan draf');
+    assert.match(p.keterangan(), /, sudah diterima 1 dari 2 kelas$/);
+  });
+
+  it('jawaban unggahan hilang: perlu diperiksa; sesudah lampirannya dihapus tidak lagi disebut terkirim', async () => {
+    const tersimpan = [];
+    const api = {
+      buatTugas: async () => ({ data: { id: 't-9', status: 'DRAFT' } }),
+      rincianTugas: async () => ({ status: 'DRAFT', lampiran: [...tersimpan] }),
+      ubahTugas: async () => {},
+      terbitkanTugas: async () => {},
+      hapusLampiran: async () => {},
+    };
+    globalThis.__unggahUji = () => {
+      tersimpan.push({ id: 'l-9', file_name: 'soal.png', file_size: 5 });
+      throw new Error('putus');
+    };
+    const p = pasang(api, { ...AWAL, offeringIds: ['o-1'] });
+    await p.tekan('Terbitkan');
+    await p.tekan('Coba terbitkan lagi');
+    assert.match(p.keterangan(), /, belum pasti sampai, periksa lampiran di draf$/);
+    const hasil = cariNama(p.layar.render(), 'HasilKirim').props;
+    hasil.onHapus(hasil.daftar[0], { id: 'l-9', nama: 'soal.png' });
+    await p.cari((e) => e.type === 'button' && e.props.children === 'Hapus' && e.props.className === 'btn-p')[0].props.onClick();
+    await tunggu();
+    assert.match(p.keterangan(), /, lampirannya sudah dihapus, batalkan lalu pilih lagi untuk mengirim ulang$/);
+  });
+});

@@ -20,7 +20,9 @@ import {
   wajibMuridTertentu,
 } from './aturanTugas.js';
 import { gabungPilihan, periksaBerkas, TIPE_DITERIMA } from './aturanBerkas.js';
-import { keadaanKelas, kirimSatuKelas, kirimSemua, kunciBaru, perluDilihat } from './kirimKelas.js';
+import {
+  keadaanKelas, keteranganBerkas, kirimSatuKelas, kirimSemua, kunciBaru, perluDilihat,
+} from './kirimKelas.js';
 import BerkasGuru from './BerkasGuru';
 import PilihMurid from './PilihMurid';
 import HasilKirim from './HasilKirim';
@@ -102,10 +104,6 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
     setIsian(hasil);
     setPesan(null);
   };
-
-  // Sudah sampai di semua kelas yang dikirim, lewat jawaban POST atau unggahan yang jawabannya hilang.
-  const sudahDikirim = (b) => Boolean(daftarKelas?.length)
-    && daftarKelas.every((k) => k.terkirim.includes(b) || Object.values(k.asal).includes(b));
 
   const namaKelas = (offeringId) => {
     const k = kelasList.find((x) => x.offeringId === offeringId);
@@ -203,7 +201,9 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
       await api.hapusLampiran(tugasId, b.id, { sesiMasihSama: masihSah });
       if (!masihSah()) return;
       setLampiranLama((daftar) => daftar.filter((l) => l.id !== b.id));
-      setDaftarKelas((daftar) => daftar?.map((k) => (k.id === tugasId ? { ...k, tertinggal: k.tertinggal.filter((l) => l.id !== b.id) } : k)) ?? null);
+      setDaftarKelas((daftar) => daftar?.map((k) => (k.id === tugasId
+        ? { ...k, tertinggal: k.tertinggal.filter((l) => l.id !== b.id), ragu: k.ragu.filter((id) => id !== b.id) }
+        : k)) ?? null);
       klien.removeQueries({ queryKey: ['guru-tugas-rincian', userId, tugasId] });
     } catch (e) {
       if (masihSah()) setPesan({ jenis: 'galat', teks: uraiGalatNilai(e).pesan });
@@ -321,7 +321,7 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
               <ul className="tg-berkas">
                 {berkas.map((b, i) => (
                   <li key={`${b.name}-${b.size}-${b.lastModified}`}>
-                    <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, ${sudahDikirim(b) ? 'sudah dikirim' : 'belum diunggah'}`}</small></span>
+                    <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, ${keteranganBerkas(b, daftarKelas ?? [])}`}</small></span>
                     <span className="tg-tombol"><button type="button" className="bt tolak" disabled={mati} onClick={() => { setBerkas(berkas.filter((_, j) => j !== i)); setKembar([]); }}>Batal</button></span>
                   </li>
                 ))}
