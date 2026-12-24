@@ -8,7 +8,7 @@ import { tautkanPenilaian } from '../penilaian-bersama/tautkan.js';
 
 export const keadaanKelas = (offeringId, id = null) => ({
   offeringId, id, status: null, selesai: false, unggahan: null, asal: {}, terkirim: [], ragu: [], tertinggal: [], tahap: null, galat: '',
-  jenisGalat: null, tautan: null, dibaca: null,
+  jenisGalat: null, tautan: null, dibaca: null, terbitBelumPasti: false,
 });
 
 /**
@@ -45,6 +45,7 @@ export async function kirimSatuKelas({
   const bacaDraf = async () => {
     const rincian = await api.rincianTugas(k.id, konfig);
     k.status = rincian.status;
+    k.terbitBelumPasti = false;
     const lampiran = rincian.lampiran ?? [];
     const ada = new Set(lampiran.map((l) => l.id));
     k.asal = Object.fromEntries(Object.entries(k.asal).filter(([id]) => ada.has(id)));
@@ -156,6 +157,7 @@ export async function kirimSatuKelas({
     k.galat = u.pesan;
     k.jenisGalat = u.jenis;
     k.selesai = false;
+    if (k.tahap === 'terbit' && jawabanBelumPasti(k)) k.terbitBelumPasti = true;
   }
   return k;
 }
@@ -188,6 +190,8 @@ const jawabanBelumPasti = (k) => ['jaringan', 'server'].includes(k.jenisGalat);
 export function ringkasKelas(k) {
   if (k.selesai) return k.status === 'PUBLISHED' ? 'Terbit.' : 'Tersimpan sebagai draf.';
   if (!k.galat) return 'Belum dikirim.';
+  // Jawaban terbit pernah hilang dan rincian belum terbaca lagi: apa pun galat sesudahnya, statusnya tetap belum pasti.
+  if (k.terbitBelumPasti) return `Belum pasti sudah terbit. ${k.galat}`;
   const belumPasti = jawabanBelumPasti(k);
   if (k.tahap === 'unggah') return `Lampiran ${belumPasti ? 'belum pasti terunggah' : 'gagal diunggah'}. Tugas tersimpan sebagai draf. ${k.galat}`;
   if (k.tahap === 'terbit') return `${belumPasti ? 'Belum pasti sudah terbit.' : 'Belum terbit. Tugas tersimpan sebagai draf.'} ${k.galat}`;

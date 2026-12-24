@@ -473,6 +473,31 @@ describe('hasil kirim yang belum pasti', () => {
     });
   }
 
+  // Jawaban terbit hilang: selama rincian belum terbaca, tugas itu tidak diketahui sudah terbit atau belum.
+  for (const [nama, bacaan] of [['jaringan putus', new Error('putus')], ['batas permintaan', galat(429)], ['server galat', galat(500)]]) {
+    it(`jawaban terbit hilang lalu rincian gagal dibaca (${nama}): tetap belum pasti terbit sampai terbaca`, async () => {
+      const s = server({ gagal: { terbit: new Error('putus') } });
+      const k = await kirim(s, keadaanKelas('o1'), { terbitkan: true });
+      assert.match(ringkasKelas(k), /^Belum pasti sudah terbit\./);
+      s.api.rincianTugas = async () => { throw bacaan; };
+      const k2 = await kirim(s, k, { terbitkan: true });
+      assert.match(ringkasKelas(k2), /^Belum pasti sudah terbit\./);
+      const k3 = await kirim(s, k2, { terbitkan: true });
+      assert.match(ringkasKelas(k3), /^Belum pasti sudah terbit\./);
+      s.api.rincianTugas = async () => ({ status: 'PUBLISHED', lampiran: [] });
+      const k4 = await kirim(s, k3, { terbitkan: true });
+      assert.equal(ringkasKelas(k4), 'Terbit.');
+    });
+  }
+
+  it('sesudah rincian terbaca masih draf, kegagalan berikutnya tidak lagi disebut belum pasti terbit', async () => {
+    const s = server({ gagal: { terbit: new Error('putus') } });
+    const k = await kirim(s, keadaanKelas('o1'), { terbitkan: true });
+    s.api.ubahTugas = async () => { throw galat(400, { msg: 'Judul ditolak' }); };
+    const k2 = await kirim(s, k, { terbitkan: true });
+    assert.equal(ringkasKelas(k2), 'Gagal menyimpan. Judul ditolak');
+  });
+
   it('ditolak server: tetap dinyatakan gagal', () => {
     assert.match(ringkasKelas(kelas('terbit', 'ditolak')), /^Belum terbit\. Tugas tersimpan sebagai draf\./);
     assert.match(ringkasKelas(kelas('unggah', 'ditolak')), /^Lampiran gagal diunggah\./);
