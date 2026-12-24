@@ -257,6 +257,15 @@ describe('tunjuk, ganti, batalkan', () => {
     assert.deepEqual(d.catat, { muat: 0, tutup: 0, kandidat: 1 });
   });
 
+  it('ALASAN_WAJIB: dialog tetap dan kandidat (beserta guru_asal) dibaca ulang', async () => {
+    jawab.post = galat(400, { kode: 'ALASAN_WAJIB', message: 'Alasan wajib diisi' });
+    const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    assert.match(d.alert(), /Alasan wajib diisi/);
+    assert.deepEqual(d.catat, { muat: 0, tutup: 0, kandidat: 1 });
+  });
+
   it('daftar usang (sudah ada pengganti): dialog ditutup, pesan di halaman, daftar dimuat ulang', async () => {
     jawab.post = galat(409, { kode: 'SUDAH_ADA_PENGGANTI', message: 'Sesi ini sudah memiliki guru pengganti' });
     const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
