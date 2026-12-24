@@ -235,6 +235,8 @@ export default function LadKelas() {
 
         <KartuHalaman
           tingkat="h1"
+          // Card bawaan memakai overflow hidden, sehingga bilah simpan tidak menempel. `clip` memotong sama, tanpa itu.
+          sx={{ overflow: 'clip' }}
           judul={`${kelas.nama_kelas} · ${kelas.mapel}`}
           aksi={readOnly ? (
             <Box

@@ -611,6 +611,11 @@ describe('pindah tab saat isian Rapor belum disimpan', () => {
     assert.deepEqual([globalThis.__navigasi.length, p.terbuka()], [2, false]);
   });
 
+  // Shallow render tidak menghitung tata letak: yang dijaga hanya gaya yang membuat bilah simpan bisa menempel.
+  it('kartu kelas tidak menjadi wadah gulir, supaya bilah simpan menempel di bawah layar', () => {
+    assert.equal(cariNama(buka().pohon(), 'KartuHalaman').props.sx.overflow, 'clip');
+  });
+
   it('tanpa isian, dan dari tab lain, pindah langsung', () => {
     const p = buka();
     p.keTab('nilai');
