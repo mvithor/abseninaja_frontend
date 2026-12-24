@@ -52,14 +52,20 @@ const KETERANGAN_HASIL = [
   ['disalin', 'disalin'],
   ['sudah_terisi', 'sudah terisi'],
   ['tanpa_pasangan', 'tanpa murid pasangan'],
-  ['dari_aplikasi', 'dari aplikasi'],
+  // Nilai kelas lama yang berasal dari penilaian aplikasi memang tidak ikut disalin; nol tidak perlu disebut.
+  ['dari_aplikasi', 'nilai dari penilaian aplikasi di kelas lama tidak disalin', { sembunyiNol: true }],
 ];
 
 /** Ringkasan `hasil` penyalinan; angka yang tidak dikirim server tidak ditampilkan. */
 export const teksHasil = (hasil) => KETERANGAN_HASIL
-  .filter(([kunci]) => Number.isFinite(hasil?.[kunci]))
+  .filter(([kunci, , opsi]) => Number.isFinite(hasil?.[kunci]) && !(opsi?.sembunyiNol && hasil[kunci] === 0))
   .map(([kunci, label]) => `${hasil[kunci]} ${label}`)
   .join(', ');
+
+/** Pesan sesudah setujui; jumlahnya dari jawaban server, bukan jumlah saat diminta. */
+export const pesanDisetujui = (hasil) => (Number.isFinite(hasil?.disalin)
+  ? `Permintaan disetujui, ${hasil.disalin} nilai SAS disalin.`
+  : 'Permintaan disetujui.');
 
 const PESAN_SESI = 'Sesi berakhir. Masuk kembali, lalu coba lagi.';
 const PESAN_LAJU = 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.';
