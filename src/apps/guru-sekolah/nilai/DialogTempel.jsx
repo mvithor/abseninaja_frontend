@@ -3,11 +3,15 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
-import { CARA_COCOK, susunTempel } from './tempelNilai';
+import { CARA_COCOK, sidikSasaran, susunTempel } from './tempelNilai';
 
 const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
-  const [mulai, setMulai] = useState(kolom[0].id);
-  const [cara, setCara] = useState('');
+  // Pilihan guru terikat ke daftar kolom dan murid saat dipilih. Daftar yang berubah (dimuat ulang saat dialog terbuka)
+  // membuang pilihan, sehingga penerapan tertahan sampai guru memilih lagi.
+  const sidik = sidikSasaran(kolom, baris);
+  const [pilihanGuru, setPilihanGuru] = useState({ sidik, cara: '', mulai: kolom[0].id, berubah: false });
+  if (pilihanGuru.sidik !== sidik) setPilihanGuru({ sidik, cara: '', mulai: '', berubah: true });
+  const { cara, mulai, berubah } = pilihanGuru;
   const [teks, setTeks] = useState('');
   const hasil = susunTempel({ teks, baris, kolom, mulai, cara, sekarang });
   const diganti = hasil.isi.filter((s) => s.lama !== null && String(s.lama) !== String(s.baru)).length;
@@ -31,18 +35,24 @@ const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
       )}
     >
       <div className="pn-tempel">
+        {berubah && (!cara || !mulai) && (
+          <div className="kx-er" role="alert">
+            Daftar penilaian atau murid berubah. Pilih lagi cara mencocokkan dan kolom awal, lalu periksa pratinjau.
+          </div>
+        )}
         <fieldset className="pn-cara">
           <legend>Cara mencocokkan</legend>
           {pilihan.map(([k, label, ket]) => (
             <label key={k}>
-              <input type="radio" name="pn-cara" checked={cara === k} onChange={() => setCara(k)} />
+              <input type="radio" name="pn-cara" checked={cara === k} onChange={() => setPilihanGuru((lama) => ({ ...lama, cara: k }))} />
               <span><b>{label}</b><small>{ket}</small></span>
             </label>
           ))}
         </fieldset>
         <label className="pn-bidang">
           <span>Mulai dari kolom</span>
-          <select className="sel" value={mulai} onChange={(e) => setMulai(e.target.value)}>
+          <select className="sel" value={mulai} onChange={(e) => setPilihanGuru((lama) => ({ ...lama, mulai: e.target.value }))}>
+            {!mulai && <option value="" disabled>Pilih kolom</option>}
             {kolom.map((k) => <option key={k.id} value={k.id}>{[k.nama, k.judul].filter(Boolean).join(': ')}</option>)}
           </select>
         </label>
@@ -52,9 +62,9 @@ const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
         </label>
         {teks.trim() !== '' && (
           <div role="status">
-            <p>{cara
+            <p>{cara && mulai
               ? `${hasil.isi.length} nilai akan masuk.${diganti > 0 ? ` ${diganti} nilai yang sudah terisi akan diganti.` : ''}`
-              : 'Pilih dulu cara mencocokkan.'}</p>
+              : `Pilih dulu ${cara ? 'kolom awal' : 'cara mencocokkan'}.`}</p>
             {catatan.map((c) => <p key={c}>{c}</p>)}
           </div>
         )}

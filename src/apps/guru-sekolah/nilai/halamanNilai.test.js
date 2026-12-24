@@ -1,7 +1,7 @@
 // Halaman Nilai: kelas yang tampil tidak berganti saat daftar dimuat ulang, dan penahan isian dilepas bersama tabelnya.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariNama, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 
 let m;
 before(async () => {
@@ -11,7 +11,11 @@ before(async () => {
   });
   globalThis.document = new EventTarget();
   m = await muatModulUji(
-    { halaman: 'src/views/apps/guru-sekolah/NilaiPage.jsx', kelas: 'src/apps/guru-sekolah/nilai/KelasNilai.jsx' },
+    {
+      halaman: 'src/views/apps/guru-sekolah/NilaiPage.jsx',
+      kelas: 'src/apps/guru-sekolah/nilai/KelasNilai.jsx',
+      dialog: 'src/apps/guru-sekolah/nilai/DialogTempel.jsx',
+    },
     {
       tiruan: {
         'utils/axiosInstance$': 'export default {};',
@@ -42,5 +46,55 @@ describe('halaman Nilai', () => {
     assert.equal(typeof pergiRef.current, 'function');
     layar.bongkar();
     assert.equal(pergiRef.current, null);
+  });
+});
+
+const kolomTempel = (...id) => id.map((k) => ({ id: k, nama: k.toUpperCase(), judul: '', maks: 100 }));
+const muridTempel = (...id) => id.map((k) => ({ siswa_id: k, nama: `Murid ${k}`, nilai_per_sesi: {}, bisa_diisi: { a: true, b: true, c: true } }));
+
+// Dialog tempel dengan cara urutan, kolom awal A, dan dua angka (A lalu B) sudah siap diterapkan.
+const pasangTempel = () => {
+  const terapan = [];
+  const awal = { kolom: kolomTempel('a', 'b', 'c'), baris: muridTempel('m1', 'm2'), onTerapkan: (isi) => terapan.push(isi), onTutup: () => {} };
+  const layar = renderDangkal(m.dialog.default, awal);
+  const cari = (cocok) => cariSemua(layar.render(), cocok);
+  const pilihCara = () => cari((e) => e.type === 'input' && e.props.type === 'radio')[1].props.onChange();
+  const pilihKolom = (id) => cari((e) => e.type === 'select')[0].props.onChange({ target: { value: id } });
+  pilihCara();
+  cari((e) => e.type === 'textarea')[0].props.onChange({ target: { value: '80\t90' } });
+  const masukkan = () => cari((e) => e.type === 'button' && e.props.children === 'Masukkan ke tabel')[0].props;
+  const sasaran = () => { masukkan().onClick(); return terapan.at(-1).map((s) => [s.muridId, s.kolomId, s.baru]); };
+  const peringatan = () => teksPohon(cari((e) => e.props.role === 'alert'));
+  const muatUlang = (baru) => layar.render({ ...awal, ...baru });
+  return { muatUlang, pilihCara, pilihKolom, masukkan, sasaran, peringatan };
+};
+
+describe('dialog Tempel dari Excel saat daftar dimuat ulang', () => {
+  const ubahan = [
+    ['kolom awal dihapus', { kolom: kolomTempel('b', 'c') }],
+    ['kolom di tengah dihapus', { kolom: kolomTempel('a', 'c') }],
+    ['urutan kolom berpindah', { kolom: kolomTempel('a', 'c', 'b') }],
+    ['daftar murid berubah', { baris: muridTempel('m0', 'm1', 'm2') }],
+  ];
+  ubahan.forEach(([nama, baru]) => {
+    it(`${nama}: penerapan tertahan sampai cara dan kolom awal dipilih lagi`, () => {
+      const d = pasangTempel();
+      assert.deepEqual(d.sasaran(), [['m1', 'a', 80], ['m1', 'b', 90]]);
+      d.muatUlang(baru);
+      assert.equal(d.masukkan().disabled, true);
+      assert.match(d.peringatan(), /berubah/);
+      d.pilihCara();
+      assert.equal(d.masukkan().disabled, true, 'kolom awal belum dipilih lagi');
+      d.pilihKolom((baru.kolom ?? kolomTempel('a'))[0].id);
+      assert.equal(d.masukkan().disabled, false);
+      assert.equal(d.peringatan(), '');
+    });
+  });
+
+  it('muat ulang tanpa perubahan daftar tidak membuang pilihan', () => {
+    const d = pasangTempel();
+    d.muatUlang({ kolom: kolomTempel('a', 'b', 'c'), baris: muridTempel('m1', 'm2') });
+    assert.equal(d.masukkan().disabled, false);
+    assert.equal(d.peringatan(), '');
   });
 });
