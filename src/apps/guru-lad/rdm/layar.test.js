@@ -556,7 +556,7 @@ describe('galat simpan nilai SAS', () => {
     const r = renderDangkal(m.sas.default, {
       kelasId: '30', sas: { nilai_sas: [{ siswa_id: 1, nilai: null, terkunci: false }] }, petaMurid: new Map(), onKotor: () => {},
     });
-    cariNama(r.render(), 'CustomOutlinedInput').props.onChange({ target: { value: '80' } });
+    cariSemua(r.render(), (e) => e.props.inputProps?.['data-baris'] === 0)[0].props.onChange({ target: { value: '80' } });
     cariNama(r.render(), 'BilahSimpan').props.onSimpan();
     await tunggu();
     const teks = teksPohon(cariNama(r.render(), 'AlertOtomatis'));
