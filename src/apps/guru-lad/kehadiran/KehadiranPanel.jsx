@@ -406,7 +406,7 @@ export default function KehadiranPanel({
 
   const dialogForm = !readOnly && (
     <PertemuanFormDialog
-      key={formKe}
+      key={`form-${formKe}`}
       buka={Boolean(form)}
       judul={form?.pertemuan
         ? `Ubah ${hanyaLm ? 'lingkup materi' : 'pertemuan'} P${form.pertemuan.nomor}`
@@ -424,7 +424,7 @@ export default function KehadiranPanel({
   );
   const dialogHapus = !readOnly && (
     <HapusDialog
-      key={hapusKe}
+      key={`hapus-${hapusKe}`}
       buka={Boolean(hapus)}
       judul="Hapus pertemuan"
       uraian={hapus ? `Hapus pertemuan P${hapus.nomor} (${tanggalPanjang(hapus.tanggal)})? Nomor pertemuan sesudahnya bergeser satu.` : ''}
