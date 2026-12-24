@@ -1,4 +1,5 @@
-// Kueri kotak masuk guru web. Lonceng: satu GET berukuran tetap (limit=1) tiap dua menit, seperti ringkasan portal wali.
+// Kueri kotak masuk pegawai web. Lonceng: satu GET berukuran tetap (limit=1) tiap dua menit, seperti ringkasan portal wali;
+// daftarnya baru diminta saat panel dibuka.
 // Halaman: satu GET per halaman daftar, sekaligus menyelaraskan angka lonceng. Menandai dibaca memuat ulang keduanya.
 import { useRef } from 'react';
 import { useSelector } from 'react-redux';
@@ -57,6 +58,28 @@ export const useDaftarNotifikasi = ({ tab, belumSaja }) => {
     getNextPageParam: halamanBerikutnya,
     enabled: aktif,
     retry: false,
+  });
+};
+
+/** Daftar di panel lonceng: satu GET saat panel dibuka atau tabnya berganti, sekaligus menyelaraskan angka lonceng. */
+export const usePanelNotifikasi = ({ belumSaja }) => {
+  const { aktif, lingkup } = useSesiNotifikasi();
+  const klien = useQueryClient();
+  return useQuery({
+    queryKey: [KUNCI_NOTIFIKASI, 'panel', belumSaja, ...lingkup],
+    queryFn: async ({ signal }) => {
+      const masihSah = rekamSesi();
+      const hasil = await ambil({ unread: belumSaja ? 1 : undefined, limit: LIMIT_NOTIFIKASI }, signal);
+      if (masihSah()) klien.setQueryData(kunciJumlah(lingkup), hasil.belumDibaca);
+      return hasil;
+    },
+    enabled: aktif,
+    retry: false,
+    staleTime: 0,
+    retryOnMount: false,
+    refetchOnMount: segarkanBila,
+    refetchOnWindowFocus: segarkanBila,
+    refetchOnReconnect: segarkanBila,
   });
 };
 

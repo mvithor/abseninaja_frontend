@@ -112,7 +112,38 @@ describe('tautanNotifikasi', () => {
   it('halaman kotak masuk membaca hak portal Guru BK dari registri yang sama dengan pagar rute', () => {
     const halaman = readFileSync(new URL('../../../views/apps/guru-sekolah/NotifikasiGuru.jsx', import.meta.url), 'utf8');
     assert.match(halaman, /canAccessPortal\(state\.user, 'guru-bk'\)/);
-    assert.match(halaman, /tautanNotifikasi\(butir, \{ guru, bk \}\)/);
+    assert.match(halaman, /canAccessPortal\(state\.user, 'waka-kurikulum'\)/);
+    assert.match(halaman, /tautanNotifikasi\(butir, \{ guru, bk, waka \}\)/);
+  });
+});
+
+describe('tujuan pesan Waka Kurikulum', () => {
+  const WAKA = '/dashboard/waka-kurikulum/perangkat-ajar';
+  const akses = { guru: true, bk: true, waka: true };
+  const kosong = { guru_id: null, jenis_kode: null, dokumen_id: null, permintaan_id: null, semester_ajaran_id: null };
+  const ke = (templat, isian, hak = akses) => tautanNotifikasi({ template_key: templat, tujuan: { ...kosong, ...isian } }, hak);
+
+  it('permintaan buka kunci, unggahan, dan tenggat membuka halamannya', () => {
+    assert.equal(ke('PERANGKAT_AJAR_BUKA_KUNCI_DIMINTA', { permintaan_id: 'p-1', semester_ajaran_id: 's-1' }), `${WAKA}/permintaan-buka-kunci?semester=s-1`);
+    assert.equal(ke('PERANGKAT_AJAR_BUKA_KUNCI_DIMINTA', { dokumen_id: 'd-1' }), `${WAKA}/permintaan-buka-kunci`);
+    assert.equal(ke('PERANGKAT_AJAR_DIUNGGAH', { guru_id: 41, jenis_kode: 'atp' }), `${WAKA}/guru/41`);
+    assert.equal(ke('PERANGKAT_AJAR_TENGGAT_WAKA', { jenis_kode: 'tp', semester_ajaran_id: 's-1' }), `${WAKA}?status=belum_unggah&jenis=tp&semester=s-1`);
+  });
+
+  it('tujuan tidak ada, tidak lengkap, atau tidak sah: tidak berpindah', () => {
+    for (const templat of ['PERANGKAT_AJAR_BUKA_KUNCI_DIMINTA', 'PERANGKAT_AJAR_DIUNGGAH', 'PERANGKAT_AJAR_TENGGAT_WAKA']) {
+      assert.equal(ke(templat, {}), null, templat);
+      assert.equal(tautanNotifikasi({ template_key: templat }, akses), null, templat);
+      assert.equal(tautanNotifikasi({ template_key: templat, tujuan: null }, akses), null, templat);
+    }
+    for (const guru_id of ['..', '1/2', '-1', 0, 'abc', '4?x=1']) assert.equal(ke('PERANGKAT_AJAR_DIUNGGAH', { guru_id }), null, String(guru_id));
+    for (const jenis_kode of ['..', 'a b', 'tp&x=1', '']) assert.equal(ke('PERANGKAT_AJAR_TENGGAT_WAKA', { jenis_kode }), null, jenis_kode);
+    assert.equal(ke('PERANGKAT_AJAR_DIUNGGAH', { guru_id: 41, semester_ajaran_id: '../x' }), `${WAKA}/guru/41`);
+    assert.equal(ke('TEMPLAT_LAIN', { guru_id: 41 }), null);
+  });
+
+  it('tanpa portal Waka tidak diberi tautan', () => {
+    assert.equal(ke('PERANGKAT_AJAR_DIUNGGAH', { guru_id: 41 }, { guru: true, bk: true, waka: false }), null);
   });
 });
 

@@ -1,8 +1,9 @@
-// Notifikasi portal guru: daftar, tandai dibaca, baca semua. Rancangan guru.html tidak menggambar halaman ini, jadi
-// perilakunya mengikuti Notifikasi portal wali (tab, belum dibaca saja, muat lebih banyak) dengan gaya portal guru.
+// Notifikasi pegawai (portal guru, Arsip, kepala sekolah, Waka, dan Guru BK memakai halaman yang sama): daftar, tandai
+// dibaca, baca semua. Rancangan tidak menggambar halaman ini, jadi perilakunya mengikuti Notifikasi portal wali (tab, belum
+// dibaca saja, muat lebih banyak) dengan gaya portal guru.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -13,6 +14,7 @@ import { useDaftarNotifikasi, useTandaiNotifikasi } from 'src/apps/guru-sekolah/
 import { formatWaktu, TAB_NOTIF } from 'src/components/wali-mobile/mobileConfig';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { canAccessPortal } from 'src/portals/registry';
+import { AKAR_BK, AKAR_KEPSEK, AKAR_WAKA, rapikanJalur } from 'src/theme/admin/rute';
 import 'src/apps/kepala-sekolah/desain/kx.css';
 import 'src/apps/kepala-sekolah/desain/kx2.css';
 import 'src/apps/kepala-sekolah/desain/ph.css';
@@ -20,6 +22,8 @@ import 'src/apps/guru-sekolah/desain/guru.css';
 import 'src/apps/guru-sekolah/notifikasi/notifikasi.css';
 
 const JUDUL = 'Notifikasi';
+// Sebutan pembaca menurut portal yang sedang dibuka; selain ketiganya portal guru dan Arsip.
+const PEMBACA = [[AKAR_KEPSEK, 'kepala sekolah'], [AKAR_WAKA, 'Waka Kurikulum'], [AKAR_BK, 'Guru BK']];
 
 const ButirNotifikasi = ({ butir, tujuan, timezone, onBaca }) => {
   const [buka, setBuka] = useState(false);
@@ -57,6 +61,9 @@ const NotifikasiGuru = () => {
   const timezone = useSchoolTimezone();
   const guru = useSelector((state) => canAccessPortal(state.user, 'guru'));
   const bk = useSelector((state) => canAccessPortal(state.user, 'guru-bk'));
+  const waka = useSelector((state) => canAccessPortal(state.user, 'waka-kurikulum'));
+  const jalur = rapikanJalur(useLocation().pathname);
+  const pembaca = PEMBACA.find(([akar]) => jalur.startsWith(`${akar}/`))?.[1] ?? 'guru';
   const kueri = useDaftarNotifikasi({ tab, belumSaja });
   const { satu, semua, tandai } = useTandaiNotifikasi();
   const halaman = kueri.data?.pages ?? [];
@@ -88,7 +95,7 @@ const NotifikasiGuru = () => {
             <ButirNotifikasi
               key={butir.id}
               butir={butir}
-              tujuan={tautanNotifikasi(butir, { guru, bk })}
+              tujuan={tautanNotifikasi(butir, { guru, bk, waka })}
               timezone={timezone}
               onBaca={tandai}
             />
@@ -107,13 +114,13 @@ const NotifikasiGuru = () => {
   }
 
   return (
-    <HalamanKepsek judul={JUDUL} keterangan="Notifikasi untuk guru">
+    <HalamanKepsek judul={JUDUL} keterangan={`Notifikasi untuk ${pembaca}`}>
       <div className="ct kx">
         <div className="kepala">
           <div>
             <h1 className="ju">{JUDUL}</h1>
             <div className="kx-sub">
-              <span>{belumDibaca ? `${belumDibaca} belum dibaca` : 'Pemberitahuan dari sekolah untuk guru.'}</span>
+              <span>{belumDibaca ? `${belumDibaca} belum dibaca` : `Pemberitahuan dari sekolah untuk ${pembaca}.`}</span>
             </div>
           </div>
           {belumDibaca > 0 && (

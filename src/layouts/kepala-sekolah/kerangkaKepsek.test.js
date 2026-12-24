@@ -442,12 +442,15 @@ describe('tidak ada panggilan admin dari kerangka kepala sekolah', () => {
     let menuItems;
     renderDangkal(() => { menuItems = portal.useMenu(); return null; });
     renderDangkal(m.sidebar.default, { desktop: true, menuItems, portal }).render();
-    renderDangkal(m.bilah.default, { desktop: true, ponsel: false, menuItems, portal }).render();
+    const bilah = renderDangkal(m.bilah.default, { desktop: true, ponsel: false, menuItems, portal }).render();
     renderDangkal(m.cari.default.render, { menuItems, portal }).render();
+    // Lonceng kepala sekolah: di sesi terbatas tidak tampil, dan kuerinya ikut mati.
+    const lonceng = cariNama(bilah, 'LoncengNotifikasi');
+    assert.equal(lonceng.props.akar, AKAR);
+    assert.equal(renderDangkal(lonceng.type, lonceng.props).render(), null);
 
     assert.ok(kueri.every((o) => o.enabled === false), 'semua kueri dimatikan');
     assert.deepEqual(globalThis.__uji.panggilan, []);
-    assert.equal(portal.Lonceng, undefined);
   });
 
   it('menu akun menyebut jabatan dan nama sekolah', () => {

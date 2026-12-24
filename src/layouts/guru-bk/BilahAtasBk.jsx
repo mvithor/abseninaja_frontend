@@ -1,4 +1,4 @@
-// Bilah atas portal BK (rancangan .tb): tombol menu, logo (≤1100), kolom cari, dan avatar. Tanpa lonceng notifikasi.
+// Bilah atas portal BK (rancangan .tb): tombol menu, logo (≤1100), kolom cari, lonceng, dan avatar.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
@@ -73,7 +73,7 @@ const Beranda = styled(Link)({ display: 'flex', alignItems: 'center', minWidth: 
 const Ujung = styled('div')({ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 });
 
 const BilahAtasBk = ({ desktop, ponsel, menuItems, portal }) => {
-  const { akar, labelAkun } = portal;
+  const { akar, labelAkun, Lonceng } = portal;
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
@@ -152,6 +152,7 @@ const BilahAtasBk = ({ desktop, ponsel, menuItems, portal }) => {
             <IconSearch size={18} stroke={1.6} aria-hidden="true" />
           </IconButton>
         )}
+        {Lonceng && <Lonceng akar={akar} />}
         <ProfileMenu
           keteranganAkun={[labelAkun(user), pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
           avatar={(
