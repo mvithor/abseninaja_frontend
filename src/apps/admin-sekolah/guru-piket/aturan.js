@@ -41,9 +41,10 @@ export const labelAlasan = (alasanJenis, jenisIzin) => {
   return alasanJenis === 'IZIN' ? 'Izin' : '-';
 };
 
+// Hanya menyatakan soal penunjukan: pengganti yang sudah ditunjuk bisa tidak tersedia (ditulis terpisah di atas daftar).
 const TIDAK_PERLU = Object.freeze({
-  judul: 'Tidak ada yang perlu pengganti',
-  keterangan: 'Sampai 14 hari ke depan tidak ada jam guru yang izin atau sakit yang masih perlu pengganti.',
+  judul: 'Tidak ada jam yang belum ditunjuk penggantinya',
+  keterangan: 'Berlaku untuk jam guru yang izin atau sakit sampai 14 hari ke depan.',
 });
 const KOSONG_PERLU = Object.freeze({
   TIDAK_ADA_SEMESTER: Object.freeze({

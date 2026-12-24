@@ -1,4 +1,4 @@
-// Kolom daftar penggantian dan daftar "Perlu pengganti". Isian yang tidak dikirim server tampil "-" atau tidak digambar.
+// Kolom daftar penggantian, "Perlu pengganti", dan pengganti yang tidak tersedia. Isian yang tidak dikirim server tampil "-" atau tidak digambar.
 import { Typography } from '@mui/material';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import {
@@ -46,6 +46,13 @@ export const KOLOM_PERLU = Object.freeze([
     ),
   },
   { ...KELAS, lebar: '24%' },
+]);
+
+export const KOLOM_TIDAK_TERSEDIA = Object.freeze([
+  { ...WAKTU, lebar: '26%' },
+  { ...KELAS, lebar: '18%' },
+  { judul: 'Guru yang digantikan', lebar: '22%', isi: (p) => <Typography variant="body2">{p.guru_asal?.nama || '-'}</Typography> },
+  { judul: 'Pengganti', lebar: '20%', isi: (p) => <Typography variant="body2">{p.pengganti?.nama || '-'}</Typography> },
 ]);
 
 export const KOLOM_PENGGANTIAN = Object.freeze([
