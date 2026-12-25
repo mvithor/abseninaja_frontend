@@ -255,6 +255,13 @@ describe('TombolIngatkan', () => {
     assert.equal(teksPohon(pasangTombol({ penggantian: penggantian(false) }).layar.render()), 'Ingatkan');
   });
 
+  it('blok sebagian digantikan yang sudah diisi tetap punya tombol selama server membolehkan', () => {
+    const penggantian = { lengkap: false, pengganti: [{ pegawaiId: 4, nama: 'Budi' }] };
+    const layar = (lebih) => pasangTombol({ status: 'sudah_diisi', penggantian, ...lebih }).layar.render();
+    assert.equal(teksPohon(layar()), 'Ingatkan');
+    assert.equal(layar({ bisaDiingatkan: false }), null);
+  });
+
   it('kirim sekali walau diketuk dua kali, tanpa membuka baris di bawahnya', () => {
     const { layar, mutasi } = pasangTombol();
     assert.equal(teksPohon(layar.render()), 'Ingatkan');

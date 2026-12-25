@@ -259,6 +259,12 @@ describe('tanpaDataPribadi', () => {
     assert.equal(hasil.sesiId, 's1');
     assert.equal(hasil.bisaDiingatkan, true);
   });
+
+  it('penanda "sebagian digantikan" ikut tanpa nama pengganti, supaya tombol panel tetap tampil', () => {
+    const hasil = tanpaDataPribadi(sesi({ status: 'sudah_diisi', penggantian: { lengkap: false, pengganti: [{ pegawaiId: 1, nama: 'Budi' }] } }));
+    assert.deepEqual(hasil.penggantian, { lengkap: false, pengganti: [] });
+    assert.doesNotMatch(JSON.stringify(hasil), /Budi/);
+  });
 });
 
 describe('rincian sesi yang sudah ditunjuk penggantinya', () => {
