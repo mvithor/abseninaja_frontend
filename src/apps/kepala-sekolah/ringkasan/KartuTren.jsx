@@ -24,7 +24,7 @@ const Tabel = ({ batang }) => (
           </tr>
         ) : (
           <tr key={b.tanggal}>
-            <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
+            <td>{`${labelHariPendek(b.tanggal)}${b.sementara ? ' (sementara)' : ''}`}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
             <td>{teksPersen(persenTitik(b))}</td>
           </tr>
         )))}
@@ -37,6 +37,8 @@ Tabel.propTypes = { batang: PropTypes.array.isRequired };
 const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7', dipilih, onPilih }) => {
   const [tampil, setTampil] = useState('grafik');
   const periode = `${hari} hari terakhir`;
+  // Hari yang batangnya tampil tetapi belum masuk rata-rata (server mengirim `sementara`).
+  const hariSementara = (tren?.batang ?? []).filter((b) => b.sementara && b.absen !== null).map((b) => labelHariPendek(b.tanggal)).join(', ');
   const tombol = (nilai, label, ikon) => (
     <button type="button" aria-pressed={tampil === nilai} aria-label={label} onClick={() => setTampil(nilai)}>
       <Ikon nama={ikon} s={18} />
@@ -89,6 +91,10 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
           {tampil === 'tabel' ? <Tabel batang={tren.batang} /> : <GrafikBatang batang={tren.batang} dipilih={dipilih} onPilih={onPilih} />}
           {tampil === 'grafik' && tren.batang.some((b) => b.libur || b.tanpaData) && (
             <p className="kx-fo">Arsir: libur. Garis putus-putus: belum ada data.</p>
+          )}
+          {/* Bila hanya hari ini yang berangka, baris status di atas sudah menyatakannya. */}
+          {tampil === 'grafik' && hariSementara && !tren.hanyaSementara && (
+            <p className="kx-fo">{`${hariSementara} (sementara): belum masuk rata-rata.`}</p>
           )}
           <p className="kx-fo">
             {tampil === 'tabel' && 'Sumber: absensi harian dan kalender.'}
