@@ -35,21 +35,22 @@ before(async () => {
   });
 });
 
-/** Doc jsPDF tiruan: mencatat simpan; `gagalBuat` membuat autoTable melempar. */
+/** Doc jsPDF tiruan: mencatat simpan dan teks yang ditulis; `gagalBuat` membuat autoTable melempar. */
 const siapkanPustaka = ({ gagalBuat = false } = {}) => {
   const simpan = [];
   const tabel = [];
+  const tulisan = [];
   class JsPdf {
     constructor() { this.internal = { pageSize: { height: 297 } }; }
     setFontSize() {}
-    text() {}
+    text(teks) { tulisan.push(teks); }
     save(nama) { simpan.push(nama); }
   }
   const autoTable = (doc, opsi) => {
     if (gagalBuat) throw new Error('autoTable rusak');
     tabel.push({ doc, opsi });
   };
-  return { simpan, tabel, pustaka: { jsPDF: JsPdf, autoTable } };
+  return { simpan, tabel, tulisan, pustaka: { jsPDF: JsPdf, autoTable } };
 };
 
 beforeEach(() => {
@@ -333,4 +334,18 @@ describe('ekspor PDF: data diganti selama atau sesudah ekspor', () => {
       assert.equal(u.panggilanMuat, 1);
     });
   }
+});
+
+describe('ekspor PDF: bulan berbahasa Indonesia', () => {
+  it('nama berkas, "Periode Rekap", dan "Diunduh pada" memakai nama bulan Indonesia', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T05:00:00Z') });
+    const { simpan, tulisan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, ['Laporan_Absensi_01_Desember_2026_-_31_Desember_2026.pdf']);
+    assert.ok(tulisan.includes('Periode Rekap: 01 Desember 2026 - 31 Desember 2026'), tulisan.join(' | '));
+    assert.ok(tulisan.includes('Diunduh pada: 25 Desember 2026 12:00'), tulisan.join(' | '));
+  });
 });

@@ -28,6 +28,7 @@ import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import { format } from 'date-fns';
+import { id as localeIndonesia } from 'date-fns/locale/id';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalTable';
@@ -238,8 +239,9 @@ const RekapAbsensiList = () => {
   const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, startDate, endDate, adminName: namaAdmin }, berlaku) => {
     const doc = new jsPDF();
     const adminName = namaAdmin || "Admin Tidak Diketahui";
-    const tanggalRekap = `${format(startDate, "dd MMMM yyyy")} - ${format(endDate, "dd MMMM yyyy")}`;
-    const currentDate = format(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
+    const formatTanggalPdf = (tanggal, pola) => format(tanggal, pola, { locale: localeIndonesia });
+    const tanggalRekap = `${formatTanggalPdf(startDate, "dd MMMM yyyy")} - ${formatTanggalPdf(endDate, "dd MMMM yyyy")}`;
+    const currentDate = formatTanggalPdf(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
 
     doc.setFontSize(16);
     doc.text("Laporan Absensi", 105, 15, { align: "center" });
