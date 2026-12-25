@@ -41,6 +41,7 @@ import PageContainer from 'src/components/container/PageContainer';
 import DashboardCard from 'src/components/shared/DashboardCard';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarMenu,
@@ -94,7 +95,9 @@ const KasirPosPage = () => {
   const [pinInput, setPinInput] = useState('');
   const [kunciIdem, setKunciIdem] = useState('');
   const [errorPin, setErrorPin] = useState('');
-  const { success: successMsg, setSuccess: setSuccessMsg, error: errorMsg, setError: setErrorMsg, kunci: kunciPesan } = usePesanUang();
+  const {
+    success: successMsg, setSuccess: setSuccessMsg, error: errorMsg, setError: setErrorMsg, tercatat, setTercatat, kunci: kunciPesan,
+  } = usePesanUang();
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
@@ -151,7 +154,8 @@ const KasirPosPage = () => {
       setKeranjang([]);
       setCatatan('');
       setErrorMsg('');
-      setSuccessMsg(sudahTercatat ? PESAN_SUDAH_TERCATAT.belanja : res?.msg || 'Pembayaran kasir berhasil diproses.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.belanja);
+      else setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
       setStrukSudahTercatat(sudahTercatat);
       setStrukHasil(
         transaksi
@@ -279,6 +283,7 @@ const KasirPosPage = () => {
         </Box>
 
         <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Grid container spacing={2.5} alignItems="flex-start">
           {/* Kolom Kiri: Katalog Menu Tersedia */}

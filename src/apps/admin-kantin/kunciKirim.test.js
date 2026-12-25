@@ -193,7 +193,8 @@ test('POS: saldo yang sudah terpotong tidak menghalangi kirim ulang, dan jawaban
   await bayar(r);
   assert.equal(terkirim.length, 2);
   assert.equal(kunciKe(1), kunciKe(0));
-  assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+  assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+  assert.equal(satu(r, 'Alerts').props.success, '');
   assert.match(satu(r, 'StrukTransaksiDialog').props.judul, /Sudah Tercatat/);
 });
 
@@ -251,7 +252,8 @@ for (const [judul, halaman, namaSiswa] of [
     assert.notEqual(kunciKe(2), kunciKe(0));
     await isiSaldo(0, 50000);
     assert.equal(kunciKe(3), kunciKe(0));
-    assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+    assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+    assert.equal(satu(r, 'Alerts').props.success, '');
     await isiSaldo(0, 50000); // sesudah jawaban pasti: setoran baru
     assert.notEqual(kunciKe(4), kunciKe(0));
   });
@@ -328,7 +330,8 @@ test('pencairan: kunci bertahan untuk unit dan nominal sama, baru bila berubah, 
   await cairkan(baru(), 1, 50000);
   assert.equal(terkirim.length, 4);
   assert.equal(kunciKe(3), kunciKe(0));
-  assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+  assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+  assert.equal(satu(r, 'Alerts').props.success, '');
 });
 
 test('pencairan: klik ganda tetap satu permintaan', async () => {

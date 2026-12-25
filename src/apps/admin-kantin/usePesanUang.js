@@ -1,9 +1,10 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import usePesanAlert from 'src/hooks/usePesanAlert';
 
 /**
  * Pesan halaman uang kantin: berhasil dan galat tidak pernah terisi bersamaan. Halaman memasang ulang <Alerts> dengan
  * `kunci` tiap pesan ditulis (juga saat dikosongkan), dan pesan berhasil lama yang masih tersimpan akan tampil lagi.
+ * `tercatat` terpisah dari keduanya: hanya hilang bila ditutup petugas.
  */
 const usePesanUang = () => {
   const [success, isiBerhasil, kunciBerhasil] = usePesanAlert('');
@@ -18,7 +19,9 @@ const usePesanUang = () => {
     isiGalat(teks);
   }, [isiBerhasil, isiGalat]);
 
-  return { success, setSuccess, error, setError, kunci: `${kunciBerhasil}-${kunciGalat}` };
+  const [tercatat, setTercatat] = useState('');
+
+  return { success, setSuccess, error, setError, tercatat, setTercatat, kunci: `${kunciBerhasil}-${kunciGalat}` };
 };
 
 export default usePesanUang;

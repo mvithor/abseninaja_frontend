@@ -27,6 +27,7 @@ import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString'
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import ReversalDialog from 'src/apps/admin-kantin/transaksi/ReversalDialog';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
@@ -65,7 +66,7 @@ const TransaksiSekolahPage = () => {
 
   const [trxDetailId, setTrxDetailId] = useState(null);
   const [targetReversal, setTargetReversal] = useState(null);
-  const { success, setSuccess, error, setError, kunci: kunciPesan } = usePesanUang();
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorReversal, setErrorReversal] = useState('');
 
   const unitQuery = useQuery({
@@ -111,7 +112,8 @@ const TransaksiSekolahPage = () => {
 
       setErrorReversal('');
       setError('');
-      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.reversal : res?.msg || 'Reversal transaksi berhasil diproses.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.reversal);
+      else setSuccess(res?.msg || 'Reversal transaksi berhasil diproses.');
       setTargetReversal(null);
       setTrxDetailId(null);
     },
@@ -136,6 +138,7 @@ const TransaksiSekolahPage = () => {
     <PageContainer title="Transaksi Kantin Sekolah" description="Pengawasan ledger transaksi seluruh unit kantin sekolah">
       <ParentCard title="Pengawasan Transaksi Kantin Sekolah">
         <Alerts key={kunciPesan} error={error} success={success} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <CustomSelect

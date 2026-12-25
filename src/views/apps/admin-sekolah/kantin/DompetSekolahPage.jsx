@@ -28,6 +28,7 @@ import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import {
   AturLimitDialog,
   AturPinDialog,
@@ -66,7 +67,7 @@ const DompetSekolahPage = () => {
   const [statusSiswa, setStatusSiswa] = useState('aktif');
   const qDebounced = useDebouncedValue(searchQuery, 300);
 
-  const { success, setSuccess, error, setError, kunci: kunciPesan } = usePesanUang();
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [aksi, setAksi] = useState({ jenis: null, item: null });
   const [siswaDetailId, setSiswaDetailId] = useState(null);
@@ -118,7 +119,8 @@ const DompetSekolahPage = () => {
       segarkanCache();
       setErrorDialog('');
       setError('');
-      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.topup : res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.topup);
+      else setSuccess(res?.msg || 'Top-up saldo siswa berhasil dicatat.');
       setAksi({ jenis: null, item: null });
     },
     onGagal: (err, { belumPasti, pesan }) => {
@@ -154,6 +156,7 @@ const DompetSekolahPage = () => {
     <PageContainer title="Dompet & Reset PIN Siswa" description="Kelola saldo dompet, limit harian, dan reset PIN siswa">
       <ParentCard title="Dompet Siswa & Pengawasan Sekolah">
         <Alerts key={kunciPesan} error={error} success={success} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <SearchButton

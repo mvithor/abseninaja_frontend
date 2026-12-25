@@ -24,6 +24,7 @@ before(async () => {
     trxKasir: 'src/views/apps/admin-kantin/TransaksiKantinPage.jsx',
     trxSekolah: 'src/views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx',
     keuangan: 'src/views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx',
+    peringatan: 'src/apps/admin-kantin/PeringatanTercatat.jsx',
   }, {
     tiruan: {
       ...TIRUAN_KANTIN,
@@ -102,6 +103,44 @@ for (const [judul, halaman, kirim] of HALAMAN) {
     assert.equal(pesan(r).success, '');
   });
 }
+
+// ---------------- P2-1: jawaban "sudah tercatat" ----------------
+
+const ulang = () => ({ data: { msg: 'Berhasil.', data: { idempotent_replay: true, transaksi: { id: 9 } } } });
+const peringatanTercatat = (r) => satu(r, 'PeringatanTercatat').props;
+const periksaPeringatan = (r) => {
+  assert.equal(pesan(r).success, '', 'bukan pesan hijau yang hilang sendiri');
+  assert.match(peringatanTercatat(r).pesan, /sudah tercatat/);
+  assert.match(peringatanTercatat(r).pesan, /tidak (bertambah|terpotong|berkurang)/);
+};
+
+for (const [judul, halaman, kirim] of HALAMAN) {
+  test(`${judul}: jawaban sudah tercatat menjadi peringatan yang menetap sampai ditutup`, async () => {
+    const r = renderDangkal(m[halaman].default, {});
+    assert.equal(peringatanTercatat(r).pesan, '');
+    jawab = [ulang];
+    kirim(r, 1);
+    await tunggu();
+    periksaPeringatan(r);
+    kirim(r, 2); // aksi berikutnya berhasil biasa: peringatan tetap ada
+    await tunggu();
+    assert.equal(pesan(r).success, 'Berhasil disimpan.');
+    assert.match(peringatanTercatat(r).pesan, /sudah tercatat/);
+    peringatanTercatat(r).onTutup();
+    assert.equal(peringatanTercatat(r).pesan, '');
+  });
+}
+
+test('peringatan tercatat: kuning, bertombol tutup, tanpa batas waktu; tanpa pesan tidak tampil', () => {
+  let ditutup = 0;
+  const onTutup = () => { ditutup += 1; };
+  const [alert] = semua(renderDangkal(m.peringatan.default, { pesan: 'Sudah tercatat.', onTutup }).render(), 'Alert');
+  assert.equal(alert.props.severity, 'warning');
+  assert.equal(alert.props.closeText, 'Tutup');
+  alert.props.onClose();
+  assert.equal(ditutup, 1);
+  assert.equal(semua(renderDangkal(m.peringatan.default, { pesan: '', onTutup }).render(), 'Alert').length, 0);
+});
 
 // ---------------- Kasir POS ----------------
 
