@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
@@ -15,7 +17,8 @@ const AdminKantinAdd = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const mutation = useMutation({
+  const mutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: async (payload) => (await axiosInstance.post(URL_API, payload)).data,
     onSuccess: (respons) => {
       queryClient.invalidateQueries({ queryKey: ['adminKantin'] });

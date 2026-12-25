@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -48,6 +48,7 @@ import {
 import MenuUnitDialog from 'src/apps/admin-sekolah/kantin/unit/MenuUnitDialog';
 import UnitKantinFormDialog from 'src/apps/admin-sekolah/kantin/unit/UnitKantinFormDialog';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 
 const KOLOM = 7;
 
@@ -92,7 +93,7 @@ const UnitKantinPage = () => {
     queryFn: ambilDaftarAkunAdminKantin,
   });
 
-  const simpanMutation = useMutation({
+  const simpanMutation = useKirimSekali({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: (payload) =>
       dialogForm.mode === 'ubah' && dialogForm.awal

@@ -3,7 +3,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import {
-  TIRUAN_KANTIN, ketik, mutasiTiruan, satu, semua, tombol, tunggu,
+  TIRUAN_KANTIN, isian, ketik, mutasiTiruan, satu, semua, tombol, tunggu,
 } from './ujiKantin.js';
 
 const A = '11111111-2222-4333-8444-555555555555';
@@ -193,7 +193,8 @@ test('POS: saldo yang sudah terpotong tidak menghalangi kirim ulang, dan jawaban
   await bayar(r);
   assert.equal(terkirim.length, 2);
   assert.equal(kunciKe(1), kunciKe(0));
-  assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+  assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+  assert.equal(satu(r, 'Alerts').props.success, '');
   assert.match(satu(r, 'StrukTransaksiDialog').props.judul, /Sudah Tercatat/);
 });
 
@@ -215,6 +216,35 @@ test('POS: berhasil atau ditolak melepas kunci sehingga kiriman berikutnya memak
   tambahMenu(r, 0);
   await bayar(r);
   assert.notEqual(kunciKe(4), kunciKe(2));
+});
+
+test('POS: hanya PIN salah atau terkunci yang mengosongkan PIN dan memutar kunci, bukan semua 403', async () => {
+  const r = pos();
+  pilihMurid(r, A);
+  tambahMenu(r, 0);
+  const kirimLagi = async () => {
+    formulirPin(r).props.onSubmit({ preventDefault: () => {} });
+    await tunggu();
+  };
+  const isiPin = () => isian(r, 'pin_checkout').props.value;
+  jawab = [
+    gagal(HTTP(403, { kode: 'KANTIN_NONAKTIF' })),
+    gagal(HTTP(403, { kode: 'DOMPET_NONAKTIF' })),
+    gagal(HTTP(403, { kode: 'PIN_SALAH' })),
+    gagal(HTTP(423, { kode: 'PIN_TERKUNCI' })),
+  ];
+  await bayar(r);
+  assert.equal(isiPin(), '012345');
+  await kirimLagi(); // dompet nonaktif
+  assert.equal(isiPin(), '012345');
+  assert.equal(kunciKe(1), kunciKe(0));
+  await kirimLagi(); // PIN salah
+  assert.equal(kunciKe(2), kunciKe(0));
+  assert.equal(isiPin(), '');
+  ketik(r, 'pin_checkout', '012345');
+  await kirimLagi(); // PIN terkunci
+  assert.notEqual(kunciKe(3), kunciKe(2));
+  assert.equal(isiPin(), '');
 });
 
 // ---------------- Isi saldo tunai (kasir dan admin sekolah) ----------------
@@ -251,7 +281,8 @@ for (const [judul, halaman, namaSiswa] of [
     assert.notEqual(kunciKe(2), kunciKe(0));
     await isiSaldo(0, 50000);
     assert.equal(kunciKe(3), kunciKe(0));
-    assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+    assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+    assert.equal(satu(r, 'Alerts').props.success, '');
     await isiSaldo(0, 50000); // sesudah jawaban pasti: setoran baru
     assert.notEqual(kunciKe(4), kunciKe(0));
   });
@@ -328,7 +359,8 @@ test('pencairan: kunci bertahan untuk unit dan nominal sama, baru bila berubah, 
   await cairkan(baru(), 1, 50000);
   assert.equal(terkirim.length, 4);
   assert.equal(kunciKe(3), kunciKe(0));
-  assert.ok(satu(r, 'Alerts').props.success.includes('sudah tercatat'));
+  assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+  assert.equal(satu(r, 'Alerts').props.success, '');
 });
 
 test('pencairan: klik ganda tetap satu permintaan', async () => {

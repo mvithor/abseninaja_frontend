@@ -34,12 +34,13 @@ export const PESAN_BELUM_PASTI = Object.freeze({
 
 export const PESAN_SUDAH_TERCATAT = Object.freeze({
   belanja:
-    'Pesanan ini sudah tercatat pada percobaan sebelumnya, saldo tidak dipotong lagi. Bila ini pesanan baru, susun ulang lalu bayar.',
+    'Saldo murid tidak terpotong lagi: pesanan ini sudah tercatat pada percobaan sebelumnya. Bila ini pesanan baru, susun ulang lalu bayar.',
   topup:
-    'Isi saldo ini sudah tercatat pada percobaan sebelumnya, saldo tidak ditambah lagi. Bila ada setoran baru, kirim sekali lagi.',
-  reversal: 'Pembatalan ini sudah tercatat pada percobaan sebelumnya, saldo tidak dikembalikan dua kali.',
+    'Saldo murid tidak bertambah lagi: isi saldo ini sudah tercatat pada percobaan sebelumnya. Bila uang yang baru diterima adalah setoran lain, kirim sekali lagi.',
+  reversal:
+    'Saldo murid tidak bertambah lagi: pembatalan ini sudah tercatat pada percobaan sebelumnya.',
   pencairan:
-    'Pencairan ini sudah tercatat pada percobaan sebelumnya, tidak dicatat dua kali. Bila ada pencairan baru, kirim sekali lagi.',
+    'Saldo mengendap unit tidak berkurang lagi: pencairan ini sudah tercatat pada percobaan sebelumnya. Bila ada pencairan baru, kirim sekali lagi.',
 });
 
 // Jawaban yang dikirim sebelum server memeriksa kunci tidak menyatakan apa pun tentang percobaan terdahulu,

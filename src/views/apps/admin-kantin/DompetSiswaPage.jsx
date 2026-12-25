@@ -28,7 +28,8 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import {
   ambilDetailDompet,
   cariSiswaDompet,
@@ -61,8 +62,7 @@ const DompetSiswaPage = () => {
   const [statusSiswa, setStatusSiswa] = useState('aktif');
   const qDebounced = useDebouncedValue(searchQuery, 300);
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [aksi, setAksi] = useState({ jenis: null, item: null });
   const [siswaDetailId, setSiswaDetailId] = useState(null);
@@ -101,7 +101,8 @@ const DompetSiswaPage = () => {
       segarkanCacheDompet();
       setErrorDialog('');
       setError('');
-      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.topup : res?.msg || 'Top-up saldo murid berhasil dicatat.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.topup);
+      else setSuccess(res?.msg || 'Top-up saldo murid berhasil dicatat.');
       setAksi({ jenis: null, item: null });
     },
     onGagal: (err, { belumPasti, pesan }) => {
@@ -153,7 +154,8 @@ const DompetSiswaPage = () => {
   return (
     <PageContainer title="Dompet Murid & Top-Up" description="Kelola saldo, top-up loket, PIN, dan limit harian murid">
       <ParentCard title="Dompet Murid & Top-Up Loket">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+        <Alerts key={kunciPesan} error={error} success={success} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <SearchButton

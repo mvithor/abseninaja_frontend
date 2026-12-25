@@ -29,7 +29,8 @@ import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarPencairanSekolah,
@@ -95,8 +96,7 @@ const KeuanganSekolahPage = () => {
   const [kantinFilter, setKantinFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [dialogBuat, setDialogBuat] = useState({ buka: false, kantinId: null });
   const [targetStatus, setTargetStatus] = useState(null);
@@ -138,7 +138,8 @@ const KeuanganSekolahPage = () => {
       segarkanKeuangan();
       setErrorDialog('');
       setError('');
-      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.pencairan : res?.msg || 'Pencairan dana kantin berhasil dicatat.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairan);
+      else setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
       setDialogBuat({ buka: false, kantinId: null });
     },
     onGagal: (err, { belumPasti, pesan }) => {
@@ -175,7 +176,8 @@ const KeuanganSekolahPage = () => {
     <PageContainer title="Pencairan & Rekonsiliasi Kantin" description="Audit rekening penampung dan settlement pencairan kantin">
       <Box sx={{ pb: 5 }}>
         <Stack spacing={3}>
-          <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+          <Alerts key={kunciPesan} error={error} success={success} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">

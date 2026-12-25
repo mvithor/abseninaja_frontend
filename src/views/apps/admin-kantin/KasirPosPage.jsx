@@ -40,7 +40,8 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import PageContainer from 'src/components/container/PageContainer';
 import DashboardCard from 'src/components/shared/DashboardCard';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarMenu,
@@ -95,8 +96,9 @@ const KasirPosPage = () => {
   const [pinInput, setPinInput] = useState('');
   const [kunciIdem, setKunciIdem] = useState('');
   const [errorPin, setErrorPin] = useState('');
-  const [successMsg, setSuccessMsg, kunciSukses] = usePesanAlert('');
-  const [errorMsg, setErrorMsg, kunciError] = usePesanAlert('');
+  const {
+    success: successMsg, setSuccess: setSuccessMsg, error: errorMsg, setError: setErrorMsg, tercatat, setTercatat, kunci: kunciPesan,
+  } = usePesanUang();
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
@@ -153,7 +155,8 @@ const KasirPosPage = () => {
       setKeranjang([]);
       setCatatan('');
       setErrorMsg('');
-      setSuccessMsg(sudahTercatat ? PESAN_SUDAH_TERCATAT.belanja : res?.msg || 'Pembayaran kasir berhasil diproses.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.belanja);
+      else setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
       setStrukSudahTercatat(sudahTercatat);
       setStrukHasil(
         transaksi
@@ -172,11 +175,14 @@ const KasirPosPage = () => {
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
       // PIN salah/terkunci tidak membentuk transaksi, maka siapkan idempotency key baru agar retry tidak konflik.
-      if (status === 403 || status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI') {
+      // 403 lain (kantin, akun, atau dompet nonaktif) bukan soal PIN: isian dan kunci dibiarkan.
+      const pinSalah = status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI';
+      if (pinSalah) {
         setKunciIdem(buatKunciIdempotensi('kasir'));
         setPinInput('');
-        queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
       }
+      // Status dompet dimuat ulang juga pada 403 lain supaya dompet yang dinonaktifkan terlihat.
+      if (pinSalah || status === 403) queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
       setErrorPin(pesanGalatKantin(err, 'Gagal memproses pembayaran kasir.'));
     },
   });
@@ -280,7 +286,8 @@ const KasirPosPage = () => {
           />
         </Box>
 
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={errorMsg} success={successMsg} />
+        <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Grid container spacing={2.5} alignItems="flex-start">
           {/* Kolom Kiri: Katalog Menu Tersedia */}
