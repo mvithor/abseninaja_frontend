@@ -9,8 +9,8 @@ export const KONTAK_RESMI = true;
 export const KONTAK_TAMPIL = KONTAK_RESMI || import.meta.env.DEV;
 
 export const CONTACT = {
-  whatsappNumber: '6285789410532', // format internasional tanpa tanda +
-  whatsappDisplay: '0857-8941-0532',
+  whatsappNumber: '6289506310124', // format internasional tanpa tanda +
+  whatsappDisplay: '0895-0631-0124',
   email: 'halo@abseninaja.com',
 };
 

@@ -15,7 +15,7 @@ import { createServer } from 'vite';
 const AKAR = fileURLToPath(new URL('../../../../', import.meta.url));
 const L = '/src/views/landing';
 const URL_FORM = 'https://form.tiruan.test/x';
-const WA = 'https://wa.me/6285789410532?text=';
+const WA = 'https://wa.me/6289506310124?text=';
 
 const server = [];
 after(() => Promise.all(server.map((s) => s.close())));
