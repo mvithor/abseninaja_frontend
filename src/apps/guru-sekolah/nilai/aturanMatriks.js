@@ -3,6 +3,7 @@
 import { tanggalDiZona } from '../../presensi-pegawai/aturanPresensi.js';
 import { rataKategori } from '../desain/rataRata.js';
 import { statusNilai } from '../desain/aturanKotakNilai.js';
+import { asalBatas, batasBerlaku } from '../desain/batasKktp.js';
 
 /** Enam kategori yang dikenal semua server: kunci, judul kartu, sebutan kolom. */
 export const KATEGORI_NILAI = Object.freeze([
@@ -41,7 +42,8 @@ export function kolomDari(meta, kategori) {
     const nomor = kategori === 'TUGAS_SUSULAN' ? ke : s.urutan ?? i + 1;
     return {
       id: s.id, kategori, nama: tunggal ? nama : `${nama} ${nomor}`, judul: s.judul ?? '', tanggal: s.tanggal ?? null,
-      maks: s.maks ?? 100, kkm: s.kkm ?? null, kategoriTugas: s.kategori_tugas ?? null,
+      maks: s.maks ?? 100, kkm: batasBerlaku(s), kategoriTugas: s.kategori_tugas ?? null,
+      ...(asalBatas(s) && { asalBatas: asalBatas(s) }),
     };
   });
 }

@@ -12,6 +12,7 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPenilaian';
 import { aksesHilang, ulangiMuat, uraiGalatNilai } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
 import DialogPemakaian from 'src/apps/guru-sekolah/penilaian-bersama/DialogPemakaian';
+import { asalBatas, batasBerlaku } from 'src/apps/guru-sekolah/desain/batasKktp';
 import BerkasGuru from 'src/apps/guru-sekolah/tugas/BerkasGuru';
 import DaftarPengumpulan from 'src/apps/guru-sekolah/tugas/DaftarPengumpulan';
 import KepalaTugas from 'src/apps/guru-sekolah/tugas/KepalaTugas';
@@ -123,7 +124,7 @@ const TugasRincianPage = () => {
     ['Pengumpulan', labelDari(MODE_PENGUMPULAN, t.submission_mode)],
     ['Terlambat', t.allow_late && t.late_until ? `Diterima sampai ${tanggalPanjang(tanggalDiZona(t.late_until, zona))}` : 'Tidak diterima'],
     ['Nilai maksimal', t.max_score ?? 100],
-    ['Batas tuntas (KKTP)', t.kkm ?? null],
+    ['Batas tuntas (KKTP)', asalBatas(t) || batasBerlaku(t)],
     ['Sifat', t.metadata?.jenis_tugas ? labelDari(SIFAT_TUGAS, t.metadata.jenis_tugas) : null],
     ['Jenis soal', t.jenis_soal ? labelDari(JENIS_SOAL, t.jenis_soal) : null],
   ].filter(([, v]) => v !== null) : [];
@@ -198,7 +199,7 @@ const TugasRincianPage = () => {
               </>
             ) : (
               <DaftarPengumpulan
-                key={t.id} api={api} userId={userId} tugasId={t.id} kertas={kertas} sasaranMurid={Boolean(t.is_targeted)} kkm={t.kkm ?? null}
+                key={t.id} api={api} userId={userId} tugasId={t.id} kertas={kertas} sasaranMurid={Boolean(t.is_targeted)} kkm={batasBerlaku(t)}
                 zona={zona} kelas={t.jadwal?.kelas ?? ''} pilihanKelas={pilihanKelas} fokus={fokus}
                 onBuka={(siswaId) => navigate(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(t.id)}&siswa=${encodeURIComponent(siswaId)}`, { state: { dari, asal: 'rinci' } })}
               />
@@ -235,7 +236,8 @@ const TugasRincianPage = () => {
       {t?.offering_id && (
         <DialogPemakaian
           buka={pakai} api={api} userId={userId} offeringId={t.offering_id} asal="TUGAS_MAPEL" asalRef={t.id} kelas={kelas}
-          onTutup={() => setPakai(false)} onSelesai={() => setPesan({ jenis: 'info', teks: 'Pemakaian di LAD tersimpan.' })}
+          onTutup={() => setPakai(false)} // Tautan TP mengubah batas yang berlaku: rinciannya dibaca lagi.
+          onSelesai={() => { setPesan({ jenis: 'info', teks: 'Pemakaian di LAD tersimpan.' }); rincian.refetch(); }}
         />
       )}
     </HalamanPenilaian>

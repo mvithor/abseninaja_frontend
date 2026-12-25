@@ -61,5 +61,9 @@ export const buatApiPenilaian = (klien) => ({
   // LAD
   pilihanTp: (offeringId, konfig) => badan(klien.get(`${LAD}/aplikasi/pilihan-tp`, { ...konfig, params: { offering_id: offeringId } })),
   nilaiAplikasi: (kelasMapelId, konfig) => badan(klien.get(`${LAD}/kelas/${e(kelasMapelId)}/nilai-aplikasi`, konfig)),
-  tautkanTp: (kelasMapelId, data, konfig) => badan(klien.put(`${LAD}/kelas/${e(kelasMapelId)}/nilai-aplikasi/tautan`, data, konfig)),
+  // Tautan TP mengubah batas yang berlaku pada tugas maupun sesi: kedua bacaan dibuat basi.
+  tautkanTp: (kelasMapelId, data, konfig) => tulis('tugas', () => {
+    catatTulis('sesi');
+    return klien.put(`${LAD}/kelas/${e(kelasMapelId)}/nilai-aplikasi/tautan`, data, konfig);
+  }).finally(() => catatTulis('sesi')),
 });
