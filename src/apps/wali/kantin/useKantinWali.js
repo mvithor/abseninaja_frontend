@@ -21,7 +21,7 @@ const ambil = async (siswaId, jalur, params) => {
   return milikAnak(r.data?.data, siswaId);
 };
 
-const DASAR = { staleTime: 30_000, retry: bolehUlang, retryDelay: jedaUlang };
+const DASAR = { staleTime: 30_000, retry: (n, err) => !err?.anakLain && bolehUlang(n, err), retryDelay: jedaUlang };
 
 /** Saldo, pemakaian hari ini, sisa batas, dan hak ubah batas satu anak. */
 export const useDompetAnak = (siswaId) => {
@@ -62,14 +62,15 @@ export const useTransaksiKantin = (siswaId, id) => {
  */
 export const useAturBatas = (siswaId) => {
   const klien = useQueryClient();
-  const muatDompet = () => klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  // Muat ulang tidak pernah ditunggu: GET yang lambat atau diulang tidak boleh menahan hasil simpan di dialog.
+  const muatDompet = () => { klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] }); };
   return useMutation(jagaMutasiSesi({
     mutationKey: [AKAR, 'batas', siswaId],
     mutationFn: async (badan) => (await axiosInstance.put(`${KANTIN_WALI_API}/anak/${siswaId}/limit`, badan)).data,
     onSuccess: muatDompet,
-    onError: async (err) => {
-      await muatDompet();
-      if (anakTidakDitemukan(err)) await klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    onError: (err) => {
+      muatDompet();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
     },
   }));
 };

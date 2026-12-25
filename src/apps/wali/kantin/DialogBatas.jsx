@@ -1,6 +1,7 @@
 // Ubah atau hapus batas belanja harian. Tiga pilihan terpisah supaya "tanpa batas" (null) dan "tidak boleh belanja" (0)
-// tidak tertukar. Dialog tetap terbuka bila gagal atau belum pasti, dengan batas terbaru dari server di atasnya.
-import { useId, useState } from 'react';
+// tidak tertukar. Dialog tetap terbuka bila gagal atau belum pasti, dengan batas terbaru dari server di atasnya. Sesudah
+// hasil belum pasti, simpan ditahan sampai batas terbaca lagi.
+import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { IconWallet } from '@tabler/icons-react';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
@@ -17,31 +18,50 @@ const PILIHAN = [
   { kode: 'nominal', label: 'Batasi per hari', deskripsi: 'Tentukan nominal' },
 ];
 
-const DialogBatas = ({ siswaId, data, basi = false, onTutup, onTersimpan }) => {
+const DialogBatas = ({
+  siswaId, data, basi = false, memeriksa = false, menunggu = false, terbacaPada = 0, onPeriksa, onTutup, onTersimpan,
+}) => {
   const id = useId();
   const simpan = useAturBatas(siswaId);
+  // `isPending` baru berubah pada render berikutnya, jadi klik atau Enter ganda ditahan lewat ref.
+  const mengirim = useRef(false);
+  const [belumPastiSejak, setBelumPastiSejak] = useState(null);
   const limit = data.dompet?.limit_harian ?? null;
-  const [isian, setIsian] = useState(() => isianDariBatas(limit));
+  // Selama belum disentuh, isian mengikuti server: dialog yang dibuka selagi dompet dimuat ulang tidak membawa nilai lama.
+  const [ubahan, setIsian] = useState(null);
+  const isian = ubahan ?? isianDariBatas(limit);
   const [galatIsian, setGalatIsian] = useState('');
   const [pesan, setPesan] = useState('');
   const sibuk = simpan.isPending;
   const boleh = Boolean(data.bisa_ubah_limit);
   const tutup = () => { if (!sibuk) onTutup(); };
+  // Dibandingkan dengan waktu bacaan, bukan hanya `basi`: saat peramban luring kueri dijeda tanpa galat.
+  const belumTerbaca = belumPastiSejak !== null && (basi || memeriksa || !(terbacaPada >= belumPastiSejak));
+  const perluDiperiksa = basi || belumTerbaca;
+  const tahan = belumTerbaca || (ubahan === null && memeriksa);
+  let keadaanPeriksa = '';
+  if (memeriksa) keadaanPeriksa = 'Memeriksa batas terbaru...';
+  else if (menunggu && (perluDiperiksa || pesan)) keadaanPeriksa = 'Menunggu koneksi internet untuk memeriksa batas.';
 
   const kirim = (e) => {
     e.preventDefault();
-    if (sibuk || !boleh) return;
+    if (mengirim.current || sibuk || !boleh || tahan) return;
     const salah = galatIsianBatas(isian);
     setGalatIsian(salah);
     setPesan('');
     if (salah) return;
+    mengirim.current = true;
+    setIsian(isian);
+    setBelumPastiSejak(null);
     simpan.mutate(badanBatas(isian), {
       onSuccess: onTersimpan,
       onError: (err) => {
         const hasil = hasilSimpan(err);
         setPesan(hasil.pesan);
         setGalatIsian(hasil.isian);
+        if (hasil.takPasti) setBelumPastiSejak(Date.now());
       },
+      onSettled: () => { mengirim.current = false; },
     });
   };
 
@@ -55,7 +75,7 @@ const DialogBatas = ({ siswaId, data, basi = false, onTutup, onTersimpan }) => {
       kaki={(
         <>
           <button type="button" className="btn-t" onClick={tutup} disabled={sibuk}>Batal</button>
-          <button type="submit" form={id} className="btn-p" disabled={sibuk || !boleh}>{sibuk ? 'Menyimpan' : 'Simpan batas'}</button>
+          <button type="submit" form={id} className="btn-p" disabled={sibuk || !boleh || tahan}>{sibuk ? 'Menyimpan' : 'Simpan batas'}</button>
         </>
       )}
     >
@@ -65,6 +85,10 @@ const DialogBatas = ({ siswaId, data, basi = false, onTutup, onTersimpan }) => {
           {basi && ' (belum berhasil dimuat ulang)'}
         </p>
         {pesan && <p className="knpesan" role="alert">{pesan}</p>}
+        {keadaanPeriksa && <p className="catatan" role="status">{keadaanPeriksa}</p>}
+        {perluDiperiksa && (
+          <button type="button" className="btn-s knperiksa" onClick={onPeriksa} disabled={memeriksa}>Periksa batas saat ini</button>
+        )}
         <PilihanKartu
           ariaLabel="Jenis batas harian"
           opsi={PILIHAN}
@@ -95,6 +119,10 @@ DialogBatas.propTypes = {
   siswaId: PropTypes.string.isRequired,
   data: PropTypes.object.isRequired,
   basi: PropTypes.bool,
+  memeriksa: PropTypes.bool,
+  menunggu: PropTypes.bool,
+  terbacaPada: PropTypes.number,
+  onPeriksa: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
   onTersimpan: PropTypes.func.isRequired,
 };

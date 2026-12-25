@@ -14,8 +14,9 @@
 .bw .knfil{flex-wrap:wrap}
 .bw .kntgl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;min-width:0}
 .bw .kntgl label,.bw .knnominal{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--t5)}
-.bw .kntgl input{width:160px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif}
-.bw .kntgl input:focus{outline:0;border-color:var(--m500)}
+.bw .kntgl input,.bw .kntgl select{width:160px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif}
+.bw .kntgl select{width:200px;box-sizing:border-box}
+.bw .kntgl input:focus,.bw .kntgl select:focus{outline:0;border-color:var(--m500)}
 .bw .knhal{margin-top:16px}
 
 .bw .knjml{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
@@ -28,7 +29,7 @@
 .bw .knitem>b{flex:0 0 auto;font-variant-numeric:tabular-nums}
 
 .bw .knform{gap:14px}
-.bw .knnominal input{font-variant-numeric:tabular-nums}
+.bw .knperiksa{align-self:flex-start}.bw .knnominal input{font-variant-numeric:tabular-nums}
 .bw .knpesan{padding:12px 14px;border-radius:var(--r-btn);background:var(--m50);color:var(--t9)}
 .bw .kngalat{margin:0 0 8px;color:var(--alpa-t);font-size:13px}
 
@@ -39,6 +40,7 @@
 .bw .prfil.knfil{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
 .bw .kntgl{width:100%}
 .bw .kntgl label{flex:1 1 130px}
-.bw .kntgl input{width:100%;font-size:16px}
+.bw .kntgl input,.bw .kntgl select{width:100%;font-size:16px}
+.bw .kntgl label.knkantin{flex-basis:100%}
 .bw .row .knjml small{display:none}
 }

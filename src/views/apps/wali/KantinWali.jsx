@@ -2,7 +2,7 @@
 // wali lain yang memakai sesi web.
 import { IconToolsKitchen2 } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import { pesanGalatWali } from 'src/components/wali-data/waliConfig';
+import { pesanBaca } from 'src/apps/wali/kantin/dataKantin';
 import { useAnakTerpilih } from 'src/components/wali-data/useAnakWali';
 import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
 import { Galat, Rangka } from 'src/apps/wali/data-anak/Keadaan';
@@ -23,7 +23,7 @@ const KantinWali = () => {
         {isLoading ? (
           <Rangka tinggi={[56, 190, 280]} />
         ) : isError && !anak ? (
-          <Galat pesan={pesanGalatWali(error, 'Data anak gagal dimuat.')} onAksi={() => refetch()} />
+          <Galat pesan={pesanBaca(error, 'Data anak gagal dimuat.')} onAksi={() => refetch()} />
         ) : !anak ? (
           <KartuWali>
             <Kosong ikon={IconToolsKitchen2}>Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.</Kosong>

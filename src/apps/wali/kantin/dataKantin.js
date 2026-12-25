@@ -14,12 +14,30 @@ export const JENIS_SARINGAN = Object.freeze([
   { kode: 'REVERSAL', label: 'Pembatalan' },
 ]);
 
-/** Jawaban milik anak lain (atau kosong) tidak pernah ditampilkan: server selalu menggemakan `siswa_id`. */
+/**
+ * Jawaban milik anak lain (atau kosong) tidak pernah ditampilkan: server selalu menggemakan `siswa_id`. Galatnya ditandai
+ * `anakLain` supaya tidak dibaca sebagai jaringan putus dan tidak diulang.
+ */
 export const milikAnak = (data, siswaId) => {
   if (String(data?.siswa_id ?? '').toLowerCase() !== String(siswaId).toLowerCase()) {
-    throw new Error('Data bukan milik anak yang dipilih.');
+    throw Object.assign(new Error('Data bukan milik anak yang dipilih.'), { anakLain: true });
   }
   return data;
+};
+
+// ---------------- Kantin sekolah ----------------
+
+/**
+ * Keadaan `daftar_kantin` pada jawaban dompet (termasuk kantin yang sudah tutup). Server lama tidak mengirimnya: tidak ada
+ * saringan maupun keterangan.
+ */
+export const keadaanKantin = (daftar) => {
+  if (!Array.isArray(daftar)) return { adaSaringan: false, belumPakai: false, semuaTutup: false };
+  return {
+    adaSaringan: daftar.length > 1,
+    belumPakai: daftar.length === 0,
+    semuaTutup: daftar.length > 0 && !daftar.some((k) => k.is_aktif),
+  };
 };
 
 // ---------------- Batas harian: null = tanpa batas, 0 = tidak boleh belanja sama sekali ----------------
@@ -77,10 +95,11 @@ export const terapkanTanggal = (terapan, draf) => {
   return siap && !galatRentang(draf) ? { dari: draf.dari, sampai: draf.sampai } : terapan;
 };
 
-export const parameterRiwayat = ({ jenis, dari, sampai, page }, zona) => ({
+export const parameterRiwayat = ({ jenis, kantin, dari, sampai, page }, zona) => ({
   page,
   limit: BATAS_HALAMAN,
   ...(jenis ? { jenis_transaksi: jenis } : {}),
+  ...(kantin ? { kantin_id: Number(kantin) } : {}),
   ...rentangTanggalQuery(dari, sampai, zona || 'Asia/Jakarta'),
 });
 
@@ -110,7 +129,8 @@ const PESAN_ANAK_LEPAS = 'Data anak tidak ditemukan. Anak mungkin sudah tidak te
 export const pesanBaca = (err, cadangan = 'Data gagal dimuat.') => {
   const status = err?.response?.status;
   const pesan = err?.response?.data?.msg;
-  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
+  if (err?.anakLain) return 'Data yang diterima bukan milik anak yang dipilih.';
+  if (!err?.response) return'Tidak dapat terhubung ke server. Periksa koneksi internet.';
   if (status === 429) return 'Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.';
   if (status === 503) return 'Layanan sibuk. Coba lagi sebentar.';
   if (status === 404) return pesan === 'Data anak tidak ditemukan' ? PESAN_ANAK_LEPAS : 'Data tidak ditemukan.';
@@ -129,6 +149,9 @@ export const hasilSimpan = (err) => {
   if (status === 403 && data?.kode === 'DOMPET_NONAKTIF') return pasti('Dompet kantin dinonaktifkan sekolah, jadi batas harian tidak dapat diubah.');
   if (status === 403) return pasti('Akun ini tidak diizinkan mengubah batas harian.');
   if (status === 404) return pasti(PESAN_ANAK_LEPAS);
+  if (status === 409 && data?.kode === 'KANTIN_BELUM_TERSEDIA') {
+    return pasti('Belum ada kantin yang buka di sekolah ini, jadi batas harian belum dapat diatur.');
+  }
   if (status === 409) return pasti('Data sedang diubah bersamaan. Periksa batas saat ini, lalu simpan lagi bila perlu.');
   if (status === 422) {
     const isian = data?.errors?.limit_harian || 'Nilai batas harian tidak diterima.';

@@ -15,6 +15,7 @@ before(async () => {
     riwayat: 'src/apps/wali/kantin/Riwayat.jsx',
     rincian: 'src/apps/wali/kantin/RincianTransaksi.jsx',
     halaman: 'src/views/apps/wali/KantinWali.jsx',
+    isi: 'src/apps/wali/kantin/IsiKantin.jsx',
     nav: 'src/apps/wali/navWali.js',
   }, {
     tiruan: {
@@ -160,7 +161,7 @@ describe('kartu dompet', () => {
 });
 
 describe('formulir batas', () => {
-  const buka = (limit, data = {}) => {
+  const buka = (limit, data = {}, tambahan = {}) => {
     const kirim = [];
     globalThis.__uji = {
       state: AKUN,
@@ -168,14 +169,17 @@ describe('formulir batas', () => {
       useMutation: () => ({ mutate: (badan, opsi) => kirim.push({ badan, opsi }), isPending: false }),
     };
     const tutup = [];
-    const r = renderDangkal(m.batas.default, {
+    const props = {
       siswaId: 's1', data: { ...DOMPET, ...data, dompet: { ...DOMPET.dompet, limit_harian: limit } },
-      onTutup: () => tutup.push(1), onTersimpan: () => tutup.push('tersimpan'),
-    });
+      onTutup: () => tutup.push(1), onTersimpan: () => tutup.push('tersimpan'), ...tambahan,
+    };
+    const r = renderDangkal(m.batas.default, props);
     const pilihan = () => cariSemua(r.render(), (_el, n) => n === 'PilihanKartu')[0].props;
     const simpan = () => cariSemua(r.render(), (el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
     const isi = (v) => cariSemua(r.render(), (el, n) => n === 'input')[0].props.onChange({ target: { value: v } });
-    return { r, kirim, tutup, pilihan, simpan, isi };
+    // Mutasi tiruan tidak pernah selesai sendiri; dipanggil saat uji menganggap permintaan terakhir sudah dijawab.
+    const selesai = () => kirim.at(-1).opsi.onSettled?.();
+    return { r, props, kirim, tutup, pilihan, simpan, isi, selesai };
   };
 
   it('pilihan awal mengikuti nilai tersimpan', () => {
@@ -188,8 +192,10 @@ describe('formulir batas', () => {
     const f = buka(25000);
     f.pilihan().onChange('tanpa');
     f.simpan();
+    f.selesai();
     f.pilihan().onChange('tutup');
     f.simpan();
+    f.selesai();
     f.pilihan().onChange('nominal');
     f.isi('30.000');
     f.simpan();
@@ -215,6 +221,319 @@ describe('formulir batas', () => {
     assert.deepEqual(f.tutup, []);
     f.kirim[0].opsi.onSuccess();
     assert.deepEqual(f.tutup, ['tersimpan']);
+  });
+
+  const tombolSimpan = (f) => cariSemua(f.r.render(), (el, n) => n === 'button' && el.props.type === 'submit')[0].props;
+  const tombolPeriksa = (f) => tombol(f.r.render(), /^Periksa batas saat ini$/);
+
+  it('dua kali kirim sebelum render ulang hanya satu PUT; sesudah selesai boleh lagi', () => {
+    const f = buka(25000);
+    const form = cariSemua(f.r.render(), (_el, n) => n === 'form')[0];
+    form.props.onSubmit({ preventDefault() {} });
+    form.props.onSubmit({ preventDefault() {} });
+    assert.equal(f.kirim.length, 1);
+    f.selesai();
+    f.simpan();
+    assert.equal(f.kirim.length, 2);
+  });
+
+  it('hasil belum pasti: simpan ditahan sampai batas terbaca lagi dari server', () => {
+    const periksa = [];
+    const f = buka(25000, {}, { onPeriksa: () => periksa.push(1), terbacaPada: 1000 });
+    f.simpan();
+    f.kirim[0].opsi.onError({ request: {} });
+    f.selesai();
+
+    // Muat ulang sedang berjalan.
+    f.r.render({ ...f.props, memeriksa: true });
+    assert.match(teks(f.r.render()), /Memeriksa batas terbaru/);
+    assert.equal(tombolSimpan(f).disabled, true);
+    assert.equal(tombolSimpan(f).children, 'Simpan batas');
+    assert.equal(tombolPeriksa(f)[0].props.disabled, true);
+
+    // Muat ulang gagal: periksa dari dalam dialog; Enter di kolom isian pun tidak mengirim.
+    f.r.render({ ...f.props, memeriksa: false, basi: true });
+    assert.equal(tombolSimpan(f).disabled, true);
+    assert.equal(tombolPeriksa(f)[0].props.disabled, false);
+    tombolPeriksa(f)[0].props.onClick();
+    assert.deepEqual(periksa, [1]);
+    f.simpan();
+    assert.equal(f.kirim.length, 1);
+
+    // Peramban luring: kueri dijeda tanpa galat dan tanpa memuat, tetapi belum ada bacaan baru.
+    f.r.render({ ...f.props, basi: false, menunggu: true });
+    assert.equal(tombolSimpan(f).disabled, true);
+    assert.match(teks(f.r.render()), /Menunggu koneksi/);
+
+    f.r.render({ ...f.props, menunggu: false, terbacaPada: Date.now() + 1 });
+    assert.equal(tombolSimpan(f).disabled, false);
+    assert.equal(tombolPeriksa(f).length, 0);
+    f.simpan();
+    assert.equal(f.kirim.length, 2);
+  });
+
+  it('galat yang pasti tidak menahan simpan; data basi tetap menyediakan periksa batas', () => {
+    const f = buka(25000, {}, { onPeriksa: () => {}, terbacaPada: 1000 });
+    f.simpan();
+    f.kirim[0].opsi.onError({ response: { status: 429, data: {} } });
+    f.selesai();
+    assert.equal(tombolSimpan(f).disabled, false);
+    assert.equal(tombolPeriksa(f).length, 0);
+    f.r.render({ ...f.props, basi: true });
+    assert.equal(tombolSimpan(f).disabled, false);
+    assert.equal(tombolPeriksa(f).length, 1);
+  });
+});
+
+describe('simpan batas tidak menunggu muat ulang saat gagal', () => {
+  const jalankan = async (err) => {
+    let opsi;
+    const dibatalkan = [];
+    globalThis.__uji = {
+      state: AKUN,
+      // Muat ulang dompet yang tidak kunjung selesai (jaringan masih putus, sedang diulang).
+      queryClient: { invalidateQueries: (s) => { dibatalkan.push(s.queryKey); return new Promise(() => {}); } },
+      useMutation: (o) => { opsi = o; return {}; },
+    };
+    renderDangkal(() => { m.kait.useAturBatas('s1'); return null; });
+    const konteks = await opsi.onMutate({});
+    const selesai = await Promise.race([
+      Promise.resolve(opsi.onError(err, {}, konteks)).then(() => true),
+      new Promise((r) => { setTimeout(() => r(false), 0); }),
+    ]);
+    return { selesai, dibatalkan };
+  };
+
+  it('pesan dialog tidak tertahan; anak lepas tetap memuat ulang daftar anak', async () => {
+    const putus = await jalankan({ request: {} });
+    assert.equal(putus.selesai, true);
+    assert.deepEqual(putus.dibatalkan, [['wali-kantin', 'dompet', 's1']]);
+    const lepas = await jalankan({ response: { status: 404 } });
+    assert.deepEqual(lepas.dibatalkan, [['wali-kantin', 'dompet', 's1'], ['wali-anak']]);
+  });
+});
+
+describe('temuan uji peramban', () => {
+  it('berhasil pun tidak menunggu muat ulang dompet', async () => {
+    let opsi;
+    globalThis.__uji = {
+      state: AKUN,
+      queryClient: { invalidateQueries: () => new Promise(() => {}) },
+      useMutation: (o) => { opsi = o; return {}; },
+    };
+    renderDangkal(() => { m.kait.useAturBatas('s1'); return null; });
+    const konteks = await opsi.onMutate({});
+    const selesai = await Promise.race([
+      Promise.resolve(opsi.onSuccess({}, {}, konteks)).then(() => true),
+      new Promise((r) => { setTimeout(() => r(false), 0); }),
+    ]);
+    assert.equal(selesai, true);
+  });
+
+  it('dialog yang dibuka selagi dompet dimuat ulang mengikuti nilai baru, dan isian yang belum disentuh tidak dikirim dulu', () => {
+    const kirim = [];
+    globalThis.__uji = {
+      state: AKUN,
+      queryClient: {},
+      useMutation: () => ({ mutate: (badan) => kirim.push(badan), isPending: false }),
+    };
+    const data = (limit) => ({ ...DOMPET, dompet: { ...DOMPET.dompet, limit_harian: limit } });
+    const props = { siswaId: 's1', data: data(25000), onPeriksa: () => {}, onTutup: () => {}, onTersimpan: () => {}, memeriksa: true };
+    const r = renderDangkal(m.batas.default, props);
+    const nilai = () => cariSemua(r.render(), (_el, n) => n === 'PilihanKartu')[0].props.nilai;
+    const simpan = () => cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
+    assert.match(teks(r.render()), /Memeriksa batas terbaru/);
+    simpan();
+    assert.deepEqual(kirim, []);
+    r.render({ ...props, data: data(0), memeriksa: false });
+    assert.equal(nilai(), 'tutup');
+    simpan();
+    assert.deepEqual(kirim, [{ limit_harian: 0 }]);
+    // Sesudah dikirim, isian tidak lagi mengikuti server.
+    r.render({ ...props, data: data(null), memeriksa: false });
+    assert.equal(nilai(), 'tutup');
+  });
+
+  it('kartu tanpa dompet tidak lagi menyebut dompet dibuat sekolah saja', () => {
+    const kosong = { dompet: null, pemakaian_hari_ini: 0, sisa_limit_harian: null, zona_waktu: null };
+    const utama = kartu(kosong);
+    assert.match(utama, /Mengatur batas harian akan membuatnya, dengan saldo masih kosong/);
+    assert.doesNotMatch(utama, /oleh sekolah|Rp\s?0\b/);
+    const lain = kartu({ ...kosong, is_wali_utama: false, bisa_ubah_limit: false });
+    assert.match(lain, /Saldo akan tampil sesudah dompet dibuat/);
+    assert.doesNotMatch(lain, /akan membuatnya|oleh sekolah/);
+  });
+
+  it('nomor halaman dibuat ringkas agar satu baris di ponsel', () => {
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({ data: { items: [TRX], pagination: { total_halaman: 25 } }, isPending: false, isError: false }),
+    };
+    const r = renderDangkal(m.riwayat.default, { siswaId: 's1', zona: 'Asia/Jakarta', onPilih: () => {}, muatAnak: () => {} });
+    assert.equal(cariSemua(r.render(), (_el, n) => n === 'Pagination')[0].props.siblingCount, 0);
+  });
+
+  it('tombol kaki dialog yang nonaktif digambar nonaktif, untuk semua pemakai gaya dialog wali', () => {
+    const css = readFileSync(new URL('../prestasi/dialog.css', import.meta.url), 'utf8');
+    for (const tombolKaki of ['btn-p', 'btn-t']) {
+      assert.match(css, new RegExp(`\\.${tombolKaki}:disabled[^{]*\\{[^}]*opacity`), tombolKaki);
+    }
+    // Sesudah aturan :hover (kekhususan sama), supaya sorotan tidak menghidupkannya lagi.
+    assert.ok(css.indexOf('.btn-p:disabled') > css.indexOf('.btn-p:hover'));
+    assert.ok(css.indexOf('.btn-t:disabled') > css.indexOf('.btn-t:hover'));
+  });
+});
+
+describe('isi halaman', () => {
+  const buka = (data, ubah = {}) => {
+    const muat = [];
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({
+        data, isPending: false, isError: false, isFetching: false, fetchStatus: 'idle', dataUpdatedAt: 1234,
+        refetch: () => muat.push('dompet'), ...ubah,
+      }),
+    };
+    const r = renderDangkal(m.isi.default, { anak: { id: 's1' }, muatAnak: () => muat.push('anak') });
+    const cari = (nama) => cariSemua(r.render(), (_el, n) => n === nama)[0]?.props;
+    return { muat, cari };
+  };
+
+  it('zona kosong atau null memakai Asia/Jakarta untuk riwayat dan rincian', () => {
+    for (const zona of ['', null]) {
+      const f = buka({ ...DOMPET, zona_waktu: zona });
+      assert.equal(f.cari('Riwayat').zona, 'Asia/Jakarta');
+      f.cari('Riwayat').onPilih(5);
+      assert.equal(f.cari('RincianTransaksi').zona, 'Asia/Jakarta');
+    }
+    assert.equal(buka({ ...DOMPET, zona_waktu: 'Asia/Jayapura' }).cari('Riwayat').zona, 'Asia/Jayapura');
+  });
+
+  it('meneruskan daftar kantin dan muat anak ke riwayat', () => {
+    const daftar = [{ id: 1, nama_kantin: 'A', is_aktif: true }];
+    const f = buka({ ...DOMPET, daftar_kantin: daftar });
+    assert.equal(f.cari('Riwayat').daftarKantin, daftar);
+    f.cari('Riwayat').muatAnak();
+    assert.deepEqual(f.muat, ['anak']);
+  });
+
+  it('dialog batas menerima keadaan bacaan dompet dan dapat memuat ulang', () => {
+    const f = buka(DOMPET, { isFetching: true });
+    f.cari('RingkasanDompet').onUbah();
+    const dialog = f.cari('DialogBatas');
+    assert.deepEqual([dialog.memeriksa, dialog.menunggu, dialog.terbacaPada], [true, false, 1234]);
+    dialog.onPeriksa();
+    assert.deepEqual(f.muat, ['dompet']);
+    const jeda = buka(DOMPET, { fetchStatus: 'paused' });
+    jeda.cari('RingkasanDompet').onUbah();
+    assert.equal(jeda.cari('DialogBatas').menunggu, true);
+  });
+});
+
+describe('daftar kantin di kartu dompet', () => {
+  const AKTIF = { id: 1, nama_kantin: 'Kantin Sehat', is_aktif: true };
+  const TUTUP = { id: 2, nama_kantin: 'Kantin Lama', is_aktif: false };
+  const KOSONG = { dompet: null, pemakaian_hari_ini: 0, sisa_limit_harian: null, zona_waktu: null };
+
+  it('sekolah belum memakai kantin: diberi tahu, dengan atau tanpa dompet', () => {
+    const tanpaDompet = kartu({ ...KOSONG, daftar_kantin: [], bisa_ubah_limit: false });
+    assert.match(tanpaDompet, /Sekolah belum memakai kantin/);
+    assert.doesNotMatch(tanpaDompet, /Rp\s?0\b|wali utama/);
+    assert.equal(tombolUbah({ ...KOSONG, daftar_kantin: [], bisa_ubah_limit: false }).length, 0);
+    const adaDompet = kartu({ daftar_kantin: [] });
+    assert.match(adaDompet, /Sekolah belum memakai kantin/);
+    assert.match(adaDompet, /Rp 45\.000/);
+  });
+
+  it('semua kantin tutup dan belum punya dompet: menjelaskan mengapa batas belum dapat diatur', () => {
+    const t = kartu({ ...KOSONG, daftar_kantin: [TUTUP], bisa_ubah_limit: false });
+    assert.match(t, /Belum ada kantin yang buka/);
+    assert.doesNotMatch(t, /belum memakai kantin/);
+  });
+
+  it('kantin aktif, atau server lama tanpa daftar: tanpa keterangan tambahan', () => {
+    for (const daftar_kantin of [[AKTIF], undefined]) {
+      assert.doesNotMatch(kartu({ ...KOSONG, daftar_kantin }), /belum memakai kantin|kantin yang buka/);
+      assert.equal(tombolUbah({ ...KOSONG, daftar_kantin }).length, 1);
+      assert.doesNotMatch(kartu({ daftar_kantin }), /belum memakai kantin/);
+    }
+  });
+});
+
+describe('saringan kantin dan galat riwayat', () => {
+  const DAFTAR = [{ id: 1, nama_kantin: 'Kantin Sehat', is_aktif: true }, { id: 2, nama_kantin: 'Kantin Lama', is_aktif: false }];
+  const buka = (props = {}, hasil = {}) => {
+    const param = [];
+    const muat = [];
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: (o) => {
+        param.push(o.queryKey[3]);
+        return {
+          data: { items: [TRX], pagination: { page: 1, total: 45, total_halaman: 3 } },
+          isPending: false, isError: false, refetch: () => muat.push('riwayat'), ...hasil,
+        };
+      },
+    };
+    const r = renderDangkal(m.riwayat.default, {
+      siswaId: 's1', zona: 'Asia/Jakarta', onPilih: () => {}, muatAnak: () => muat.push('anak'), ...props,
+    });
+    const pilih = () => cariSemua(r.render(), (_el, n) => n === 'select');
+    const galat = () => cariSemua(r.render(), (_el, n) => n === 'Galat')[0]?.props;
+    return { r, param, muat, pilih, galat };
+  };
+
+  it('dua kantin atau lebih: saringan memuat yang tutup, mengirim kantin_id, dan kembali ke halaman 1', () => {
+    const f = buka({ daftarKantin: DAFTAR });
+    assert.equal(f.pilih().length, 1);
+    assert.match(teks(f.pilih()[0]), /Semua kantin.*Kantin Sehat.*Kantin Lama \(tutup\)/);
+    cariSemua(f.r.render(), (_el, n) => n === 'Pagination')[0].props.onChange(null, 2);
+    f.pilih()[0].props.onChange({ target: { value: '2' } });
+    f.r.render();
+    assert.deepEqual(f.param.at(-1), { page: 1, limit: 20, kantin_id: 2 });
+  });
+
+  it('satu kantin, kosong, atau tanpa daftar: tidak ada saringan kantin', () => {
+    for (const daftarKantin of [DAFTAR.slice(0, 1), [], undefined]) {
+      assert.equal(buka({ daftarKantin }).pilih().length, 0);
+    }
+  });
+
+  it('galat muat ulang latar menyebut daftar mungkin belum terbaru', () => {
+    const putus = { isError: true, error: { request: {} } };
+    assert.match(buka({}, putus).galat().pesan, /mungkin belum terbaru/);
+    assert.doesNotMatch(buka({}, { ...putus, data: undefined }).galat().pesan, /belum terbaru/);
+  });
+
+  it('404 memuat ulang daftar anak juga; galat lain tidak', () => {
+    const lepas = buka({}, { isError: true, error: { response: { status: 404, data: { msg: 'Data anak tidak ditemukan' } } } });
+    lepas.galat().onAksi();
+    assert.deepEqual(lepas.muat, ['anak', 'riwayat']);
+    const sibuk = buka({}, { isError: true, error: { response: { status: 500 } } });
+    sibuk.galat().onAksi();
+    assert.deepEqual(sibuk.muat, ['riwayat']);
+  });
+});
+
+describe('galat daftar anak', () => {
+  it('memakai pesan halaman Kantin, bukan pesan formulir isi data anak', () => {
+    const pesan = (error) => {
+      globalThis.__uji = { anak: { list: [], anak: undefined, isError: true, error, refetch: () => {} } };
+      return cariSemua(renderDangkal(m.halaman.default).render(), (_el, n) => n === 'Galat')[0].props.pesan;
+    };
+    for (const e of [{ request: {} }, { response: { status: 500 } }, { response: { status: 403, data: { msg: 'Anda tidak memiliki akses' } } }]) {
+      assert.doesNotMatch(pesan(e), /isian|\bAnda\b/);
+    }
+    assert.match(pesan({ response: { status: 418 } }), /Data anak gagal dimuat/);
+  });
+});
+
+describe('jawaban anak lain tidak diulang', () => {
+  it('kueri tidak mengulang permintaan yang menjawab anak lain', async () => {
+    const opsi = opsiKueri(() => m.kait.useDompetAnak('s1'), { siswa_id: 's2' });
+    const err = await opsi.queryFn().catch((e) => e);
+    assert.equal(opsi.retry(0, err), false);
+    assert.equal(opsi.retry(0, { request: {} }), true);
   });
 });
 

@@ -16,6 +16,9 @@
 .bw:where(.dlgw) a.btn-p{color:var(--kp)}
 .bw:where(.dlgw) .btn-t{border:0;background:transparent;color:var(--t7)}
 .bw:where(.dlgw) .btn-t:hover{background:var(--kb)}
+/* Sesudah :hover: tombol nonaktif tidak boleh tampak dapat diklik. */
+.bw:where(.dlgw) .btn-p:disabled{background:var(--m500);opacity:.55;cursor:not-allowed}
+.bw:where(.dlgw) .btn-t:disabled{background:transparent;opacity:.55;cursor:not-allowed}
 
 @media (max-width:720px){
 .bw:where(.dlgw) .tkv-h{gap:14px;padding:22px 10px 20px 18px}
