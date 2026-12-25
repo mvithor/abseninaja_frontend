@@ -24,7 +24,9 @@ export const InfoDokumen = ({ dokumen, timezone }) => (
 InfoDokumen.propTypes = { dokumen: PropTypes.object.isRequired, timezone: PropTypes.string };
 
 // Form keputusan validasi (setujui / minta revisi) untuk satu dokumen berstatus menunggu_validasi.
-const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonflik, tanpaBerkas = false }) => {
+const FormValidasi = ({
+  dokumen, timezone, onSuccess, onBatal, onSibuk, onKonflik, tanpaBerkas = false, pratinjau = 'ada', onUlangPratinjau,
+}) => {
   const queryClient = useQueryClient();
   const [keputusan, setKeputusan] = useState('');
   const [catatan, setCatatan] = useState('');
@@ -37,6 +39,9 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
   const isSetujui = keputusan === STATUS_PERANGKAT.DISETUJUI;
   const panjangCatatan = catatan.trim().length;
   const catatanKurang = isRevisi && panjangCatatan < MIN_CATATAN;
+  // Setujui menunggu pratinjau memastikan berkasnya ada; minta revisi tidak bergantung pada berkas.
+  const bisaSetujui = !tanpaBerkas && pratinjau === 'ada';
+  const konfirmasi = konfirmasiSetuju && bisaSetujui;
 
   const mutation = useMutation({
     mutationKey: ['validasiPerangkatAjar'],
@@ -91,6 +96,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
       setError(`Catatan revisi wajib diisi minimal ${MIN_CATATAN} karakter`);
       return;
     }
+    if (isSetujui && !bisaSetujui) return;
     // Persetujuan mengunci dokumen, jadi minta konfirmasi sekali lagi.
     if (isSetujui && !konfirmasiSetuju) {
       setKonfirmasiSetuju(true);
@@ -106,7 +112,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
   let labelKirim = 'Setujui dokumen';
   if (mutation.isPending) labelKirim = 'Menyimpan...';
   else if (isRevisi) labelKirim = 'Kirim permintaan revisi';
-  else if (konfirmasiSetuju) labelKirim = 'Ya, setujui';
+  else if (konfirmasi) labelKirim = 'Ya, setujui';
 
   return (
     <>
@@ -150,7 +156,16 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
 
       {isRevisi && <p className="tg-pra">Guru akan bisa mengunggah ulang dokumen ini setelah catatan dikirim.</p>}
       {tanpaBerkas && <p className="tg-pra" role="status">Berkas dokumen ini tidak ditemukan, jadi tidak bisa disetujui.</p>}
-      {konfirmasiSetuju && (
+      {!tanpaBerkas && pratinjau === 'memuat' && isSetujui && (
+        <p className="tg-pra" role="status">Berkas masih dimuat. Setujui aktif sesudah pratinjaunya tampil.</p>
+      )}
+      {!tanpaBerkas && pratinjau === 'gagal' && (
+        <>
+          <p className="tg-pra awas" role="status">Pratinjau berkas gagal dimuat, jadi dokumen belum bisa disetujui.</p>
+          <button type="button" className="dabt lunak wk-tutup" onClick={onUlangPratinjau}>Muat ulang pratinjau</button>
+        </>
+      )}
+      {konfirmasi && (
         <p className="tg-awas" role="status">
           <span>
             Dokumen akan terkunci dan guru tidak bisa mengunggah ulang. Klik <strong>Ya, setujui</strong> untuk melanjutkan.
@@ -160,7 +175,7 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal, onSibuk, onKonfli
 
       <div className="wsd-f">
         <button type="button" className="dabt lunak wk-tutup" onClick={onBatal} disabled={mutation.isPending}>Batal</button>
-        <button type="button" className="dabt utama" onClick={handleSimpan} disabled={!keputusan || mutation.isPending || (tanpaBerkas && !isRevisi)}>
+        <button type="button" className="dabt utama" onClick={handleSimpan} disabled={!keputusan || mutation.isPending || (!isRevisi && !bisaSetujui)}>
           {labelKirim}
         </button>
       </div>
@@ -176,6 +191,9 @@ FormValidasi.propTypes = {
   onSibuk: PropTypes.func,
   onKonflik: PropTypes.func,
   tanpaBerkas: PropTypes.bool,
+  // Keadaan pratinjau berkas: 'memuat', 'ada', atau 'gagal' (sebab selain berkas tidak ada).
+  pratinjau: PropTypes.oneOf(['memuat', 'ada', 'gagal']),
+  onUlangPratinjau: PropTypes.func,
 };
 
 export default FormValidasi;
