@@ -2,6 +2,7 @@
 // berawalan ['guru-tugas', userId] supaya pembatalan sesudah kirim atau simpan ikut mengenainya.
 import { useQuery } from '@tanstack/react-query';
 import { ulangiMuat } from '../penilaian-bersama/galatPenilaian.js';
+import { opsiSegar } from '../penilaian-bersama/segarBaca.js';
 import { muatSemuaTugas } from './kelompokTugas.js';
 
 const useSemuaTugas = (api, userId, aktif = true) => useQuery({
@@ -9,7 +10,7 @@ const useSemuaTugas = (api, userId, aktif = true) => useQuery({
   queryFn: () => muatSemuaTugas(api),
   enabled: aktif,
   retry: ulangiMuat,
-  staleTime: 60_000,
+  ...opsiSegar('tugas'),
 });
 
 export default useSemuaTugas;

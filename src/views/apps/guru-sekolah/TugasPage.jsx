@@ -4,7 +4,7 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconFileText, IconPlus, IconSearch } from '@tabler/icons-react';
 import HalamanPenilaian, { Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -16,6 +16,7 @@ import {
   barisUtama, gabungTugas, KELOMPOK, kelompokDari, urutkanTugas,
 } from 'src/apps/guru-sekolah/tugas/kelompokTugas';
 import useSemuaTugas from 'src/apps/guru-sekolah/tugas/useSemuaTugas';
+import { buangBasi } from 'src/apps/guru-sekolah/penilaian-bersama/segarBaca';
 import DaftarTugas from 'src/apps/guru-sekolah/tugas/DaftarTugas';
 import KepalaTugas from 'src/apps/guru-sekolah/tugas/KepalaTugas';
 import 'src/apps/guru-sekolah/tugas/tugas.css';
@@ -61,6 +62,9 @@ const TugasPage = () => {
   };
 
   const jadwal = useQuery({ queryKey: ['guru-tugas-jadwal', userId], queryFn: () => api.listJadwal(), retry: ulangiMuat });
+  // Sesudah menilai dari Nilai atau Penilaian, hitungan lama tidak sempat tampil.
+  const klien = useQueryClient();
+  useState(() => buangBasi(klien, ['guru-tugas', userId, 'semua'], () => 'tugas'));
   const tugas = useSemuaTugas(api, userId);
   const kelasList = useMemo(() => kelasDariJadwal(jadwal.data?.data?.groups), [jadwal.data]);
   const terkunci = Boolean(jadwal.data?.meta?.semester_aktif?.is_locked);

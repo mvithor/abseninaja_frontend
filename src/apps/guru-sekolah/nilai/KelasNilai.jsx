@@ -42,6 +42,8 @@ const KelasNilai = ({ api, userId, offeringId, zona, pergiRef, pemilih = null, k
   const klien = useQueryClient();
   const kelompok = (kunci) => (kunci[3].startsWith('TUGAS') ? 'tugas' : 'sesi');
   useState(() => buangBasi(klien, ['guru-nilai-roster', userId, offeringId], kelompok));
+  // Fokus atau sambungan kembali: tidak selagi ada isian, dan tidak untuk kategori yang belum dikenal server (400).
+  const segarLagi = (q) => !kotorRef.current && q.state.error?.response?.status !== 400;
   const kueri = useQueries({
     queries: SEMUA_KATEGORI.map(([kategori]) => {
       const queryKey = ['guru-nilai-roster', userId, offeringId, kategori];
@@ -52,8 +54,8 @@ const KelasNilai = ({ api, userId, offeringId, zona, pergiRef, pemilih = null, k
         // Kategori yang belum dikenal server (400) tidak diminta lagi tiap kelas ini dibuka.
         retryOnMount: klien?.getQueryState(queryKey)?.error?.response?.status !== 400,
         retry: ulangiMuat,
-        refetchOnWindowFocus: () => !kotorRef.current,
-        refetchOnReconnect: () => !kotorRef.current,
+        refetchOnWindowFocus: segarLagi,
+        refetchOnReconnect: segarLagi,
       };
     }),
   });

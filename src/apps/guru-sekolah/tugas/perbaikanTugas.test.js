@@ -21,6 +21,7 @@ before(async () => {
       pengumpulan: 'src/apps/guru-sekolah/tugas/DaftarPengumpulan.jsx',
       formulir: 'src/apps/guru-sekolah/tugas/FormulirTugas.jsx',
       isian: 'src/apps/guru-sekolah/penilaian-bersama/useIsianNilai.js',
+      segar: 'src/apps/guru-sekolah/penilaian-bersama/segarBaca.js',
     },
     {
       tiruan: {
@@ -259,6 +260,88 @@ describe('bentrok dengan angka yang sama', () => {
     await selesaikan(r.layar);
     assert.deepEqual(r.maju.map((x) => x.kunci), ['t-1:b']);
     r.layar.bongkar();
+  });
+});
+
+describe('bentrok bidang campuran: angka sama dengan server, catatan berbeda', () => {
+  const tersimpan = [{ siswa_id: 'b', score: 85, feedback: 'Cukup' }];
+
+  it('menilai satu murid: angkanya tetap dihitung, tampil lagi saat mundur, dan peringatan nilai pertama tidak muncul ulang', async () => {
+    lingkungan();
+    globalThis.__apiUji.simpanNilaiTugas = async (badan) => {
+      simpan.push(badan);
+      if (simpan.length === 1) throw bentrok409(tersimpan);
+      return { summary: { updated: 1, invalid: 0 } };
+    };
+    const r = pasangLembar();
+    r.kotak().onUbah('85');
+    cariSemua(r.layar.render(), (e) => e.type === 'textarea')[0].props.onChange({ target: { value: 'Bagus' } });
+    tekan(r.layar, 'Simpan dan lanjut');
+    await isianDari(r.layar).lanjutSimpan();
+    await selesaikan(r.layar);
+    await isianDari(r.layar).pakaiIsianSaya();
+    await selesaikan(r.layar);
+    assert.deepEqual(simpan[1].entries, [{ siswa_id: 'b', feedback: 'Bagus' }]);
+    assert.deepEqual(r.maju.map((x) => x.kunci), ['t-1:b']);
+    assert.equal(r.kotak().value, '85');
+
+    r.layar.render({ ...r.props, siswaId: 'a' });
+    const patok = cariSemua(r.layar.render(), (e) => e.type === 'dl')[0];
+    assert.match(teksPohon(patok), /Rata-rata kelas85Sudah dinilai1 murid/);
+    r.kotak().onUbah('90');
+    tekan(r.layar, 'Simpan dan lanjut');
+    assert.equal(isianDari(r.layar).tanya, false);
+    await selesaikan(r.layar);
+    assert.equal(simpan.length, 3);
+    r.layar.bongkar();
+  });
+
+  it('sebagian murid sama, sisanya gagal terkirim: angka yang sudah tersimpan tidak menjadi kosong', async () => {
+    lingkungan();
+    let nilai;
+    let ke = 0;
+    const opsi = {
+      murid: [{ id: 'a', nama: 'Murid A', angka: null, catatan: null }, { id: 'b', nama: 'Murid B', angka: null, catatan: null }],
+      versi: 1, maks: 100, bidang: BIDANG,
+      kirim: async () => {
+        ke += 1;
+        if (ke === 1) throw bentrok409([{ siswa_id: 'a', score: 85, feedback: null }, { siswa_id: 'b', score: 60, feedback: null }]);
+        throw new Error('putus');
+      },
+    };
+    const layar = renderDangkal(() => { nilai = m.isian.default(opsi); return null; });
+    nilai.ubahAngka('a', '85');
+    nilai.ubahAngka('b', '70');
+    layar.render();
+    await nilai.simpan();
+    layar.render();
+    await nilai.pakaiIsianSaya();
+    layar.render();
+    assert.deepEqual(nilai.murid.map((x) => x.isiAngka), ['85', '70']);
+    assert.equal(nilai.jumlahBerubah, 1);
+    assert.equal(nilai.hasil.jenis, 'galat');
+    layar.bongkar();
+  });
+});
+
+describe('daftar tugas sesudah menilai dari menu lain', () => {
+  it('bacaan yang sudah ditulisi dibuang saat dibuka dan langsung dianggap basi', async () => {
+    lingkungan();
+    const dibuang = [];
+    globalThis.__uji.queryClient.removeQueries = (f) => dibuang.push(f);
+    let opsi;
+    const semula = globalThis.__uji.useQuery;
+    globalThis.__uji.useQuery = (o) => { if (o.queryKey[2] === 'semua') opsi = o; return semula(o); };
+    renderDangkal(m.daftar.default).render();
+    assert.deepEqual(dibuang.map((f) => f.queryKey), [['guru-tugas', 7, 'semua']]);
+
+    const bacaan = { queryKey: ['guru-tugas', 7, 'semua'], getObserversCount: () => 0, state: { dataUpdatedAt: Date.now() + 1 } };
+    assert.equal(opsi.staleTime(bacaan), 60_000);
+    assert.equal(dibuang[0].predicate(bacaan), false);
+    const lama = { ...bacaan, state: { dataUpdatedAt: 1 } };
+    m.segar.catatTulis('tugas');
+    assert.equal(opsi.staleTime(lama), 0);
+    assert.equal(dibuang[0].predicate(lama), true);
   });
 });
 

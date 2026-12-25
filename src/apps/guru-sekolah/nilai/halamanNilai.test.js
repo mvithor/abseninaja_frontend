@@ -296,4 +296,17 @@ describe('bacaan roster Nilai', () => {
     daftar.forEach((q) => assert.deepEqual([q.gcTime > 0, typeof q.staleTime], [true, 'function'], q.queryKey[3]));
     assert.deepEqual(daftar.filter((q) => q.retryOnMount === false).map((q) => q.queryKey[3]), ['TUGAS_PROYEK']);
   });
+
+  it('fokus atau sambungan kembali tidak mengulang permintaan yang dijawab 400', () => {
+    let daftar = [];
+    globalThis.__uji = {
+      queryClient: { removeQueries: () => {}, getQueryState: () => undefined },
+      useQueries: (queries) => { daftar = queries; return queries.map(() => ({ isError: false, data: undefined, refetch: () => {} })); },
+    };
+    renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', pergiRef: { current: null } });
+    const kueri = (status) => ({ state: { error: status ? { response: { status } } : null } });
+    for (const nama of ['refetchOnWindowFocus', 'refetchOnReconnect']) {
+      assert.deepEqual([400, 500, 0].map((s) => daftar[0][nama](kueri(s))), [false, true, true], nama);
+    }
+  });
 });

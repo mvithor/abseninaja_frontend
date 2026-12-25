@@ -130,7 +130,12 @@ const useIsianNilai = ({
   };
 
   const simpan = () => {
-    if (ingatPertama && kotor && salah.length === 0) { setTanya(true); return undefined; }
+    // Bukan nilai pertama lagi bila sejak muatan terakhir sudah diketahui ada angka tersimpan (mis. dari bentrok), walau
+    // daftarnya belum dimuat ulang.
+    if (ingatPertama && kotor && salah.length === 0 && !Object.values(lapis).some((n) => (n.angka ?? null) !== null)) {
+      setTanya(true);
+      return undefined;
+    }
     return kirimDraf(draf);
   };
 
@@ -163,13 +168,14 @@ const useIsianNilai = ({
     pakaiIsianSaya: async () => {
       const baru = pakaiDasarKonflik(draf, konflik ?? [], bidang, maks);
       setKonflik(null);
+      // Nilai tersimpan menurut server langsung tampil, juga bila masih ada bidang atau murid lain yang dikirim.
+      lapisi(konflik ?? []);
       if (susunKiriman(drafBerlaku(baru, dasar), bidang, maks).berubah.length > 0) {
         setDraf(baru);
         await kirimDraf(baru);
         return;
       }
-      // Isian sama dengan yang sudah tersimpan: tidak ada yang dikirim. Angka tersimpan ditampilkan, lalu dimuat ulang.
-      lapisi(konflik ?? []);
+      // Isian sama dengan yang sudah tersimpan: tidak ada yang dikirim; daftarnya dimuat ulang.
       setDraf(KOSONG);
       setHasil({ jenis: 'info', pesan: 'Nilai itu sudah tersimpan.', sudahSama: true });
       await segarkan();
