@@ -208,7 +208,8 @@ export function pesanGalatUrungkan(galat) {
   if (!respons || respons.status >= 500) return 'Hasilnya belum dapat dipastikan. Periksa status izin pada daftar.';
   const { status, data } = respons;
   if (PESAN_URUNGKAN[data?.kode]) return PESAN_URUNGKAN[data.kode];
-  if (status === 429) return 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.';
+  // 429 juga berarti data izinnya sedang diproses permintaan lain: kalimat server yang membedakannya dari batas laju.
+  if (status === 429) return teksServerAman(data?.msg) ?? 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.';
   if (status === 404) return 'Keputusan ini tidak bisa diurungkan.';
   if (status === 409) return teksServerAman(data?.msg) ?? 'Keputusan ini sudah berubah. Periksa daftar izin.';
   return teksServerAman(data?.msg) ?? 'Keputusan belum dapat diurungkan.';

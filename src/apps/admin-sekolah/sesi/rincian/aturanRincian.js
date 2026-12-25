@@ -152,5 +152,7 @@ export function tanpaDataPribadi(sesi) {
   delete ringkas.pengingat;
   delete ringkas.diisiOleh;
   delete ringkas.penggantian;
+  // Tombol hanya perlu tahu bloknya sebagian digantikan (keadaanIngatkan), tanpa nama pengganti.
+  if (sesi.penggantian?.lengkap === false) ringkas.penggantian = { lengkap: false, pengganti: [] };
   return ringkas;
 }
