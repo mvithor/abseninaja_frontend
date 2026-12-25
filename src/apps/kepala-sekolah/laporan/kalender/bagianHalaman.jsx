@@ -1,5 +1,6 @@
 // Potongan halaman Laporan Kalender yang dipakai portal kepala sekolah dan guru: rangka muat, kartu galat dan kosong, gulir ke
 // rincian, dan keadaan satu sumber rincian.
+import { PESAN_KEHADIRAN_KOSONG } from '../../../waka-kurikulum/lapkal/aturanLapkal';
 import { PESAN_SIAP_COBA_LAGI } from '../../apiKinerjaGuru';
 import { pesanBatasLaju } from '../../apiLaporanKalender';
 import { GalatKp } from '../../desain/Kartu';
@@ -7,6 +8,12 @@ import IkonLaporan from '../IkonLaporan';
 
 const PESAN_TERPUTUS = 'Sambungan ke data kalender terputus. Pilihan semester dan tingkat tidak berubah.';
 const JENIS_TERPUTUS = Object.freeze(['jaringan', 'galat_server']);
+
+/**
+ * Selagi hari ini menunggu jam pulang, rentang bisa belum punya satu pun hari: rincian kosongnya diberi keterangan, bukan tabel
+ * kosong. Server lama tidak mengirim kuncinya, jadi tidak berubah.
+ */
+export const pesanSaatMenunggu = (kueri) => (kueri.data?.hari_ini_menunggu === true ? { pesanKosong: PESAN_KEHADIRAN_KOSONG } : {});
 
 export const susunRangka = () => (
   <div className="lk-skw" aria-busy="true">

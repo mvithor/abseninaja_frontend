@@ -343,6 +343,11 @@ describe('antrean izin', () => {
     assert.match(pesanGalatUrungkan(galat(404)), /tidak bisa diurungkan/);
     assert.match(pesanGalatUrungkan(galat(502)), /belum dapat dipastikan/);
   });
+
+  it('C1: 429 karena data izin sedang diproses memakai kalimat server, bukan kalimat batas laju umum', () => {
+    const msg = 'Data absensi izin ini sedang diproses permintaan lain. Coba lagi beberapa detik lagi.';
+    assert.equal(pesanGalatUrungkan(galat(429, { msg, kode: 'TERLALU_BANYAK_PERMINTAAN' })), msg);
+  });
 });
 
 describe('agenda bersyarat', () => {

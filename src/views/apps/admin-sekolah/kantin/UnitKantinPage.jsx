@@ -47,6 +47,7 @@ import {
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
 import MenuUnitDialog from 'src/apps/admin-sekolah/kantin/unit/MenuUnitDialog';
 import UnitKantinFormDialog from 'src/apps/admin-sekolah/kantin/unit/UnitKantinFormDialog';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM = 7;
 
@@ -92,6 +93,7 @@ const UnitKantinPage = () => {
   });
 
   const simpanMutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: (payload) =>
       dialogForm.mode === 'ubah' && dialogForm.awal
         ? ubahUnitKantin({ id: dialogForm.awal.id, payload })

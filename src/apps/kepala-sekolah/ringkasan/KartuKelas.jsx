@@ -36,10 +36,10 @@ const SemuaKelas = ({ kelas }) => {
   return (
     <div className="kx-ht">
       {kelompok.map((nama) => {
-        const rata = kelas.tingkat.find((t) => t.nama === nama)?.persen ?? null;
+        const tingkat = kelas.tingkatTampil.find((t) => t.nama === nama);
         return (
           <div className="kx-hg" key={nama || 'lain'}>
-            {nama && <h3>{`Kelas ${nama}`}{rata !== null && <span>{`Rata-rata ${persenTeks(rata)}`}</span>}</h3>}
+            {nama && <h3>{`Kelas ${nama}`}{tingkat && <span>{`Rata-rata ${persenTeks(tingkat.persen)}`}</span>}</h3>}
             <div className="kx-hr">{kelas.semua.filter((k) => (k.tingkat ?? '') === nama).map((k) => <Ubin key={k.kunci} k={k} />)}</div>
           </div>
         );
@@ -118,7 +118,7 @@ const KartuKelas = ({ kelas, libur, tanpaData = false, memuat, galat, onUlang })
 };
 
 KartuKelas.propTypes = {
-  kelas: PropTypes.shape({ pantau: PropTypes.array, semua: PropTypes.array, donat: PropTypes.object, tingkat: PropTypes.array }),
+  kelas: PropTypes.shape({ pantau: PropTypes.array, semua: PropTypes.array, donat: PropTypes.object, tingkatTampil: PropTypes.array }),
   libur: PropTypes.bool, tanpaData: PropTypes.bool, memuat: PropTypes.bool, galat: PropTypes.string, onUlang: PropTypes.func,
 };
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -49,6 +49,10 @@ import {
   BuatPencairanDialog,
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM_PENCAIRAN = 9;
 
@@ -126,19 +130,30 @@ const KeuanganSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
   };
 
-  const buatMutation = useMutation({
-    mutationFn: buatPencairanSekolah,
-    onSuccess: (res) => {
+  const buatMutation = useMutasiUang({
+    jenis: 'pencairan',
+    kirim: buatPencairanSekolah,
+    sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload.nominal),
+    onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
+      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.pencairan : res?.msg || 'Pencairan dana kantin berhasil dicatat.');
       setDialogBuat({ buka: false, kantinId: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal mencatat pencairan dana kantin.')),
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanKeuangan();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal mencatat pencairan dana kantin.'));
+    },
   });
 
-  const ubahStatusMutation = useMutation({
+  const ubahStatusMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ubahStatusPencairanSekolah,
     onSuccess: (res) => {
       segarkanKeuangan();
@@ -533,7 +548,7 @@ const KeuanganSekolahPage = () => {
         kantinAwalId={dialogBuat.kantinId}
         sibuk={buatMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(arg) => buatMutation.mutate(arg)}
+        onKirim={buatMutation.ajukan}
         onTutup={() => setDialogBuat({ buka: false, kantinId: null })}
       />
 

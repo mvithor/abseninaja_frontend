@@ -12,7 +12,7 @@ import {
   OPSI_KUERI_LAPORAN_KALENDER, PER_HALAMAN_MURID, ambilKehadiran, kunciKehadiran,
 } from './apiLaporanKalender';
 import {
-  PERAN, cakupanMurid, formatPersen, hadirTepatWaktu, namaKelas, pilihanKelas,
+  KETERANGAN_HARI_INI_MENUNGGU, PERAN, cakupanMurid, formatPersen, hadirTepatWaktu, keteranganTanpaPemindaian, namaKelas, pilihanKelas,
 } from './aturanLaporanKalender';
 import { formatTanggal } from './aturanAgenda';
 
@@ -48,7 +48,7 @@ const KOLOM_MURID = [
 
 const angkaTotalKehadiran = (data, murid) => [
   { label: 'Murid', nilai: data.total.jumlah_siswa },
-  { label: 'Hari sekolah', nilai: data.hari_sekolah, bantu: 'menurut kalender sekolah' },
+  { label: 'Hari sekolah', nilai: data.hari_sekolah, bantu: `menurut kalender sekolah${keteranganTanpaPemindaian(data)}` },
   { label: 'Alpa', nilai: data.total.alpa, bantu: `jumlah hari, ${murid}` },
   { label: 'Persen hadir', nilai: formatPersen(data.total.persen_hadir), bantu: `${data.total.hadir} dari ${data.total.hari_wajib} hari wajib` },
 ];
@@ -144,8 +144,12 @@ const LaporanKehadiran = ({
           });
           return (
             <>
-              {waktu.sementara && (
-                <Alert severity="info">{`Semester masih berjalan. Angka dihitung sampai ${formatTanggal(waktu.sampai)} dan masih dapat berubah.`}</Alert>
+              {(waktu.sementara || waktu.hari_ini_menunggu === true) && (
+                <Alert severity="info">
+                  {waktu.hari_ini_menunggu === true
+                    ? `Semester masih berjalan dan angka masih dapat berubah. ${KETERANGAN_HARI_INI_MENUNGGU}`
+                    : `Semester masih berjalan. Angka dihitung sampai ${formatTanggal(waktu.sampai)} dan masih dapat berubah.`}
+                </Alert>
               )}
               {wali && data.kelas_wali && (
                 <Typography variant="body2" color="text.secondary">{`Kelas wali: ${namaKelas(data.kelas_wali)}`}</Typography>

@@ -139,6 +139,16 @@ describe('pengingat', () => {
       assert.equal(keadaanIngatkan(sesi({ status, boleh_lagi_pada: '2027-01-25T05:00:00.000Z' }), kini).jenis, 'tanpa', status);
     }
   });
+
+  it('blok sebagian digantikan yang sudah diisi mengikuti bisa_diingatkan server', () => {
+    // Server: jam pengganti sudah terisi (status blok "sudah_diisi"), jam guru asal masih kosong.
+    const sebagian = (lebih) => sesi({
+      status: 'sudah_diisi', penggantian: { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi', jadwal_ids: ['s1'] }] }, ...lebih,
+    });
+    assert.equal(keadaanIngatkan(sebagian(), kini).jenis, 'boleh');
+    assert.equal(keadaanIngatkan(sebagian({ bisa_diingatkan: false }), kini).jenis, 'tanpa');
+    assert.equal(keadaanIngatkan(sebagian({ bisa_diingatkan: false, boleh_lagi_pada: '2027-01-25T04:42:00.000Z' }), kini).jenis, 'tunggu');
+  });
 });
 
 describe('waktu', () => {

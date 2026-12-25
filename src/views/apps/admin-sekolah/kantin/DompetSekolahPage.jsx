@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -49,6 +49,10 @@ import {
   metaStatusDompet,
   pesanGalatKantin,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM = 6;
 
@@ -94,22 +98,49 @@ const DompetSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
   };
 
-  const buatMutasi = (mutationFn, fallbackMsg) => ({
+  const buatMutasi = (mutationFn, pesanBerhasil, pesanGagal) => ({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn,
     onSuccess: (res) => {
       segarkanCache();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || fallbackMsg);
+      setSuccess(res?.msg || pesanBerhasil);
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, fallbackMsg)),
+    onError: (err) => setErrorDialog(pesanGalatKantin(err, pesanGagal)),
   });
 
-  const topupMutation = useMutation(buatMutasi(prosesTopupSekolah, 'Top-up saldo siswa berhasil dicatat.'));
-  const pinMutation = useMutation(buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.'));
-  const resetPinMutation = useMutation(buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.'));
-  const limitMutation = useMutation(buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.'));
+  const topupMutation = useMutasiUang({
+    jenis: 'topup',
+    kirim: prosesTopupSekolah,
+    sasaranDari: sasaranTopup,
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanCache();
+      setErrorDialog('');
+      setError('');
+      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.topup : res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      setAksi({ jenis: null, item: null });
+    },
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanCache();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.'));
+    },
+  });
+  const pinMutation = useKirimSekali(
+    buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.', 'Gagal menyimpan PIN dompet murid.'),
+  );
+  const resetPinMutation = useKirimSekali(
+    buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.', 'Gagal mereset PIN dompet murid.'),
+  );
+  const limitMutation = useKirimSekali(
+    buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.', 'Gagal menyimpan limit belanja harian.'),
+  );
 
   const bukaAksi = (jenis, item) => {
     setErrorDialog('');
@@ -215,7 +246,7 @@ const DompetSekolahPage = () => {
                     const statusDompet = metaStatusDompet(siswa.dompet);
                     const punyaLimit =
                       siswa.dompet?.limit_harian !== null && siswa.dompet?.limit_harian !== undefined;
-                    const sudahPunyaPin = Boolean(siswa.dompet?.pin_sudah_diatur);
+                    const sudahPunyaPin = Boolean(siswa.dompet?.punya_pin);
                     return (
                       <TableRow key={siswa.id} hover>
                         <TableCell>{baseIndex + idx + 1}</TableCell>
@@ -321,7 +352,7 @@ const DompetSekolahPage = () => {
         dompet={aksi.item?.dompet}
         sibuk={topupMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(payload) => topupMutation.mutate(payload)}
+        onKirim={topupMutation.ajukan}
         onTutup={() => setAksi({ jenis: null, item: null })}
       />
 
@@ -361,6 +392,7 @@ const DompetSekolahPage = () => {
         errorMessage={
           detailDompetQuery.isError ? pesanGalatKantin(detailDompetQuery.error, 'Gagal memuat detail dompet.') : ''
         }
+        onCobaLagi={() => detailDompetQuery.refetch()}
         onTutup={() => setSiswaDetailId(null)}
       />
     </PageContainer>

@@ -9,7 +9,9 @@
 // - Mesin kalender tidak membaca jam perangkat.
 
 import { NAMA_BULAN } from '../agenda-akademik/aturanAgenda.js';
-import { hadirTepatWaktu, kalimatPeringatan, labelSemester } from '../agenda-akademik/aturanLaporanKalender.js';
+import {
+  hadirTepatWaktu, kalimatPeringatan, keteranganTanpaPemindaian, labelSemester,
+} from '../agenda-akademik/aturanLaporanKalender.js';
 
 export { PESAN_CAKUPAN_SEKOLAH } from '../agenda-akademik/aturanLaporanKalender.js';
 
@@ -134,6 +136,13 @@ function susunHari(h) {
   };
 }
 
+// Server lama saja (tanpa kunci `hari_ini_menunggu`): hari ini sebelum ada yang hadir dikirim 0%, padahal belum ada yang
+// tercatat (dasbor menulis '-'). Kalender hanya membawa `hadir` dan `hari_wajib`, jadi dikenali dari hari ini dengan hadir 0.
+// Server baru mengirim `kehadiran` null selagi menunggu, jadi 0%-nya sah. `pola_hari` (hitungan server) tidak diubah.
+const tanpaPersenHariIni = (h, hariIni) => (
+  h.tanggal === hariIni && h.kehadiran?.hadir === 0 ? { ...h, kehadiran: { ...h.kehadiran, persen: null } } : h
+);
+
 const susunPolaHari = (p) => ({
   hariKe: angka(p.hari_ke), nama: teks(p.nama), jumlahHari: angka(p.jumlah_hari), kehadiran: susunKehadiran(p.kehadiran), realisasi: susunRealisasi(p.realisasi),
 });
@@ -150,10 +159,13 @@ export function susunKalender(badan) {
     arsip: badan.arsip === true,
     belumMulai: badan.belum_mulai === true,
     hariIni: teks(badan.hari_ini),
+    // Jam pulang belum lewat: `kehadiran` hari ini dikirim null. Server lama tidak mengirim kuncinya.
+    hariIniMenunggu: badan.hari_ini_menunggu === true,
     dari: teks(badan.dari),
     sampai: teks(badan.sampai),
     peringatan: (Array.isArray(badan.peringatan) ? badan.peringatan : []).filter((k) => typeof k === 'string'),
-    hari: badan.hari.map(susunHari).filter(Boolean),
+    hari: badan.hari.map(susunHari).filter(Boolean)
+      .map((h) => (badan.hari_ini_menunggu === undefined ? tanpaPersenHariIni(h, teks(badan.hari_ini)) : h)),
     pola: (Array.isArray(badan.pola_hari) ? badan.pola_hari : []).filter((p) => adalahObjek(p) && Number.isInteger(p.hari_ke)).map(susunPolaHari),
     hariTerendah: { kehadiran: angka(terendah.kehadiran), realisasi: angka(terendah.realisasi) },
     agendaMendatang: (Array.isArray(badan.agenda_mendatang) ? badan.agenda_mendatang : [])
@@ -249,7 +261,7 @@ export function detailHari(kotak, kolom, sebutanMurid = 'murid') {
     pekan: `Pekan ${kolom.n}`,
     tag: TAG_STATUS[kunci],
     sebagianKelasMasuk: kotak.sebagianKelasMasuk === true,
-    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} ${sebutanMurid} (${persenKal(k.persen)}%)` : null,
+    hadir: k && k.hadir !== null && k.hariWajib !== null ? `Hadir ${angkaTampil(k.hadir)} dari ${angkaTampil(k.hariWajib)} ${sebutanMurid} (${k.persen === null ? '-' : `${persenKal(k.persen)}%`})` : null,
     realisasi: r && r.jpTerealisasi !== null && r.jpJatuhTempo !== null
       ? `Terlaksana ${angkaTampil(r.jpTerealisasi)} dari ${angkaTampil(r.jpJatuhTempo)} JP (${persenKal(r.persen)}%)` : null,
     agenda: [...new Set((kotak.agenda ?? []).map((a) => a.nama))],
@@ -282,7 +294,7 @@ export function susunTileLapisan(lapisan, { pekan, kehadiran, realisasi } = {}) 
     if (!adalahObjek(t)) return [];
     return [
       tile('Murid', angkaTampil(t.jumlah_siswa), 'murid pada tingkat terpilih'),
-      tile('Hari wajib', angkaTampil(kehadiran.hari_sekolah), 'hari belajar sampai hari ini'),
+      tile('Hari wajib', angkaTampil(kehadiran.hari_sekolah), `hari belajar sampai hari ini${keteranganTanpaPemindaian(kehadiran)}`),
       tile('Alpa', angkaTampil(t.alpa), 'jumlah hari, seluruh murid'),
       tile('Persen hadir', persenKal(t.persen_hadir), `${angkaTampil(t.hadir)} dari ${angkaTampil(t.hari_wajib)} hari wajib`, '%'),
     ];

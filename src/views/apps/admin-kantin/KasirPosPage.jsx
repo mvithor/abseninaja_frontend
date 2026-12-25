@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Autocomplete,
@@ -50,14 +50,18 @@ import {
 } from 'src/apps/admin-kantin/api';
 import {
   BATAS_KANTIN,
+  HALAMAN_MENU_KASIR,
   KATEGORI_MENU,
   KUNCI_KANTIN,
   bangunPayloadCheckout,
   buatKunciIdempotensi,
   formatRupiah,
+  gabungHalamanMenu,
+  halamanMenuBerikutnya,
   hitungRingkasanKeranjang,
   metaKategoriMenu,
   metaStatusDompet,
+  muridTidakAktif,
   pesanGalatKantin,
   sisaLimitHarian,
   tambahItemKeranjang,
@@ -65,6 +69,9 @@ import {
   validasiCheckout,
 } from 'src/apps/admin-kantin/kantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
+import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 const KasirPosPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -74,6 +81,7 @@ const KasirPosPage = () => {
 
   const [cariMenu, setCariMenu] = useState('');
   const [kategori, setKategori] = useState('');
+  const cariMenuDebounced = useDebouncedValue(cariMenu, 300);
   const [kodeQrInput, setKodeQrInput] = useState('');
   const [cariSiswaInput, setCariSiswaInput] = useState('');
   const cariSiswaDebounced = useDebouncedValue(cariSiswaInput, 300);
@@ -89,10 +97,21 @@ const KasirPosPage = () => {
   const [successMsg, setSuccessMsg, kunciSukses] = usePesanAlert('');
   const [errorMsg, setErrorMsg, kunciError] = usePesanAlert('');
   const [strukHasil, setStrukHasil] = useState(null);
+  const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
-  const menuQuery = useQuery({
-    queryKey: [KUNCI_KANTIN.menu, userId, 'kasir-tersedia'],
-    queryFn: () => ambilDaftarMenu({ is_tersedia: true, limit: 100 }),
+  const kataMenu = cariMenuDebounced.trim().slice(0, HALAMAN_MENU_KASIR.Q_MAX);
+  const paramsMenu = {
+    is_tersedia: true,
+    limit: HALAMAN_MENU_KASIR.LIMIT,
+    ...(kataMenu ? { q: kataMenu } : {}),
+    ...(kategori ? { kategori } : {}),
+  };
+  const menuQuery = useInfiniteQuery({
+    queryKey: [KUNCI_KANTIN.menu, userId, 'kasir-tersedia', paramsMenu],
+    queryFn: ({ pageParam }) => ambilDaftarMenu({ ...paramsMenu, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: halamanMenuBerikutnya,
+    placeholderData: keepPreviousData,
     enabled: unitAktif,
   });
 
@@ -109,14 +128,23 @@ const KasirPosPage = () => {
     retry: false,
   });
 
-  const checkoutMutation = useMutation({
-    mutationFn: prosesBelanjaKasir,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  const segarkanSesudahBelanja = () => {
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  };
+
+  const checkoutMutation = useMutasiUang({
+    jenis: 'belanja',
+    kirim: prosesBelanjaKasir,
+    sasaranDari: sasaranBelanja,
+    onBerhasil: (res, { variabel, sudahTercatat }) => {
+      segarkanSesudahBelanja();
+      // Jawaban belanja tidak memuat murid dan unit; struk memakai yang sedang dipilih kasir.
+      const transaksi = res?.data?.transaksi;
+      const pembeli = siswaTerpilih?.id === variabel.siswa_id ? siswaTerpilih : undefined;
 
       setDialogPinBuka(false);
       setPinInput('');
@@ -124,10 +152,22 @@ const KasirPosPage = () => {
       setKeranjang([]);
       setCatatan('');
       setErrorMsg('');
-      setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
-      setStrukHasil(res?.data?.transaksi || null);
+      setSuccessMsg(sudahTercatat ? PESAN_SUDAH_TERCATAT.belanja : res?.msg || 'Pembayaran kasir berhasil diproses.');
+      setStrukSudahTercatat(sudahTercatat);
+      setStrukHasil(
+        transaksi
+          ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
+          : null,
+      );
     },
-    onError: (err) => {
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanSesudahBelanja();
+        // Peringatan menetap tampil dari kunci; pesan halaman menjaga kasir tetap tahu bila dialog sudah ditutup.
+        setErrorPin('');
+        setErrorMsg(pesan);
+        return;
+      }
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
       // PIN salah/terkunci tidak membentuk transaksi, maka siapkan idempotency key baru agar retry tidak konflik.
@@ -140,13 +180,8 @@ const KasirPosPage = () => {
     },
   });
 
-  const semuaMenu = menuQuery.data?.items || [];
-  const menuTersaring = semuaMenu.filter((m) => {
-    const cocokKat = !kategori || m.kategori === kategori;
-    const kata = cariMenu.trim().toLowerCase();
-    const cocokNama = !kata || String(m.nama_menu || '').toLowerCase().includes(kata);
-    return cocokKat && cocokNama;
-  });
+  const menuTampil = gabungHalamanMenu(menuQuery.data?.pages);
+  const totalMenu = menuQuery.data?.pages?.at(-1)?.pagination?.total ?? menuTampil.length;
 
   const ringkas = hitungRingkasanKeranjang(keranjang);
   const qtyPerMenu = new Map(keranjang.map((it) => [it.menu_id, it.jumlah]));
@@ -156,13 +191,20 @@ const KasirPosPage = () => {
   const pemakaianHariIni = detailDompet?.pemakaian_hari_ini ?? 0;
   const statusDompet = metaStatusDompet(dompet);
   const sisaLimit = sisaLimitHarian(dompet, pemakaianHariIni);
+  // Pesanan yang hasilnya belum pasti: boleh dikirim ulang walau saldo tampak sudah terpotong.
+  const kunciBelanja = useKunciHasilTidakPasti(
+    siswaTerpilih && keranjang.length > 0 ? sasaranBelanja({ siswa_id: siswaTerpilih.id, items: keranjang }) : null,
+  );
 
   const handleScanQrSubmit = (e) => {
     e.preventDefault();
     const qr = kodeQrInput.trim();
     if (!qr) return;
     setErrorMsg('');
-    setTargetLookup({ kode_qr: qr });
+    setKodeQrInput('');
+    // Kartu yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
+    if (targetLookup?.kode_qr === qr) dompetQuery.refetch();
+    else setTargetLookup({ kode_qr: qr });
   };
 
   const handleBukaKonfirmasiBayar = () => {
@@ -174,6 +216,7 @@ const KasirPosPage = () => {
       keranjang,
       pin: '000000',
       unitAktif,
+      kirimUlang: kunciBelanja.terkunci,
     });
     if (galatPra) {
       setErrorMsg(galatPra);
@@ -195,13 +238,14 @@ const KasirPosPage = () => {
       keranjang,
       pin: pinInput,
       unitAktif,
+      kirimUlang: kunciBelanja.terkunci,
     });
     if (galat) {
       setErrorPin(galat);
       return;
     }
     setErrorPin('');
-    checkoutMutation.mutate(
+    checkoutMutation.ajukan(
       bangunPayloadCheckout({
         siswaId: siswaTerpilih.id,
         pin: pinInput,
@@ -275,15 +319,15 @@ const KasirPosPage = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
                     <CircularProgress />
                   </Box>
-                ) : menuQuery.isError ? (
+                ) : menuQuery.isError && menuTampil.length === 0 ? (
                   <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
-                ) : menuTersaring.length === 0 ? (
+                ) : menuTampil.length === 0 ? (
                   <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 5 }}>
                     Tidak ada menu tersedia yang cocok.
                   </Typography>
                 ) : (
                   <Grid container spacing={1.5}>
-                    {menuTersaring.map((menu) => {
+                    {menuTampil.map((menu) => {
                       const qty = qtyPerMenu.get(menu.id) || 0;
                       return (
                         <Grid key={menu.id} size={{ xs: 12, sm: 6, md: 4 }}>
@@ -327,6 +371,19 @@ const KasirPosPage = () => {
                       );
                     })}
                   </Grid>
+                )}
+
+                {unitAktif && menuTampil.length > 0 && menuQuery.isError && (
+                  <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
+                )}
+                {unitAktif && menuQuery.hasNextPage && (
+                  <Button
+                    variant="outlined"
+                    disabled={menuQuery.isFetchingNextPage}
+                    onClick={() => menuQuery.fetchNextPage()}
+                  >
+                    Muat Menu Lainnya ({menuTampil.length} dari {totalMenu})
+                  </Button>
                 )}
               </Stack>
             </DashboardCard>
@@ -394,7 +451,12 @@ const KasirPosPage = () => {
                           NISN: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
                         </Typography>
                       </Box>
-                      <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
+                      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+                        {muridTidakAktif(siswaTerpilih) && (
+                          <Chip size="small" label="Murid Tidak Aktif" color="error" />
+                        )}
+                        <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
+                      </Stack>
                     </Box>
 
                     <Box sx={{ mt: 1.25 }}>
@@ -430,6 +492,12 @@ const KasirPosPage = () => {
                   ) : null
                 }
               >
+
+                {kunciBelanja.entri && (
+                  <Alert severity="warning" sx={{ mb: 1.5 }}>
+                    {kunciBelanja.entri.pesan}
+                  </Alert>
+                )}
 
                 {keranjang.length === 0 ? (
                   <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
@@ -529,6 +597,11 @@ const KasirPosPage = () => {
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
           <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Siswa</DialogTitle>
           <DialogContent dividers>
+            {kunciBelanja.entri && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {kunciBelanja.entri.pesan}
+              </Alert>
+            )}
             {errorPin && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {errorPin}
@@ -560,7 +633,7 @@ const KasirPosPage = () => {
             />
           </DialogContent>
           <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-            <CancelButton onClick={() => setDialogPinBuka(false)} />
+            <CancelButton onClick={() => setDialogPinBuka(false)} disabled={checkoutMutation.isPending} />
             <SubmitButton isLoading={checkoutMutation.isPending}>Konfirmasi Bayar</SubmitButton>
           </DialogActions>
         </Box>
@@ -569,7 +642,7 @@ const KasirPosPage = () => {
       <StrukTransaksiDialog
         buka={Boolean(strukHasil)}
         transaksi={strukHasil}
-        judul="Pembayaran Berhasil · Struk Kantin"
+        judul={strukSudahTercatat ? 'Pembayaran Sudah Tercatat Sebelumnya · Struk Kantin' : 'Pembayaran Berhasil · Struk Kantin'}
         timeZone={timeZone}
         onTutup={() => setStrukHasil(null)}
       />

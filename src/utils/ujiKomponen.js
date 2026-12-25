@@ -49,7 +49,7 @@ const proksi = new Proxy(Function.prototype, {
     if (typeof kunci !== 'string' || kunci in sasaran) return sasaran[kunci];
     if (kunci === 'styled') return () => () => buat('Styled');
     if (kunci === 'useTheme') return () => ({
-      palette: { mode: 'light', background: { paper: '#fff', default: '#fff' }, action: { hover: '#eee' }, divider: '#ddd', grey: { 50: '#fafafa', 900: '#111' } },
+      palette: { mode: 'light', background: { paper: '#fff', default: '#fff' }, action: { hover: '#eee' }, divider: '#ddd', grey: { 50: '#fafafa', 900: '#111' }, text: {}, primary: {} },
       shadows: Array(25).fill('none'),
     });
     if (kunci === '__esModule') return undefined;

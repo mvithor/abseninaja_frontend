@@ -106,6 +106,7 @@ export async function pesanGalatUnduh(galat) {
     }
   }
   if (badan?.kode === 'TIDAK_DITEMUKAN') return 'Kelas itu tidak ditemukan di sekolah ini. Pilih kelas lain.';
-  if (galat?.response?.status === 429) return 'Terlalu sering. Tunggu beberapa saat, lalu coba lagi.';
+  // PDF_MASIH_DISIAPKAN membawa kalimat servernya sendiri; batas laju lain memakai kalimat umum.
+  if (galat?.response?.status === 429 && badan?.kode !== 'PDF_MASIH_DISIAPKAN') return 'Terlalu sering. Tunggu beberapa saat, lalu coba lagi.';
   return badan?.msg || 'Gagal mengunduh laporan.';
 }

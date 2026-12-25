@@ -139,11 +139,6 @@ const StrukTransaksiDialog = ({
                 </Paper>
               </Box>
             )}
-
-            <Divider />
-            <Typography variant="caption" color="text.secondary">
-              Idempotency Key: {transaksi.idempotency_key}
-            </Typography>
           </Stack>
         )}
       </DialogContent>

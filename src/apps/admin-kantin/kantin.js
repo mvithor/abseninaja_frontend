@@ -141,6 +141,21 @@ export const sisaLimitHarian = (dompet, pemakaianHariIni = 0) => {
   return Math.max(0, limit - terpakai);
 };
 
+// ---------------- Katalog Menu Kasir ----------------
+
+/** Batas `limit` dan panjang `q` daftar menu di server (skema-rute.js). */
+export const HALAMAN_MENU_KASIR = Object.freeze({ LIMIT: 100, Q_MAX: 100 });
+
+export const halamanMenuBerikutnya = (terakhir) => {
+  const p = terakhir?.pagination;
+  return p && p.page < p.total_halaman ? p.page + 1 : undefined;
+};
+
+/** Menggabungkan halaman yang sudah dimuat; menu yang bergeser antarhalaman tidak tampil dua kali. */
+export const gabungHalamanMenu = (halaman) => [
+  ...new Map((halaman || []).flatMap((h) => h?.items || []).map((m) => [m.id, m])).values(),
+];
+
 // ---------------- Keranjang POS Kasir ----------------
 
 export const tambahItemKeranjang = (keranjang, menu) => {
@@ -193,6 +208,17 @@ export const hitungRingkasanKeranjang = (keranjang) => {
     totalNominal,
   };
 };
+
+// ---------------- Batas dari server ----------------
+
+/** Server menolak transaksi dan pembatalan untuk murid berstatus selain `aktif`. */
+export const muridTidakAktif = (siswa) => Boolean(siswa?.status) && siswa.status !== 'aktif';
+
+/** `BATAS_REVERSAL_KASIR_JAM` di server; hanya berlaku bagi kasir, tidak bagi Admin Sekolah. */
+export const BATAS_REVERSAL_KASIR_JAM = 24;
+
+export const lewatBatasBatalKasir = (dibuatPada, now = new Date()) =>
+  Boolean(dibuatPada) && now.getTime() - new Date(dibuatPada).getTime() > BATAS_REVERSAL_KASIR_JAM * 3600 * 1000;
 
 // ---------------- Validasi & Payload Builders ----------------
 
@@ -384,9 +410,14 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
   };
 };
 
-export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date() }) => {
+/**
+ * `kirimUlang`: pesanan yang sama sedang berhasil-belum-pasti. Saldo dan sisa limit mungkin sudah terpotong oleh
+ * percobaan itu, jadi keduanya diserahkan ke server (yang memutar ulang transaksi bila memang sudah tersimpan).
+ */
+export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
   if (!siswa?.id) return 'Pilih atau scan kartu siswa terlebih dahulu.';
+  if (muridTidakAktif(siswa)) return 'Status murid ini tidak aktif sehingga tidak dapat bertransaksi di kantin.';
   if (!dompet) return 'Siswa ini belum memiliki dompet aktif. Silakan top-up atau atur PIN dompet terlebih dahulu.';
   if (!dompet.is_aktif) return 'Dompet siswa sedang dinonaktifkan.';
   if (!dompet.punya_pin) return 'PIN dompet siswa belum diatur. Atur PIN terlebih dahulu di menu Dompet Siswa.';
@@ -396,10 +427,10 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   const { jumlahItem, totalNominal } = hitungRingkasanKeranjang(keranjang);
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
   if (totalNominal <= 0) return 'Total belanja harus lebih dari Rp 0.';
-  if (Number(dompet.saldo) < totalNominal) {
+  if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
     return `Saldo siswa (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
   }
-  const sisa = sisaLimitHarian(dompet, pemakaianHariIni);
+  const sisa = kirimUlang ? null : sisaLimitHarian(dompet, pemakaianHariIni);
   if (sisa !== null && totalNominal > sisa) {
     return `Total belanja melebihi sisa limit harian siswa (${formatRupiah(sisa)}).`;
   }

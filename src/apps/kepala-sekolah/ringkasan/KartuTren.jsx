@@ -6,10 +6,11 @@ import Ikon from '../desain/Ikon.jsx';
 import Kartu from '../desain/Kartu.jsx';
 import GrafikBatang from './GrafikBatang.jsx';
 import { labelHariPendek } from './aturanRingkasan.js';
-import { persenHadir } from './aturanK1.js';
+import { persenTitik } from './aturanK1.js';
 
 const OPSI = [{ nilai: '7', teks: '7 hari terakhir' }, { nilai: '30', teks: '30 hari terakhir' }];
 const kosong = (nilai) => nilai ?? '-';
+const teksPersen = (nilai) => (nilai === null ? '-' : `${nilai.toLocaleString('id-ID')}%`);
 
 const Tabel = ({ batang }) => (
   <div className="kx-tbw">
@@ -24,7 +25,7 @@ const Tabel = ({ batang }) => (
         ) : (
           <tr key={b.tanggal}>
             <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
-            <td>{persenHadir(b.hadir, b.total) === null ? '-' : `${persenHadir(b.hadir, b.total).toLocaleString('id-ID')}%`}</td>
+            <td>{teksPersen(persenTitik(b))}</td>
           </tr>
         )))}
       </tbody>
@@ -68,9 +69,10 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
         <>
           {tren.rataAbsen === null ? (
             <p className="kx-fo" role="status">
-              {tren.batang.every((b) => b.libur)
+              {tren.hanyaSementara && 'Angka hari ini masih sementara, jadi belum masuk rata-rata.'}
+              {!tren.hanyaSementara && (tren.batang.every((b) => b.libur)
                 ? `Libur selama ${periode}, tanpa data kehadiran.`
-                : `Belum ada data kehadiran pada ${periode}.`}
+                : `Belum ada data kehadiran pada ${periode}.`)}
             </p>
           ) : (
             <div className="kx-hl">
