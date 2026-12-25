@@ -1,4 +1,4 @@
-import { IconDashboard, IconMapSearch, IconUsersGroup, IconNotebook, IconHistory, IconMessageReport, IconCalendarEvent } from '@tabler/icons-react';
+import { IconDashboard, IconMapSearch, IconUsersGroup, IconNotebook, IconHistory, IconMessageReport, IconCalendarEvent, IconUserExclamation } from '@tabler/icons-react';
 import { uniqueId } from 'lodash';
 
 
@@ -19,6 +19,12 @@ const MenuitemsGuruBk = [
     title: 'Pemetaan Murid',
     icon: IconMapSearch,
     href: '/dashboard/guru-bk/pemetaan-siswa',
+  },
+  {
+    id: uniqueId(),
+    title: 'Murid Perlu Perhatian',
+    icon: IconUserExclamation,
+    href: '/dashboard/guru-bk/perlu-perhatian',
   },
   {
     id: uniqueId(),

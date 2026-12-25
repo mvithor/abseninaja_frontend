@@ -126,13 +126,11 @@ describe('susunRincianMurid', () => {
     assert.deepEqual([r.tugas, r.nilai, r.memenuhi], [null, null, null]);
   });
 
-  it('tindak lanjut: status baku, riwayat paling banyak 10 tanpa nama penulis, ada_lebih', () => {
-    const riwayat = Array.from({ length: 12 }, (_v, i) => ({ id: i + 1, status: 'DITERUSKAN_BK', catatan: null, created_at: '2026-12-10T05:00:00.000Z', penulis: 'jangan tampil' }));
+  it('hanya baca: tindak lanjut dari server tidak dibawa ke layar', () => {
+    const riwayat = [{ id: 1, status: 'DITERUSKAN_BK', catatan: null, created_at: '2026-12-10T05:00:00.000Z', penulis: 'jangan tampil' }];
     const r = susunRincianMurid(jawaban({ tindak_lanjut: { status: 'DITERUSKAN_BK', pada: '2026-12-10T05:00:00.000Z', riwayat, ada_lebih: true } }).data);
-    assert.equal(r.tindakLanjut.riwayat.length, 10);
-    assert.equal(r.tindakLanjut.adaLebih, true);
+    assert.equal('tindakLanjut' in r, false);
     assert.equal(JSON.stringify(r).includes('jangan tampil'), false);
-    assert.deepEqual(Object.keys(r.tindakLanjut.riwayat[0]).sort(), ['catatanLabel', 'kunci', 'statusLabel', 'tanggal']);
   });
 
   it('tanpa peringkat murid: tidak ada kunci peringkat, urutan, atau skor pada hasil', () => {
@@ -144,7 +142,6 @@ describe('susunRincianMurid', () => {
     const r = susunRincianMurid(null);
     assert.equal(r.murid.siswaId, null);
     assert.deepEqual(r.kehadiran.hari, []);
-    assert.equal(r.tindakLanjut.status, 'BELUM');
   });
 
   it('pesan 404 ramah dan seragam tanpa menyebut sebabnya', () => {

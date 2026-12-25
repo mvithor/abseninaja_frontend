@@ -51,7 +51,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memu
         <li>
           <div className="kx-ok">
             <span className="ico"><Ikon nama="ok" s={22} w={2} /></span>
-            <b>Tidak ada murid yang perlu ditindaklanjuti</b>
+            <b>Tidak ada murid yang perlu perhatian</b>
             <span>{`Tidak ada yang tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah.`}</span>
           </div>
         </li>

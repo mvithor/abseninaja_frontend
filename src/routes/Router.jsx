@@ -427,6 +427,7 @@ const DashboardWakaKurikulum = Loadable(lazy(() => import('../views/dashboard/Wa
 const DashboardGuruBk = Loadable(lazy(() => import('../views/dashboard/GuruBk')));
 // Guru BK
 const PemetaanSiswaList = Loadable(lazy(() => import('../views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList')));
+const PerluPerhatianBk = Loadable(lazy(() => import('../views/apps/guru-bk/perlu-perhatian/PerluPerhatianPage')));
 const TimBkList = Loadable(lazy(() => import('../views/apps/guru-bk/tim-bk/TimBkList')));
 const JurnalHarianPage = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalHarianPage')));
 const JurnalAdd = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalAdd')));
@@ -1059,6 +1060,7 @@ const Router = [
                     { path: '', element: <DashboardGuruBk /> },
                     // Pemetaan Siswa
                     { path: 'pemetaan-siswa', element: <PemetaanSiswaList/> },
+                    { path: 'perlu-perhatian', element: <PerluPerhatianBk/> },
                     // Tim BK
                     { path: 'tim-bk', element: <TimBkList/> },
                     // Jurnal Harian Penanganan

@@ -165,7 +165,7 @@ export const pakaiKerangkaBk = (jalur, bolehBk) => Boolean(bolehBk) && diBawah(r
  * pengaduan (laci).
  */
 const RUTE_DESAIN_BK_PERSIS = Object.freeze([
-  AKAR_BK, `${AKAR_BK}/pemetaan-siswa`, `${AKAR_BK}/pengaduan`, `${AKAR_BK}/jadwal`, `${AKAR_BK}/jurnal`,
+  AKAR_BK, `${AKAR_BK}/pemetaan-siswa`, `${AKAR_BK}/perlu-perhatian`, `${AKAR_BK}/pengaduan`, `${AKAR_BK}/jadwal`, `${AKAR_BK}/jurnal`,
   `${AKAR_BK}/jurnal/tambah`, `${AKAR_BK}/riwayat-siswa`, `${AKAR_BK}/tim-bk`, `${AKAR_BK}/notifikasi`,
 ]);
 const AWALAN_RINCIAN_BK = Object.freeze([

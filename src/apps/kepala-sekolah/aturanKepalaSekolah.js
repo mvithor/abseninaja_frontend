@@ -359,6 +359,8 @@ export function susunDaftarPerhatian(respons) {
       nama: teksAtau(b.nama, NAMA_MURID_KOSONG),
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
+      // Hanya bila lebih dari nol; server lama tidak mengirimnya.
+      ...(angkaAtauNull(b.izin_menunggu) > 0 && { izinMenunggu: angkaAtauNull(b.izin_menunggu) }),
       keteranganJumlah: keteranganJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       ...rincianJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
@@ -366,10 +368,6 @@ export function susunDaftarPerhatian(respons) {
       tugas: susunTugasMurid(b.tugas),
       nilai: susunNilaiMurid(b.nilai),
       memenuhi: susunMemenuhiBatas(b.memenuhi_batas),
-      status: b.status_tindak_lanjut ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
-      statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),
-      tanggalTindakLanjut: b.tindak_lanjut_pada ? tanggalDariWaktu(b.tindak_lanjut_pada, meta.zona) : null,
     }));
   return {
     jenis,
@@ -412,8 +410,6 @@ export function susunRincianMurid(respons) {
   const meta = respons?.meta ?? data.meta ?? {};
   const keh = data.kehadiran ?? {};
   const rk = keh.ringkasan ?? {};
-  const tl = data.tindak_lanjut ?? {};
-  const zona = meta.zona;
   return {
     murid: {
       siswaId: Number.isInteger(data.murid?.siswa_id) ? data.murid.siswa_id : null,
@@ -425,7 +421,8 @@ export function susunRincianMurid(respons) {
       sampai: typeof keh.sampai === 'string' ? keh.sampai : null,
       hari: (Array.isArray(keh.hari) ? keh.hari : [])
         .filter((h) => typeof h?.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && STATUS_HARI_RINCIAN.includes(h.status))
-        .map((h) => ({ tanggal: h.tanggal, status: h.status })),
+        // Izin yang masih menunggu keputusan bukan tanpa keterangan: statusnya sendiri di layar.
+        .map((h) => ({ tanggal: h.tanggal, status: h.izin_menunggu === true ? 'izin_menunggu' : h.status })),
       ringkasan: {
         hariSekolah: angkaAtauNull(rk.hari_sekolah),
         hadir: angkaAtauNull(rk.hadir),
@@ -434,24 +431,12 @@ export function susunRincianMurid(respons) {
         izin: angkaAtauNull(rk.izin),
         tanpaKeterangan: angkaAtauNull(rk.tanpa_keterangan),
         belumAdaCatatan: angkaAtauNull(rk.belum_ada_catatan),
+        ...(angkaAtauNull(rk.izin_menunggu) !== null && { izinMenunggu: angkaAtauNull(rk.izin_menunggu) }),
       },
     },
     tugas: susunTugasMurid(data.tugas),
     nilai: susunNilaiMurid(data.nilai),
     memenuhi: susunMemenuhiBatas(data.memenuhi_batas),
-    tindakLanjut: {
-      status: tl.status ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(tl.status),
-      statusWarna: warnaStatusTindakLanjut(tl.status),
-      pada: tl.pada ? tanggalDariWaktu(tl.pada, zona) : null,
-      riwayat: (Array.isArray(tl.riwayat) ? tl.riwayat : []).slice(0, 10).map((b, urut) => ({
-        kunci: b?.id ?? `r-${urut}`,
-        statusLabel: labelStatusTindakLanjut(b?.status),
-        catatanLabel: labelKodeCatatan(b?.catatan),
-        tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, zona) : null,
-      })),
-      adaLebih: tl.ada_lebih === true,
-    },
     ambang: meta.ambang ?? null,
   };
 }
@@ -608,7 +593,7 @@ export function susunPerluPerhatian({ ringkasan, perKelas } = {}) {
 
   butir.push({
     kunci: 'beruntun',
-    teks: 'Periksa murid yang absen beruntun dan catat tindak lanjutnya.',
+    teks: 'Periksa murid yang absen beruntun bersama wali kelas dan BK.',
     tautan: `${URL_KEPSEK.perhatian}?jenis=beruntun`,
     labelTautan: 'Buka murid perlu perhatian',
   });

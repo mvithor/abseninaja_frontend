@@ -6,6 +6,7 @@ import { IkonBk } from './ikonMenu.js';
 const IKON = Object.freeze({
   [AKAR_BK]: IkonBk.dasbor,
   [`${AKAR_BK}/pemetaan-siswa`]: IkonBk.peta,
+  [`${AKAR_BK}/perlu-perhatian`]: IkonBk.perhatian,
   [`${AKAR_BK}/pengaduan`]: IkonBk.pengaduan,
   [`${AKAR_BK}/jadwal`]: IkonBk.jadwal,
   [`${AKAR_BK}/jurnal`]: IkonBk.jurnal,
