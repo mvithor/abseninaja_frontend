@@ -6,6 +6,10 @@ import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 
 export const URL_PERHATIAN_BK = '/dashboard/guru-bk/perlu-perhatian';
 export const BATAS_HALAMAN = 20;
+// Batas validasi server: nilai di luarnya dijawab 422, jadi tidak dikirim.
+export const PANJANG_CARI_MAKS = 100;
+const HALAMAN_MAKS = 1000;
+const ID_KELAS_MAKS = 2147483647;
 
 /** Alasan yang dapat disaring, dengan kunci hitungannya di `ringkasan`. */
 export const ALASAN_PERHATIAN = Object.freeze([
@@ -21,11 +25,12 @@ export const idMuridSah = (nilai) => (typeof nilai === 'string' && isUUID(nilai)
 export function bacaSaringan(params, koordinator) {
   const alasan = params.get('alasan') ?? '';
   const halaman = Number(params.get('halaman'));
+  const kelas = params.get('kelas') ?? '';
   return {
     lingkup: koordinator && params.get('lingkup') === 'semua' ? 'semua' : 'saya',
-    kelas: /^\d+$/.test(params.get('kelas') ?? '') ? params.get('kelas') : '',
+    kelas: /^\d+$/.test(kelas) && Number(kelas) <= ID_KELAS_MAKS ? kelas : '',
     alasan: ALASAN_PERHATIAN.some((a) => a.kode === alasan) ? alasan : '',
-    halaman: Number.isInteger(halaman) && halaman > 1 ? halaman : 1,
+    halaman: Number.isInteger(halaman) && halaman > 1 && halaman <= HALAMAN_MAKS ? halaman : 1,
   };
 }
 
@@ -95,7 +100,7 @@ export function susunDaftar(badan) {
     cakupan: susunCakupan(data.cakupan),
     murid: data.murid.filter((m) => idMuridSah(m?.siswa_id)).map(susunMurid),
     total,
-    jumlahHalaman: Math.max(1, Math.ceil(total / limit)),
+    jumlahHalaman: Math.min(HALAMAN_MAKS, Math.max(1, Math.ceil(total / limit))),
   };
 }
 

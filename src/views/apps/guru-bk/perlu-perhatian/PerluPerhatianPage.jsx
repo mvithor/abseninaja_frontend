@@ -23,7 +23,7 @@ import StripSaring from 'src/apps/guru-bk/pemetaan/StripSaring';
 import DaftarPerhatian from 'src/apps/guru-bk/perhatian/DaftarPerhatian';
 import RincianPerhatian from 'src/apps/guru-bk/perhatian/RincianPerhatian';
 import {
-  ALASAN_PERHATIAN, bacaSaringan, idMuridSah, paramDaftar, susunDaftar, tanggalTampil,
+  ALASAN_PERHATIAN, PANJANG_CARI_MAKS, bacaSaringan, idMuridSah, paramDaftar, susunDaftar, tanggalTampil,
 } from 'src/apps/guru-bk/perhatian/aturanPerhatian';
 
 const JUDUL = 'Murid Perlu Perhatian';
@@ -89,7 +89,10 @@ const PerluPerhatianPage = () => {
   }
   const bukaMurid = (id) => ubah({ murid: id });
 
-  const adaSaringan = Boolean(saring.kelas || saring.alasan || isian.trim());
+  // Daftar yang tampil baru tersaring nama sesudah jeda cari, jadi keadaan kosong mengikuti `cari`, bukan `isian`.
+  const adaSaringan = Boolean(saring.kelas || saring.alasan || cari);
+  // Server mengirim `cakupan` hanya untuk satu kelas: memilih kelas tidak boleh menutupi "Belum cukup data".
+  const belumCukup = Boolean(data?.cakupan.semuaKurang) && data.murid.length === 0 && !saring.alasan && !cari;
   const aturUlang = () => {
     setIsian('');
     setCari('');
@@ -124,6 +127,13 @@ const PerluPerhatianPage = () => {
           <KeadaanKosongBk icon={IconFilter} judul="Halaman ini sudah kosong" aksiLabel="Ke halaman pertama" onAksi={() => saringUlang({})} />
         );
       }
+      if (belumCukup) {
+        return (
+          <KeadaanKosongBk icon={IconClockHour4} judul="Belum cukup data" {...(saring.kelas && { aksiLabel: 'Atur ulang saringan', onAksi: aturUlang })}>
+            Data kehadiran, tugas, dan nilai belum cukup untuk menilai siapa yang perlu perhatian.
+          </KeadaanKosongBk>
+        );
+      }
       if (adaSaringan) {
         return (
           <KeadaanKosongBk icon={IconFilter} judul="Tidak ada murid yang cocok" aksiLabel="Atur ulang saringan" onAksi={aturUlang}>
@@ -131,11 +141,7 @@ const PerluPerhatianPage = () => {
           </KeadaanKosongBk>
         );
       }
-      return data.cakupan.semuaKurang ? (
-        <KeadaanKosongBk icon={IconClockHour4} judul="Belum cukup data">
-          Data kehadiran, tugas, dan nilai belum cukup untuk menilai siapa yang perlu perhatian.
-        </KeadaanKosongBk>
-      ) : (
+      return (
         <KeadaanKosongBk icon={IconChecklist} judul="Tidak ada murid">
           Tidak ada murid yang perlu perhatian pada rentang ini.
         </KeadaanKosongBk>
@@ -188,6 +194,7 @@ const PerluPerhatianPage = () => {
                 value={isian}
                 onChange={setIsian}
                 placeholder="Cari nama murid"
+                maxLength={PANJANG_CARI_MAKS}
                 sx={{ maxWidth: 360, [PONSEL_BK]: { flex: '1 1 100%', maxWidth: 'none' } }}
               />
               <Box sx={{ flex: '0 0 200px', minWidth: 0, [PONSEL_BK]: { flex: '1 1 100%' } }}>
@@ -204,7 +211,7 @@ const PerluPerhatianPage = () => {
                   sxTombol={{ minHeight: 44 }}
                 />
               </Box>
-              {adaSaringan && (
+              {(saring.kelas || saring.alasan || isian.trim()) && (
                 <ButtonBase
                   onClick={aturUlang}
                   sx={{ minHeight: 44, px: '4px', borderRadius: `${RADIUS_TAG}px`, color: t.m600, font: 'inherit', fontWeight: 600, fontSize: 13 }}
@@ -224,7 +231,7 @@ const PerluPerhatianPage = () => {
             {data && (
               <Box aria-live="polite" sx={{ p: '0 20px 12px', fontSize: 15, color: t.t5, borderRadius: '0px', [PONSEL_BK]: { px: '12px' } }}>
                 {`Menampilkan ${data.murid.length} dari ${data.total} murid`}
-                {data.cakupan.kurang.length > 0 && !data.cakupan.semuaKurang && `. Belum cukup data: ${data.cakupan.kurang.join(', ')}`}
+                {data.cakupan.kurang.length > 0 && !belumCukup && `. Belum cukup data: ${data.cakupan.kurang.join(', ')}`}
               </Box>
             )}
 
@@ -251,7 +258,7 @@ const PerluPerhatianPage = () => {
         </>
       )}
 
-      {rincian.id && (
+      {rincian.id && !belumTersedia && (
         <RincianPerhatian
           buka={Boolean(muridDibuka)}
           id={rincian.id}

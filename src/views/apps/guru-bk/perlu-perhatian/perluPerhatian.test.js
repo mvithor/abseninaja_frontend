@@ -3,6 +3,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { QueryClient } from '@tanstack/query-core';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
 const ID = 'e6c8f95d-bb9c-43a0-b1a5-86ec147534a6';
@@ -157,6 +158,46 @@ describe('daftar', () => {
     assert.deepEqual(kosong(render({ daftar: tanpa(), cari: 'alasan=NILAI' }).pohon()), ['Tidak ada murid yang cocok']);
   });
 
+  const kurangSemua = { kurang: ['kehadiran', 'tugas', 'nilai'], semuaKurang: true };
+  const tanpaMurid = (cakupan) => ({ data: data({ murid: [], total: 0, cakupan }) });
+
+  it('satu kelas dipilih dan datanya belum cukup: Belum cukup data, dengan atur ulang', () => {
+    const layar = render({ cari: 'kelas=12', daftar: tanpaMurid(kurangSemua) });
+    assert.deepEqual(kosong(layar.pohon()), ['Belum cukup data']);
+    const keadaan = cariNama(layar.pohon(), 'KeadaanKosongBk').props;
+    assert.equal(keadaan.aksiLabel, 'Atur ulang saringan');
+    keadaan.onAksi();
+    assert.equal(layar.alamat.kini.toString(), '');
+    assert.equal(cariNama(render({ daftar: tanpaMurid(kurangSemua) }).pohon(), 'KeadaanKosongBk').props.aksiLabel, undefined);
+  });
+
+  it('dengan saringan alasan: tidak cocok, keterangan cakupan tetap tampil', () => {
+    const pohon = render({ cari: 'kelas=12&alasan=NILAI', daftar: tanpaMurid(kurangSemua) }).pohon();
+    assert.deepEqual(kosong(pohon), ['Tidak ada murid yang cocok']);
+    assert.match(teksPohon(pohon), /Belum cukup data: kehadiran, tugas, nilai/);
+  });
+
+  it('cakupan null (lebih dari satu kelas): tidak pernah Belum cukup data', async () => {
+    const { susunDaftar } = await import('../../../../apps/guru-bk/perhatian/aturanPerhatian.js');
+    const susunan = susunDaftar({ data: { murid: [], ringkasan: {}, cakupan: null }, meta: { total: 0, page: 1, limit: 20 } });
+    const pohon = render({ daftar: { data: susunan } }).pohon();
+    assert.deepEqual(kosong(pohon), ['Tidak ada murid']);
+    assert.doesNotMatch(teksPohon(pohon), /Belum cukup data/);
+  });
+
+  it('mengetik belum mengubah keadaan kosong sebelum jeda cari lewat', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const layar = render({ daftar: tanpaMurid({ kurang: [], semuaKurang: false }) });
+    cariNama(layar.pohon(), 'InputCariBk').props.onChange('a');
+    assert.deepEqual(kosong(layar.pohon()), ['Tidak ada murid']);
+    t.mock.timers.tick(400);
+    assert.deepEqual(kosong(layar.pohon()), ['Tidak ada murid yang cocok']);
+  });
+
+  it('isian cari dibatasi sepanjang yang diterima server', () => {
+    assert.equal(cariNama(render().pohon(), 'InputCariBk').props.maxLength, 100);
+  });
+
   it('keterangan hari ini menunggu', () => {
     assert.match(teksPohon(render({ daftar: { data: data({ hariIniMenunggu: true }) } }).pohon()), /hari ini/i);
   });
@@ -182,9 +223,16 @@ describe('rincian', () => {
     assert.equal(cariNama(render({ cari: 'murid=../x' }).pohon(), 'RincianPerhatian'), null);
   });
 
-  const dialog = (kueri) => {
+  it('server tanpa rute: tautan ?murid= tidak membuka dialog di atas Belum tersedia', () => {
+    const { pohon } = render({ cari: `murid=${ID}`, daftar: galatHttp(404) });
+    assert.deepEqual(kosong(pohon()), ['Belum tersedia']);
+    assert.equal(cariNama(pohon(), 'RincianPerhatian'), null);
+  });
+
+  const dialog = (kueri, queryClient) => {
     const catatan = { navigasi: [] };
     uji.__uji = {
+      queryClient,
       state: { user: { userId: 'u1' } },
       navigate: (...a) => catatan.navigasi.push(a),
       get: async (url) => { catatan.url = url; return { data: { data: { siswa_id: ID, alasan: [] } } }; },
@@ -209,6 +257,19 @@ describe('rincian', () => {
     assert.match(teksPohon(r.props.children), /tidak tersedia/);
     assert.equal(r.props.utama, undefined);
     assert.equal(cariNama(r.pohon, 'GalatPanel'), null);
+  });
+
+  it('403: baris yang sudah termuat dibuang dan profil BK diperiksa ulang', () => {
+    const klien = new QueryClient();
+    const daftar = ['bk-perhatian', 'u1', {}, 'buka-1'];
+    klien.setQueryData(daftar, data());
+    klien.setQueryData(['bk-konteks', 'u1'], { aktif: true });
+    dialog(galatHttp(500), klien);
+    assert.ok(klien.getQueryData(daftar));
+    dialog(galatHttp(403), klien);
+    assert.equal(klien.getQueryData(daftar), undefined);
+    assert.equal(klien.getQueryState(['bk-konteks', 'u1']).isInvalidated, true);
+    klien.clear();
   });
 
   it('galat lain: coba lagi', () => {
