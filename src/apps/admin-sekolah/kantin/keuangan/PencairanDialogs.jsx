@@ -19,6 +19,8 @@ import {
   validasiPencairanSekolah,
   validasiUbahStatusPencairan,
 } from '../kantinSekolah';
+import { sasaranPencairan } from '../../../admin-kantin/kunciKirim';
+import { useKunciHasilTidakPasti } from '../../../../utils/hasilTidakPasti';
 
 export const BuatPencairanDialog = ({
   buka,
@@ -56,6 +58,17 @@ export const BuatPencairanDialog = ({
 
   const unitDipilih = unitList.find((u) => String(u.id) === String(formState.kantin_id)) || null;
   const saldoMengendap = unitDipilih ? Number(unitDipilih.saldo_mengendap ?? 0) : null;
+  const kunciCair = useKunciHasilTidakPasti(
+    buka && formState.kantin_id && Number(formState.nominal) > 0
+      ? sasaranPencairan(formState.kantin_id, formState.nominal)
+      : null,
+  );
+
+  // Unit atau nominal yang berubah adalah pencairan lain sehingga kuncinya ikut baru.
+  const ubahIsi = (perubahan) => {
+    setFormState((prev) => ({ ...prev, ...perubahan }));
+    setKunciIdem(buatKunciIdempotensi('cair'));
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -64,7 +77,8 @@ export const BuatPencairanDialog = ({
       ...formState,
       kantin_id: formState.kantin_id ? Number(formState.kantin_id) : null,
       nominal: nominalAngka,
-      saldoMengendap,
+      // Percobaan yang belum pasti mungkin sudah mengurangi saldo mengendap; server yang memutuskan.
+      saldoMengendap: kunciCair.terkunci ? null : saldoMengendap,
     });
     if (galat) {
       setErrorLokal(galat);
@@ -87,6 +101,11 @@ export const BuatPencairanDialog = ({
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-buat-pencairan">Catat Pencairan Saldo Mengendap Kantin</DialogTitle>
         <DialogContent dividers>
+          {kunciCair.entri && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {kunciCair.entri.pesan}
+            </Alert>
+          )}
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {pesanError}
@@ -101,7 +120,7 @@ export const BuatPencairanDialog = ({
                 id="kantin_pencairan"
                 displayEmpty
                 value={formState.kantin_id}
-                onChange={(e) => setFormState((prev) => ({ ...prev, kantin_id: e.target.value }))}
+                onChange={(e) => ubahIsi({ kantin_id: e.target.value })}
                 fullWidth
               >
                 <MenuItem value="">Pilih unit kantin...</MenuItem>
@@ -128,7 +147,7 @@ export const BuatPencairanDialog = ({
                     <Button
                       size="small"
                       variant="outlined"
-                      onClick={() => setFormState((prev) => ({ ...prev, nominal: String(saldoMengendap) }))}
+                      onClick={() => ubahIsi({ nominal: String(saldoMengendap) })}
                     >
                       Cairkan Semua
                     </Button>
@@ -145,7 +164,7 @@ export const BuatPencairanDialog = ({
                 id="nominal_pencairan"
                 type="number"
                 value={formState.nominal}
-                onChange={(e) => setFormState((prev) => ({ ...prev, nominal: e.target.value }))}
+                onChange={(e) => ubahIsi({ nominal: e.target.value })}
                 placeholder="Contoh: 50000"
                 inputProps={{ min: 1, step: 500 }}
                 fullWidth

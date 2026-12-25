@@ -284,7 +284,11 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
   };
 };
 
-export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date() }) => {
+/**
+ * `kirimUlang`: pesanan yang sama sedang berhasil-belum-pasti. Saldo dan sisa limit mungkin sudah terpotong oleh
+ * percobaan itu, jadi keduanya diserahkan ke server (yang memutar ulang transaksi bila memang sudah tersimpan).
+ */
+export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
   if (!siswa?.id) return 'Pilih atau scan kartu siswa terlebih dahulu.';
   if (!dompet) return 'Siswa ini belum memiliki dompet aktif. Silakan top-up atau atur PIN dompet terlebih dahulu.';
@@ -296,10 +300,10 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   const { jumlahItem, totalNominal } = hitungRingkasanKeranjang(keranjang);
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
   if (totalNominal <= 0) return 'Total belanja harus lebih dari Rp 0.';
-  if (Number(dompet.saldo) < totalNominal) {
+  if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
     return `Saldo siswa (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
   }
-  const sisa = sisaLimitHarian(dompet, pemakaianHariIni);
+  const sisa = kirimUlang ? null : sisaLimitHarian(dompet, pemakaianHariIni);
   if (sisa !== null && totalNominal > sisa) {
     return `Total belanja melebihi sisa limit harian siswa (${formatRupiah(sisa)}).`;
   }

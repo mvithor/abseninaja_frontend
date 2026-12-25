@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -44,6 +44,8 @@ import {
   pesanGalatKantin,
   rentangTanggalQuery,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranReversal } from 'src/apps/admin-kantin/kunciKirim';
 
 const KOLOM = 8;
 
@@ -92,23 +94,35 @@ const TransaksiSekolahPage = () => {
     enabled: Boolean(trxDetailId),
   });
 
-  const reversalMutation = useMutation({
-    mutationFn: prosesReversalSekolah,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.transaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.detailTransaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.siswa, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.dompet, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
+  const segarkanSesudahReversal = () => {
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.transaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.detailTransaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.siswa, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.dompet, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
+  };
+
+  const reversalMutation = useMutasiUang({
+    jenis: 'reversal',
+    kirim: prosesReversalSekolah,
+    sasaranDari: ({ id }) => sasaranReversal(id),
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanSesudahReversal();
 
       setErrorReversal('');
       setError('');
-      setSuccess(res?.msg || 'Reversal transaksi berhasil diproses.');
+      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.reversal : res?.msg || 'Reversal transaksi berhasil diproses.');
       setTargetReversal(null);
       setTrxDetailId(null);
     },
-    onError: (err) => {
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanSesudahReversal();
+        setErrorReversal('');
+        setError(pesan);
+        return;
+      }
       setErrorReversal(pesanGalatKantin(err, 'Gagal memproses reversal transaksi.'));
     },
   });
@@ -386,7 +400,7 @@ const TransaksiSekolahPage = () => {
         transaksi={targetReversal}
         sibuk={reversalMutation.isPending}
         errorServer={errorReversal}
-        onKirim={(payload) => reversalMutation.mutate({ id: targetReversal.id, payload })}
+        onKirim={(payload) => reversalMutation.ajukan({ id: targetReversal.id, payload })}
         onTutup={() => setTargetReversal(null)}
       />
     </PageContainer>

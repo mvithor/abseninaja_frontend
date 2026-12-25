@@ -43,6 +43,8 @@ import {
   TopupDompetDialog,
 } from 'src/apps/admin-kantin/dompet/DompetAksiDialogs';
 import { KUNCI_KANTIN, formatRupiah, metaStatusDompet, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
 
 const KOLOM = 6;
 
@@ -89,16 +91,26 @@ const DompetSiswaPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
   };
 
-  const topupMutation = useMutation({
-    mutationFn: prosesTopupSaldo,
-    onSuccess: (res) => {
+  const topupMutation = useMutasiUang({
+    jenis: 'topup',
+    kirim: prosesTopupSaldo,
+    sasaranDari: sasaranTopup,
+    onBerhasil: (res, { sudahTercatat }) => {
       segarkanCacheDompet();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || 'Top-up saldo murid berhasil dicatat.');
+      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.topup : res?.msg || 'Top-up saldo murid berhasil dicatat.');
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.')),
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanCacheDompet();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.'));
+    },
   });
 
   const pinMutation = useMutation({
@@ -327,7 +339,7 @@ const DompetSiswaPage = () => {
         dompet={aksi.item?.dompet}
         sibuk={topupMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(payload) => topupMutation.mutate(payload)}
+        onKirim={topupMutation.ajukan}
         onTutup={() => setAksi({ jenis: null, item: null })}
       />
 

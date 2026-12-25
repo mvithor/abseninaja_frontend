@@ -49,6 +49,8 @@ import {
   metaStatusDompet,
   pesanGalatKantin,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
 
 const KOLOM = 6;
 
@@ -106,7 +108,27 @@ const DompetSekolahPage = () => {
     onError: (err) => setErrorDialog(pesanGalatKantin(err, fallbackMsg)),
   });
 
-  const topupMutation = useMutation(buatMutasi(prosesTopupSekolah, 'Top-up saldo siswa berhasil dicatat.'));
+  const topupMutation = useMutasiUang({
+    jenis: 'topup',
+    kirim: prosesTopupSekolah,
+    sasaranDari: sasaranTopup,
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanCache();
+      setErrorDialog('');
+      setError('');
+      setSuccess(sudahTercatat ? PESAN_SUDAH_TERCATAT.topup : res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      setAksi({ jenis: null, item: null });
+    },
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanCache();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.'));
+    },
+  });
   const pinMutation = useMutation(buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.'));
   const resetPinMutation = useMutation(buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.'));
   const limitMutation = useMutation(buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.'));
@@ -321,7 +343,7 @@ const DompetSekolahPage = () => {
         dompet={aksi.item?.dompet}
         sibuk={topupMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(payload) => topupMutation.mutate(payload)}
+        onKirim={topupMutation.ajukan}
         onTutup={() => setAksi({ jenis: null, item: null })}
       />
 

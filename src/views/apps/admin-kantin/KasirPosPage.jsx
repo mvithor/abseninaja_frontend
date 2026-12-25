@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Autocomplete,
@@ -65,6 +65,9 @@ import {
   validasiCheckout,
 } from 'src/apps/admin-kantin/kantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
+import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 
 const KasirPosPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -89,6 +92,7 @@ const KasirPosPage = () => {
   const [successMsg, setSuccessMsg, kunciSukses] = usePesanAlert('');
   const [errorMsg, setErrorMsg, kunciError] = usePesanAlert('');
   const [strukHasil, setStrukHasil] = useState(null);
+  const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
   const menuQuery = useQuery({
     queryKey: [KUNCI_KANTIN.menu, userId, 'kasir-tersedia'],
@@ -109,14 +113,20 @@ const KasirPosPage = () => {
     retry: false,
   });
 
-  const checkoutMutation = useMutation({
-    mutationFn: prosesBelanjaKasir,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  const segarkanSesudahBelanja = () => {
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  };
+
+  const checkoutMutation = useMutasiUang({
+    jenis: 'belanja',
+    kirim: prosesBelanjaKasir,
+    sasaranDari: sasaranBelanja,
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanSesudahBelanja();
 
       setDialogPinBuka(false);
       setPinInput('');
@@ -124,10 +134,18 @@ const KasirPosPage = () => {
       setKeranjang([]);
       setCatatan('');
       setErrorMsg('');
-      setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
+      setSuccessMsg(sudahTercatat ? PESAN_SUDAH_TERCATAT.belanja : res?.msg || 'Pembayaran kasir berhasil diproses.');
+      setStrukSudahTercatat(sudahTercatat);
       setStrukHasil(res?.data?.transaksi || null);
     },
-    onError: (err) => {
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanSesudahBelanja();
+        // Peringatan menetap tampil dari kunci; pesan halaman menjaga kasir tetap tahu bila dialog sudah ditutup.
+        setErrorPin('');
+        setErrorMsg(pesan);
+        return;
+      }
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
       // PIN salah/terkunci tidak membentuk transaksi, maka siapkan idempotency key baru agar retry tidak konflik.
@@ -156,6 +174,10 @@ const KasirPosPage = () => {
   const pemakaianHariIni = detailDompet?.pemakaian_hari_ini ?? 0;
   const statusDompet = metaStatusDompet(dompet);
   const sisaLimit = sisaLimitHarian(dompet, pemakaianHariIni);
+  // Pesanan yang hasilnya belum pasti: boleh dikirim ulang walau saldo tampak sudah terpotong.
+  const kunciBelanja = useKunciHasilTidakPasti(
+    siswaTerpilih && keranjang.length > 0 ? sasaranBelanja({ siswa_id: siswaTerpilih.id, items: keranjang }) : null,
+  );
 
   const handleScanQrSubmit = (e) => {
     e.preventDefault();
@@ -174,6 +196,7 @@ const KasirPosPage = () => {
       keranjang,
       pin: '000000',
       unitAktif,
+      kirimUlang: kunciBelanja.terkunci,
     });
     if (galatPra) {
       setErrorMsg(galatPra);
@@ -195,13 +218,14 @@ const KasirPosPage = () => {
       keranjang,
       pin: pinInput,
       unitAktif,
+      kirimUlang: kunciBelanja.terkunci,
     });
     if (galat) {
       setErrorPin(galat);
       return;
     }
     setErrorPin('');
-    checkoutMutation.mutate(
+    checkoutMutation.ajukan(
       bangunPayloadCheckout({
         siswaId: siswaTerpilih.id,
         pin: pinInput,
@@ -431,6 +455,12 @@ const KasirPosPage = () => {
                 }
               >
 
+                {kunciBelanja.entri && (
+                  <Alert severity="warning" sx={{ mb: 1.5 }}>
+                    {kunciBelanja.entri.pesan}
+                  </Alert>
+                )}
+
                 {keranjang.length === 0 ? (
                   <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
                     Klik menu di sebelah kiri untuk menambahkan pesanan.
@@ -529,6 +559,11 @@ const KasirPosPage = () => {
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
           <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Siswa</DialogTitle>
           <DialogContent dividers>
+            {kunciBelanja.entri && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {kunciBelanja.entri.pesan}
+              </Alert>
+            )}
             {errorPin && (
               <Alert severity="error" sx={{ mb: 2 }}>
                 {errorPin}
@@ -569,7 +604,7 @@ const KasirPosPage = () => {
       <StrukTransaksiDialog
         buka={Boolean(strukHasil)}
         transaksi={strukHasil}
-        judul="Pembayaran Berhasil · Struk Kantin"
+        judul={strukSudahTercatat ? 'Pembayaran Sudah Tercatat Sebelumnya · Struk Kantin' : 'Pembayaran Berhasil · Struk Kantin'}
         timeZone={timeZone}
         onTutup={() => setStrukHasil(null)}
       />

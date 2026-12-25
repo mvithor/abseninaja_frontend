@@ -12,6 +12,8 @@ import {
   formatRupiah,
   validasiReversal,
 } from '../kantin';
+import { sasaranReversal } from '../kunciKirim';
+import { useKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti';
 
 const ReversalDialog = ({ buka, transaksi, sibuk = false, errorServer = '', onKirim, onTutup }) => {
   const [alasan, setAlasan] = useState('');
@@ -37,12 +39,18 @@ const ReversalDialog = ({ buka, transaksi, sibuk = false, errorServer = '', onKi
   };
 
   const pesanError = errorLokal || errorServer;
+  const kunciReversal = useKunciHasilTidakPasti(buka && transaksi?.id ? sasaranReversal(transaksi.id) : null);
 
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-reversal-kantin">
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-reversal-kantin">Konfirmasi Reversal / Pembatalan Transaksi</DialogTitle>
         <DialogContent dividers>
+          {kunciReversal.entri && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {kunciReversal.entri.pesan}
+            </Alert>
+          )}
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {pesanError}

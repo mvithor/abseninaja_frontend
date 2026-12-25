@@ -33,6 +33,8 @@ import {
   validasiPinForm,
   validasiTopup,
 } from '../kantin';
+import { sasaranTopup } from '../kunciKirim';
+import { useKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti';
 
 export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorServer = '', onKirim, onTutup }) => {
   const [nominal, setNominal] = useState('');
@@ -68,12 +70,20 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
   };
 
   const pesanError = errorLokal || errorServer;
+  const kunciTopup = useKunciHasilTidakPasti(
+    buka && siswa?.id && Number(nominal) > 0 ? sasaranTopup({ siswa_id: siswa.id, nominal }) : null,
+  );
 
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-topup-dompet">
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-topup-dompet">Top-Up Saldo Siswa</DialogTitle>
         <DialogContent dividers>
+          {kunciTopup.entri && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {kunciTopup.entri.pesan}
+            </Alert>
+          )}
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {pesanError}
