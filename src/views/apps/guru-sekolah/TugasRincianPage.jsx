@@ -54,7 +54,7 @@ const TugasRincianPage = () => {
   });
   const t = aksesHilang(rincian.error) ? null : rincian.data;
   // Kelas lain dari tugas yang sama. Selagi daftar belum ada, tugas ini berdiri sendiri.
-  const semua = useSemuaTugas(api, userId, Boolean(t));
+  const semua = useSemuaTugas(api, userId, Boolean(id));
   const grup = semua.data ? grupDari(gabungTugas(semua.data), id) : null;
   const hariIni = hariIniDiZona(zona);
 
