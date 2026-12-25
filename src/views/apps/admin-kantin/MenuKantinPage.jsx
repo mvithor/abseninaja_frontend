@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,8 +11,11 @@ import PageContainer from 'src/components/container/PageContainer';
 import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
+import { muatUlangDaftarLayar } from 'src/components/berkas/muatUlangDaftar';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanAlert from 'src/hooks/usePesanAlert';
+import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import { ambilDaftarMenu, buatMenuKantin, hapusMenuKantin, ubahMenuKantin } from 'src/apps/admin-kantin/api';
 import { KATEGORI_MENU, KUNCI_KANTIN, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
 import MenuFormDialog from 'src/apps/admin-kantin/menu/MenuFormDialog';
@@ -22,6 +25,7 @@ const MenuKantinPage = () => {
   const userId = useSelector((state) => state.user.userId);
   const { unitAktif = true } = useOutletContext() || {};
   const queryClient = useQueryClient();
+  const terpasangRef = useRef(true);
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -32,8 +36,17 @@ const MenuKantinPage = () => {
   const [success, setSuccess, kunciSukses] = usePesanAlert('');
   const [error, setError, kunciError] = usePesanAlert('');
   const [errorDialog, setErrorDialog] = useState('');
+  const [statusUnggah, setStatusUnggah] = useState(null);
+  const [galatUnggah, setGalatUnggah] = useState(null);
   const [dialogForm, setDialogForm] = useState({ buka: false, mode: 'buat', awal: null });
   const [targetHapus, setTargetHapus] = useState(null);
+
+  useEffect(() => {
+    terpasangRef.current = true;
+    return () => {
+      terpasangRef.current = false;
+    };
+  }, []);
 
   const paramsQuery = {
     page: page + 1,
@@ -49,19 +62,33 @@ const MenuKantinPage = () => {
   });
 
   const simpanMutation = useMutation({
-    mutationFn: (payload) =>
-      dialogForm.mode === 'ubah' && dialogForm.awal
-        ? ubahMenuKantin({ id: dialogForm.awal.id, payload })
-        : buatMenuKantin(payload),
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationKey: ['simpanMenuKantin'],
+    mutationFn: (payload) => {
+      const onStatus = (status) => {
+        if (terpasangRef.current) setStatusUnggah(status);
+      };
+      return dialogForm.mode === 'ubah' && dialogForm.awal
+        ? ubahMenuKantin({ id: dialogForm.awal.id, payload, onStatus })
+        : buatMenuKantin(payload, { onStatus });
+    },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.menu, userId] });
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      setGalatUnggah(null);
       setErrorDialog('');
       setError('');
       setSuccess(res?.msg || 'Menu kantin berhasil disimpan.');
       setDialogForm({ buka: false, mode: 'buat', awal: null });
     },
     onError: (err) => {
-      setErrorDialog(pesanGalatKantin(err, 'Gagal menyimpan menu kantin.'));
+      if (!terpasangRef.current) return;
+      setStatusUnggah(null);
+      const info = ekstrakInfoGalatUnggah(err);
+      if (info.dibatalkan) return;
+      setGalatUnggah(info);
+      setErrorDialog('');
     },
   });
 
@@ -82,6 +109,13 @@ const MenuKantinPage = () => {
 
   const items = menuQuery.data?.items || [];
   const total = menuQuery.data?.pagination?.total ?? items.length;
+
+  const bukaDialogMenu = (mode, awal = null) => {
+    setErrorDialog('');
+    setStatusUnggah(null);
+    setGalatUnggah(null);
+    setDialogForm({ buka: true, mode, awal });
+  };
 
   return (
     <PageContainer title="Katalog Menu Kantin" description="Kelola daftar menu makanan dan minuman kantin">
@@ -129,10 +163,7 @@ const MenuKantinPage = () => {
           <AddButton
             icon={<IconPlus size={20} color="white" />}
             disabled={!unitAktif}
-            onClick={() => {
-              setErrorDialog('');
-              setDialogForm({ buka: true, mode: 'buat', awal: null });
-            }}
+            onClick={() => bukaDialogMenu('buat', null)}
           >
             Tambah Menu
           </AddButton>
@@ -148,10 +179,7 @@ const MenuKantinPage = () => {
             setRowsPerPage(parseInt(e.target.value, 10));
             setPage(0);
           }}
-          onEdit={(item) => {
-            setErrorDialog('');
-            setDialogForm({ buka: true, mode: 'ubah', awal: item });
-          }}
+          onEdit={(item) => bukaDialogMenu('ubah', item)}
           onHapus={(item) => setTargetHapus(item)}
           unitAktif={unitAktif}
           isLoading={menuQuery.isLoading}
@@ -165,9 +193,21 @@ const MenuKantinPage = () => {
         mode={dialogForm.mode}
         awal={dialogForm.awal}
         sibuk={simpanMutation.isPending}
+        statusUnggah={statusUnggah}
+        galatUnggah={galatUnggah}
         errorServer={errorDialog}
-        onSimpan={(payload) => simpanMutation.mutate(payload)}
-        onTutup={() => setDialogForm({ buka: false, mode: 'buat', awal: null })}
+        onMuatUlang={() => muatUlangDaftarLayar(queryClient, 'menuKantin')}
+        onTutupGalatUnggah={() => setGalatUnggah(null)}
+        onSimpan={(payload) => {
+          setGalatUnggah(null);
+          setStatusUnggah(null);
+          simpanMutation.mutate(payload);
+        }}
+        onTutup={() => {
+          setStatusUnggah(null);
+          setGalatUnggah(null);
+          setDialogForm({ buka: false, mode: 'buat', awal: null });
+        }}
       />
 
       <DialogKonfirmasi

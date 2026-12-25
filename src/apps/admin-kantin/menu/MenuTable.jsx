@@ -1,10 +1,12 @@
 import PropTypes from 'prop-types';
 import {
+  Avatar,
   Box,
   Chip,
   CircularProgress,
   IconButton,
   Paper,
+  Stack,
   Table,
   TableBody,
   TableCell,
@@ -16,7 +18,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconToolsKitchen2, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { formatRupiah, metaKategoriMenu, metaKetersediaanMenu } from '../kantin';
 
@@ -114,7 +116,17 @@ const MenuTable = ({
                       <Typography sx={{ fontSize: '1rem' }}>{baseIndex + idx + 1}</Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{item.nama_menu}</Typography>
+                      <Stack direction="row" spacing={1.5} alignItems="center">
+                        <Avatar
+                          variant="rounded"
+                          src={item.foto_url || undefined}
+                          alt={item.nama_menu}
+                          sx={{ width: 38, height: 38, bgcolor: 'action.hover', color: 'text.secondary' }}
+                        >
+                          <IconToolsKitchen2 size={18} aria-hidden="true" />
+                        </Avatar>
+                        <Typography sx={{ fontSize: '0.95rem', fontWeight: 600 }}>{item.nama_menu}</Typography>
+                      </Stack>
                     </TableCell>
                     <TableCell align="center">
                       <Chip size="small" label={metaKategoriMenu(item.kategori)} variant="outlined" />

@@ -5,12 +5,14 @@ import {
   KATEGORI_MENU,
   KUNCI_KANTIN,
   bacaStatusGerbangKantin,
+  bangunFormDataMenu,
   bangunPayloadCheckout,
   bangunPayloadLimit,
   bangunPayloadMenu,
   bangunPayloadPin,
   bangunPayloadReversal,
   bangunPayloadTopup,
+  bisaPratinjauFotoMenu,
   buatKunciIdempotensi,
   formatRupiah,
   formatWaktu,
@@ -25,6 +27,7 @@ import {
   sisaLimitHarian,
   tambahItemKeranjang,
   ubahJumlahKeranjang,
+  validasiBerkasFotoMenu,
   validasiCheckout,
   validasiLimitForm,
   validasiMenu,
@@ -98,22 +101,43 @@ test('operasi keranjang POS menambah, menambah kuantitas, menghapus jika <= 0, d
   assert.deepEqual(hitungRingkasanKeranjang(k), { jumlahItem: 1, jumlahQty: 2, totalNominal: 20000 });
 });
 
-test('validasiMenu dan bangunPayloadMenu mengikuti Joi skema.js (harga integer >= 0, url opsional)', () => {
-  const ok = { nama_menu: '  Nasi Goreng  ', kategori: 'makanan', harga: 12000, is_tersedia: true, foto_url: '' };
+test('validasiMenu, bangunPayloadMenu, dan bangunFormDataMenu mengikuti skema berkas tanpa foto_url bebas', () => {
+  const ok = { nama_menu: '  Nasi Goreng  ', kategori: 'makanan', harga: 12000, is_tersedia: true };
   assert.equal(validasiMenu(ok), '');
   assert.deepEqual(bangunPayloadMenu(ok), {
     nama_menu: 'Nasi Goreng',
     kategori: 'makanan',
     harga: 12000,
     is_tersedia: true,
-    foto_url: null,
   });
+  assert.equal('foto_url' in bangunPayloadMenu({ ...ok, foto_url: 'https://evil.example/a.png' }), false);
 
   assert.match(validasiMenu({ ...ok, nama_menu: 'A' }), /minimal 2/);
   assert.match(validasiMenu({ ...ok, nama_menu: 'a'.repeat(BATAS_KANTIN.NAMA_MENU_MAX + 1) }), /maksimal 150/);
   assert.match(validasiMenu({ ...ok, harga: -100 }), /minimal 0/);
   assert.match(validasiMenu({ ...ok, harga: 12.5 }), /bilangan bulat/);
-  assert.match(validasiMenu({ ...ok, foto_url: 'ftp://contoh.id/a.png' }), /http/);
+
+  const png = new File(['x'], 'nasgor.png', { type: 'image/png' });
+  const heic = new File(['x'], 'nasgor.heic', { type: 'image/heic' });
+  const pdf = new File(['%PDF'], 'menu.pdf', { type: 'application/pdf' });
+  assert.equal(validasiBerkasFotoMenu(png).valid, true);
+  assert.equal(validasiBerkasFotoMenu(heic).valid, true);
+  assert.equal(validasiBerkasFotoMenu(pdf).valid, false);
+  assert.equal(bisaPratinjauFotoMenu(png), true);
+  assert.equal(bisaPratinjauFotoMenu(heic), false);
+  assert.equal(validasiMenu({ ...ok, foto_file: png }), '');
+  assert.notEqual(validasiMenu({ ...ok, foto_file: pdf }), '');
+
+  const fdFoto = bangunFormDataMenu({ ...ok, foto_file: png, hapus_foto: true });
+  assert.equal(fdFoto.get('nama_menu'), 'Nasi Goreng');
+  assert.equal(fdFoto.get('harga'), '12000');
+  assert.equal(fdFoto.get('foto'), png);
+  assert.equal(fdFoto.get('hapus_foto'), null);
+  assert.equal(fdFoto.get('foto_url'), null);
+
+  const fdHapus = bangunFormDataMenu({ ...ok, hapus_foto: true });
+  assert.equal(fdHapus.get('hapus_foto'), 'true');
+  assert.equal(fdHapus.get('foto'), null);
 });
 
 test('validasiPinForm & bangunPayloadPin mewajibkan 6 digit dan menyertakan pin_lama hanya saat ubah PIN', () => {

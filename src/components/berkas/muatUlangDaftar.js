@@ -87,6 +87,12 @@ export const KONFIG_DAFTAR_UNGGAH = Object.freeze({
     labelDaftar: 'daftar kelas',
     daftarAktifDiHalaman: true,
   }),
+  menuKantin: Object.freeze({
+    kunciDaftar: Object.freeze([Object.freeze(['kantin-menu'])]),
+    ruteDaftar: null,
+    labelDaftar: 'daftar menu kantin',
+    daftarAktifDiHalaman: true,
+  }),
 });
 
 export function ambilKonfigDaftarUnggah(namaLayar) {
