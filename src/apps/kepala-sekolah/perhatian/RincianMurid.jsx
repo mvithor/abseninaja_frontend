@@ -84,7 +84,17 @@ const bagianKehadiran = (r) => {
         })}
       </div>
       <div className="ph-lg">
-        {legenda.map((k) => <span key={k}>{ikonStatus(k, 14)}{STATUS[k][0]}</span>)}
+        {legenda.map((k) => (
+          <span key={k}>
+            {k === 'izin_menunggu' ? (
+              // Sama dengan kotak harinya (garis putus), supaya tidak tertukar dengan Izin.
+              <span className="ph-dc kg-off ph-dc-kecil" aria-hidden="true" style={{ color: `var(--${STATUS[k][2]}-t)` }}>
+                <Ikon nama={STATUS[k][1]} s={10} w={2} />
+              </span>
+            ) : ikonStatus(k, 14)}
+            {STATUS[k][0]}
+          </span>
+        ))}
         <span><span className="ph-dc kg-off ph-dc-kecil" aria-hidden="true" />Belum ada catatan</span>
       </div>
     </>

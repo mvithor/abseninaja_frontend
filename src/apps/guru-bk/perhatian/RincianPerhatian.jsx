@@ -1,7 +1,9 @@
 // Rincian satu murid. Satu GET per pembukaan (`ke` naik tiap dibuka), tidak pernah diambil di muka untuk baris daftar.
+import { useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
 import { Box, Button } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import { useKueriPrivat } from 'src/components/jurnal-bk/useKueriPrivat';
@@ -26,6 +28,15 @@ const RincianPerhatian = ({ buka, id, ke, baris, onTutup }) => {
     refetchOnWindowFocus: false,
   });
   const m = kueri.data;
+
+  // 403: akses BK dicabut. Baris yang sudah termuat dibuang dan profil BK diperiksa ulang (gerbang portal yang menutup).
+  const queryClient = useQueryClient();
+  const dicabut = kueri.gagal && kueri.error?.response?.status === 403;
+  useEffect(() => {
+    if (!dicabut) return;
+    queryClient.resetQueries({ queryKey: ['bk-perhatian'] });
+    queryClient.invalidateQueries({ queryKey: ['bk-konteks'] });
+  }, [dicabut, queryClient]);
 
   const isi = () => {
     if (kueri.gagal) {

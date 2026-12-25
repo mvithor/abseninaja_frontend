@@ -45,12 +45,21 @@ const panel = (data) => {
   const pohon = r.render();
   const satu = (kelas) => teksPohon(cariSemua(pohon, (el) => el.props?.className === kelas)[0]);
   const sel = cariSemua(pohon, (el) => /^ph-dc/.test(el.props?.className ?? '') && el.props.title);
-  return { kartu: satu('ph-st4'), legenda: satu('ph-lg'), sel: sel.map((x) => x.props.title.split(': ')[1]) };
+  // Simbol tiap butir legenda: kotak (kelasnya) atau ikon saja.
+  const simbol = Object.fromEntries(cariSemua(cariSemua(pohon, (el) => el.props?.className === 'ph-lg')[0].props.children, (el) => el.type === 'span' && !el.props.className)
+    .map((el) => [teksPohon(el), cariSemua(el, (x) => /^ph-dc/.test(x.props?.className ?? ''))[0]?.props.className ?? 'ikon']));
+  return { kartu: satu('ph-st4'), legenda: satu('ph-lg'), simbol, sel: sel.map((x) => x.props.title.split(': ')[1]) };
 };
 
 describe('rincian murid', () => {
   it('kotak hari diberi keterangan Izin menunggu, tidak sebagai tanpa keterangan', () => {
     assert.deepEqual(panel(RINCIAN(true)).sel, ['Hadir', 'Izin menunggu', 'Izin menunggu', 'Tanpa keterangan', 'Izin', 'Belum ada catatan']);
+  });
+
+  it('legenda Izin menunggu bergaris putus seperti kotak harinya, berbeda dari Izin', () => {
+    const { simbol } = panel(RINCIAN(true));
+    assert.equal(simbol.Izin, 'ikon');
+    assert.equal(simbol['Izin menunggu'], 'ph-dc kg-off ph-dc-kecil');
   });
 
   it('kartu menampilkan izin menunggu sehingga jumlahnya cocok dengan hari sekolah', () => {

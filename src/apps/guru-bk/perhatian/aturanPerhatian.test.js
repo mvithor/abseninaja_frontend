@@ -104,3 +104,18 @@ describe('susunRincian dan teks', () => {
     for (const salah of [null, '', '7', '../x', 7]) assert.equal(idMuridSah(salah), null);
   });
 });
+
+describe('batas validasi server', () => {
+  const baca = (cari) => bacaSaringan(new URLSearchParams(cari), false);
+
+  it('halaman dan kelas di luar batas diabaikan, tidak dikirim', () => {
+    assert.equal(baca('halaman=1000').halaman, 1000);
+    assert.equal(baca('halaman=1001').halaman, 1);
+    assert.equal(baca('kelas=2147483647').kelas, '2147483647');
+    assert.equal(baca('kelas=2147483648').kelas, '');
+  });
+
+  it('jumlah halaman tidak melewati halaman yang diterima server', () => {
+    assert.equal(susunDaftar({ data: { murid: [] }, meta: { total: 30000, limit: 20 } }).jumlahHalaman, 1000);
+  });
+});
