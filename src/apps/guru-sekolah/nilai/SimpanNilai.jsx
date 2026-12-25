@@ -1,7 +1,8 @@
-// Tombol simpan yang menempel (satu baris per kolom yang berubah), pesan hasil, daftar beda sesudah 409, peringatan
-// nilai pertama tugas, dan konfirmasi sebelum meninggalkan isian.
+// Satu tombol simpan yang menempel (jumlah nilai yang berubah), pesan hasil, daftar beda sesudah 409, peringatan nilai
+// pertama tugas, dan konfirmasi sebelum meninggalkan isian.
 import PropTypes from 'prop-types';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
+import BilahSimpan from '../desain/BilahSimpan';
 import DialogTinggalkan from '../penilaian-bersama/DialogTinggalkan';
 
 const sebut = (angka) => (angka === null || angka === undefined || angka === '' ? 'tanpa nilai' : `nilai ${angka}`);
@@ -12,18 +13,10 @@ const SimpanNilai = ({ isian }) => (
     {isian.hasil && isian.hasil.jenis !== 'galat' && (
       <div className={`gp-note pn-pesan ${isian.hasil.jenis === 'berhasil' ? 'strong' : 'mute'}`} role="status"><p>{isian.hasil.pesan}</p></div>
     )}
-    {isian.tertunda.length > 0 && (
-      <div className="pn-kaki pn-kaki-kolom">
-        {isian.tertunda.map((k) => (
-          <div key={k.id}>
-            <span className="pn-jumlah">{`${k.nama}: ${k.jumlah} murid belum disimpan`}</span>
-            <button type="button" className="btn-t" disabled={Boolean(isian.mengirim)} onClick={() => isian.batalkan(k.id)}>Batalkan</button>
-            <button type="button" className="btn-p" disabled={Boolean(isian.mengirim)} aria-label={`Simpan ${k.nama}`} onClick={() => isian.simpan(k.id)}>
-              {isian.mengirim === k.id ? 'Menyimpan...' : `Simpan ${k.nama}`}
-            </button>
-          </div>
-        ))}
-      </div>
+    {isian.jumlah > 0 && (
+      <BilahSimpan
+        jumlah={isian.jumlah} satuan="nilai" mengirim={isian.mengirim} onSimpan={() => isian.simpan()} onBatal={() => isian.batalkan()}
+      />
     )}
 
     <DialogLaporan
@@ -31,8 +24,8 @@ const SimpanNilai = ({ isian }) => (
       keterangan={`${isian.konflik?.nama ?? ''}: belum ada yang tersimpan. Pilih nilai yang dipakai.`}
       kaki={(
         <>
-          <button type="button" className="btn-s" disabled={Boolean(isian.mengirim)} onClick={isian.pakaiTersimpan}>Pakai nilai tersimpan</button>
-          <button type="button" className="btn-p" disabled={Boolean(isian.mengirim)} onClick={isian.pakaiIsianSaya}>Pakai isian saya</button>
+          <button type="button" className="btn-s" disabled={isian.mengirim} onClick={isian.pakaiTersimpan}>Pakai nilai tersimpan</button>
+          <button type="button" className="btn-p" disabled={isian.mengirim} onClick={isian.pakaiIsianSaya}>Pakai isian saya</button>
         </>
       )}
     >

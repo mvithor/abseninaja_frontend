@@ -228,7 +228,7 @@ describe('halaman Unduh', () => {
     assert.deepEqual(aktif(), ['["presensi-pegawai",7,"riwayat","2026-11"]']);
   });
 
-  it('menekan tombol tidak meminta ulang: CSV dan PDF dibuat dari data yang ada', async () => {
+  it('menekan tombol tidak meminta ulang: PDF dibuat dari data yang ada', async () => {
     const doc = { output: () => new Blob(['pdf']) };
     let dipakai = 0;
     const s = isiUnduh({
@@ -239,12 +239,12 @@ describe('halaman Unduh', () => {
       },
     });
     const sebelum = s.u.panggilan.length;
-    await s.tombol('Unduh CSV').props.onClick();
+    assert.equal(s.tombol('Unduh CSV'), undefined);
     await s.tombol('Unduh PDF').props.onClick();
     await tunggu();
     assert.equal(s.u.panggilan.length, sebelum);
     assert.equal(dipakai, 1);
-    assert.deepEqual(s.u.berkas.map((b) => b.nama.replace(/\d{4}-\d{2}/, 'B')), ['presensi-sari-anggraini-B.csv', 'presensi-sari-anggraini-B.pdf']);
+    assert.deepEqual(s.u.berkas.map((b) => b.nama.replace(/\d{4}-\d{2}/, 'B')), ['presensi-sari-anggraini-B.pdf']);
   });
 
   it('sesi berganti selagi pustaka dimuat: tidak ada berkas dan tidak ada pesan', async () => {
@@ -268,10 +268,9 @@ describe('halaman Unduh', () => {
     assert.deepEqual(s.u.berkas, []);
   });
 
-  it('bulan tanpa catatan: kedua tombol nonaktif disertai penjelasan', () => {
+  it('bulan tanpa catatan: tombol nonaktif disertai penjelasan', () => {
     const s = isiUnduh({ riwayat: { data: { zona: 'Asia/Jakarta', daftar: [], presensi_mulai: null } } });
     assert.equal(s.tombol('Unduh PDF').props.disabled, true);
-    assert.equal(s.tombol('Unduh CSV').props.disabled, true);
     const teks = teksPohon(s.isi());
     assert.match(teks, /Belum ada catatan presensi pada bulan ini\. Tombol unduh aktif bila sudah ada catatan/);
     assert.match(teks, /Belum ada presensi pegawai yang tercatat di sekolah ini/);

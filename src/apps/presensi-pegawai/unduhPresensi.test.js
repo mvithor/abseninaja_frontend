@@ -1,7 +1,9 @@
 // Isi berkas unduhan presensi sendiri: sama dengan kalender layar, tanpa bidang terlarang, aman di lembar kerja.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { KOLOM_BERKAS, namaBerkas, susunBerkas, susunCsv, susunPdf } from './unduhPresensi.js';
+import {
+  daftarTahunAjaran, namaBerkas, rincianBulan, semesterTahunAjaran, susunBerkas, susunBerkasSemester, susunPdf,
+} from './unduhPresensi.js';
 import { bulanPresensi } from '../guru-sekolah/presensi/aturanPresensiGuru.js';
 import { muatPustakaPdf } from '../../utils/pustakaPdf.js';
 
@@ -73,9 +75,9 @@ describe('isi berkas', () => {
   });
 
   it('tanpa bidang terlarang: id, lokasi, jarak, akurasi, tanda, koordinat, dan alasan koreksi', () => {
-    const csv = susunCsv(isi);
+    const semua = JSON.stringify([isi, rincianBulan(ARG)]);
     for (const terlarang of ['ALASAN-RAHASIA', '4321', '9876', 'Perangkat baru', 'radius', 'Lokasi', '910']) {
-      assert.ok(!csv.includes(terlarang), terlarang);
+      assert.ok(!semua.includes(terlarang), terlarang);
     }
   });
 });
@@ -91,23 +93,55 @@ describe('pegawai yang mulai bekerja di tengah bulan', () => {
   });
 });
 
-describe('CSV', () => {
-  it('BOM UTF-8, pemisah titik koma, CRLF, dan kutip untuk sel berisi pemisah', () => {
-    const csv = susunCsv(susunBerkas(ARG));
-    assert.equal(csv.charCodeAt(0), 0xfeff);
-    assert.ok(csv.includes('Nama sekolah;"SMK Contoh; Dua"\r\n'));
-    assert.ok(csv.includes(`\r\n${KOLOM_BERKAS.join(';')}\r\n`));
-    assert.ok(csv.includes('\r\n11 Des 2026;Jumat;07.34;;Terlambat;Terlambat 34 menit. Tidak presensi pulang\r\n'));
-    assert.ok(!/[^\r]\n/.test(csv));
+describe('rincian satu bulan', () => {
+  const hari = rincianBulan(ARG);
+
+  it('tanggal, jam, dan status sama dengan berkas; terlambat beserta menitnya; libur ditandai', () => {
+    assert.equal(hari.length, susunBerkas(ARG).baris.length);
+    assert.deepEqual(hari.slice(0, 4).map((h) => [h.label, h.masuk, h.pulang, h.status, h.libur]), [
+      ['Kamis, 10', '06.36', '15.21', 'Hadir', false],
+      ['Jumat, 11', '07.34', '', 'Terlambat 34 menit', false],
+      ['Sabtu, 12', '', '', 'Izin', false],
+      ['Minggu, 13', '', '', 'Libur', true],
+    ]);
   });
 
-  it('nilai berawalan = + - @, tab, atau CR diberi apostrof', () => {
-    for (const awal of ['=', '+', '-', '@', '\t', '\r']) {
-      const nilai = `${awal}HYPERLINK("x")`;
-      const csv = susunCsv({ kop: [['Nama pegawai', nilai]], catatan: [], baris: [], rekap: [] });
-      const harap = `'${nilai}`.replaceAll('"', '""');
-      assert.ok(csv.startsWith(`\uFEFFNama pegawai;"${harap}"\r\n`), JSON.stringify(awal));
-    }
+  it('hari ini sudah masuk dan belum pulang: "Belum"; bulan tanpa baris: kosong', () => {
+    const daftar = [{ tanggal: ARG.hariIni, status: 'HADIR', masuk_at: '2026-12-16T00:00:00Z', pulang_at: null }];
+    assert.equal(rincianBulan({ ...ARG, daftar }).at(-1).pulang, 'Belum');
+    assert.deepEqual(rincianBulan({ ...ARG, daftar: [] }), []);
+  });
+});
+
+describe('semester', () => {
+  it('Ganjil Juli sampai Desember, Genap Januari sampai Juni; hanya bulan sampai bulan ini, terbaru di atas', () => {
+    assert.deepEqual(semesterTahunAjaran('2026/2027', '2026-09'), [
+      { nama: 'Ganjil 2026/2027', berkas: '2026-2027-ganjil', bulan: ['2026-09', '2026-08', '2026-07'] },
+    ]);
+    const [genap, ganjil] = semesterTahunAjaran('2026/2027', '2027-02');
+    assert.deepEqual(genap.bulan, ['2027-02', '2027-01']);
+    assert.equal(ganjil.bulan.length, 6);
+  });
+
+  it('tahun ajaran: dari daftar semester dan bulan berjalan; yang belum mulai atau sebelum presensi dicatat tidak ditawarkan', () => {
+    const semester = ['2027/2028', '2026/2027', '2025/2026', '2024/2025'].map((nama) => ({ tahun_ajaran: { nama }, is_aktif: nama === '2025/2026' }));
+    assert.deepEqual(daftarTahunAjaran(semester, '2026-12', '2026-02-01'), [
+      { nama: '2026/2027', aktif: false }, { nama: '2025/2026', aktif: true },
+    ]);
+    assert.deepEqual(daftarTahunAjaran([], '2027-01').map((t) => t.nama), ['2026/2027']);
+  });
+
+  it('berkas semester: bulan diurutkan dari yang pertama dan rekap dijumlahkan', () => {
+    const november = { bulan: '2026-11', daftar: [{ tanggal: '2026-11-30', status: 'HADIR', masuk_at: '2026-11-30T00:00:00Z' }], presensiMulai: '2026-11-30' };
+    const isi = susunBerkasSemester({
+      ...ARG, nama: 'Ganjil 2026/2027', bulan: [{ bulan: '2026-12', daftar: DAFTAR, presensiMulai: '2026-11-30' }, november],
+    });
+    assert.equal(isi.judul, 'Presensi Semester Ganjil 2026/2027');
+    assert.deepEqual(isi.kop[2], ['Semester', 'Ganjil 2026/2027']);
+    assert.equal(isi.baris[0][0], '30 Nov 2026');
+    assert.equal(isi.rekap[0][1], '2');
+    assert.equal(isi.rekap.at(-1)[1], '3 dari 6 hari sekolah');
+    assert.equal(namaBerkas('Sari', '2026-2027-ganjil', 'pdf'), 'presensi-sari-2026-2027-ganjil.pdf');
   });
 });
 

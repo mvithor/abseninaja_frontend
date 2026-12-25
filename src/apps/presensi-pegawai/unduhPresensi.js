@@ -24,6 +24,91 @@ export function namaBerkas(namaPegawai, bulan, ekstensi) {
   return `presensi-${ringkas || 'pegawai'}-${bulan}.${ekstensi}`;
 }
 
+const teksZona = (zona) => (labelZona(zona) === zona ? zona : `${labelZona(zona)} (${zona})`);
+
+/** Cacah satu bulan menurut kalender halaman Presensi; `null` bila bulannya tidak punya angka yang dapat ditulis. */
+export function ringkasBulan({ bulan, daftar, presensiMulai, hariIni, zona }) {
+  const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
+  return tanpaAngkaBulan(b) ? null : b.ringkas;
+}
+
+/** Jumlah cacah beberapa bulan; `null` bila tidak satu pun punya angka. */
+export function jumlahRingkas(daftar) {
+  const ada = daftar.filter(Boolean);
+  if (ada.length === 0) return null;
+  return Object.fromEntries(['hadir', 'terlambat', 'izin', 'sakit', 'belum', 'hari', 'hadirTotal']
+    .map((k) => [k, ada.reduce((n, r) => n + (r[k] ?? 0), 0)]));
+}
+
+function susunRekap(r) {
+  const angka = (k) => (r ? String(r[k]) : '-');
+  return [
+    ['Hadir tepat waktu', angka('hadir')],
+    ['Terlambat', angka('terlambat')],
+    ['Izin', angka('izin')],
+    ['Sakit', angka('sakit')],
+    ['Belum presensi', angka('belum')],
+    ['Hadir termasuk terlambat', r ? `${r.hadirTotal} dari ${r.hari} hari sekolah` : '-'],
+  ];
+}
+
+const statusBaris = (sel, data) => (
+  sel.kelas === 'belum' && adalahTanpaKeterangan(data) ? LABEL_TANPA_KETERANGAN : LABEL_KELAS[sel.kelas]
+);
+
+/** Baris panel rincian satu bulan: tanggal yang dinilai kalender, dengan jam dan status yang sama dengan berkasnya. */
+export function rincianBulan({ bulan, daftar, presensiMulai, hariIni, zona }) {
+  if (daftar.length === 0) return [];
+  const peta = new Map(daftar.map((x) => [x.tanggal, x]));
+  return bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai).sel.filter((sel) => sel.kelas !== 'depan').map((sel) => {
+    const data = peta.get(sel.tanggal);
+    const masuk = titikJam(jamDiZona(data?.masuk_at, zona)) ?? '';
+    const pulang = titikJam(jamDiZona(data?.pulang_at, zona)) ?? '';
+    const terlambat = sel.kelas === 'terlambat' && data?.terlambat_menit > 0;
+    return {
+      tanggal: sel.tanggal,
+      label: `${formatTanggal(sel.tanggal).split(',')[0]}, ${Number(sel.tanggal.slice(8))}`,
+      masuk,
+      pulang: pulang || (sel.sekarang && masuk ? 'Belum' : ''),
+      status: terlambat ? `Terlambat ${teksTerlambat(data.terlambat_menit)}` : statusBaris(sel, data),
+      libur: sel.kelas === 'libur',
+    };
+  });
+}
+
+// Semester mengikuti kalender: Ganjil Juli sampai Desember, Genap Januari sampai Juni tahun berikutnya.
+export const tahunAjaranDariBulan = (bulan) => {
+  const [tahun, ke] = bulan.split('-').map(Number);
+  const awal = ke >= 7 ? tahun : tahun - 1;
+  return `${awal}/${awal + 1}`;
+};
+
+/** Dua semester satu tahun ajaran (yang terbaru lebih dulu), masing-masing bulannya sampai `bulanIni`, terbaru di atas. */
+export function semesterTahunAjaran(tahunAjaran, bulanIni) {
+  const awal = Number(tahunAjaran.slice(0, 4));
+  const bulan = (tahun, dari) => Array.from({ length: 6 }, (_, i) => `${tahun}-${String(dari + 5 - i).padStart(2, '0')}`)
+    .filter((b) => b <= bulanIni);
+  return [
+    { nama: `Genap ${tahunAjaran}`, berkas: `${awal}-${awal + 1}-genap`, bulan: bulan(awal + 1, 1) },
+    { nama: `Ganjil ${tahunAjaran}`, berkas: `${awal}-${awal + 1}-ganjil`, bulan: bulan(awal, 7) },
+  ].filter((s) => s.bulan.length > 0);
+}
+
+/**
+ * Pilihan tahun ajaran dari daftar semester sekolah, ditambah tahun ajaran bulan berjalan supaya catatannya selalu
+ * dapat dibuka. Tahun yang belum dimulai atau berakhir sebelum presensi dicatat tidak ditawarkan.
+ */
+export function daftarTahunAjaran(semester, bulanIni, presensiMulai) {
+  const aktif = semester.find((s) => s.is_aktif)?.tahun_ajaran?.nama;
+  const mulai = presensiMulai?.slice(0, 7);
+  const nama = [...semester.map((s) => s.tahun_ajaran?.nama), tahunAjaranDariBulan(bulanIni)]
+    .filter((n) => /^\d{4}\/\d{4}$/.test(n ?? ''));
+  return [...new Set(nama)]
+    .filter((n) => `${n.slice(0, 4)}-07` <= bulanIni && (!mulai || `${n.slice(5)}-06` >= mulai || n === tahunAjaranDariBulan(bulanIni)))
+    .sort((a, b) => b.localeCompare(a))
+    .map((n) => ({ nama: n, aktif: n === aktif }));
+}
+
 function keteranganBaris(sel, baris, zona) {
   const bagian = [];
   if (sel.kelas === 'terlambat' && baris?.terlambat_menit > 0) bagian.push(`Terlambat ${teksTerlambat(baris.terlambat_menit)}`);
@@ -54,45 +139,47 @@ export function susunBerkas({
       hari,
       titikJam(jamDiZona(data?.masuk_at, zona)) ?? '',
       titikJam(jamDiZona(data?.pulang_at, zona)) ?? '',
-      sel.kelas === 'belum' && adalahTanpaKeterangan(data) ? LABEL_TANPA_KETERANGAN : LABEL_KELAS[sel.kelas],
+      statusBaris(sel, data),
       keteranganBaris(sel, data, zona),
     ];
   });
-  const tanpaAngka = tanpaAngkaBulan(b);
-  const angka = (nilai) => (tanpaAngka ? '-' : String(nilai));
-  const r = b.ringkas;
   return {
     judul: `Presensi ${labelBulan(bulan)}`,
     kop: [
       ['Nama sekolah', namaSekolah || '-'],
       ['Nama pegawai', namaPegawai || '-'],
       ['Bulan', labelBulan(bulan)],
-      ['Zona waktu', labelZona(zona) === zona ? zona : `${labelZona(zona)} (${zona})`],
+      ['Zona waktu', teksZona(zona)],
     ],
     catatan: [`${TEKS_PEMANTAUAN}.`, b.keterangan].filter(Boolean),
     baris,
-    rekap: [
-      ['Hadir tepat waktu', angka(r.hadir)],
-      ['Terlambat', angka(r.terlambat)],
-      ['Izin', angka(r.izin)],
-      ['Sakit', angka(r.sakit)],
-      ['Belum presensi', angka(r.belum)],
-      ['Hadir termasuk terlambat', tanpaAngka ? '-' : `${r.hadirTotal} dari ${r.hari} hari sekolah`],
-    ],
+    rekap: susunRekap(tanpaAngkaBulan(b) ? null : b.ringkas),
   };
 }
 
-// Sel yang diawali = + - @, tab, atau CR dibaca sebagai rumus oleh aplikasi lembar kerja: diberi apostrof di depan.
-const sel = (nilai) => {
-  const mentah = String(nilai ?? '');
-  const aman = /^[=+\-@\t\r]/.test(mentah) ? `'${mentah}` : mentah;
-  return /[;"\r\n]/.test(aman) ? `"${aman.replaceAll('"', '""')}"` : aman;
-};
-
-/** CSV untuk lembar kerja berbahasa Indonesia: BOM UTF-8, pemisah titik koma, baris CRLF. */
-export function susunCsv({ kop, catatan, baris, rekap }) {
-  const semua = [...kop, ...catatan.map((teks) => [teks]), [], KOLOM_BERKAS, ...baris, [], ['Rekap', 'Jumlah'], ...rekap];
-  return `\uFEFF${semua.map((b) => b.map(sel).join(';')).join('\r\n')}\r\n`;
+/**
+ * Isi berkas satu semester dari beberapa bulan yang sudah dimuat: baris urut dari bulan pertama, rekap dijumlahkan.
+ * @param {object} arg
+ * @param {string} arg.nama mis. "Ganjil 2026/2027"
+ * @param {Array<{bulan: string, daftar: object[], presensiMulai?: string|null}>} arg.bulan
+ */
+export function susunBerkasSemester({
+  nama, bulan, hariIni, zona, namaSekolah, namaPegawai,
+}) {
+  const urut = [...bulan].sort((a, b) => a.bulan.localeCompare(b.bulan));
+  const isi = urut.map((x) => susunBerkas({ ...x, hariIni, zona, namaSekolah, namaPegawai }));
+  return {
+    judul: `Presensi Semester ${nama}`,
+    kop: [
+      ['Nama sekolah', namaSekolah || '-'],
+      ['Nama pegawai', namaPegawai || '-'],
+      ['Semester', nama],
+      ['Zona waktu', teksZona(zona)],
+    ],
+    catatan: [...new Set(isi.flatMap((x) => x.catatan))],
+    baris: isi.flatMap((x) => x.baris),
+    rekap: susunRekap(jumlahRingkas(urut.map((x) => ringkasBulan({ ...x, hariIni, zona })))),
+  };
 }
 
 const TEPI = 14;
