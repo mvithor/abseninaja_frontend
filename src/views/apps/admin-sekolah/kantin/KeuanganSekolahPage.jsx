@@ -29,7 +29,7 @@ import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarPencairanSekolah,
@@ -95,8 +95,7 @@ const KeuanganSekolahPage = () => {
   const [kantinFilter, setKantinFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [dialogBuat, setDialogBuat] = useState({ buka: false, kantinId: null });
   const [targetStatus, setTargetStatus] = useState(null);
@@ -175,7 +174,7 @@ const KeuanganSekolahPage = () => {
     <PageContainer title="Pencairan & Rekonsiliasi Kantin" description="Audit rekening penampung dan settlement pencairan kantin">
       <Box sx={{ pb: 5 }}>
         <Stack spacing={3}>
-          <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+          <Alerts key={kunciPesan} error={error} success={success} />
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">

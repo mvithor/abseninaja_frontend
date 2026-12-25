@@ -27,7 +27,7 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import {
   AturLimitDialog,
   AturPinDialog,
@@ -66,8 +66,7 @@ const DompetSekolahPage = () => {
   const [statusSiswa, setStatusSiswa] = useState('aktif');
   const qDebounced = useDebouncedValue(searchQuery, 300);
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [aksi, setAksi] = useState({ jenis: null, item: null });
   const [siswaDetailId, setSiswaDetailId] = useState(null);
@@ -154,7 +153,7 @@ const DompetSekolahPage = () => {
   return (
     <PageContainer title="Dompet & Reset PIN Siswa" description="Kelola saldo dompet, limit harian, dan reset PIN siswa">
       <ParentCard title="Dompet Siswa & Pengawasan Sekolah">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+        <Alerts key={kunciPesan} error={error} success={success} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <SearchButton

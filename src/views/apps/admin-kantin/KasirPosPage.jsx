@@ -40,7 +40,7 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import PageContainer from 'src/components/container/PageContainer';
 import DashboardCard from 'src/components/shared/DashboardCard';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarMenu,
@@ -94,8 +94,7 @@ const KasirPosPage = () => {
   const [pinInput, setPinInput] = useState('');
   const [kunciIdem, setKunciIdem] = useState('');
   const [errorPin, setErrorPin] = useState('');
-  const [successMsg, setSuccessMsg, kunciSukses] = usePesanAlert('');
-  const [errorMsg, setErrorMsg, kunciError] = usePesanAlert('');
+  const { success: successMsg, setSuccess: setSuccessMsg, error: errorMsg, setError: setErrorMsg, kunci: kunciPesan } = usePesanUang();
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
@@ -279,7 +278,7 @@ const KasirPosPage = () => {
           />
         </Box>
 
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={errorMsg} success={successMsg} />
+        <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
 
         <Grid container spacing={2.5} alignItems="flex-start">
           {/* Kolom Kiri: Katalog Menu Tersedia */}
