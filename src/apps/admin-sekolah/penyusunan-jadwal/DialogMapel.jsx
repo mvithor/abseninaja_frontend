@@ -22,11 +22,14 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
   const [galat, setGalat] = useState('');
   // Versi yang dikirim; diganti sesudah PUT sendiri atau sesudah data terbaru ditampilkan.
   const [versi, setVersi] = useState(mapel?.versi);
+  // PUT sudah berhasil tetapi versi barunya belum terbaca (lihat `ubahMapel`).
+  const [tertunda, setTertunda] = useState(null);
   const kelasIds = kelas.filter((k) => pilih.has(String(k.id))).map((k) => k.id);
   const dilepas = diajarkan.filter((o) => !pilih.has(String(o.kelas_id)));
 
   const muatTerbaru = () => bacaMapel(mapel.id).then((kini) => {
     setVersi(kini.versi);
+    setTertunda(null);
     setKode(kini.kode_mapel);
     setNama(kini.nama_mapel);
     setPilih(new Set(kini.kelas_terdaftar.map((o) => String(o.kelas_id))));
@@ -34,13 +37,14 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
 
   const simpan = useMutation({
     mutationFn: () => (mapel
-      ? ubahMapel({ ...mapel, versi }, { kode, nama, kelasIds }, dilepas, konfig)
+      ? ubahMapel({ ...mapel, versi, tertunda }, { kode, nama, kelasIds }, dilepas, konfig)
       : tambahMapel({ kode, nama, kelasIds, semuaKelas: kelasIds.length === kelas.length }, konfig)),
     onMutate: () => setGalat(''),
     onSuccess: (hasil) => {
       segarkanSusunan(queryClient);
       if (hasil?.gagal?.length) {
         if (hasil.versi) setVersi(hasil.versi);
+        setTertunda(hasil.tertunda ?? null);
         setGalat(`Mata pelajaran disimpan, tetapi kelas ini belum dilepas. ${hasil.gagal.join(' ')}`);
         return hasil.basi ? muatTerbaru() : undefined;
       }
@@ -139,7 +143,8 @@ const DialogMapel = ({ mapel, onTutup }) => {
   const rincian = useQuery({ ...rincianMapel(mapel?.id), enabled: Boolean(mapel) });
   const gagal = d.kelas.galat || (mapel && rincian.isError);
   const siap = d.kelas.data && (!mapel || rincian.data);
-  if (siap && !gagal) {
+  // Penyegaran yang gagal di belakang layar tidak membuang isian yang sedang terbuka.
+  if (siap) {
     return <Isian mapel={mapel} diajarkan={mapel ? rincian.data : KOSONG} kelas={d.kelas.data} onTutup={onTutup} />;
   }
   return (

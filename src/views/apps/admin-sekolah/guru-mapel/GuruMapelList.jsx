@@ -118,6 +118,8 @@ const GuruMapelList = () => {
     },
     onSuccess: (resp) => {
       queryClient.invalidateQueries({ queryKey: ['guru-mapel-paged'] });
+      // Jam di jadwal ikut kehilangan gurunya (Admin boleh menghapus pengampu yang masih punya jam).
+      queryClient.invalidateQueries({ queryKey: ['jadwal-mapel-paged'] });
       setSuccess(resp?.msg || "Guru mata pelajaran berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
     },

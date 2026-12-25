@@ -29,6 +29,7 @@ before(async () => {
     validasi: 'src/apps/waka-kurikulum/validasi/DialogValidasi.jsx',
     isian: 'src/apps/waka-kurikulum/validasi/FormValidasi.jsx',
     kait: 'src/components/perangkat-ajar/usePdfObjectUrl.js',
+    penampil: 'src/components/perangkat-ajar/PdfViewer.jsx',
     tabel: 'src/apps/admin-sekolah/guru-piket/TabelPenggantian.jsx',
     ganti: 'src/apps/admin-sekolah/guru-piket/DialogGantiPengganti.jsx',
     batal: 'src/apps/admin-sekolah/guru-piket/DialogBatalPenggantian.jsx',
@@ -422,4 +423,135 @@ describe('butir 15: dokumen yang berkasnya tidak ada', () => {
     cariNama(r.render(), 'Lembar').props.onTanpaBerkas('d1');
     assert.equal(isianKini().tanpaBerkas, true);
   });
+});
+
+// ---------------------------------------------------------------- temuan tinjauan calon rilis: Setujui menunggu pratinjau
+
+describe('Setujui menunggu pratinjau berkas', () => {
+  const asli = { buat: URL.createObjectURL, cabut: URL.revokeObjectURL };
+  before(() => { URL.createObjectURL = () => 'blob:uji/1'; URL.revokeObjectURL = () => {}; });
+  after(() => { URL.createObjectURL = asli.buat; URL.revokeObjectURL = asli.cabut; });
+  const dokumen = { id: 'd1', status: 'menunggu_validasi', versi_terakhir: 1, jenis: { label: 'CP' }, file: { nama: 'cp.pdf' } };
+
+  const dialog = (ubah = {}) => {
+    globalThis.__uji = {
+      state: { user: {} },
+      useQuery: () => ({ data: { guru: { nama: 'G' }, penugasan: [{ dokumen: [{ ...dokumen, ...ubah }] }] }, isLoading: false, isError: false }),
+    };
+    const r = renderDangkal(m.validasi.default, { guruId: '3', dokumenId: 'd1', semesterId: 's1', isArsip: false, onTutup() {} });
+    const lembar = () => cariNama(r.render(), 'Lembar');
+    return {
+      lembar,
+      isian: () => cariNama(r.render(), 'FormValidasi').props,
+      penampil: () => cariNama(renderDangkal(lembar().type, lembar().props).render(), 'PdfViewer').props,
+    };
+  };
+
+  it('belum pasti sampai pratinjau tampil', () => {
+    const d = dialog();
+    assert.equal(d.isian().pratinjau, 'memuat');
+    d.penampil().onAda();
+    assert.equal(d.isian().pratinjau, 'ada');
+  });
+
+  it('gagal selain 404: bisa dimuat ulang, penampilnya dipasang dari awal', () => {
+    const d = dialog();
+    d.penampil().onGagal();
+    assert.equal(d.isian().pratinjau, 'gagal');
+    const sebelum = d.lembar().key;
+    d.isian().onUlangPratinjau();
+    assert.equal(d.isian().pratinjau, 'memuat');
+    assert.notEqual(d.lembar().key, sebelum);
+  });
+
+  it('dokumen tanpa versi berkas tidak bisa disetujui', () => {
+    assert.equal(dialog({ versi_terakhir: 0 }).isian().tanpaBerkas, true);
+  });
+
+  const isian = (awal) => {
+    let kiriman = 0;
+    const ulang = [];
+    globalThis.__uji = { queryClient: {}, useMutation: () => ({ mutate() { kiriman += 1; }, isPending: false }) };
+    const r = renderDangkal(m.isian.default, {
+      dokumen, onSuccess() {}, onBatal() {}, onUlangPratinjau: () => ulang.push(true), ...awal,
+    });
+    const pohon = () => r.render();
+    const kirim = () => cariSemua(pohon(), (el) => el.type === 'button' && el.props.className === 'dabt utama')[0];
+    return {
+      ulang,
+      kiriman: () => kiriman,
+      kirim,
+      ubah: (baru) => r.render({ dokumen, onSuccess() {}, onBatal() {}, onUlangPratinjau: () => ulang.push(true), ...baru }),
+      pilih: (nilai) => cariSemua(pohon(), (el) => el.type === 'input' && el.props.value === nilai)[0].props.onChange({ target: { value: nilai } }),
+      teks: () => teksPohon(cariSemua(pohon(), (el) => el.type === 'p')),
+      tombol: (teks) => cariSemua(pohon(), (el) => el.type === 'button' && teksPohon(el) === teks)[0] ?? null,
+    };
+  };
+
+  for (const [pratinjau, keterangan] of [['memuat', /masih dimuat/], ['gagal', /gagal dimuat/]]) {
+    it(`pratinjau ${pratinjau}: Setujui tidak bisa dikirim, minta revisi tetap bisa`, () => {
+      const f = isian({ pratinjau });
+      f.pilih('disetujui');
+      assert.equal(f.kirim().props.disabled, true);
+      assert.match(f.teks(), keterangan);
+      f.kirim().props.onClick();
+      f.kirim().props.onClick();
+      assert.equal(f.kiriman(), 0);
+      assert.doesNotMatch(f.teks(), /Ya, setujui/);
+      f.pilih('perlu_revisi');
+      assert.equal(f.kirim().props.disabled, false);
+    });
+  }
+
+  it('muat ulang pratinjau hanya ditawarkan saat gagal', () => {
+    const f = isian({ pratinjau: 'gagal' });
+    f.tombol('Muat ulang pratinjau').props.onClick();
+    assert.equal(f.ulang.length, 1);
+    f.ubah({ pratinjau: 'memuat' });
+    assert.equal(f.tombol('Muat ulang pratinjau'), null);
+  });
+
+  it('keterangan tidak bisa disetujui tidak tampil bersama ajakan Ya, setujui', () => {
+    const f = isian({ pratinjau: 'ada' });
+    f.pilih('disetujui');
+    f.kirim().props.onClick();
+    assert.match(f.teks(), /Ya, setujui/);
+    f.ubah({ pratinjau: 'ada', tanpaBerkas: true });
+    assert.match(f.teks(), /tidak bisa disetujui/);
+    assert.doesNotMatch(f.teks(), /Ya, setujui/);
+    assert.equal(teksPohon(f.kirim()), 'Setujui dokumen');
+    assert.equal(f.kirim().props.disabled, true);
+    f.kirim().props.onClick();
+    assert.equal(f.kiriman(), 0);
+  });
+
+  const lihat = async (jawab) => {
+    const catat = { ada: 0, gagal: 0, tidakAda: 0, permintaan: 0 };
+    globalThis.__api = { get: async () => { catat.permintaan += 1; return jawab(); } };
+    globalThis.__uji = {};
+    const r = renderDangkal(m.penampil.default, {
+      fileUrl: '/x/file',
+      onAda: () => { catat.ada += 1; },
+      onGagal: () => { catat.gagal += 1; },
+      onTidakAda: () => { catat.tidakAda += 1; },
+    });
+    for (let i = 0; i < 12; i += 1) await tunggu();
+    r.render();
+    r.bongkar();
+    return catat;
+  };
+  const tolakStatus = (status) => () => { throw Object.assign(new Error(String(status)), { response: status && { status, data: {} } }); };
+  const berkas = (isi, type) => () => ({ data: new Blob([isi], { type }), headers: {} });
+
+  for (const [nama, jawab, hasil] of [
+    ['PDF', berkas('%PDF-1.7', 'application/pdf'), { ada: 1, gagal: 0, tidakAda: 0 }],
+    ['404', tolakStatus(404), { ada: 0, gagal: 0, tidakAda: 1 }],
+    ['500', tolakStatus(500), { ada: 0, gagal: 1, tidakAda: 0 }],
+    ['jaringan putus', tolakStatus(null), { ada: 0, gagal: 1, tidakAda: 0 }],
+    ['bukan PDF', berkas('<html>x</html>', 'text/html'), { ada: 0, gagal: 1, tidakAda: 0 }],
+  ]) {
+    it(`penampil melaporkan hasil pratinjau: ${nama}, dengan satu permintaan`, async () => {
+      assert.deepEqual(await lihat(jawab), { ...hasil, permintaan: 1 });
+    });
+  }
 });
