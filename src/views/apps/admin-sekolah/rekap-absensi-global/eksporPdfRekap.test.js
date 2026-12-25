@@ -260,3 +260,77 @@ describe('ekspor PDF: galat tampil sebagai alert di dalam dialog', () => {
     assert.ok(namaElemen(dialog(h.render())));
   });
 });
+
+// Temuan tinjauan calon rilis (P2): ganti tanggal dan muat ulang data membatalkan ekspor dan tawaran "Coba lagi".
+describe('ekspor PDF: data diganti selama atau sesudah ekspor', () => {
+  const tanggal = (h, i, nilai) => cariSemua(h.render(), (el, nama) => nama === 'Tiruan' && 'value' in el.props
+    && typeof el.props.onChange === 'function')[i].props.onChange(nilai);
+
+  /** Jawaban data berikutnya sesuai `jenis`: ditahan, gagal, atau kosong. */
+  const ubahJawaban = (jenis) => {
+    u.ambil = {
+      dimuat: () => new Promise(() => {}),
+      gagal: async () => { throw new Error('putus'); },
+      kosong: async () => ({ data: { data: [], namaSekolah: 'SMA Lama' } }),
+    }[jenis];
+  };
+
+  for (const [nama, i] of [['Tanggal Mulai', 0], ['Tanggal Akhir', 1]]) {
+    it(`${nama} diganti selama impor: PDF periode lama tidak disimpan dan tombol aktif lagi`, async () => {
+      const { simpan, pustaka } = siapkanPustaka();
+      const h = await bukaDialog();
+      tombol(h.render(), 'Unduh Laporan').props.onClick();
+      tanggal(h, i, new Date(2026, 10, 5));
+      await tunggu();
+      assert.equal(tombol(h.render(), 'Unduh Laporan').props.disabled, false, 'tidak tertahan "Menyiapkan PDF..."');
+      u.antre[0].selesai(pustaka);
+      await tunggu();
+      assert.deepEqual(simpan, []);
+      assert.equal(alertEkspor(h.render()), null);
+    });
+  }
+
+  it('sesudah tanggal diganti, ekspor baru menyimpan sekali dan yang lama tetap dibuang', async () => {
+    const { simpan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    tanggal(h, 0, new Date(2026, 10, 5));
+    await tunggu();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    assert.equal(u.panggilanMuat, 2);
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, []);
+    u.antre[1].selesai(pustaka);
+    await tunggu();
+    assert.equal(simpan.length, 1);
+  });
+
+  for (const jenis of ['dimuat', 'gagal', 'kosong']) {
+    it(`impor gagal sesudah tanggal diganti (data baru ${jenis}): tanpa tawaran Coba lagi`, async () => {
+      const h = await bukaDialog();
+      tombol(h.render(), 'Unduh Laporan').props.onClick();
+      ubahJawaban(jenis);
+      tanggal(h, 0, new Date(2026, 10, 5));
+      await tunggu();
+      u.antre[0].tolak(new Error('putus'));
+      await tunggu();
+      assert.equal(cariSemua(dialog(h.render()), (el, n) => n === 'Alert' && teksPohon(el.props.children) === 'Pustaka PDF gagal dimuat. Periksa koneksi lalu coba lagi.').length, 0);
+    });
+
+    it(`tawaran Coba lagi hilang begitu tanggal diganti (data baru ${jenis})`, async () => {
+      const h = await bukaDialog();
+      tombol(h.render(), 'Unduh Laporan').props.onClick();
+      u.antre[0].tolak(new Error('putus'));
+      await tunggu();
+      assert.ok(tombol(alertEkspor(h.render()).props.action, 'Coba lagi'));
+      ubahJawaban(jenis);
+      tanggal(h, 0, new Date(2026, 10, 5));
+      await tunggu();
+      const cobaEkspor = cariSemua(dialog(h.render()), (el, n) => n === 'Alert'
+        && teksPohon(el.props.children).startsWith('Pustaka PDF'));
+      assert.equal(cobaEkspor.length, 0);
+      assert.equal(u.panggilanMuat, 1);
+    });
+  }
+});

@@ -88,7 +88,8 @@ const RekapAbsensiList = () => {
   const [isMemuatPdf, setIsMemuatPdf] = useState(false);
   // Galat ekspor ditampilkan sebagai alert DI DALAM dialog (halaman di belakang dialog aria-hidden): { tahap, pesan, tawarkanMuatUlang }.
   const [galatEkspor, setGalatEkspor] = useState(null);
-  // Ekspor PDF yang sedang berjalan: { dibatalkan }. Dibatalkan saat dialog ditutup atau halaman dilepas; hasil yang terlambat dibuang.
+  // Ekspor PDF yang sedang berjalan: { dibatalkan }. Dibatalkan saat data diganti atau dimuat ulang, dialog ditutup, atau
+  // halaman dilepas; hasil yang terlambat dibuang.
   const eksporAktif = useRef(null);
 
   const batalkanEkspor = () => {
@@ -112,7 +113,8 @@ const RekapAbsensiList = () => {
     setLaporan(LAPORAN_KOSONG);
     setAbsensi(ABSENSI_KOSONG);
     setGalatMuat('');
-    setGalatEkspor(null);
+    // Ekspor dan tawaran "Coba lagi" milik data lama: keduanya gugur begitu data diganti.
+    batalkanEkspor();
     const lengkap = Boolean(idKelas && mulai && akhir);
     setIsFetching(lengkap);
     if (!lengkap) return;
