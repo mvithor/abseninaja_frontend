@@ -30,6 +30,7 @@ import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
+import { mintaPindah } from 'src/utils/penjagaPindah';
 import { RUTE_TUGAS, RUTE_TUGAS_FORM, RUTE_TUGAS_NILAI, RUTE_TUGAS_RINCIAN } from 'src/theme/admin/rute';
 
 const alamatRincian = (id) => `${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(id)}`;
@@ -68,6 +69,8 @@ const TugasRincianPage = () => {
   const perlu = !terbit ? 0 : grup ? grup.perlu : perluBaris(t);
   const dari = kiriman?.dari ?? RUTE_TUGAS;
 
+  // Penahan isian nilai tidak menangkap `navigate()`: pindah dari tombol halaman ini selalu lewat `mintaPindah`.
+  const pindahKe = (tujuan, opsi) => mintaPindah(() => navigate(tujuan, opsi));
   const gantiKelas = (ke) => {
     setPesan(null);
     navigate(alamatRincian(ke), { replace: true, state: { dari } });
@@ -75,11 +78,13 @@ const TugasRincianPage = () => {
   // Kelas yang dibuka bila masih menunggu; bila tidak, kelas lain dari tugas ini.
   const beriNilai = () => {
     const sasaran = grup && perluBaris(t) === 0 ? barisUtama(grup).id : id;
-    if (!kertas) navigate(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(sasaran)}`, { state: { dari, asal: 'rinci' } });
+    if (!kertas) pindahKe(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(sasaran)}`, { state: { dari, asal: 'rinci' } });
     else if (sasaran === id) setFokus((n) => n + 1);
     else {
-      navigate(alamatRincian(sasaran), { replace: true, state: { dari, fokusNilai: true } });
-      setFokus((n) => n + 1);
+      mintaPindah(() => {
+        navigate(alamatRincian(sasaran), { replace: true, state: { dari, fokusNilai: true } });
+        setFokus((n) => n + 1);
+      });
     }
   };
 
@@ -137,20 +142,20 @@ const TugasRincianPage = () => {
           <MenuLainnya>
             {t.status === 'DRAFT' && (
               <>
-                <button type="button" onClick={() => navigate(alamatForm('id', t.id))}>Lanjutkan draf</button>
+                <button type="button" onClick={() => pindahKe(alamatForm('id', t.id))}>Lanjutkan draf</button>
                 <button type="button" onClick={() => setTanya('hapus')}>Hapus draf</button>
               </>
             )}
             {terbit && (
-              <button type="button" disabled={!bolehUbah} onClick={() => navigate(alamatForm('id', t.id))}>
+              <button type="button" disabled={!bolehUbah} onClick={() => pindahKe(alamatForm('id', t.id))}>
                 Ubah tugas
                 {dinilai && <small>Sudah ada nilai di kelas ini</small>}
               </button>
             )}
-            {t.status !== 'DRAFT' && <button type="button" onClick={() => navigate(alamatForm('salin', t.id))}>Salin ke tugas baru</button>}
+            {t.status !== 'DRAFT' && <button type="button" onClick={() => pindahKe(alamatForm('salin', t.id))}>Salin ke tugas baru</button>}
             {terbit && t.offering_id && <button type="button" onClick={() => setPakai(true)}>Pemakaian di LAD</button>}
             {terbit && (
-              <button type="button" disabled={!bolehUbah} onClick={() => setTanya('arsip')}>
+              <button type="button" disabled={!bolehUbah} onClick={() => mintaPindah(() => setTanya('arsip'))}>
                 Arsipkan
                 {dinilai && <small>Sudah ada nilai di kelas ini</small>}
               </button>

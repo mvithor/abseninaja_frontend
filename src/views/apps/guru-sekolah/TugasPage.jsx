@@ -66,13 +66,17 @@ const TugasPage = () => {
   const terkunci = Boolean(jadwal.data?.meta?.semester_aktif?.is_locked);
 
   const rows = aksesHilang(tugas.error) ? null : tugas.data;
-  const grup = useMemo(() => (rows ? gabungTugas(rows).map((g) => ({ ...g, kelompok: kelompokDari(g, hariIni, zona) })) : null), [rows, hariIni, zona]);
+  // Saringan kelas berlaku sebelum digabung: kartu, hitungan, kelompok, dan tujuan tombol milik kelas itu saja.
+  const grup = useMemo(() => {
+    if (!rows) return null;
+    const dipakai = offering ? rows.filter((t) => t.offering_id === offering) : rows;
+    return gabungTugas(dipakai).map((g) => ({ ...g, kelompok: kelompokDari(g, hariIni, zona) }));
+  }, [rows, offering, hariIni, zona]);
 
   const kata = cari.trim().toLowerCase();
   const cocok = urutkanTugas((grup ?? []).filter((g) => g.kelompok === kelompok
     && (kelompok !== 'draf' || !status || g.status === status)
-    && (!kata || g.judul.toLowerCase().includes(kata))
-    && (!offering || g.baris.some((t) => t.offering_id === offering))));
+    && (!kata || g.judul.toLowerCase().includes(kata))));
   const jumlahHalaman = Math.max(1, Math.ceil(cocok.length / PER_HALAMAN));
   const hal = Math.min(halaman, jumlahHalaman);
 
@@ -97,7 +101,7 @@ const TugasPage = () => {
     isi = tugas.isError
       ? <GalatKp judul="Daftar tugas belum bisa dimuat" pesan={uraiGalatNilai(tugas.error).pesan} onUlang={() => tugas.refetch()} />
       : <Memuat tinggi={[44, 280]} />;
-  } else if (grup.length === 0) {
+  } else if (rows.length === 0) {
     isi = <Kosongan judul="Belum ada tugas" teks="Tugas akan tampil di sini.">{tombolBaru}</Kosongan>;
   } else {
     const disaring = Boolean(kata || offering || (kelompok === 'draf' && status));

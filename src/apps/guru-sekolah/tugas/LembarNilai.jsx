@@ -15,6 +15,7 @@ import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { alasanBacaSaja, tautanAman } from '../penilaian/aturanSesi.js';
 import { waktuDiZona } from './aturanTugas.js';
 import { galatLanjut, keteranganNilai } from './antreanNilai.js';
+import DialogTinggalkan from '../penilaian-bersama/DialogTinggalkan';
 import BerkasGuru from './BerkasGuru';
 import KepalaTugas from './KepalaTugas';
 import DialogNilai from './DialogNilai';
@@ -54,6 +55,7 @@ const LembarNilai = ({
   });
   const [galat, setGalat] = useState('');
   const [tunggu, setTunggu] = useState(null);
+  const [buang, setBuang] = useState(null); // pindah murid yang menunggu persetujuan membuang isian
   const kotak = useRef(null);
   const m = siswaId ? isian.murid.find((x) => String(x.id) === siswaId) ?? null : null;
   const tugas = data?.tugas;
@@ -108,7 +110,12 @@ const LembarNilai = ({
   const bernilai = isian.murid.filter((x) => x.angka !== null && x.angka !== undefined);
   const rata = rataKelas(bernilai.map((x) => x.angka), { maks });
   const mati = bacaSaja || m.terkunci || isian.mengirim;
-  const catatanLain = () => { setTunggu(null); setGalat(''); isian.batalkan(); };
+  // "Murid sebelumnya" dan "Lewati" tidak membuang isian tanpa bertanya.
+  const pindahMurid = (aksi) => {
+    const jalan = () => { setBuang(null); setTunggu(null); setGalat(''); isian.batalkan(); aksi(); };
+    if (m.berubah) setBuang(() => jalan);
+    else jalan();
+  };
 
   const lanjut = () => {
     if (mati) return;
@@ -182,17 +189,23 @@ const LembarNilai = ({
           </div>
           <div className="tg-dua">
             {nomor > 1
-              ? <button type="button" className="btn-t" disabled={isian.mengirim} onClick={() => { catatanLain(); onMundur(); }}>Murid sebelumnya</button>
+              ? <button type="button" className="btn-t" disabled={isian.mengirim} onClick={() => pindahMurid(onMundur)}>Murid sebelumnya</button>
               : <span />}
-            <button type="button" className="btn-t" disabled={isian.mengirim} onClick={() => {
-              catatanLain();
+            <button
+              type="button" className="btn-t" disabled={isian.mengirim}
               // Yang sudah bernilai dan dilewati tetap terhitung dinilai, bukan menunggu.
-              onMaju(m.angka === null || m.angka === undefined ? { lewati: true } : { kunci: `${tugasId}:${m.id}` });
-            }}>Lewati</button>
+              onClick={() => pindahMurid(() => onMaju(m.angka === null || m.angka === undefined ? { lewati: true } : { kunci: `${tugasId}:${m.id}` }))}
+            >
+              Lewati
+            </button>
           </div>
         </section>
       </div>
       <DialogNilai isian={isian} />
+      <DialogTinggalkan
+        tahan={{ ditahan: buang !== null, tetap: () => setBuang(null), tinggalkan: () => buang?.() }}
+        keterangan={`Nilai atau catatan ${m.nama} belum disimpan dan akan hilang.`}
+      />
     </>
   );
 };
