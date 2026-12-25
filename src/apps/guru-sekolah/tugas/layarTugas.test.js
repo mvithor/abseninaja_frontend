@@ -88,6 +88,11 @@ const pasangFormulir = (props) => {
   });
 };
 const tombol = (layar, teks) => cariSemua(layar.render(), (e) => e.type === 'button' && e.props.children === teks)[0];
+// Terbit pertama lewat jendela konfirmasi: tombol di kaki formulir, lalu tombol di jendela.
+const terbitkan = async (layar) => {
+  await tombol(layar, 'Terbitkan').props.onClick();
+  await cariSemua(layar.render(), (e) => e.type === 'button' && e.props.className === 'btn-p tg-ya')[0].props.onClick();
+};
 
 describe('formulir tugas sesudah kirim', () => {
   it('kategori terkunci begitu satu kelas tersimpan, supaya kelas yang gagal tidak terbuang', async () => {
@@ -232,7 +237,7 @@ describe('kirim ulang draf', () => {
     const judul = (teks) => cariSemua(layar.render(), (e) => e.type === 'input' && e.props.maxLength === 255)[0]
       .props.onChange({ target: { value: teks } });
     judul('Latihan dua');
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     judul('Latihan');
     await tombol(layar, 'Coba terbitkan lagi').props.onClick();
@@ -279,7 +284,7 @@ describe('lampiran draf di luar berkas yang dipilih', () => {
     // Unggahan sampai, penerbitan gagal; lalu guru membatalkan berkasnya.
     const unggahSampai = () => tersimpan.push({ id: 'l-9', file_name: 'soal.png', file_size: 5 });
     globalThis.__unggahUji = unggahSampai;
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     cari((e) => e.type === 'button' && e.props.children === 'Batal' && e.props.className === 'bt tolak')[0].props.onClick();
     await tombol(layar, 'Coba terbitkan lagi').props.onClick();
@@ -307,7 +312,7 @@ describe('lampiran yang ditambah dari tempat lain sebelum terbit', () => {
     const layar = pasangFormulir({
       api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran: [{ id: 'l-1', file_name: 'soal.png' }] },
     });
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     assert.deepEqual(terbit, []);
     const [k] = cariNama(layar.render(), 'HasilKirim').props.daftar;
@@ -331,7 +336,7 @@ describe('lampiran yang ditambah dari tempat lain sebelum terbit', () => {
     globalThis.__unggahUji = () => { tersimpan.push({ id: 'l-9', file_name: 'soal.png' }); return { data: { data: [{ id: 'l-9' }] } }; };
     const berkas = { name: 'soal.png', size: 100, type: 'image/png', lastModified: 1 };
     cari((e) => e.type === 'input' && e.props.type === 'file')[0].props.onChange({ target: { files: [berkas], value: '' } });
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     cari((e) => e.type === 'button' && e.props.children === 'Batal' && e.props.className === 'bt tolak')[0].props.onClick();
     await tombol(layar, 'Coba terbitkan lagi').props.onClick();
@@ -363,7 +368,7 @@ describe('berkas yang sama dipilih lagi', () => {
     pilih(berkas());
     assert.equal(baris(), 1);
     assert.ok(keterangan().some((t) => String(t).endsWith('belum diunggah')));
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     assert.ok(keterangan().some((t) => String(t).endsWith('sudah dikirim')));
     pilih(berkas());
@@ -417,7 +422,8 @@ describe('keterangan berkas pada kirim ke beberapa kelas', () => {
       throw new Error('putus');
     };
     const p = pasang(api, { ...AWAL, offeringIds: ['o-1'] });
-    await p.tekan('Terbitkan');
+    await terbitkan(p.layar);
+    await tunggu();
     assert.match(p.keterangan(), /, belum pasti sampai, diperiksa saat dikirim lagi$/);
     await p.tekan('Coba terbitkan lagi');
     assert.match(p.keterangan(), /, belum pasti sampai, periksa lampiran di draf$/);
@@ -445,7 +451,7 @@ describe('lampiran draf berubah di tempat lain', () => {
     const lampiran = [{ id: 'l-1', file_name: 'soal.pdf' }, { id: 'l-2', file_name: 'lama.pdf' }];
     const layar = pasangFormulir({ api, mode: 'draf', awal: { ...AWAL, offeringIds: ['o-1'] }, tugas: { id: 't-1', lampiran } });
     const daftar = () => cariNama(layar.render(), 'BerkasGuru').props.lampiran.map((l) => l.id);
-    await tombol(layar, 'Terbitkan').props.onClick();
+    await terbitkan(layar);
     await tunggu();
     assert.deepEqual([dikirim, daftar()], [[['l-1', 'l-2']], ['l-1']]);
     assert.match(cariNama(layar.render(), 'HasilKirim').props.daftar[0].galat, /berubah di tempat lain/);

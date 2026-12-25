@@ -409,8 +409,10 @@ const GuruPiket = Loadable(lazy(() => import('../views/apps/guru-sekolah/PiketPa
 const GuruTugas = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasPage')));
 const GuruTugasForm = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasFormPage')));
 const GuruTugasRincian = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasRincianPage')));
+const GuruTugasNilai = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasNilaiPage')));
 const GuruPenilaian = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianPage')));
 const GuruPenilaianIsi = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianIsiPage')));
+const GuruPenilaianBuat = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianBuatPage')));
 const GuruNilai = Loadable(lazy(() => import('../views/apps/guru-sekolah/NilaiPage')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
 // Dashboard kepala sekolah (DK-A)
@@ -907,8 +909,10 @@ const Router = [
                     { path: 'tugas', element: <GuruTugas /> },
                     { path: 'tugas/form', element: <GuruTugasForm /> },
                     { path: 'tugas/rincian', element: <GuruTugasRincian /> },
+                    { path: 'tugas/nilai', element: <GuruTugasNilai /> },
                     { path: 'penilaian', element: <GuruPenilaian /> },
                     { path: 'penilaian/isi', element: <GuruPenilaianIsi /> },
+                    { path: 'penilaian/buat', element: <GuruPenilaianBuat /> },
                     { path: 'nilai', element: <GuruNilai /> },
                 ]
             },

@@ -2,9 +2,9 @@
 // Label mengikuti aplikasi ponsel. Tenggat selalu "YYYY-MM-DD"; server menaruhnya di akhir hari menurut zona sekolah.
 import { hariIniDiZona } from '../../agenda-akademik/aturanAgenda.js';
 
-export const KATEGORI_TUGAS = Object.freeze([['HARIAN', 'Harian'], ['PTS', 'PTS'], ['PAS', 'PAS'], ['PROYEK', 'Proyek']]);
+export const KATEGORI_TUGAS = Object.freeze([['HARIAN', 'Harian'], ['PROYEK', 'Proyek'], ['PTS', 'PTS'], ['PAS', 'PAS']]);
 export const SIFAT_TUGAS = Object.freeze([['', 'Tidak ditentukan'], ['INDIVIDU', 'Individu'], ['KELOMPOK', 'Kelompok']]);
-export const MODE_PENGUMPULAN = Object.freeze([['FILE', 'File'], ['TEXT', 'Offline'], ['LINK', 'Link'], ['MIXED', 'Campuran']]);
+export const MODE_PENGUMPULAN = Object.freeze([['FILE', 'Berkas'], ['LINK', 'Tautan'], ['TEXT', 'Di luar aplikasi'], ['MIXED', 'Campuran']]);
 export const JENIS_SOAL = Object.freeze([
   ['PILIHAN_GANDA', 'Pilihan Ganda', 'Satu jawaban benar dari beberapa pilihan.'],
   ['PILIHAN_GANDA_KOMPLEKS', 'Pilihan Ganda Kompleks', 'Lebih dari satu jawaban benar.'],
