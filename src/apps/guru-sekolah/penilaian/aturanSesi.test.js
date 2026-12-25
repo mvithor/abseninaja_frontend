@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   alasanBacaSaja, badanSesi, belumAdaNilai, bisaHapus, jenisDiminta, judulBawaan, muridSesi, muridTugas, periksaSesi,
-  kunciBuat, periksaUbah, pesanLayar, statusKumpul, tautanAman, ubahanSesi,
+  kunciBuat, periksaUbah, pesanLayar, tautanAman, ubahanSesi, waktuKumpul,
 } from './aturanSesi.js';
 
 const HARI_INI = '2026-12-24';
@@ -68,11 +68,9 @@ describe('daftar dan murid', () => {
   });
 
   it('mengumpulkan hanya bila submitted_at terisi', () => {
-    assert.equal(statusKumpul({ submitted_at: null }, 'Asia/Jakarta'), 'Belum mengumpulkan');
-    assert.equal(
-      statusKumpul({ submitted_at: '2026-12-15T18:00:00.000Z', is_late: true }, 'Asia/Jakarta'),
-      'Mengumpulkan Rabu, 16 Desember 2026 (terlambat)',
-    );
+    assert.equal(waktuKumpul({ submitted_at: null }, 'Asia/Jakarta'), '');
+    assert.equal(waktuKumpul({ submitted_at: '2026-12-15T18:00:00.000Z', is_late: true }, 'Asia/Jakarta'), '16 Desember, 01.00 (terlambat)');
+    assert.equal(waktuKumpul({ submitted_at: '2026-12-15T18:00:00.000Z' }, 'Asia/Jayapura'), '16 Desember, 03.00');
   });
 
   it('tautan jawaban hanya http dan https', () => {

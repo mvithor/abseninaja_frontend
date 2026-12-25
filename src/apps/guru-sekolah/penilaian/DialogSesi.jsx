@@ -51,7 +51,7 @@ export const DialogUbahSesi = ({ api, sesi, hariIni, onSelesai, onTutup }) => {
       buka onTutup={() => !sibuk && onTutup()} judul="Ubah penilaian" keterangan="Hanya judul dan tanggal yang bisa diubah."
       kaki={(
         <>
-          <button type="button" className="btn-s" disabled={sibuk} onClick={onTutup}>Batal</button>
+          <button type="button" className="btn-t" disabled={sibuk} onClick={onTutup}>Batal</button>
           <button type="button" className="btn-p" disabled={sibuk} onClick={simpan}>{sibuk ? 'Menyimpan...' : 'Simpan'}</button>
         </>
       )}
@@ -83,10 +83,10 @@ export const DialogHapusSesi = ({ api, sesi, onSelesai, onTutup }) => {
   return (
     <DialogLaporan
       buka onTutup={() => !sibuk && onTutup()} judul="Hapus penilaian?"
-      keterangan={`"${sesi.judul}" untuk kelas ${sesi.kelas?.nama_kelas ?? '-'} dihapus. Sesi ini belum berisi nilai.`}
+      keterangan={`Belum ada nilai yang tersimpan. "${sesi.judul}" akan dihapus dan tidak bisa dikembalikan.`}
       kaki={(
         <>
-          <button type="button" className="btn-s" disabled={sibuk} onClick={onTutup}>Batal</button>
+          <button type="button" className="btn-t" disabled={sibuk} onClick={onTutup}>Batal</button>
           <button type="button" className="btn-p" disabled={sibuk} onClick={() => kirim((konfig) => api.hapusPenilaian(sesi.penilaian_id, konfig))}>
             {sibuk ? 'Menghapus...' : 'Hapus'}
           </button>
@@ -100,7 +100,7 @@ export const DialogHapusSesi = ({ api, sesi, onSelesai, onTutup }) => {
 
 DialogHapusSesi.propTypes = {
   api: PropTypes.object.isRequired,
-  sesi: PropTypes.shape({ penilaian_id: PropTypes.string, judul: PropTypes.string, kelas: PropTypes.object }).isRequired,
+  sesi: PropTypes.shape({ penilaian_id: PropTypes.string, judul: PropTypes.string }).isRequired,
   onSelesai: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };

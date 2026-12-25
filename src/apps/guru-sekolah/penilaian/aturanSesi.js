@@ -102,11 +102,13 @@ export const adaJawaban = (m) => Boolean(m.jawaban_text || m.jawaban_link || m.l
 /** Data lama bisa berisi apa saja: hanya http dan https yang boleh menjadi tautan (kontrak bagian 7). */
 export const tautanAman = (teks) => (adalahUrlWarisanAman(teks) ? teks.trim() : null);
 
-/** "Sudah mengumpulkan" berarti `submitted_at` terisi, bukan sekadar ada barisnya (kontrak 10.5). */
-export function statusKumpul(m, zona) {
-  if (!m.submitted_at) return 'Belum mengumpulkan';
-  const tanggal = tanggalTampil(m.submitted_at, zona);
-  return `Mengumpulkan ${tanggal}${m.is_late ? ' (terlambat)' : ''}`;
+/** "20 Januari, 19.23" menurut zona sekolah; kiriman terlambat diberi tanda. */
+export function waktuKumpul(m, zona) {
+  if (!m.submitted_at) return '';
+  const tanggal = tanggalTampil(m.submitted_at, zona).replace(/^[^,]*, /, '').replace(/ \d{4}$/, '');
+  const jam = new Intl.DateTimeFormat('id-ID', { timeZone: zona || 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date(m.submitted_at)).replace(':', '.');
+  return `${tanggal}, ${jam}${m.is_late ? ' (terlambat)' : ''}`;
 }
 
 /** Galat isian dialog ubah; kosong bila boleh disimpan. Tanggal lama yang tidak disentuh tidak diperiksa ulang. */

@@ -19,8 +19,7 @@ const PenilaianIsiPage = () => {
   const api = useMemo(() => buatApiPenilaian(axiosInstance), []);
   const tugasId = params.get('tugas');
   const penilaianId = params.get('id');
-  const asal = tugasId ? RUTE_PENILAIAN : `${RUTE_PENILAIAN}?tab=langsung`;
-  const umum = { api, userId, zona, onKembali: asal, pergi: () => navigate(asal), pesan: state?.pesan ?? '' };
+  const umum = { api, userId, zona, pergi: (ke) => navigate(ke), pesan: state?.pesan ?? '' };
 
   let isi;
   if (tugasId) isi = <IsiTugas key={tugasId} {...umum} tugasId={tugasId} />;
