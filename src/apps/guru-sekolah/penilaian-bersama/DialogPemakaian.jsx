@@ -54,7 +54,7 @@ const Isi = ({ api, userId, offeringId, asal, asalRef, kelas = '', awal = PEMAKA
 
   return (
     <DialogLaporan
-      buka onTutup={onTutup} judul="Pemakaian di LAD" keterangan={kelas}
+      buka onTutup={onTutup} judul="Pemakaian di LAD" keterangan={kelas} lebar={680}
       kaki={manual ? (
         <>
           <button type="button" className="btn-s" disabled={sibuk} onClick={onTutup}>Jangan tautkan</button>
@@ -84,7 +84,7 @@ const Isi = ({ api, userId, offeringId, asal, asalRef, kelas = '', awal = PEMAKA
               {terbaca && <p className="pn-ket">{'Berlaku sekarang: '}<b>{teksTautan(lama, { lm: tp.data.lm ?? [] })}</b></p>}
               <PemakaianPenilaian
                 pilihanTp={tp.data} memuat={tp.isLoading || Boolean(kelasMapelId && berlaku.isPending)} galat={tp.error}
-                onUlang={() => tp.refetch()} nilai={nilai} onUbah={setNilai} mati={sibuk} tanpaNanti={Boolean(lama)}
+                onUlang={() => tp.refetch()} nilai={nilai} onUbah={setNilai} mati={sibuk} tanpaNanti={Boolean(lama)} sembunyikanJudul
               />
               {lama && berubah && akibatGanti(butir, lama).map((teks) => <p key={teks} className="pn-ket pn-pesan">{teks}</p>)}
               {lama && <p className="pn-ket pn-pesan">Tautan dapat dilepas lewat menu kelas LAD.</p>}
