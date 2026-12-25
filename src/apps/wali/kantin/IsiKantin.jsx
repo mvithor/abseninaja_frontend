@@ -28,22 +28,31 @@ const IsiKantin = ({ anak, muatAnak }) => {
   if (q.isPending) return <Rangka tinggi={[190, 280]} />;
   if (!data) return <Galat pesan={pesanBaca(q.error, 'Data dompet gagal dimuat.')} onAksi={muatUlang} />;
 
+  // `??` tidak cukup: zona kosong pun membuat pemformat waktu menampilkan ISO mentah.
+  const zona = data.zona_waktu || 'Asia/Jakarta';
+
   return (
     <>
       {basi && <Galat pesan={`${pesanBaca(q.error)} Angka di bawah mungkin belum terbaru.`} onAksi={muatUlang} />}
       <RingkasanDompet data={data} onUbah={() => setUbahBatas(true)} />
-      {data.dompet && <Riwayat siswaId={anak.id} zona={data.zona_waktu} onPilih={setTransaksi} />}
+      {data.dompet && (
+        <Riwayat siswaId={anak.id} zona={zona} daftarKantin={data.daftar_kantin} muatAnak={muatAnak} onPilih={setTransaksi} />
+      )}
       {ubahBatas && (
         <DialogBatas
           siswaId={anak.id}
           data={data}
           basi={basi}
+          memeriksa={q.isFetching}
+          menunggu={q.fetchStatus === 'paused'}
+          terbacaPada={q.dataUpdatedAt}
+          onPeriksa={muatUlang}
           onTutup={() => setUbahBatas(false)}
           onTersimpan={() => { setUbahBatas(false); setTersimpan(true); }}
         />
       )}
       {transaksi !== null && (
-        <RincianTransaksi siswaId={anak.id} id={transaksi} zona={data.zona_waktu} onTutup={() => setTransaksi(null)} />
+        <RincianTransaksi siswaId={anak.id} id={transaksi} zona={zona} onTutup={() => setTransaksi(null)} />
       )}
       <Snackbar
         open={tersimpan}

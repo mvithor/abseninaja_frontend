@@ -1,9 +1,12 @@
-// Kartu dompet: saldo, pemakaian hari ini, dan batas harian. Dompet `null` tidak pernah ditulis sebagai saldo nol.
+// Kartu dompet: saldo, pemakaian hari ini, dan batas harian. Dompet `null` tidak pernah ditulis sebagai saldo nol. Sekolah
+// yang belum memakai kantin, atau yang semua kantinnya tutup, diberi keterangan.
 import PropTypes from 'prop-types';
 import { IconInfoCircle, IconLock, IconWallet } from '@tabler/icons-react';
 import { Kosong } from 'src/apps/wali/pantau/komponen';
 import { formatRupiah } from 'src/apps/admin-kantin/kantin';
-import { keadaanHarian } from './dataKantin';
+import { keadaanHarian, keadaanKantin } from './dataKantin';
+
+const BELUM_PAKAI = 'Sekolah belum memakai kantin';
 
 // Fungsi biasa, bukan komponen: isinya ikut pohon kartu.
 const harianIni = (keadaan) => (
@@ -33,19 +36,34 @@ const RingkasanDompet = ({ data, onUbah }) => {
   ) : null;
   const bukanUtama = data.is_wali_utama ? null : <span className="catatan">Batas harian hanya dapat diubah wali utama.</span>;
 
+  const { belumPakai, semuaTutup } = keadaanKantin(data.daftar_kantin);
+
   if (!dompet) {
+    // Di sekolah tanpa kantin, keterangan "hanya wali utama" tidak berguna.
+    const catatan = belumPakai ? null : bukanUtama;
     return (
       <section className="kt knkosong" aria-label="Dompet kantin">
-        <Kosong ikon={IconWallet} judul="Belum punya dompet kantin">
-          Saldo akan tampil sesudah dompet dibuat oleh sekolah.
+        <Kosong ikon={IconWallet} judul={belumPakai ? BELUM_PAKAI : 'Belum punya dompet kantin'}>
+          {belumPakai ? 'Saldo dan riwayat akan tampil sesudah sekolah mulai memakai kantin.' : 'Saldo akan tampil sesudah dompet dibuat.'}
+          {!belumPakai && data.bisa_ubah_limit && ' Mengatur batas harian akan membuatnya, dengan saldo masih kosong.'}
+          {semuaTutup &&' Belum ada kantin yang buka di sekolah ini, jadi batas harian belum dapat diatur.'}
         </Kosong>
-        {(tombol || bukanUtama) && <div className="kt-f">{tombol}{bukanUtama}</div>}
+        {(tombol || catatan) && <div className="kt-f">{tombol}{catatan}</div>}
       </section>
     );
   }
 
   return (
     <>
+      {belumPakai && (
+        <div className="note" role="status">
+          <span className="ico"><IconInfoCircle size={22} stroke={1.8} aria-hidden="true" /></span>
+          <div className="tx">
+            <b>{BELUM_PAKAI}</b>
+            <span>Belum ada kantin yang terdaftar di sekolah ini.</span>
+          </div>
+        </div>
+      )}
       {dompet.is_aktif === false && (
         <div className="warn" role="status">
           <span className="ico"><IconLock size={22} stroke={1.8} aria-hidden="true" /></span>

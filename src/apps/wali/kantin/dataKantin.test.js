@@ -4,10 +4,49 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   badanBatas, barisTransaksi, galatIsianBatas, galatRentang, hasilSimpan, isianDariBatas, jumlahBarang, keadaanHarian,
-  milikAnak, parameterRiwayat, pesanBaca, tanggalSah, terapkanTanggal,
+  keadaanKantin, milikAnak, parameterRiwayat, pesanBaca, tanggalSah, terapkanTanggal,
 } from './dataKantin.js';
 
 const galat = (status, data) => ({ response: { status, data } });
+
+describe('daftar kantin sekolah', () => {
+  const buka = { id: 1, nama_kantin: 'Kantin Sehat', is_aktif: true };
+  const tutup = { id: 2, nama_kantin: 'Kantin Lama', is_aktif: false };
+
+  it('saringan hanya bila lebih dari satu; kosong = belum memakai kantin; semua tutup dibedakan', () => {
+    assert.deepEqual(keadaanKantin([buka, tutup]), { adaSaringan: true, belumPakai: false, semuaTutup: false });
+    assert.deepEqual(keadaanKantin([buka]), { adaSaringan: false, belumPakai: false, semuaTutup: false });
+    assert.deepEqual(keadaanKantin([]), { adaSaringan: false, belumPakai: true, semuaTutup: false });
+    assert.deepEqual(keadaanKantin([tutup]), { adaSaringan: false, belumPakai: false, semuaTutup: true });
+  });
+
+  it('server lama tanpa daftar_kantin: tidak ada saringan maupun keterangan', () => {
+    assert.deepEqual(keadaanKantin(undefined), { adaSaringan: false, belumPakai: false, semuaTutup: false });
+  });
+
+  it('kantin yang dipilih dikirim sebagai kantin_id', () => {
+    const q = parameterRiwayat({ jenis: '', kantin: '2', dari: '', sampai: '', page: 1 }, 'Asia/Jakarta');
+    assert.deepEqual(q, { page: 1, limit: 20, kantin_id: 2 });
+    assert.equal('kantin_id' in parameterRiwayat({ jenis: '', kantin: '', dari: '', sampai: '', page: 1 }, 'Asia/Jakarta'), false);
+  });
+
+  it('PUT 409 KANTIN_BELUM_TERSEDIA menyebut kantin, bukan perubahan bersamaan', () => {
+    const h = hasilSimpan(galat(409, { kode: 'KANTIN_BELUM_TERSEDIA', msg: 'Sekolah belum memiliki kantin yang aktif.' }));
+    assert.equal(h.takPasti, false);
+    assert.match(h.pesan, /kantin yang buka/);
+    assert.doesNotMatch(h.pesan, /bersamaan/);
+  });
+});
+
+describe('jawaban anak lain bukan galat jaringan', () => {
+  it('pesannya tidak menyuruh memeriksa koneksi', () => {
+    let galatAnak;
+    try { milikAnak({ siswa_id: 'a' }, 'b'); } catch (e) { galatAnak = e; }
+    assert.equal(galatAnak.anakLain, true);
+    assert.doesNotMatch(pesanBaca(galatAnak), /koneksi|terhubung/i);
+    assert.match(pesanBaca(galatAnak), /anak yang dipilih/);
+  });
+});
 
 describe('batas harian', () => {
   it('null = tanpa batas, 0 = tidak boleh belanja, angka = dibatasi', () => {
