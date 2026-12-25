@@ -2,6 +2,7 @@
 import PropTypes from 'prop-types';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { opsiKelas, pilihKelas, SELESAI, teksKelas } from './aturanPilih.js';
+import './PilihKelas.css';
 
 const PilihKelas = ({
   id, kelas, nilai, onUbah, ganda = false, label = 'Kelas', kosong = 'Pilih kelas', galat = false, keteranganId, nonaktif = false,

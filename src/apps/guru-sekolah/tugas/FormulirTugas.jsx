@@ -2,9 +2,13 @@
 // Isian hanya di memori; meninggalkan halaman dengan isian yang belum dikirim dimintai konfirmasi.
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { IconPaperclip } from '@tabler/icons-react';
 import TombolTanggal from 'src/components/forms/pemilih/TombolTanggal';
-import KartuGuru from 'src/apps/guru-sekolah/desain/KartuGuru';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import BilahSimpan from 'src/apps/guru-sekolah/desain/BilahSimpan';
+import PilihKelas from 'src/apps/guru-sekolah/desain/PilihKelas';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
 import { rekamSesi } from 'src/utils/cacheSesi';
@@ -18,8 +22,9 @@ import { jalurLampiran } from '../penilaian-bersama/apiPenilaian.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import {
   badanIsi, badanUbah, badanBuat, JENIS_SOAL, KATEGORI_TUGAS, MODE_PENGUMPULAN, periksaTugas, sasaranAkhir, SIFAT_TUGAS,
-  wajibMuridTertentu,
+  wajibMuridTertentu, labelDari,
 } from './aturanTugas.js';
+import { tanggalPanjang } from '../dasbor/ringkasDasbor.js';
 import { gabungPilihan, periksaBerkas, TIPE_DITERIMA } from './aturanBerkas.js';
 import {
   keadaanKelas, keteranganBerkas, kirimSatuKelas, kirimSemua, kunciBaru, perluDilihat,
@@ -34,35 +39,62 @@ const unggah = (tugasId, berkas) => {
   return kirimUnggah({ metode: 'post', url: jalurLampiran(tugasId), data });
 };
 
-const Bidang = ({ label, galat, ket, children, lebar = false }) => (
-  <label className={`tg-bidang${lebar ? ' tg-penuh' : ''}`}>
+const Bidang = ({ label, galat, ket, children, penuh = false, kelas = '' }) => (
+  <div className={`tg-fld${penuh ? ' penuh' : ''} ${kelas}`.trim()}>
+    <label><span>{label}</span>{children}</label>
+    {ket && <small>{ket}</small>}
+    {galat && <small className="tg-galat" role="alert">{galat}</small>}
+  </div>
+);
+Bidang.propTypes = {
+  label: PropTypes.string.isRequired, galat: PropTypes.string, ket: PropTypes.string, children: PropTypes.node.isRequired,
+  penuh: PropTypes.bool, kelas: PropTypes.string,
+};
+
+// Isian yang pemicunya sendiri sebuah tombol: label di luar, supaya ketukan pada label tidak membuka apa pun.
+const Kelompok = ({ label, galat, ket, children }) => (
+  <div className="tg-fld penuh">
     <span>{label}</span>
     {children}
     {ket && <small>{ket}</small>}
     {galat && <small className="tg-galat" role="alert">{galat}</small>}
-  </label>
+  </div>
 );
-Bidang.propTypes = {
-  label: PropTypes.string.isRequired, galat: PropTypes.string, ket: PropTypes.string, children: PropTypes.node.isRequired,
-  lebar: PropTypes.bool,
-};
+Kelompok.propTypes = { label: PropTypes.string.isRequired, galat: PropTypes.string, ket: PropTypes.string, children: PropTypes.node.isRequired };
 
-const Pilihan = ({ nilai, onUbah, daftar, mati, galat }) => (
-  <select className="sel" value={nilai} disabled={mati} aria-invalid={galat || undefined} onChange={(e) => onUbah(e.target.value)}>
-    {daftar.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-  </select>
+/** Tombol berderet (rancangan .tg-fseg). */
+const Pilihan = ({ nilai, onUbah, daftar, label, mati = false, kolom = 2 }) => (
+  <div className={`kx-seg tg-fseg k${kolom}`} role="group" aria-label={label}>
+    {daftar.map(([k, teks]) => (
+      <button key={k} type="button" aria-pressed={nilai === k} disabled={mati} onClick={() => onUbah(k)}>{teks}</button>
+    ))}
+  </div>
 );
 Pilihan.propTypes = {
-  nilai: PropTypes.string.isRequired, onUbah: PropTypes.func.isRequired, daftar: PropTypes.array.isRequired, mati: PropTypes.bool,
-  galat: PropTypes.bool,
+  nilai: PropTypes.string.isRequired, onUbah: PropTypes.func.isRequired, daftar: PropTypes.array.isRequired,
+  label: PropTypes.string.isRequired, mati: PropTypes.bool, kolom: PropTypes.number,
 };
 
-const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasList = [], onSelesai }) => {
+const Tarik = ({ id, label, nilai, daftar, onUbah, mati = false, kosong = 'Tidak ditentukan' }) => (
+  <Dropdown
+    id={id} label={label} teks={daftar.find(([k]) => k === nilai)?.[1] ?? kosong} nonaktif={mati} abaikanPilihUlang
+    opsi={daftar.map(([k, teks]) => ({ nilai: k, teks, dipilih: k === nilai }))} onPilih={onUbah}
+  />
+);
+Tarik.propTypes = {
+  id: PropTypes.string.isRequired, label: PropTypes.string.isRequired, nilai: PropTypes.string.isRequired,
+  daftar: PropTypes.array.isRequired, onUbah: PropTypes.func.isRequired, mati: PropTypes.bool, kosong: PropTypes.string,
+};
+
+const FormulirTugas = ({
+  api, userId, hariIni, awal, mode, tugas = null, kelasList = [], mapelAwal = '', lampiranAsal = false, kembali = '', onSelesai,
+}) => {
   const terbit = mode === 'terbit';
   const baru = mode === 'baru';
   const klien = useQueryClient();
   const [isian, setIsian] = useState(awal);
-  const [mapel, setMapel] = useState(() => kelasList.find((k) => k.offeringId === awal.offeringIds[0])?.mapelId ?? '');
+  const [mapel, setMapel] = useState(() => kelasList.find((k) => k.offeringId === awal.offeringIds[0])?.mapelId
+    ?? (mapelAwal || (kelasList[0]?.mapelId ?? '')));
   const [berkas, setBerkas] = useState([]);
   const [kembar, setKembar] = useState([]); // nama berkas pilihan terakhir yang sudah ada di daftar
   const [lampiranLama, setLampiranLama] = useState(() => tugas?.lampiran ?? []);
@@ -73,6 +105,9 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const [selesai, setSelesai] = useState(false);
   const [pesan, setPesan] = useState(null);
   const [hapus, setHapus] = useState(null);
+  const [tanyaTerbit, setTanyaTerbit] = useState(false);
+  const [galatTerbit, setGalatTerbit] = useState('');
+  const [seret, setSeret] = useState(false);
   const [kunciBuat] = useState(kunciBaru);
   // Kunci pengganti per kelas (hanya sesudah bentrok): kunci kelas lain, yang jawabannya mungkin belum sampai, tidak berubah.
   const kunciKelas = useRef({});
@@ -194,6 +229,35 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
     }
   };
 
+  // Terbit pertama kali lewat jendela konfirmasi beserta pemakaiannya di LAD; percobaan ulang langsung dikirim.
+  const tekanTerbit = () => {
+    if (daftarKelas?.some((k) => k.id)) { kirim(true); return; }
+    setDiperiksa('terbit');
+    setPesan(null);
+    if (Object.keys(periksaTugas(isian, { ...opsiGalat, terbitkan: true })).length > 0 || galatBerkas) {
+      setPesan({ jenis: 'galat', teks: 'Periksa isian yang ditandai.' });
+      return;
+    }
+    setGalatTerbit('');
+    setTanyaTerbit(true);
+  };
+
+  const yakinTerbit = () => {
+    if (!pemakaianLengkap(pemakaian) && pilihanTp.data?.tersedia) {
+      setGalatTerbit('Pilih TP yang dinilai, atau pilih Nanti saja.');
+      return;
+    }
+    setTanyaTerbit(false);
+    kirim(true);
+  };
+
+  const tambahBerkas = (dipilih) => {
+    const hasil = gabungPilihan(berkas, dipilih);
+    setBerkas(hasil.berkas);
+    setKembar(hasil.kembar);
+    setPesan(null);
+  };
+
   const hapusLampiran = async () => {
     if (sibukRef.current) return;
     sibukRef.current = true;
@@ -224,142 +288,201 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
   const mati = sibuk || (selesai && !terbit);
   const matiDraf = mati || terbit;
   const adaDraf = daftarKelas?.some((k) => k.id);
+  const wajibMurid = wajibMuridTertentu(isian.kategori);
+  const kelasPilihan = kelasMapel.map((k) => ({ id: k.offeringId, teks: k.kelas }));
+  const namaKelasPertama = kelasList.find((k) => k.offeringId === offeringPertama)?.kelas ?? tugas?.jadwal?.kelas ?? '';
+  const ringkasKelas = isian.offeringIds.length > 3
+    ? `${isian.offeringIds.length} kelas`
+    : isian.offeringIds.map((id) => kelasList.find((k) => k.offeringId === id)?.kelas ?? tugas?.jadwal?.kelas ?? '').filter(Boolean).join(', ');
+  const namaMapel = kelasList.find((k) => k.offeringId === offeringPertama)?.mapel ?? tugas?.jadwal?.mapel ?? '';
+
+  const judulIsi = (
+    <>
+      <Bidang label="Judul" galat={galat.judul} penuh>
+        <input className="inp" maxLength={255} placeholder="Contoh: Latihan aljabar" value={isian.judul} disabled={mati} aria-invalid={Boolean(galat.judul) || undefined} onChange={(e) => ubah({ judul: e.target.value })} />
+      </Bidang>
+      <Bidang label="Instruksi (opsional)" penuh>
+        <textarea className="txa" rows={6} placeholder="Apa yang harus dikerjakan murid" value={isian.instruksi} disabled={mati} onChange={(e) => ubah({ instruksi: e.target.value })} />
+      </Bidang>
+    </>
+  );
+
+  const waktu = (
+    <Bidang label="Batas pengumpulan" galat={galat.tenggat}>
+      <TombolTanggal label="Batas pengumpulan" min={hariIni} nilai={isian.tenggat} disabled={mati} aria-invalid={Boolean(galat.tenggat) || undefined} onChange={(v) => ubah({ tenggat: v })} />
+    </Bidang>
+  );
+  const nilaiMaks = (
+    <Bidang label="Nilai maksimal" galat={galat.nilaiMaks} ket="Kosong berarti 100.">
+      <input className="inp" inputMode="numeric" maxLength={3} placeholder="100" value={isian.nilaiMaks} disabled={mati} aria-invalid={Boolean(galat.nilaiMaks) || undefined} onChange={(e) => ubah({ nilaiMaks: e.target.value.trim() })} />
+    </Bidang>
+  );
+  const terlambat = (
+    <>
+      <button
+        type="button" role="switch" className={`tg-saklar ${isian.terlambat ? 'sejajar' : 'penuh'}`} aria-checked={isian.terlambat}
+        disabled={mati} onClick={() => ubah({ terlambat: !isian.terlambat })}
+      >
+        <i aria-hidden="true"><b /></i>
+        <span>Terima pengumpulan terlambat</span>
+      </button>
+      {isian.terlambat && (
+        <Bidang label="Batas pengumpulan terlambat" galat={galat.batasTerlambat}>
+          <TombolTanggal label="Batas pengumpulan terlambat" min={isian.tenggat || hariIni} nilai={isian.batasTerlambat} disabled={mati} aria-invalid={Boolean(galat.batasTerlambat) || undefined} onChange={(v) => ubah({ batasTerlambat: v })} />
+        </Bidang>
+      )}
+    </>
+  );
+
+  const lampiranSoal = (
+    <div className="tg-fld penuh">
+      <span>Lampiran soal (opsional)</span>
+      {lampiranAsal && <p className="tg-ket" role="note">Lampiran tugas asal tidak ikut disalin. Pilih lagi berkasnya bila perlu.</p>}
+      <BerkasGuru lampiran={lampiranLama} mati={mati} onHapus={tugas ? setHapus : undefined} />
+      {berkas.length > 0 && (
+        <ul className="tg-berkas">
+          {berkas.map((b, i) => (
+            <li key={`${b.name}-${b.size}-${b.lastModified}`}>
+              <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, ${keteranganBerkas(b, daftarKelas ?? [])}`}</small></span>
+              <span className="tg-tombol"><button type="button" className="bt tolak" disabled={mati} onClick={() => { setBerkas(berkas.filter((_, j) => j !== i)); setKembar([]); }}>Batal</button></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <label
+        className={`tg-drop${seret ? ' seret' : ''}`}
+        onDragOver={(e) => { e.preventDefault(); if (!mati) setSeret(true); }}
+        onDragLeave={() => setSeret(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setSeret(false);
+          if (!mati) tambahBerkas([...(e.dataTransfer?.files ?? [])]);
+        }}
+      >
+        <IconPaperclip size={20} stroke={1.8} aria-hidden="true" />
+        <span><b>Pilih berkas</b> atau seret ke sini</span>
+        <small>PDF, JPEG, PNG, atau HEIC, paling besar 9,5 MiB per berkas.</small>
+        <input
+          className="vh" type="file" multiple accept={TIPE_DITERIMA} disabled={mati}
+          onChange={(e) => {
+            tambahBerkas([...e.target.files]);
+            e.target.value = '';
+          }}
+        />
+      </label>
+      {kembar.length > 0 && <p className="tg-ket" role="status">{`${kembar.join(', ')} sudah ada di daftar pilihan, jadi tidak ditambahkan lagi. Untuk menggantinya, tekan Batal pada berkas itu lalu pilih lagi.`}</p>}
+      {galatBerkas && <p className="tg-galat" role="alert">{galatBerkas}</p>}
+    </div>
+  );
 
   return (
     <>
-      <KartuGuru id="tg-isi" judul="Isi tugas">
-        <div className="tg-grid">
-          {!terbit && (
-            <>
-              <Bidang label="Mata pelajaran">
-                <Pilihan
-                  nilai={mapel} mati={mati || kelasTerkunci} daftar={[['', 'Pilih mata pelajaran'], ...mapelList]}
-                  onUbah={(v) => { setMapel(v); ubah({ offeringIds: [] }); }}
-                />
-              </Bidang>
-              <fieldset className="tg-kelas">
-                <legend>{banyakKelas ? 'Kelas (boleh lebih dari satu)' : 'Kelas'}</legend>
-                <div>
-                  {kelasMapel.map((k) => (
-                    <label key={k.offeringId}>
-                      <input
-                        type={banyakKelas ? 'checkbox' : 'radio'} name="tg-kelas" disabled={mati || kelasTerkunci}
-                        checked={isian.offeringIds.includes(k.offeringId)}
-                        onChange={(e) => {
-                          if (!banyakKelas) ubah({ offeringIds: [k.offeringId] });
-                          else ubah({ offeringIds: e.target.checked ? [...isian.offeringIds, k.offeringId] : isian.offeringIds.filter((id) => id !== k.offeringId) });
-                        }}
-                      />
-                      <span>{k.kelas}</span>
-                    </label>
-                  ))}
-                  {!mapel && <p className="pn-ket">Pilih mata pelajaran dulu.</p>}
-                </div>
-                {galat.kelas && <small className="tg-galat" role="alert">{galat.kelas}</small>}
-              </fieldset>
-            </>
-          )}
-          <Bidang label="Judul" galat={galat.judul} lebar>
-            <input className="inp" maxLength={255} value={isian.judul} disabled={mati} aria-invalid={Boolean(galat.judul) || undefined} onChange={(e) => ubah({ judul: e.target.value })} />
-          </Bidang>
-          <Bidang label="Instruksi (opsional)" lebar>
-            <textarea className="txa" rows={4} value={isian.instruksi} disabled={mati} onChange={(e) => ubah({ instruksi: e.target.value })} />
-          </Bidang>
-          <Bidang label="Batas pengumpulan" galat={galat.tenggat}>
-            <TombolTanggal label="Batas pengumpulan" min={hariIni} nilai={isian.tenggat} disabled={mati} aria-invalid={Boolean(galat.tenggat) || undefined} onChange={(v) => ubah({ tenggat: v })} />
-          </Bidang>
-          <Bidang label="Nilai maksimal (opsional)" galat={galat.nilaiMaks} ket="Kosong berarti 100.">
-            <input className="inp" inputMode="numeric" maxLength={3} value={isian.nilaiMaks} disabled={mati} aria-invalid={Boolean(galat.nilaiMaks) || undefined} onChange={(e) => ubah({ nilaiMaks: e.target.value.trim() })} />
-          </Bidang>
-          <label className="tg-centang tg-penuh">
-            <input type="checkbox" checked={isian.terlambat} disabled={mati} onChange={(e) => ubah({ terlambat: e.target.checked })} />
-            <span>Terima pengumpulan terlambat</span>
-          </label>
-          {isian.terlambat && (
-            <Bidang label="Batas pengumpulan terlambat" galat={galat.batasTerlambat}>
-              <TombolTanggal label="Batas pengumpulan terlambat" min={isian.tenggat || hariIni} nilai={isian.batasTerlambat} disabled={mati} aria-invalid={Boolean(galat.batasTerlambat) || undefined} onChange={(v) => ubah({ batasTerlambat: v })} />
-            </Bidang>
-          )}
-        </div>
-      </KartuGuru>
-
-      {!terbit && (
-        <>
-          <KartuGuru id="tg-jenis" judul="Jenis dan pengumpulan">
+      <div className="tg-2f">
+        <div className="tg-form">
+          <section className="kt tg-fk">
+            <h2>Isi tugas</h2>
             <div className="tg-grid">
-              <Bidang label="Kategori" ket={wajibMuridTertentu(isian.kategori) ? `${isian.kategori} adalah tugas susulan: pilih murid tertentu.` : undefined}>
-                <Pilihan nilai={isian.kategori} mati={matiDraf || (kelasTerkunci && isian.offeringIds.length > 1)} daftar={KATEGORI_TUGAS} onUbah={(v) => ubah({ kategori: v })} />
-              </Bidang>
-              <Bidang label="Sifat tugas">
-                <Pilihan nilai={isian.sifat} mati={matiDraf} daftar={SIFAT_TUGAS} onUbah={(v) => ubah({ sifat: v })} />
-              </Bidang>
-              <Bidang label="Jenis soal (opsional)" ket={JENIS_SOAL.find(([k]) => k === isian.jenisSoal)?.[2]}>
-                <Pilihan nilai={isian.jenisSoal} mati={matiDraf} daftar={[['', 'Tidak ditentukan'], ...JENIS_SOAL.map(([k, l]) => [k, l])]} onUbah={(v) => ubah({ jenisSoal: v })} />
-              </Bidang>
-              <Bidang label="KKM (opsional)" galat={galat.kkm}>
-                <input className="inp" inputMode="numeric" maxLength={3} value={isian.kkm} disabled={matiDraf} aria-invalid={Boolean(galat.kkm) || undefined} onChange={(e) => ubah({ kkm: e.target.value.trim() })} />
-              </Bidang>
-              <Bidang label="Mode pengumpulan" ket={isian.mode === 'TEXT' ? 'Offline: murid mengumpulkan di luar aplikasi.' : undefined}>
-                <Pilihan nilai={isian.mode} mati={matiDraf} daftar={MODE_PENGUMPULAN} onUbah={(v) => ubah({ mode: v })} />
-              </Bidang>
-              <Bidang label="Maks. lampiran" galat={galat.maksLampiran} ket="0 sampai 10, dipakai juga untuk lampiran soal.">
-                <input className="inp" inputMode="numeric" maxLength={2} value={isian.maksLampiran} disabled={matiDraf} aria-invalid={Boolean(galat.maksLampiran) || undefined} onChange={(e) => ubah({ maksLampiran: e.target.value.trim() })} />
-              </Bidang>
-              <Bidang label="Sasaran">
-                <Pilihan
-                  nilai={sasaran} mati={matiDraf || wajibMuridTertentu(isian.kategori) || kelasTerkunci}
-                  daftar={[['FULL_CLASS', 'Satu kelas'], ['SELECTED', 'Murid tertentu']]} onUbah={(v) => ubah({ sasaran: v })}
-                />
-              </Bidang>
-              {sasaran === 'SELECTED' && (
-                <div className="tg-penuh">
-                  <PilihMurid api={api} userId={userId} offeringId={offeringPertama} dipilih={isian.murid} mati={mati} onUbah={(murid) => ubah({ murid })} />
-                  {galat.murid && <p className="tg-galat" role="alert">{galat.murid}</p>}
-                </div>
+              {!terbit && (
+                <>
+                  <div className="tg-fld">
+                    <span>Mata pelajaran</span>
+                    <Tarik
+                      id="tg-mapel" label="Mata pelajaran" nilai={mapel} daftar={mapelList} mati={mati || kelasTerkunci} kosong="Pilih mata pelajaran"
+                      onUbah={(v) => { setMapel(v); ubah({ offeringIds: [] }); }}
+                    />
+                  </div>
+                  <div className="tg-fld">
+                    <span>{banyakKelas ? 'Kelas, boleh lebih dari satu' : 'Kelas'}</span>
+                    <PilihKelas
+                      id="tg-kelas" kelas={kelasPilihan} ganda={banyakKelas} nonaktif={mati || kelasTerkunci} galat={Boolean(galat.kelas)}
+                      nilai={banyakKelas ? isian.offeringIds : isian.offeringIds[0] ?? ''}
+                      onUbah={(v) => ubah({ offeringIds: banyakKelas ? v : [v] })}
+                    />
+                    {galat.kelas && <small className="tg-galat" role="alert">{galat.kelas}</small>}
+                  </div>
+                </>
+              )}
+              {judulIsi}
+              {!terbit && waktu}
+              {!terbit && nilaiMaks}
+              {!terbit && terlambat}
+              {!terbit && lampiranSoal}
+              {terbit && lampiranLama.length > 0 && (
+                <div className="tg-fld penuh"><span>Lampiran soal</span><BerkasGuru lampiran={lampiranLama} /></div>
               )}
             </div>
-          </KartuGuru>
+          </section>
+        </div>
 
-          <KartuGuru id="tg-lampiran" judul="Lampiran soal" sub="PDF, JPEG, PNG, atau HEIC. Paling besar 9,5 MiB per berkas.">
-            <BerkasGuru lampiran={lampiranLama} mati={mati} onHapus={tugas ? setHapus : undefined} />
-            {berkas.length > 0 && (
-              <ul className="tg-berkas">
-                {berkas.map((b, i) => (
-                  <li key={`${b.name}-${b.size}-${b.lastModified}`}>
-                    <span className="tg-nama"><b>{b.name}</b><small>{`${formatUkuranBerkas(b.size)}, ${keteranganBerkas(b, daftarKelas ?? [])}`}</small></span>
-                    <span className="tg-tombol"><button type="button" className="bt tolak" disabled={mati} onClick={() => { setBerkas(berkas.filter((_, j) => j !== i)); setKembar([]); }}>Batal</button></span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <label className="btn-s tg-pilih">
-              Pilih berkas
-              <input
-                type="file" multiple accept={TIPE_DITERIMA} disabled={mati}
-                onChange={(e) => {
-                  const hasil = gabungPilihan(berkas, [...e.target.files]);
-                  setBerkas(hasil.berkas);
-                  setKembar(hasil.kembar);
-                  setPesan(null);
-                  e.target.value = '';
-                }}
-              />
-            </label>
-            {kembar.length > 0 && <p className="pn-ket" role="status">{`${kembar.join(', ')} sudah ada di daftar pilihan, jadi tidak ditambahkan lagi. Untuk menggantinya, tekan Batal pada berkas itu lalu pilih lagi.`}</p>}
-            {galatBerkas && <p className="tg-galat" role="alert">{galatBerkas}</p>}
-          </KartuGuru>
-
-          {offeringPertama && (
-            <section className="kt gr-card">
-              <PemakaianPenilaian
-                pilihanTp={pilihanTp.data} memuat={pilihanTp.isLoading} galat={pilihanTp.error} onUlang={() => pilihanTp.refetch()}
-                nilai={pemakaian} onUbah={setPemakaian} mati={mati}
-              />
-              {pemakaian.pilihan !== 'NANTI' && <p className="pn-ket pn-pesan">Pilihan ini dikirim saat tugas diterbitkan. Draf yang diterbitkan nanti perlu dipilih lagi.</p>}
+        <div className="tg-form">
+          {terbit ? (
+            <section className="kt tg-fk">
+              <h2>Waktu dan nilai</h2>
+              <div className="tg-grid satu">
+                {waktu}
+                {terlambat}
+                {nilaiMaks}
+              </div>
+            </section>
+          ) : (
+            <section className="kt tg-fk">
+              <h2>Pengaturan</h2>
+              <p className="tg-ket">Sudah terisi bawaan, ubah bila perlu.</p>
+              <div className="tg-grid satu">
+                <Kelompok label="Kategori" ket={wajibMurid ? 'PTS dan PAS di sini berarti susulan: pilih muridnya.' : undefined}>
+                  <Pilihan label="Kategori" kolom={4} nilai={isian.kategori} mati={matiDraf || (kelasTerkunci && isian.offeringIds.length > 1)} daftar={KATEGORI_TUGAS} onUbah={(v) => ubah({ kategori: v })} />
+                </Kelompok>
+                <Kelompok label="Cara mengumpulkan" ket={isian.mode === 'TEXT' ? 'Murid mengumpulkan di luar aplikasi.' : undefined}>
+                  <Pilihan label="Cara mengumpulkan" nilai={isian.mode} mati={matiDraf} daftar={MODE_PENGUMPULAN} onUbah={(v) => ubah({ mode: v })} />
+                </Kelompok>
+                <Kelompok label="Ditujukan untuk">
+                  <Pilihan
+                    label="Ditujukan untuk" nilai={sasaran} mati={matiDraf || wajibMurid || kelasTerkunci}
+                    daftar={[['FULL_CLASS', 'Seluruh kelas'], ['SELECTED', 'Murid tertentu']]} onUbah={(v) => ubah({ sasaran: v })}
+                  />
+                </Kelompok>
+                {sasaran === 'SELECTED' && (
+                  <Kelompok
+                    label={namaKelasPertama ? `Murid ${namaKelasPertama}` : 'Murid'} galat={galat.murid}
+                    ket={namaKelasPertama ? `Murid tertentu hanya untuk satu kelas: ${namaKelasPertama}.` : undefined}
+                  >
+                    <PilihMurid api={api} userId={userId} offeringId={offeringPertama} kelas={namaKelasPertama} dipilih={isian.murid} mati={mati} galat={Boolean(galat.murid)} onUbah={(murid) => ubah({ murid })} />
+                  </Kelompok>
+                )}
+                <div className="tg-duo penuh">
+                  <Bidang label="Batas tuntas (KKTP)" galat={galat.kkm}>
+                    <input className="inp" inputMode="numeric" maxLength={3} value={isian.kkm} disabled={matiDraf} aria-invalid={Boolean(galat.kkm) || undefined} onChange={(e) => ubah({ kkm: e.target.value.trim() })} />
+                  </Bidang>
+                  <Bidang label="Paling banyak lampiran" galat={galat.maksLampiran}>
+                    <input className="inp" inputMode="numeric" maxLength={2} value={isian.maksLampiran} disabled={matiDraf} aria-invalid={Boolean(galat.maksLampiran) || undefined} onChange={(e) => ubah({ maksLampiran: e.target.value.trim() })} />
+                  </Bidang>
+                </div>
+                <Kelompok label="Sifat tugas">
+                  <Tarik id="tg-sifat" label="Sifat tugas" nilai={isian.sifat} daftar={SIFAT_TUGAS} mati={matiDraf} onUbah={(v) => ubah({ sifat: v })} />
+                </Kelompok>
+                <Kelompok label="Jenis soal" ket={JENIS_SOAL.find(([k]) => k === isian.jenisSoal)?.[2]}>
+                  <Tarik id="tg-soal" label="Jenis soal" nilai={isian.jenisSoal} daftar={[['', 'Tidak ditentukan'], ...JENIS_SOAL.map(([k, l]) => [k, l])]} mati={matiDraf} onUbah={(v) => ubah({ jenisSoal: v })} />
+                </Kelompok>
+              </div>
             </section>
           )}
-        </>
-      )}
+        </div>
+
+        {terbit && (
+          <section className="kt tg-fk tg-tetap">
+            <h2>Tidak bisa diubah</h2>
+            <dl className="tg-fakta">
+              {[
+                ['Mata pelajaran', tugas?.jadwal?.mapel ?? ''],
+                ['Kelas', tugas?.jadwal?.kelas ?? ''],
+                ['Kategori', labelDari(KATEGORI_TUGAS, isian.kategori)],
+                ['Cara mengumpulkan', labelDari(MODE_PENGUMPULAN, isian.mode)],
+                ['Ditujukan untuk', isian.sasaran === 'SELECTED' ? 'Murid tertentu' : 'Seluruh kelas'],
+              ].filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          </section>
+        )}
+      </div>
 
       {daftarKelas && !(selesai && !daftarKelas.some(perluDilihat)) && (
         <HasilKirim
@@ -372,16 +495,39 @@ const FormulirTugas = ({ api, userId, hariIni, awal, mode, tugas = null, kelasLi
       {pesan?.jenis === 'galat' && <div className="kx-er" role="alert">{pesan.teks}</div>}
       {pesan?.jenis === 'info' && <div className="gp-note mute" role="status"><p>{pesan.teks}</p></div>}
 
-      <div className="pn-kaki">
+      <BilahSimpan>
+        {!(!terbit && selesai) && kembali && <Link className="btn-t tg-tautbtn" to={kembali}>Batal</Link>}
         {terbit && <button type="button" className="btn-p" disabled={mati} onClick={() => kirim(false)}>{sibuk ? 'Menyimpan...' : 'Simpan perubahan'}</button>}
         {!terbit && !selesai && (
           <>
             <button type="button" className="btn-s" disabled={sibuk} onClick={() => kirim(false)}>Simpan draf</button>
-            <button type="button" className="btn-p" disabled={sibuk} onClick={() => kirim(true)}>{sibuk ? 'Mengirim...' : adaDraf ? 'Coba terbitkan lagi' : 'Terbitkan'}</button>
+            <button type="button" className="btn-p" disabled={sibuk} onClick={tekanTerbit}>{sibuk ? 'Mengirim...' : adaDraf ? 'Coba terbitkan lagi' : 'Terbitkan'}</button>
           </>
         )}
         {!terbit && selesai && <button type="button" className="btn-p" onClick={() => onSelesai(null, '')}>Ke daftar tugas</button>}
-      </div>
+      </BilahSimpan>
+
+      <DialogLaporan
+        buka={tanyaTerbit} onTutup={() => setTanyaTerbit(false)} judul="Terbitkan tugas?"
+        keterangan={[namaMapel, ringkasKelas, isian.tenggat ? `batas ${tanggalPanjang(isian.tenggat).replace(/ \d{4}$/, '')}` : ''].filter(Boolean).join(' · ')}
+        kaki={(
+          <>
+            <button type="button" className="btn-s" onClick={() => setTanyaTerbit(false)}>Batal</button>
+            <button type="button" className="btn-p tg-ya" disabled={sibuk} onClick={yakinTerbit}>Terbitkan</button>
+          </>
+        )}
+      >
+        <p className="tg-ket">Murid langsung melihat tugas ini.</p>
+        {offeringPertama && (
+          <div className="tg-lad">
+            <PemakaianPenilaian
+              pilihanTp={pilihanTp.data} memuat={pilihanTp.isLoading} galat={pilihanTp.error} onUlang={() => pilihanTp.refetch()}
+              nilai={pemakaian} onUbah={(v) => { setPemakaian(v); setGalatTerbit(''); }} mati={mati}
+            />
+          </div>
+        )}
+        {galatTerbit && <p className="tg-galat" role="alert">{galatTerbit}</p>}
+      </DialogLaporan>
 
       <DialogLaporan
         buka={Boolean(hapus)} onTutup={() => setHapus(null)} judul="Hapus lampiran?" keterangan="Berkas dihapus dari draf ini."
@@ -405,6 +551,11 @@ FormulirTugas.propTypes = {
   mode: PropTypes.oneOf(['baru', 'draf', 'terbit']).isRequired,
   tugas: PropTypes.object,
   kelasList: PropTypes.array,
+  mapelAwal: PropTypes.string,
+  /** Salinan dari tugas yang punya lampiran: guru diberi tahu lampirannya tidak ikut. */
+  lampiranAsal: PropTypes.bool,
+  /** Tujuan tombol Batal. */
+  kembali: PropTypes.string,
   onSelesai: PropTypes.func.isRequired,
 };
 
