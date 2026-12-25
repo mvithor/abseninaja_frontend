@@ -31,6 +31,7 @@ import {
   pesanGalatKantin,
 } from 'src/apps/admin-kantin/kantin';
 import MenuFormDialog from 'src/apps/admin-kantin/menu/MenuFormDialog';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import MenuTable from 'src/apps/admin-kantin/menu/MenuTable';
 
 const MenuKantinPage = () => {
@@ -146,7 +147,8 @@ const MenuKantinPage = () => {
     },
   });
 
-  const hapusMutation = useMutation({
+  const hapusMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: (id) => hapusMenuKantin(id),
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.menu, userId] });
