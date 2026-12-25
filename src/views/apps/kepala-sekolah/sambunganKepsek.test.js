@@ -303,6 +303,35 @@ describe('Ringkasan', () => {
     }
   });
 
+  it('Muat ulang: penanda "hari ini menunggu" tidak tertinggal; daftar nama hanya diminta lagi bila butirnya terbuka', async () => {
+    for (const terbuka of [true, false]) {
+      let menunggu = true;
+      const tanda = () => ({ jenis: 'beruntun', ...(menunggu ? { hari_ini_menunggu: true } : {}) });
+      const { klien, layar } = siapkan({
+        [JALUR.perhatianRingkasan]: () => jawab({ per_jenis: { beruntun: 1 } }, tanda()),
+        [JALUR.perhatian]: () => jawab([murid(1)], tanda()),
+      });
+      try {
+        await tunggu(layar.klien);
+        if (terbuka) {
+          prop(layar, 'KartuPerhatian').onBuka();
+          layar.render();
+          await tunggu(layar.klien);
+        }
+        assert.equal(prop(layar, 'KartuPerhatian').menunggu, true);
+        // Jam pulang lewat, lalu Muat ulang.
+        menunggu = false;
+        klien.reset();
+        cariSemua(layar.render(), (el) => el.props?.['aria-label'] === 'Muat ulang')[0].props.onClick();
+        await tunggu(layar.klien);
+        assert.equal(prop(layar, 'KartuPerhatian').menunggu, false, `butir ${terbuka ? 'terbuka' : 'tertutup'}`);
+        assert.equal(klien.panggilan.filter((p) => p.jalur === JALUR.perhatian).length, terbuka ? 1 : 0);
+      } finally {
+        layar.bongkar();
+      }
+    }
+  });
+
   it('daftar absen beruntun baru diminta saat butirnya dibuka', async () => {
     const { klien, layar } = siapkan();
     await tunggu(layar.klien);

@@ -435,6 +435,18 @@ describe('tren kepala sekolah: titik hari ini yang sementara', () => {
     assert.match(teksPohon(keterangan), /\(sementara\)/);
   });
 
+  it('penanda: batang hari ini yang belum ada datanya tidak diberi label sementara', () => {
+    const kosong = { tanggal: HARI_INI, sifat_hari: 'MASUK', hadir: null, sakit: null, izin: null, alpa: null, total: null, murid_wajib: null, sementara: true };
+    const { batang } = susunBatang(susunTren([...LAMPAU, kosong]));
+    assert.deepEqual([batang.at(-1).absen, batang.at(-1).sementara], [null, true]);
+    const r = renderDangkal(m.grafik.default, { batang });
+    const kolom = () => cariSemua(r.render(), (el) => el.props?.className?.startsWith?.('kx-col') && el.props['aria-label']);
+    kolom()[2].props.onFocus();
+    const keterangan = teksPohon(cariSemua(r.render(), (el) => el.props?.className === 'kx-tip')[0]);
+    assert.match(keterangan, /Belum ada data/);
+    assert.doesNotMatch(`${keterangan} ${kolom()[2].props['aria-label']}`, /sementara/);
+  });
+
   it('penanda: tanpa bendera sementara tidak ada tambahan apa pun', () => {
     for (const bendera of [undefined, false]) {
       const data = tren(titikTren(HARI_INI, 10, 40, bendera));

@@ -541,8 +541,9 @@ const RekapAbsensiList = () => {
                       const row = { id: idx, nama_siswa: siswa.nama_siswa };
                       const tanda = Array.isArray(siswa.absensi) ? siswa.absensi : [];
                       absensi.tanggalArray.forEach((tanggal, i) => {
-                        // '' = tidak ada catatan (tampil kosong); '-' = Tanpa Keterangan.
-                        row[`tanggal_${i}`] = tanda[i] ?? "-";
+                        // '' = tidak ada catatan (tampil kosong); '-' = Tanpa Keterangan. Selama hari ini menunggu jam pulang, sel
+                        // yang null atau tidak dikirim juga kosong.
+                        row[`tanggal_${i}`] = tanda[i] ?? (absensi.menunggu ? "" : "-");
                       });
                       return row;
                     })}
