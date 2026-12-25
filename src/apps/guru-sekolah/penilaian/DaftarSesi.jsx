@@ -1,138 +1,98 @@
-// Tab "Penilaian langsung". Praktik dan tes: satu baris per sesi (bertambah lewat "Muat lebih banyak"). PTS dan PAS:
-// satu baris per kelas dan mapel, termasuk yang belum punya sesi. Satu permintaan per halaman daftar.
+// Tab "Praktik dan tes": satu kartu per penilaian, yang belum selesai di depan, 9 kartu lalu sisanya. Judul, kelas, dan
+// jenis disaring di peramban. Daftar server tidak membawa angka murid, jadi kartu yang selesai tidak menulis rata-rata.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { useNavigate } from 'react-router-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
-import { RUTE_PENILAIAN_ISI } from 'src/theme/admin/rute';
-import { rekamSesi } from 'src/utils/cacheSesi';
-import TagGuru from '../desain/TagGuru';
-import IkonGuru from '../desain/IkonGuru';
-import { Kosong, Memuat } from '../penilaian-bersama/HalamanPenilaian';
-import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
-import {
-  BATAS_DAFTAR, bisaHapus, jenisDiminta, LABEL_JENIS, pesanLayar, SARINGAN_JENIS, satuPerKelas, STATUS_SESI, tanggalTampil,
-  teksKemajuan,
-} from './aturanSesi';
-import useTunda from './useTunda';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import { kartuSesi, opsiSaringKelas, saringSesi, tanggalPendek, urutSesi } from './aturanDaftar';
+import { JENIS_HARIAN, LABEL_TAMPIL } from './aturanSesi';
+import { Batang, Kosongan, KotakCari, Tag } from './Bagian';
 
-const DaftarSesi = ({ api, userId, zona, saringan, onSaringan, terkunci = false, onBuat, onUbah, onHapus }) => {
-  const navigate = useNavigate();
+const PER_TAMPIL = 9;
+
+const Kartu = ({ sesi, zona, terkunci, onBuka }) => {
+  const { dinilai, total, perlu, status } = kartuSesi(sesi);
+  const kelas = sesi.kelas?.nama_kelas ?? '-';
+  const tanggal = tanggalPendek(sesi.tanggal, zona);
+  const lihat = terkunci || perlu === 0;
+  const aksi = lihat ? 'Lihat nilai' : 'Isi nilai';
+  return (
+    <article className="kt pn-c">
+      <div className="pn-c-h">
+        <span>{[LABEL_TAMPIL[sesi.jenis], tanggal].filter(Boolean).join(' · ')}</span>
+        <Tag teks={status} menonjol={perlu > 0} />
+      </div>
+      <h3>{sesi.judul}</h3>
+      <p className="pn-c-b">{`${kelas} · ${sesi.mata_pelajaran?.nama_mapel ?? '-'}`}</p>
+      <div className="pn-maju">
+        <Batang nilai={dinilai} dari={total} />
+        <span>{`${dinilai} dari ${total} murid dinilai`}</span>
+      </div>
+      <div className="pn-c-f">
+        <span>{perlu > 0 ? <><b>{perlu}</b>{' belum dinilai'}</> : 'Semua sudah dinilai'}</span>
+        <button type="button" className={lihat ? 'btn-s' : 'btn-p'} aria-label={`${aksi} ${sesi.judul} ${kelas}`} onClick={() => onBuka(sesi.penilaian_id)}>
+          {aksi}
+        </button>
+      </div>
+    </article>
+  );
+};
+Kartu.propTypes = { sesi: PropTypes.object.isRequired, zona: PropTypes.string, terkunci: PropTypes.bool, onBuka: PropTypes.func.isRequired };
+
+const DaftarSesi = ({ daftar, kelas, offeringId, onKelas, zona, terkunci = false, onBuka, tombolBuat = null }) => {
   const [cari, setCari] = useState('');
-  const perKelas = satuPerKelas(saringan);
-  const q = useTunda(perKelas ? '' : cari.trim());
-  const kueri = useInfiniteQuery({
-    queryKey: ['guru-penilaian-sesi', userId, saringan, q],
-    queryFn: ({ pageParam }) => api.daftarPenilaian({
-      // Daftar per kelas diambil sekaligus (batas server 100): seorang guru tidak mengampu lebih dari itu.
-      jenis: jenisDiminta(saringan), page: pageParam, limit: perKelas ? 100 : BATAS_DAFTAR, ...(q ? { q } : {}),
-    }, { sesiMasihSama: rekamSesi() }),
-    initialPageParam: 1,
-    getNextPageParam: (hal) => (hal?.meta && hal.meta.page * hal.meta.limit < hal.meta.total ? hal.meta.page + 1 : undefined),
-    gcTime: 0,
-    retry: ulangiMuat,
-  });
-  const galat = kueri.isError ? uraiGalatNilai(kueri.error) : null;
-  const baris = (kueri.data?.pages ?? []).flatMap((h) => h?.data ?? []);
-  const buka = (id) => navigate(`${RUTE_PENILAIAN_ISI}?id=${encodeURIComponent(id)}`);
+  const [jenis, setJenis] = useState('');
+  const [semua, setSemua] = useState(false);
 
-  let isi;
-  if (galat && (aksesHilang(kueri.error) || !kueri.data)) {
-    isi = galat.jenis === 'belum_ada'
-      ? <div className="gp-note mute" role="status"><p>{galat.pesan}</p></div>
-      : <GalatKp judul="Daftar penilaian belum bisa dimuat" pesan={pesanLayar(galat)} onUlang={() => kueri.refetch()} />;
-  } else if (!kueri.data) {
-    isi = <Memuat />;
-  } else if (baris.length === 0) {
-    let pesan = 'Tekan Buat penilaian untuk mencatat praktik atau tes.';
-    if (perKelas) pesan = 'Belum ada kelas yang diampu pada semester berjalan.';
-    else if (q) pesan = 'Ubah kata pencarian.';
-    isi = <Kosong judul={q ? 'Penilaian tidak ditemukan' : 'Belum ada penilaian'} pesan={pesan} />;
-  } else {
-    isi = (
-      <section className="kt gr-card">
-        <ul className="pn-baris">
-          {baris.map((s) => {
-            const kelas = s.kelas?.nama_kelas ?? '-';
-            const mapel = s.mata_pelajaran?.nama_mapel ?? '-';
-            const judul = perKelas ? `${kelas} · ${mapel}` : s.judul;
-            const nama = `${s.judul ?? LABEL_JENIS[saringan]} ${kelas}`;
-            return (
-              <li key={s.penilaian_id ?? s.offering_id}>
-                <div className="pn-info">
-                  <b>{judul}</b>
-                  {!perKelas && <small>{[kelas, mapel, LABEL_JENIS[s.jenis]].filter(Boolean).join(' · ')}</small>}
-                  {perKelas && s.judul && <small>{s.judul}</small>}
-                  {s.tanggal && <small>{tanggalTampil(s.tanggal, zona)}</small>}
-                  {s.penilaian_id && <small>{teksKemajuan(s.metrics)}</small>}
-                </div>
-                <div className="pn-tindak">
-                  {STATUS_SESI[s.status] && <TagGuru teks={STATUS_SESI[s.status]} nada={s.status === 'SEBAGIAN' ? 'ms' : null} />}
-                  {s.penilaian_id && (
-                    <button type="button" className="bt" aria-label={`Isi nilai ${nama}`} onClick={() => buka(s.penilaian_id)}>
-                      {terkunci ? 'Lihat nilai' : 'Isi nilai'}
-                    </button>
-                  )}
-                  {s.penilaian_id && !terkunci && (
-                    <button type="button" className="bt tolak" aria-label={`Ubah ${nama}`} onClick={() => onUbah({ ...s, jenis: s.jenis ?? saringan })}>Ubah</button>
-                  )}
-                  {bisaHapus(s) && !terkunci && (
-                    <button type="button" className="bt tolak" aria-label={`Hapus ${nama}`} onClick={() => onHapus(s)}>Hapus</button>
-                  )}
-                  {!s.penilaian_id && !terkunci && (
-                    <button type="button" className="bt" aria-label={`Buat ${LABEL_JENIS[saringan]} ${judul}`} onClick={() => onBuat({ jenis: saringan, offeringId: s.offering_id })}>
-                      Buat
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {galat && <div className="kx-er" role="alert">{`Daftar belum bisa dimuat lagi. ${pesanLayar(galat)}`}</div>}
-        {kueri.hasNextPage && (
-          <div className="pn-lagi">
-            <button type="button" className="btn-s" disabled={kueri.isFetchingNextPage} onClick={() => kueri.fetchNextPage()}>
-              {kueri.isFetchingNextPage ? 'Memuat...' : 'Muat lebih banyak'}
-            </button>
-          </div>
-        )}
-      </section>
-    );
+  if (daftar.length === 0) {
+    return <Kosongan judul="Belum ada penilaian" teks="Tekan Buat penilaian untuk mencatat praktik atau tes.">{tombolBuat}</Kosongan>;
   }
+  const hasil = urutSesi(saringSesi(daftar, { cari, offeringId, jenis }));
+  const tampil = semua ? hasil : hasil.slice(0, PER_TAMPIL);
+  const sisa = hasil.length - tampil.length;
+  const opsiKelas = opsiSaringKelas(kelas, offeringId);
+  const opsiJenis = [
+    { nilai: '', teks: 'Semua jenis', dipilih: !jenis },
+    ...JENIS_HARIAN.map((j) => ({ nilai: j, teks: LABEL_TAMPIL[j], dipilih: jenis === j })),
+  ];
 
   return (
     <>
-      <div className="gp-tool">
-        <div className="kx-seg gr-fl pn-jenis" role="group" aria-label="Jenis penilaian">
-          {SARINGAN_JENIS.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={saringan === k} onClick={() => onSaringan(k)}>{label}</button>
-          ))}
+      <div className="pn-saring">
+        <KotakCari label="Cari judul penilaian" value={cari} onUbah={(t) => { setCari(t); setSemua(false); }} />
+        <div className="pn-dd">
+          <Dropdown
+            id="pn-f-kelas" label="Kelas" teks={(opsiKelas.find((o) => o.dipilih) ?? opsiKelas[0]).teks} opsi={opsiKelas}
+            onPilih={(v) => { onKelas(v); setSemua(false); }} cari teksCari="Cari kelas"
+          />
         </div>
-        {!perKelas && (
-          <label className="pg-q">
-            <span className="vh">Cari penilaian</span>
-            <IkonGuru nama="search" s={18} />
-            <input type="search" placeholder="Cari judul penilaian" value={cari} autoComplete="off" maxLength={100} onChange={(e) => setCari(e.target.value)} />
-          </label>
-        )}
+        <div className="pn-dd">
+          <Dropdown
+            id="pn-f-jenis" label="Jenis" teks={opsiJenis.find((o) => o.dipilih).teks} opsi={opsiJenis}
+            onPilih={(v) => { setJenis(v); setSemua(false); }}
+          />
+        </div>
       </div>
-      {isi}
+      {hasil.length === 0 ? <Kosongan judul="Penilaian tidak ditemukan" teks="Ubah saringan atau kata pencarian." /> : (
+        <div className="pn-kg">
+          {tampil.map((s) => <Kartu key={s.penilaian_id} sesi={s} zona={zona} terkunci={terkunci} onBuka={onBuka} />)}
+        </div>
+      )}
+      {sisa > 0 && (
+        <div className="pn-lagi"><button type="button" className="btn-s" onClick={() => setSemua(true)}>{`Tampilkan ${sisa} penilaian lagi`}</button></div>
+      )}
     </>
   );
 };
 
 DaftarSesi.propTypes = {
-  api: PropTypes.object.isRequired,
-  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  daftar: PropTypes.array.isRequired,
+  kelas: PropTypes.array.isRequired,
+  offeringId: PropTypes.string.isRequired,
+  onKelas: PropTypes.func.isRequired,
   zona: PropTypes.string,
-  saringan: PropTypes.string.isRequired,
-  onSaringan: PropTypes.func.isRequired,
   terkunci: PropTypes.bool,
-  onBuat: PropTypes.func.isRequired,
-  onUbah: PropTypes.func.isRequired,
-  onHapus: PropTypes.func.isRequired,
+  onBuka: PropTypes.func.isRequired,
+  tombolBuat: PropTypes.node,
 };
 
 export default DaftarSesi;

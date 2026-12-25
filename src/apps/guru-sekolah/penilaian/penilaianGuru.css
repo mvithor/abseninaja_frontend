@@ -1,14 +1,55 @@
-/* Menu Penilaian guru: daftar, formulir sesi, dan jawaban murid. Komponen dan variabel desain guru, dibatasi ke .kp.
-   Daftar nilai murid memakai ../penilaian-bersama/penilaian.css. */
-.kp .pn-tab{align-self:flex-start}
+/* Menu Penilaian guru (rancangan guru.html: .tg-*, .pn-*), dibatasi ke .kp. Lebar ditentukan wadah halaman (`.pnx`),
+   sama dengan `@container tgx` di rancangan. */
+.kp .ct.pn:has(>.pnx){max-width:none}
+.kp .pnx{display:flex;flex-direction:column;gap:20px;min-width:0;container-type:inline-size;container-name:pnx}
+.kp .pnx .kepala .kx-sub{margin-top:4px;font-size:15px;color:var(--t5)}
+.kp .pn-buat{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.kp .pnx .kx-seg.pn-tab{align-self:flex-start}
+.kp .pnx .kx-seg em{margin-left:4px;font-style:normal;color:var(--t5)}
+
+/* saringan */
+.kp .pn-saring{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.kp .pn-saring .kq{flex:1 1 240px}
+.kp .pn-dd{flex:0 0 232px;min-width:0}
+
+/* kartu */
+.kp .pn-kg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.kp .kt.pn-c{display:flex;flex-direction:column;gap:12px;padding:22px 24px}
+.kp .pn-c h3{margin:0;font:600 16px/1.45 'Poppins',sans-serif;color:var(--t9);overflow-wrap:anywhere}
+.kp .pn-c-h{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 12px/1.6 'Open Sans',sans-serif;color:var(--t5)}
+.kp .pn-c-b{margin:0;font-size:13px;color:var(--t5)}
+.kp .pn-tag{display:inline-block;padding:4px 10px;border-radius:var(--r-tag);background:var(--kb);color:var(--t7);font:600 12px/1.4 'Open Sans',sans-serif;white-space:nowrap}
+.kp .pn-tag.m{background:var(--m100);color:var(--m800)}
+.kp .pn-bar{display:block;width:100%;height:6px;border-radius:3px;background:var(--m100);overflow:hidden}
+.kp .pn-bar i{display:block;height:100%;background:var(--m500)}
+.kp .pn-maju{display:flex;flex-direction:column;gap:8px;flex:1;margin-top:4px;padding-top:14px;border-top:1px solid var(--gr);font-size:13px;color:var(--t5)}
+.kp .pn-c-f{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;padding-top:14px;border-top:1px solid var(--gr)}
+.kp .pn-c-f>span{margin-right:auto;font-size:13px;color:var(--t5)}
+.kp .pn-c-f>span b{font-size:15px;color:var(--t9)}
+.kp .pn-c-f .btn-p,.kp .pn-c-f .btn-s{padding:0 16px}
+.kp .pn-c ul{display:flex;flex-direction:column;gap:10px;flex:1;margin:4px 0 0;padding:14px 0 0;border-top:1px solid var(--gr);list-style:none}
+.kp .pn-mid li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;font-size:13px}
+.kp .pn-mid li b{display:block;font-weight:600}
+.kp .pn-mid li small{display:block;font-size:12px;color:var(--t5)}
+.kp .pn-mid li .bt{flex:0 0 104px;padding:0}
+.kp .pn-tgs li button{display:grid;grid-template-columns:78px minmax(0,1fr) minmax(68px,auto) 16px;align-items:center;gap:10px;width:100%;min-height:44px;margin:-4px 0;padding:0 6px;border:0;border-radius:var(--r-tag);background:transparent;color:var(--t9);font:400 13px/1.4 'Open Sans',sans-serif;text-align:left;white-space:nowrap;cursor:pointer}
+.kp .pn-tgs li button:hover{background:var(--m50)}
+.kp .pn-tgs li button b{overflow:hidden;font-weight:600;text-overflow:ellipsis}
+.kp .pn-tgs li button span:last-of-type{text-align:right;font-variant-numeric:tabular-nums;color:var(--t5)}
+.kp .pn-tgs li button svg{color:var(--t5)}
+.kp .pn-lagi{display:flex;justify-content:center}
+
+.kp .kt.pn-kosong{display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 24px;text-align:center}
+.kp .pn-kosong>span{display:flex;align-items:center;justify-content:center;width:52px;height:52px;margin-bottom:6px;border-radius:var(--r-btn);background:var(--m50);color:var(--m600)}
+.kp .pn-kosong p{max-width:360px;margin:0 0 8px;color:var(--t5)}
+
+/* jawaban murid dan lampirannya */
 .kp .pn-baris{list-style:none;margin:0;padding:0}
 .kp .pn-baris li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:16px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
 .kp .pn-baris li:first-child{border-top:0;padding-top:0}
 .kp .pn-info{display:flex;flex-direction:column;gap:2px;flex:1 1 240px;min-width:0;overflow-wrap:anywhere}
 .kp .pn-info b{font:600 15px/1.4 'Poppins',sans-serif;color:var(--t9)}
 .kp .pn-info small{font-size:13px;line-height:1.5;color:var(--t5)}
-.kp .pn-tindak{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
-.kp .pn-lagi{display:flex;justify-content:center;margin-top:12px}
 
 .kp .pn-form{display:flex;flex-direction:column;gap:16px;min-width:0}
 .kp .pn-bidang{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -19,14 +60,15 @@
 .kp .pn-jawab{margin:0;font-size:14px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--t9)}
 .kp .pn-tautan{font-size:14px;color:var(--m600);overflow-wrap:anywhere}
 .kp a.bt.pn-taut-berkas{display:inline-flex;align-items:center;text-decoration:none}
-.kp .pn-nm .bt{font-size:13px}
 
-@media (max-width:600px){
-  .kp .pn-tindak{flex:1 1 100%;justify-content:flex-start}
-  .kp .pn-tab{align-self:stretch}
-  .kp .pn-tab button{flex:1;justify-content:center}
+@container pnx (max-width:1000px){
+  .kp .pn-kg{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-/* Ponsel: saringan jenis membungkus seperti `gr-fl` di luar bilah penyaring, supaya PTS dan PAS tetap terlihat. */
-@media (max-width:720px){
-  .kp .gp-tool .gr-fl.pn-jenis{flex-wrap:wrap;height:auto;overflow-x:visible}
+@container pnx (max-width:640px){
+  .kp .pn-kg{grid-template-columns:minmax(0,1fr)}
+  .kp .pn-dd,.kp .pn-saring .kq,.kp .pn-saring .pn-seg{flex:1 1 100%}
+  .kp .pn-saring .pn-seg button{flex:1;justify-content:center}
+  .kp .pnx .kt.pn-c{padding:18px 16px}
+  .kp .pnx .kx-seg.pn-tab{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;height:auto;overflow:visible}
+  .kp .pnx .kx-seg.pn-tab button{width:100%;justify-content:center;padding:0 4px;font-size:12px;line-height:1.3;text-align:center;white-space:normal}
 }

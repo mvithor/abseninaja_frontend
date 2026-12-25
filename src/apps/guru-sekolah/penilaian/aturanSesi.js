@@ -8,23 +8,16 @@ export const JENIS_HARIAN = Object.freeze(['PRAKTIK', 'TES_LISAN', 'TES_TERTULIS
 export const LABEL_JENIS = Object.freeze({
   PRAKTIK: 'Praktik', TES_LISAN: 'Tes Lisan', TES_TERTULIS: 'Tes Tertulis', PTS: 'Mid Semester', PAS: 'Ujian Semester',
 });
-export const SARINGAN_JENIS = Object.freeze([
-  ['HARIAN', 'Semua harian'], ['PRAKTIK', 'Praktik'], ['TES_LISAN', 'Tes Lisan'], ['TES_TERTULIS', 'Tes Tertulis'],
-  ['PTS', 'PTS'], ['PAS', 'PAS'],
-]);
+/** Sebutan di layar menurut rancangan; `LABEL_JENIS` tetap dipakai untuk judul bawaan (sama dengan ponsel). */
+export const LABEL_TAMPIL = Object.freeze({ ...LABEL_JENIS, TES_LISAN: 'Tes lisan', TES_TERTULIS: 'Tes tertulis' });
 export const LABEL_KATEGORI_TUGAS = Object.freeze({ HARIAN: 'Harian', PTS: 'PTS', PAS: 'PAS', PROYEK: 'Proyek' });
-export const STATUS_SESI = Object.freeze({
-  BELUM_DIBUAT: 'Belum dibuat', BELUM_DINILAI: 'Belum dinilai', SEBAGIAN: 'Sebagian', SELESAI: 'Selesai',
-});
 export const STATUS_TUGAS = Object.freeze({
   BERLANGSUNG: 'Berlangsung', TANPA_PENGUMPULAN: 'Tanpa pengumpulan', PERLU_DINILAI: 'Perlu dinilai', SELESAI: 'Selesai',
 });
 export const MAKS_HURUF_JUDUL = 255;
-export const BATAS_DAFTAR = 20;
 
 /** PTS dan PAS hanya satu sesi per kelas dan mapel; daftarnya per kelas, bukan per sesi. */
 export const satuPerKelas = (jenis) => jenis === 'PTS' || jenis === 'PAS';
-export const bacaSaringanJenis = (nilai) => (SARINGAN_JENIS.some(([k]) => k === nilai) ? nilai : 'HARIAN');
 export const jenisDiminta = (saringan) => (saringan === 'HARIAN' ? JENIS_HARIAN.join(',') : saringan);
 
 /** Pesan galat untuk layar. Penolakan akses memakai kalimat sendiri karena pesan server menyapa pembaca. */
@@ -71,10 +64,6 @@ export function ubahanSesi(lama, { judul, tanggal }) {
 }
 
 export const bisaHapus = (sesi) => Boolean(sesi.penilaian_id) && sesi.metrics?.sudah_dinilai === 0;
-
-export const teksKemajuan = (metrics) => (metrics
-  ? `${metrics.sudah_dinilai ?? 0} dari ${metrics.total_siswa ?? 0} murid dinilai`
-  : '');
 
 export const tanggalTampil = (nilai, zona) => {
   const ymd = tanggalDiSekolah(nilai, zona);
