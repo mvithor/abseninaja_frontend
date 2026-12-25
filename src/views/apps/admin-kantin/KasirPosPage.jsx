@@ -194,7 +194,10 @@ const KasirPosPage = () => {
     const qr = kodeQrInput.trim();
     if (!qr) return;
     setErrorMsg('');
-    setTargetLookup({ kode_qr: qr });
+    setKodeQrInput('');
+    // Kartu yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
+    if (targetLookup?.kode_qr === qr) dompetQuery.refetch();
+    else setTargetLookup({ kode_qr: qr });
   };
 
   const handleBukaKonfirmasiBayar = () => {
