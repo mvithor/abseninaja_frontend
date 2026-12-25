@@ -367,6 +367,9 @@ const DompetSiswaPage = () => {
         buka={Boolean(siswaDetailId)}
         detail={detailDompetQuery.data}
         isLoading={detailDompetQuery.isLoading}
+        errorMessage={
+          detailDompetQuery.isError ? pesanGalatKantin(detailDompetQuery.error, 'Gagal memuat detail dompet.') : ''
+        }
         onTutup={() => setSiswaDetailId(null)}
       />
     </PageContainer>

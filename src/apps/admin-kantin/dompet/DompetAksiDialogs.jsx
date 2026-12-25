@@ -35,6 +35,7 @@ import {
 } from '../kantin';
 import { sasaranTopup } from '../kunciKirim';
 import { useKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti';
+import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone';
 
 export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorServer = '', onKirim, onTutup }) => {
   const [nominal, setNominal] = useState('');
@@ -361,19 +362,27 @@ AturLimitDialog.propTypes = {
   onTutup: PropTypes.func.isRequired,
 };
 
-export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup }) => {
+export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessage = '', onTutup }) => {
   const status = metaStatusDompet(detail?.dompet);
   const sisa = sisaLimitHarian(detail?.dompet, detail?.pemakaian_hari_ini);
+  // Server hanya mengirim zona_waktu bila dompet ada; sisanya mengikuti zona sekolah.
+  const zonaSekolah = useSchoolTimezone();
+  const zona = detail?.zona_waktu || zonaSekolah;
 
   return (
     <Dialog open={buka} onClose={onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-detail-dompet">
       <DialogTitle id="judul-detail-dompet">Detail Dompet Siswa</DialogTitle>
       <DialogContent dividers>
+        {!isLoading && errorMessage && (
+          <Alert severity="error" sx={{ mb: detail ? 2 : 0 }}>
+            {errorMessage}
+          </Alert>
+        )}
         {isLoading ? (
           <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 4 }}>
             Memuat detail dompet...
           </Typography>
-        ) : !detail ? (
+        ) : !detail && errorMessage ? null : !detail ? (
           <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 4 }}>
             Data dompet belum tersedia.
           </Typography>
@@ -403,7 +412,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup })
             <Grid size={{ xs: 12, sm: 6 }}>
               <Paper variant="outlined" sx={{ p: 2 }}>
                 <Typography variant="caption" color="text.secondary">
-                  Pemakaian Hari Ini ({detail.zona_waktu || 'WIB'})
+                  Pemakaian Hari Ini ({TZ_LABEL[zona] || zona})
                 </Typography>
                 <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
                   {formatRupiah(detail.pemakaian_hari_ini ?? 0)}
@@ -431,5 +440,6 @@ DetailDompetDialog.propTypes = {
   buka: PropTypes.bool.isRequired,
   detail: PropTypes.object,
   isLoading: PropTypes.bool,
+  errorMessage: PropTypes.string,
   onTutup: PropTypes.func.isRequired,
 };
