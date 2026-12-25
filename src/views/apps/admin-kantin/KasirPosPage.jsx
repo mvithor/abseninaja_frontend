@@ -174,11 +174,14 @@ const KasirPosPage = () => {
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
       // PIN salah/terkunci tidak membentuk transaksi, maka siapkan idempotency key baru agar retry tidak konflik.
-      if (status === 403 || status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI') {
+      // 403 lain (kantin, akun, atau dompet nonaktif) bukan soal PIN: isian dan kunci dibiarkan.
+      const pinSalah = status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI';
+      if (pinSalah) {
         setKunciIdem(buatKunciIdempotensi('kasir'));
         setPinInput('');
-        queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
       }
+      // Status dompet dimuat ulang juga pada 403 lain supaya dompet yang dinonaktifkan terlihat.
+      if (pinSalah || status === 403) queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
       setErrorPin(pesanGalatKantin(err, 'Gagal memproses pembayaran kasir.'));
     },
   });
