@@ -130,6 +130,26 @@ describe('daftar', () => {
     assert.equal(layar.alamat.kini.get('halaman'), '2');
   });
 
+  it('halaman melewati jumlahnya: pindah ke halaman terakhir, tanpa "Halaman 9 dari 3"', () => {
+    const lewat = (total, jumlahHalaman) => ({ data: data({ murid: [], total, jumlahHalaman }) });
+    const layar = render({ cari: 'alasan=TUGAS&halaman=9', daftar: lewat(41, 3) });
+    assert.equal(layar.alamat.kini.toString(), 'alasan=TUGAS&halaman=3');
+    const satu = render({ cari: 'halaman=2', daftar: lewat(0, 1) });
+    assert.equal(satu.alamat.kini.toString(), '');
+  });
+
+  it('halaman lewat tidak pernah tampil; data halaman sebelumnya tidak memicu pindah', () => {
+    const daftar = { data: data({ total: 41, jumlahHalaman: 3 }), isPlaceholderData: true };
+    assert.equal(render({ cari: 'halaman=9', daftar }).alamat.kini.get('halaman'), '9');
+    // Alamat ditahan (belum berpindah): rangka, bukan angka halaman yang mustahil.
+    const layar = render({ cari: 'halaman=9', daftar: { data: data({ murid: [], total: 41, jumlahHalaman: 3 }) } });
+    uji.__uji.searchParams = [new URLSearchParams('halaman=9'), () => {}];
+    const pohon = layar.pohon();
+    assert.ok(cariNama(pohon, 'RangkaBaris'));
+    assert.doesNotMatch(teksPohon(pohon), /Halaman 9|Menampilkan/);
+    assert.deepEqual(kosong(pohon), []);
+  });
+
   it('memuat: rangka, tanpa angka nol', () => {
     const { pohon } = render({ daftar: {} });
     assert.ok(cariNama(pohon(), 'RangkaBaris'));

@@ -68,6 +68,13 @@ const PerluPerhatianPage = () => {
     refetchOnWindowFocus: false,
   });
   const data = kueri.data;
+  // Halaman di luar jumlahnya (alamat lama, atau data menyusut): pindah ke halaman terakhir yang ada.
+  const lewat = Boolean(data) && !kueri.isPlaceholderData && saring.halaman > data.jumlahHalaman;
+  useEffect(() => {
+    if (lewat) ubah({ halaman: data.jumlahHalaman > 1 ? data.jumlahHalaman : '' });
+    // ubah dibuat ulang tiap render; efek hanya mengikuti keadaan lewat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lewat]);
 
   const semuaKelas = saring.lingkup === LINGKUP.SEMUA;
   // Kunci dan bentuk data sama dengan layar Tim BK dan pencarian.
@@ -111,7 +118,7 @@ const PerluPerhatianPage = () => {
   const belumTersedia = kueri.gagal && kueri.error?.response?.status === 404;
 
   const isiDaftar = () => {
-    if (kueri.memuat) return <Box role="status" aria-label="Memuat daftar murid" sx={{ p: '0 20px 20px', borderRadius: '0px' }}><RangkaBaris jumlah={5} /></Box>;
+    if (kueri.memuat || lewat) return <Box role="status" aria-label="Memuat daftar murid" sx={{ p: '0 20px 20px', borderRadius: '0px' }}><RangkaBaris jumlah={5} /></Box>;
     if (kueri.gagal) {
       return (
         <GalatPanel
@@ -228,7 +235,7 @@ const PerluPerhatianPage = () => {
               </Box>
             )}
 
-            {data && (
+            {data && !lewat && (
               <Box aria-live="polite" sx={{ p: '0 20px 12px', fontSize: 15, color: t.t5, borderRadius: '0px', [PONSEL_BK]: { px: '12px' } }}>
                 {`Menampilkan ${data.murid.length} dari ${data.total} murid`}
                 {data.cakupan.kurang.length > 0 && !belumCukup && `. Belum cukup data: ${data.cakupan.kurang.join(', ')}`}
@@ -237,7 +244,7 @@ const PerluPerhatianPage = () => {
 
             {isiDaftar()}
 
-            {data && (saring.halaman > 1 || data.jumlahHalaman > 1) && (
+            {data && !lewat && (saring.halaman > 1 || data.jumlahHalaman > 1) && (
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', p: '12px 20px 16px', borderTop: `1px solid ${t.garis}`, borderRadius: '0px' }}>
                 <TombolKecil
                   disabled={saring.halaman <= 1 || kueri.isPlaceholderData}
