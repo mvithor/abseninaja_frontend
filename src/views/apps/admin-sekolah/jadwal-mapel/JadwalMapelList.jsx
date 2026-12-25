@@ -143,16 +143,20 @@ const JadwalMapelList = () => {
 
   // delete
   const deleteMutation = useMutation({
+    // Tanpa jaringan permintaan gagal dengan pesan; bila ditunda, konfirmasi yang terkunci tidak bisa ditutup.
+    networkMode: 'always',
     mutationFn: async (id) => {
-      const versi = rows.find((r) => r.id === id)?.versi;
+      // `versi` dari potret baris saat konfirmasi dibuka: baris yang berubah sesudahnya ditolak server.
+      const versi = (akanDihapus ?? rows.find((r) => r.id === id))?.versi;
       const res = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, versi), konfigSemester);
       return res.data;
     },
     onSuccess: (resp) => {
-      queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
       setSuccess(resp?.msg || "Jadwal Mapel berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
+      // Ditunggu: konfirmasi baru tertutup sesudah baris yang dihapus hilang dari daftar.
+      return queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
     },
     onError: (err) => {
       if (dataBerubah(err)) {
@@ -166,6 +170,7 @@ const JadwalMapelList = () => {
       setError(errorDetails.length ? errorDetails.join(", ") : errorMsg);
       setTimeout(() => setError(""), 3000);
     },
+    onSettled: () => setAkanDihapus(null),
   });
 
   const handleDelete = (id) => {
@@ -332,14 +337,16 @@ const JadwalMapelList = () => {
       {akanDihapus && (
         <DialogJadwal
           onTutup={() => setAkanDihapus(null)}
+          sibuk={deleteMutation.isPending}
           judul="Hapus jadwal ini?"
           sub="Jam ini menjadi kosong"
           kaki={(
             <KakiDialog
               onBatal={() => setAkanDihapus(null)}
-              onSimpan={() => { deleteMutation.mutate(akanDihapus.id); setAkanDihapus(null); }}
+              onSimpan={() => deleteMutation.mutate(akanDihapus.id)}
               teks="Hapus"
               bahaya
+              sibuk={deleteMutation.isPending}
             />
           )}
         >

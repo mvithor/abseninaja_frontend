@@ -611,3 +611,77 @@ describe('daftar mata pelajaran dengan saringan kelas', () => {
     assert.equal(layar.dropdown().teks, 'Semua kelas');
   });
 });
+
+// ================================================================ temuan tinjauan calon rilis
+
+describe('hapus jam dari Daftar: konfirmasi menunggu server dan memakai potret', () => {
+  const BARIS = {
+    id: '11111111-1111-4111-8111-111111111111', hari: 'Kamis', waktu: '10:15:00 - 11:35:00', kelas: 'X A',
+    mata_pelajaran: 'Matematika', kategori: 'KBM', versi: 'v-potret',
+  };
+  const pasang = () => {
+    pasangApi(() => ({ msg: 'Jadwal dihapus' }));
+    const layar = pasangJadwal('');
+    layar.data.baris = [BARIS];
+    const disegarkan = [];
+    let opsi;
+    let berjalan = false;
+    let kiriman;
+    let lepasSegar;
+    globalThis.__uji.queryClient.invalidateQueries = (s) => {
+      disegarkan.push(s.queryKey[0]);
+      return new Promise((selesai) => { lepasSegar = selesai; });
+    };
+    globalThis.__uji.useMutation = (o) => {
+      opsi = o;
+      return { isPending: berjalan, mutate: (v) => { berjalan = true; kiriman = v; } };
+    };
+    layar.tampilan('daftar');
+    cariNama(layar.render(), 'JadwalMapelTable').props.handleDelete(BARIS.id);
+    layar.render();
+    const konfirmasi = () => cariNama(layar.render(), 'DialogJadwal');
+    const kaki = () => konfirmasi().props.kaki.props;
+    return {
+      layar, konfirmasi, kaki, disegarkan,
+      /** Menjalankan mutasi seperti TanStack: mutationFn, onSuccess (ditunggu) atau onError, lalu onSettled. */
+      selesaikan: async () => {
+        try {
+          const hasil = await opsi.mutationFn(kiriman);
+          const menunggu = opsi.onSuccess(hasil, kiriman);
+          layar.render();
+          assert.ok(konfirmasi(), 'konfirmasi masih terbuka selagi daftar dimuat ulang');
+          lepasSegar?.();
+          await menunggu;
+        } catch (err) {
+          if (err.code === 'ERR_ASSERTION') throw err;
+          opsi.onError(err, kiriman);
+        }
+        opsi.onSettled?.();
+        berjalan = false;
+        layar.render();
+      },
+    };
+  };
+
+  it('tombol Hapus tidak menutup konfirmasi; selama berjalan dialog sibuk sehingga tidak ada DELETE kedua', async () => {
+    const h = pasang();
+    h.kaki().onSimpan();
+    assert.ok(h.konfirmasi(), 'konfirmasi tetap terbuka');
+    assert.equal(h.konfirmasi().props.sibuk, true);
+    assert.equal(h.kaki().sibuk, true);
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.equal(panggilan.filter(([m_]) => m_ === 'delete').length, 1);
+  });
+
+  it('versi diambil dari potret saat konfirmasi dibuka, bukan dari daftar yang sudah berubah', async () => {
+    const h = pasang();
+    h.layar.data.baris = [{ ...BARIS, versi: 'v-sesi-lain' }];
+    h.layar.render();
+    h.kaki().onSimpan();
+    await h.selesaikan();
+    assert.deepEqual(panggilan.map(([metode, url]) => [metode, url]), [
+      ['delete', `/api/v1/admin-sekolah/jadwal-mapel/${BARIS.id}?versi=v-potret`],
+    ]);
+  });
+});
