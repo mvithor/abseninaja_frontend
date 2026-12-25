@@ -41,6 +41,7 @@ const NotifikasiWali = Loadable(lazy(() => import('../views/apps/wali/Notifikasi
 const ProfilWali = Loadable(lazy(() => import('../views/apps/wali/ProfilWali')));
 const LainnyaWali = Loadable(lazy(() => import('../views/apps/wali/LainnyaWali')));
 const IzinDetailWali = Loadable(lazy(() => import('../views/apps/wali/IzinDetailWali')));
+const KantinWali = Loadable(lazy(() => import('../views/apps/wali/KantinWali')));
 const PengumumanWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanWali')));
 const PengumumanDetailWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanDetailWali')));
 const GuruPengumuman = Loadable(lazy(() => import('../views/apps/guru-sekolah/PengumumanPage')));
@@ -521,6 +522,7 @@ const Router = [
                     { path: 'izin', element: <IzinWali /> },
                     { path: 'izin/ajukan', element: <AjukanIzinWali /> },
                     { path: 'izin/:siswaId/:izinId', element: <IzinDetailWali /> },
+                    { path: 'kantin', element: <KantinWali /> },
                     { path: 'prestasi', element: <PrestasiWali /> },
                     { path: 'prestasi/:id', element: <PrestasiDetailWali /> },
                     { path: 'ekskul', element: <EkskulWali /> },

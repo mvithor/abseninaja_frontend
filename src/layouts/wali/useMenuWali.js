@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import {
   IconCalendarCheck, IconChartBar, IconClipboardList, IconClock, IconFileText, IconHome, IconPencil, IconSpeakerphone,
-  IconTrophy, IconUserCircle, IconUsers,
+  IconToolsKitchen2, IconTrophy, IconUserCircle, IconUsers,
 } from '@tabler/icons-react';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
 import { MENU_WALI, URL_DATA_ANAK, URL_WALI } from 'src/apps/wali/navWali';
@@ -14,12 +14,12 @@ import { fiturJadwal } from 'src/apps/wali/jadwal/dataUjianPiket';
 
 const KELOMPOK = [
   ['Pantau anak', ['beranda', 'kehadiran', 'jadwal', 'tugas', 'nilai']],
-  ['Layanan', ['izin', 'pengumuman']],
+  ['Layanan', ['izin', 'kantin', 'pengumuman']],
   ['Tentang anak', ['prestasi', 'ekskul', 'guru', 'data-anak']],
 ];
 const IKON = {
   beranda: IconHome, kehadiran: IconCalendarCheck, jadwal: IconClock, tugas: IconClipboardList, nilai: IconChartBar,
-  izin: IconFileText, pengumuman: IconSpeakerphone, prestasi: IconTrophy, ekskul: IconUsers, guru: IconUserCircle,
+  izin: IconFileText, kantin: IconToolsKitchen2, pengumuman: IconSpeakerphone, prestasi: IconTrophy, ekskul: IconUsers, guru: IconUserCircle,
   'data-anak': IconPencil,
 };
 // Formulir isian beralamat /isi/..., di luar alamat menunya.
