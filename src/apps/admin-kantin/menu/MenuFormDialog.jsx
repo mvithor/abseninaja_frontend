@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import {
   Alert,
+  Avatar,
   Box,
   Button,
   Dialog,
@@ -15,7 +16,9 @@ import {
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
-import { IconPhotoUp, IconTrash } from '@tabler/icons-react';
+import { IconListCheck, IconPhotoUp, IconToolsKitchen2, IconTrash } from '@tabler/icons-react';
+import CatatanSesudahMuatUlang from 'src/components/alerts/CatatanSesudahMuatUlang';
+import PanelHasilTidakPasti from 'src/components/alerts/PanelHasilTidakPasti';
 import AlertStatusUnggah from 'src/components/berkas/AlertStatusUnggah';
 import { apakahKirimTerkunci } from 'src/components/berkas/keadaanFormUnggah';
 import CancelButton from 'src/components/button-group/CancelButton';
@@ -52,20 +55,23 @@ const MenuFormDialog = ({
   statusUnggah = null,
   galatUnggah = null,
   errorServer = '',
+  entriKunci = null,
+  catatanKunci = null,
   onMuatUlang,
   onTutupGalatUnggah,
+  onMuatUlangKunci,
+  onTutupCatatan,
+  onPeriksaDaftar,
   onSimpan,
   onTutup,
 }) => {
   const [formState, setFormState] = useState(STATE_KOSONG);
   const [errorLokal, setErrorLokal] = useState('');
-  const [sudahPeriksaTidakPasti, setSudahPeriksaTidakPasti] = useState(false);
   const fotoInputRef = useRef(null);
 
   useEffect(() => {
     if (!buka) return;
     setErrorLokal('');
-    setSudahPeriksaTidakPasti(false);
     if (fotoInputRef.current) fotoInputRef.current.value = '';
     if (mode === 'ubah' && awal) {
       setFormState({
@@ -86,13 +92,24 @@ const MenuFormDialog = ({
   const fotoTersimpanUrl = mode === 'ubah' && !formState.hapus_foto ? awal?.foto_url || '' : '';
   const pratinjauUrl = fotoLokalUrl || (!formState.foto_file ? fotoTersimpanUrl : '');
   const adaFoto = Boolean(formState.foto_file || fotoTersimpanUrl);
+  const tanpaPratinjau = Boolean(formState.foto_file) && !bisaPratinjauFotoMenu(formState.foto_file);
 
-  const hasilTidakPasti = Boolean(galatUnggah?.hasilTidakPasti);
-  const tombolKirimTerkunci = apakahKirimTerkunci({
-    sedangMengirim: sibuk,
-    hasilTidakPasti,
-    sudahPeriksaHasilTidakPasti: sudahPeriksaTidakPasti,
-  });
+  const hasilTidakPasti = Boolean(entriKunci);
+  const tombolKirimTerkunci = apakahKirimTerkunci({ sedangMengirim: sibuk, hasilTidakPasti });
+
+  const tombolPeriksaDaftar = (
+    <Button
+      type="button"
+      size="small"
+      variant="outlined"
+      color="inherit"
+      startIcon={<IconListCheck size={15} />}
+      onClick={onPeriksaDaftar}
+      disabled={sibuk}
+    >
+      Periksa Daftar Menu
+    </Button>
+  );
 
   const handleChange = (e) => {
     if (sibuk) return;
@@ -103,15 +120,12 @@ const MenuFormDialog = ({
   const handleFileChange = (e) => {
     if (sibuk) return;
     const file = e.target.files?.[0] || null;
-    if (!file) {
-      setFormState((prev) => ({ ...prev, foto_file: null }));
-      return;
-    }
+    // Batal di pemilih berkas atau berkas yang ditolak tidak membuang pilihan sah sebelumnya.
+    if (!file) return;
     const hasil = validasiBerkasFotoMenu(file);
     if (!hasil.valid) {
       kosongkanBilaDitolak(e.target, hasil);
       setErrorLokal(hasil.pesan || 'Berkas foto menu tidak valid.');
-      setFormState((prev) => ({ ...prev, foto_file: null }));
       return;
     }
     setErrorLokal('');
@@ -127,6 +141,11 @@ const MenuFormDialog = ({
       foto_file: null,
       hapus_foto: mode === 'ubah' && Boolean(awal?.foto_url || awal?.foto_berkas_id),
     }));
+  };
+
+  const batalkanHapusFoto = () => {
+    if (sibuk) return;
+    setFormState((prev) => ({ ...prev, hapus_foto: false }));
   };
 
   const kirimFormulir = () => {
@@ -161,6 +180,21 @@ const MenuFormDialog = ({
               {pesanError}
             </Alert>
           )}
+          <PanelHasilTidakPasti
+            entri={entriKunci}
+            labelDaftar="daftar menu kantin"
+            onMuatUlang={onMuatUlangKunci}
+            dinonaktifkan={sibuk}
+            sx={{ mb: 2 }}
+          >
+            {tombolPeriksaDaftar}
+          </PanelHasilTidakPasti>
+          <CatatanSesudahMuatUlang catatan={catatanKunci} onTutup={onTutupCatatan} sx={{ mb: 2 }}>
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {catatanKunci?.keterangan}
+            </Typography>
+            {tombolPeriksaDaftar}
+          </CatatanSesudahMuatUlang>
           <AlertStatusUnggah
             statusUnggah={statusUnggah}
             galatUnggah={galatUnggah}
@@ -170,7 +204,6 @@ const MenuFormDialog = ({
             onTutup={onTutupGalatUnggah}
             onMuatUlang={onMuatUlang}
             onCobaLagi={kirimFormulir}
-            onStatusPeriksaBerubah={setSudahPeriksaTidakPasti}
           />
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
@@ -242,13 +275,20 @@ const MenuFormDialog = ({
                       overflow: 'hidden',
                     }}
                   >
-                    <Box
-                      component="img"
+                    <Avatar
+                      variant="rounded"
                       src={pratinjauUrl}
                       alt="Pratinjau foto menu"
-                      sx={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 1 }}
-                    />
+                      sx={{ width: '100%', height: '100%', bgcolor: 'action.hover', color: 'text.secondary' }}
+                    >
+                      <IconToolsKitchen2 size={40} aria-hidden="true" />
+                    </Avatar>
                   </Box>
+                )}
+                {tanpaPratinjau && (
+                  <Typography variant="caption" color="text.secondary">
+                    Pratinjau HEIC tidak tersedia di peramban. Berkas tetap diunggah saat disimpan.
+                  </Typography>
                 )}
                 {formState.foto_file && (
                   <Typography variant="body2" sx={{ overflowWrap: 'anywhere', maxWidth: '100%' }}>
@@ -256,7 +296,7 @@ const MenuFormDialog = ({
                   </Typography>
                 )}
                 {formState.hapus_foto && (
-                  <Typography variant="caption" color="warning.main">
+                  <Typography variant="caption" color="warning.garis">
                     Foto menu akan dihapus saat perubahan disimpan.
                   </Typography>
                 )}
@@ -294,6 +334,11 @@ const MenuFormDialog = ({
                       Hapus Foto
                     </Button>
                   )}
+                  {formState.hapus_foto && (
+                    <Button type="button" variant="text" size="small" onClick={batalkanHapusFoto} disabled={sibuk}>
+                      Batalkan Hapus Foto
+                    </Button>
+                  )}
                 </Stack>
                 <Typography variant="caption" color="text.secondary">
                   JPEG, PNG, WebP, atau HEIC, paling besar 12 MiB. Disimpan melalui layanan berkas terkelola.
@@ -316,7 +361,7 @@ const MenuFormDialog = ({
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
           <CancelButton onClick={onTutup} disabled={sibuk} />
-          {hasilTidakPasti && !sudahPeriksaTidakPasti && !sibuk ? (
+          {hasilTidakPasti && !sibuk ? (
             <Button type="submit" variant="contained" disabled sx={{ textTransform: 'none' }}>
               {mode === 'ubah' ? 'Simpan Perubahan' : 'Simpan Menu'}
             </Button>
@@ -337,8 +382,13 @@ MenuFormDialog.propTypes = {
   statusUnggah: PropTypes.object,
   galatUnggah: PropTypes.object,
   errorServer: PropTypes.string,
+  entriKunci: PropTypes.object,
+  catatanKunci: PropTypes.shape({ keterangan: PropTypes.string }),
   onMuatUlang: PropTypes.func,
   onTutupGalatUnggah: PropTypes.func,
+  onMuatUlangKunci: PropTypes.func,
+  onTutupCatatan: PropTypes.func,
+  onPeriksaDaftar: PropTypes.func,
   onSimpan: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };

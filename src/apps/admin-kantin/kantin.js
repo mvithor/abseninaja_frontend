@@ -196,13 +196,18 @@ export const hitungRingkasanKeranjang = (keranjang) => {
 
 // ---------------- Validasi & Payload Builders ----------------
 
-export const validasiBerkasFotoMenu = (berkas) =>
-  validasiSatuBerkasUnggah(berkas, {
+export const validasiBerkasFotoMenu = (berkas) => {
+  // Pembantu bersama hanya menolak ukuran negatif; berkas kosong pasti ditolak server (BERKAS_RUSAK).
+  if (berkas && berkas.size === 0) {
+    return { valid: false, pesan: 'Berkas foto kosong (0 byte). Pilih berkas lain.' };
+  }
+  return validasiSatuBerkasUnggah(berkas, {
     kategoriDiizinkan: ['gambar'],
     formatDiizinkan: FORMAT_FOTO_MENU,
     batasGambarByte: BATAS_GAMBAR_BYTE,
     batasTotalByte: BATAS_GAMBAR_BYTE,
   });
+};
 
 export const bisaPratinjauFotoMenu = (berkas) => {
   const info = deteksiJenisBerkasUnggah(berkas);
@@ -265,6 +270,62 @@ export const bangunFormDataMenu = ({ nama_menu, kategori, harga, is_tersedia, fo
     formData.append('foto', foto_file);
   }
   return formData;
+};
+
+// ---------------- Hasil kiriman menu yang belum pasti ----------------
+
+/** Sasaran kunci kirim ulang (`useKunciHasilTidakPasti`): per akun, lalu "tambah" atau menu yang diubah. */
+export const kunciSasaranMenu = (userId, mode, id) =>
+  mode === 'ubah' ? `menu-kantin:${userId}:ubah:${id}` : `menu-kantin:${userId}:buat`;
+
+/** Ringkasan kecil kiriman untuk dibandingkan dengan daftar sesudah muat ulang. */
+export const konteksKirimMenu = ({ mode, id, payload, awal }) => ({
+  mode,
+  id,
+  nama_menu: String(payload?.get('nama_menu') ?? ''),
+  kategori: payload?.get('kategori'),
+  harga: Number(payload?.get('harga')),
+  is_tersedia: payload?.get('is_tersedia') === 'true',
+  gantiFoto: Boolean(payload?.get('foto')),
+  hapusFoto: payload?.get('hapus_foto') === 'true',
+  awal: awal
+    ? {
+        nama_menu: awal.nama_menu,
+        kategori: awal.kategori,
+        harga: awal.harga,
+        is_tersedia: awal.is_tersedia,
+        foto_url: awal.foto_url,
+      }
+    : null,
+});
+
+const isianSama = (a, b) =>
+  a.nama_menu === b.nama_menu &&
+  a.kategori === b.kategori &&
+  Number(a.harga) === Number(b.harga) &&
+  Boolean(a.is_tersedia) === Boolean(b.is_tersedia);
+
+/** Keterangan sesudah muat ulang. `items` hanya halaman daftar yang sedang tampil, jadi "tidak ada" tidak pasti. */
+export const bandingkanKirimanMenu = (konteks, items = []) => {
+  const { mode, id, nama_menu, gantiFoto, hapusFoto, awal } = konteks;
+  if (mode !== 'ubah') {
+    const nama = nama_menu.toLowerCase();
+    return items.some((it) => String(it.nama_menu).trim().toLowerCase() === nama)
+      ? `Menu bernama "${nama_menu}" sudah ada di daftar. Jangan simpan lagi bila itu menu yang baru dikirim.`
+      : `Menu bernama "${nama_menu}" tidak terlihat pada daftar yang sedang tampil. Periksa daftar menu sebelum menyimpan lagi.`;
+  }
+  const server = items.find((it) => it.id === id);
+  if (!server) {
+    return 'Menu ini tidak terlihat pada daftar yang sedang tampil. Periksa daftar menu sebelum menyimpan lagi.';
+  }
+  const fotoBerubah = (server.foto_url || '') !== (awal?.foto_url || '');
+  if (isianSama(server, konteks) && (!gantiFoto || fotoBerubah) && (!hapusFoto || !server.foto_url)) {
+    return 'Data menu di server sudah sama dengan isian yang dikirim. Tutup dialog tanpa menyimpan lagi.';
+  }
+  if (awal && isianSama(server, awal) && !fotoBerubah) {
+    return 'Data menu di server belum berubah. Simpan lagi bila masih diperlukan.';
+  }
+  return 'Data menu di server sudah berubah dan tidak sama dengan isian yang dikirim. Tutup dialog, lalu buka lagi menu ini dari daftar sebelum menyimpan.';
 };
 
 export const validasiPinForm = ({ pin_baru, pin_lama, punyaPin }) => {

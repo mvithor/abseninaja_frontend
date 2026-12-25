@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,9 +15,21 @@ import { muatUlangDaftarLayar } from 'src/components/berkas/muatUlangDaftar';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanAlert from 'src/hooks/usePesanAlert';
 import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
-import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  catatHasilMutasiPadaKunci,
+  penyimpanKunciHasilTidakPasti,
+  useKunciHasilTidakPasti,
+} from 'src/utils/hasilTidakPasti';
 import { ambilDaftarMenu, buatMenuKantin, hapusMenuKantin, ubahMenuKantin } from 'src/apps/admin-kantin/api';
-import { KATEGORI_MENU, KUNCI_KANTIN, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
+import {
+  KATEGORI_MENU,
+  KUNCI_KANTIN,
+  bandingkanKirimanMenu,
+  konteksKirimMenu,
+  kunciSasaranMenu,
+  pesanGalatKantin,
+} from 'src/apps/admin-kantin/kantin';
 import MenuFormDialog from 'src/apps/admin-kantin/menu/MenuFormDialog';
 import MenuTable from 'src/apps/admin-kantin/menu/MenuTable';
 
@@ -26,6 +38,8 @@ const MenuKantinPage = () => {
   const { unitAktif = true } = useOutletContext() || {};
   const queryClient = useQueryClient();
   const terpasangRef = useRef(true);
+  // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
+  const mengirimRef = useRef(false);
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -61,18 +75,44 @@ const MenuKantinPage = () => {
     placeholderData: keepPreviousData,
   });
 
+  const daftarKunciKueri = useMemo(() => [[KUNCI_KANTIN.menu, userId]], [userId]);
+  // Kunci hidup di luar dialog: menutup atau membuka ulang dialog untuk sasaran yang sama tidak membukanya.
+  const kunci = useKunciHasilTidakPasti(
+    dialogForm.buka ? kunciSasaranMenu(userId, dialogForm.mode, dialogForm.awal?.id) : null,
+    {
+      daftarKunciKueri,
+      buatCatatan: ({ konteks }) => ({
+        keterangan: bandingkanKirimanMenu(
+          konteks,
+          queryClient
+            .getQueriesData({ queryKey: [KUNCI_KANTIN.menu, userId], type: 'active' })
+            .flatMap(([, data]) => data?.items || []),
+        ),
+      }),
+    },
+  );
+  // Jawaban dari sesi sebelumnya (keluar atau ganti akun) tidak boleh menyentuh layar ini.
+  const sesiSama = (konteks) => konteks?.sesiKunci === penyimpanKunciHasilTidakPasti.sesi();
+
   const simpanMutation = useMutation({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: ['simpanMenuKantin'],
-    mutationFn: (payload) => {
+    // Sasaran ikut dalam variabel, bukan dibaca dari keadaan dialog saat dipanggil.
+    mutationFn: ({ mode, id, payload }) => {
       const onStatus = (status) => {
         if (terpasangRef.current) setStatusUnggah(status);
       };
-      return dialogForm.mode === 'ubah' && dialogForm.awal
-        ? ubahMenuKantin({ id: dialogForm.awal.id, payload, onStatus })
+      return mode === 'ubah'
+        ? ubahMenuKantin({ id, payload, onStatus })
         : buatMenuKantin(payload, { onStatus });
     },
-    onSuccess: (res) => {
+    onSuccess: (res, { mode, id }, konteks) => {
+      if (!sesiSama(konteks)) return;
+      catatHasilMutasiPadaKunci({
+        kunci: kunciSasaranMenu(userId, mode, id),
+        hasilTidakPasti: false,
+        sesi: konteks.sesiKunci,
+      });
       queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.menu, userId] });
       if (!terpasangRef.current) return;
       setStatusUnggah(null);
@@ -80,15 +120,29 @@ const MenuKantinPage = () => {
       setErrorDialog('');
       setError('');
       setSuccess(res?.msg || 'Menu kantin berhasil disimpan.');
-      setDialogForm({ buka: false, mode: 'buat', awal: null });
+      tutupDialog();
     },
-    onError: (err) => {
+    onError: (err, variabel, konteks) => {
+      if (!sesiSama(konteks)) return;
+      const info = ekstrakInfoGalatUnggah(err);
+      if (!info.dibatalkan) {
+        catatHasilMutasiPadaKunci({
+          kunci: kunciSasaranMenu(userId, variabel.mode, variabel.id),
+          hasilTidakPasti: info.hasilTidakPasti,
+          pesan: info.pesan,
+          konteks: konteksKirimMenu(variabel),
+          sesi: konteks.sesiKunci,
+        });
+      }
       if (!terpasangRef.current) return;
       setStatusUnggah(null);
-      const info = ekstrakInfoGalatUnggah(err);
       if (info.dibatalkan) return;
-      setGalatUnggah(info);
+      // Hasil belum pasti ditampilkan panel kunci yang menetap, bukan peringatan yang dapat ditutup.
+      setGalatUnggah(info.hasilTidakPasti ? null : info);
       setErrorDialog('');
+    },
+    onSettled: () => {
+      mengirimRef.current = false;
     },
   });
 
@@ -115,6 +169,38 @@ const MenuKantinPage = () => {
     setStatusUnggah(null);
     setGalatUnggah(null);
     setDialogForm({ buka: true, mode, awal });
+  };
+
+  // Mode dan data awal dipertahankan supaya isi dialog tidak berganti selagi memudar.
+  const tutupDialog = () => setDialogForm((lama) => ({ ...lama, buka: false }));
+
+  const tutupDialogMenu = () => {
+    if (mengirimRef.current || simpanMutation.isPending) return;
+    setStatusUnggah(null);
+    setGalatUnggah(null);
+    tutupDialog();
+  };
+
+  const simpanMenu = (payload) => {
+    if (mengirimRef.current || kunci.terkunci) return;
+    mengirimRef.current = true;
+    kunci.tutupCatatan();
+    setGalatUnggah(null);
+    setStatusUnggah(null);
+    const { mode, awal } = dialogForm;
+    simpanMutation.mutate({ mode, id: awal?.id, payload, awal });
+  };
+
+  // Daftar disaring ke nama yang dikirim agar menu yang mungkin sudah tersimpan terlihat di halaman pertama.
+  const periksaDaftar = () => {
+    if (mengirimRef.current || simpanMutation.isPending) return;
+    const nama = (kunci.entri || kunci.catatan)?.konteks?.nama_menu;
+    tutupDialogMenu();
+    // Server membatasi parameter q 100 karakter, sedangkan nama menu boleh 150.
+    setSearchQuery((nama || '').slice(0, 100));
+    setKategori('');
+    setPage(0);
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.menu, userId] });
   };
 
   return (
@@ -198,16 +284,13 @@ const MenuKantinPage = () => {
         errorServer={errorDialog}
         onMuatUlang={() => muatUlangDaftarLayar(queryClient, 'menuKantin')}
         onTutupGalatUnggah={() => setGalatUnggah(null)}
-        onSimpan={(payload) => {
-          setGalatUnggah(null);
-          setStatusUnggah(null);
-          simpanMutation.mutate(payload);
-        }}
-        onTutup={() => {
-          setStatusUnggah(null);
-          setGalatUnggah(null);
-          setDialogForm({ buka: false, mode: 'buat', awal: null });
-        }}
+        entriKunci={kunci.entri}
+        catatanKunci={kunci.catatan}
+        onMuatUlangKunci={kunci.muatUlang}
+        onTutupCatatan={kunci.tutupCatatan}
+        onPeriksaDaftar={periksaDaftar}
+        onSimpan={simpanMenu}
+        onTutup={tutupDialogMenu}
       />
 
       <DialogKonfirmasi

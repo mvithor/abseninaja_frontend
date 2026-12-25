@@ -143,7 +143,7 @@ const LAYAR = {
   },
   simpanMenuKantin: {
     berkas: 'src/views/apps/admin-kantin/MenuKantinPage.jsx',
-    jalankan: lewatMutasi(new FormData(), 0),
+    jalankan: lewatMutasi({ mode: 'buat', payload: new FormData() }, 0),
   },
 };
 
@@ -260,7 +260,7 @@ const LAYAR_MUTASI = {
   lampiranWord: [0, undefined],
   periksaBlankoLad: [0, { daftar: [{ file: xlsx }], meta: [] }],
   simpanBlankoLad: [1, { daftar: [{ file: xlsx }], meta: [] }],
-  simpanMenuKantin: [0, new FormData()],
+  simpanMenuKantin: [0, { mode: 'buat', payload: new FormData() }],
 };
 
 describe('sepuluh mutasi unggah saat luring', () => {

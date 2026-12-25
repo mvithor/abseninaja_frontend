@@ -5,6 +5,7 @@ import {
   KATEGORI_MENU,
   KUNCI_KANTIN,
   bacaStatusGerbangKantin,
+  bandingkanKirimanMenu,
   bangunFormDataMenu,
   bangunPayloadCheckout,
   bangunPayloadLimit,
@@ -17,6 +18,8 @@ import {
   formatRupiah,
   formatWaktu,
   hitungRingkasanKeranjang,
+  konteksKirimMenu,
+  kunciSasaranMenu,
   metaJenisTransaksi,
   metaKategoriMenu,
   metaStatusDompet,
@@ -234,4 +237,40 @@ test('bacaStatusGerbangKantin membedakan 404 tautan belum ada, 403 nonaktif, dan
     pesanGalatKantin({ response: { data: { errors: ['A wajib', 'B salah'] } } }, 'fallback'),
     'A wajib, B salah',
   );
+});
+
+test('kunci sasaran menu dibedakan per akun, per mode, dan per menu', () => {
+  const kunci = [
+    kunciSasaranMenu(7, 'buat'), kunciSasaranMenu(8, 'buat'),
+    kunciSasaranMenu(7, 'ubah', 3), kunciSasaranMenu(7, 'ubah', 4),
+  ];
+  assert.equal(new Set(kunci).size, 4);
+});
+
+test('bandingkanKirimanMenu membaca daftar sesudah muat ulang tanpa mengklaim lebih dari yang terlihat', () => {
+  const awal = { id: 3, nama_menu: 'Soto', kategori: 'makanan', harga: 10000, is_tersedia: true, foto_url: 'lama' };
+  const kirim = (mode, tambahan = {}, foto = false) => {
+    const payload = bangunFormDataMenu({
+      nama_menu: 'Soto', kategori: 'makanan', harga: 12000, is_tersedia: true,
+      foto_file: foto ? new File(['x'], 'a.png', { type: 'image/png' }) : null, ...tambahan,
+    });
+    return konteksKirimMenu({ mode, id: mode === 'ubah' ? 3 : null, payload, awal: mode === 'ubah' ? awal : null });
+  };
+
+  assert.match(bandingkanKirimanMenu(kirim('buat'), [{ id: 9, nama_menu: ' soto ' }]), /sudah ada di daftar/);
+  assert.match(bandingkanKirimanMenu(kirim('buat'), []), /tidak terlihat/);
+
+  const ubah = kirim('ubah');
+  assert.match(bandingkanKirimanMenu(ubah, []), /tidak terlihat/);
+  assert.match(bandingkanKirimanMenu(ubah, [awal]), /belum berubah/);
+  assert.match(bandingkanKirimanMenu(ubah, [{ ...awal, harga: 12000 }]), /sudah sama dengan isian/);
+  assert.match(bandingkanKirimanMenu(ubah, [{ ...awal, harga: 15000 }]), /tidak sama dengan isian/);
+
+  const denganFoto = kirim('ubah', {}, true);
+  assert.match(bandingkanKirimanMenu(denganFoto, [{ ...awal, harga: 12000 }]), /tidak sama dengan isian/);
+  assert.match(bandingkanKirimanMenu(denganFoto, [{ ...awal, harga: 12000, foto_url: 'baru' }]), /sudah sama dengan isian/);
+
+  const hapusFoto = kirim('ubah', { hapus_foto: true });
+  assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000 }]), /tidak sama dengan isian/);
+  assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000, foto_url: null }]), /sudah sama dengan isian/);
 });
