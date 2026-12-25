@@ -140,14 +140,25 @@ const MenuTable = ({
                     <TableCell align="center">
                       <Tooltip title="Edit Menu">
                         <span>
-                          <IconButton size="small" disabled={!unitAktif} onClick={() => onEdit(item)}>
+                          <IconButton
+                            size="small"
+                            aria-label={`Edit menu ${item.nama_menu}`}
+                            disabled={!unitAktif}
+                            onClick={() => onEdit(item)}
+                          >
                             <IconEdit size={18} />
                           </IconButton>
                         </span>
                       </Tooltip>
                       <Tooltip title="Hapus Menu">
                         <span>
-                          <IconButton size="small" color="error" disabled={!unitAktif} onClick={() => onHapus(item)}>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={`Hapus menu ${item.nama_menu}`}
+                            disabled={!unitAktif}
+                            onClick={() => onHapus(item)}
+                          >
                             <IconTrash size={18} />
                           </IconButton>
                         </span>
