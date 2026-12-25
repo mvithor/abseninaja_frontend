@@ -110,6 +110,29 @@ describe('B4: ikon tombol kaki lonceng tidak menciut', () => {
   });
 });
 
+// Pada 390 px kotak cari dulu menyusut sampai petunjuknya tak terbaca (baris alat tidak membungkus), dan teks tabel kosong
+// ditengahkan pada lebar tabel yang lebih lebar daripada wadahnya.
+describe('P3: daftar murid dan periode PMB pada layar ponsel', () => {
+  for (const [nama, jalur] of [
+    ['daftar murid', 'views/apps/admin-sekolah/data-siswa/SiswaList.jsx'],
+    ['periode PMB', 'views/apps/admin-sekolah/ppdb/ppdb-period/PpdbPeriodList.jsx'],
+  ]) {
+    it(`${nama}: baris alat membungkus, jadi kotak cari mendapat baris sendiri`, () => {
+      const sumber = gaya(jalur);
+      const sebelumCari = sumber.slice(0, sumber.indexOf('<SearchButton'));
+      assert.match(sebelumCari.slice(sebelumCari.lastIndexOf('<Box')), /flexWrap: ["']wrap["']/);
+    });
+  }
+
+  it('periode PMB: teks tabel kosong tetap di dalam bagian tabel yang terlihat', () => {
+    const sumber = gaya('apps/admin-sekolah/ppdb/ppdb-period/PpdbPeriodTable.jsx');
+    assert.match(sumber, /<TableContainer sx=\{\{ containerType: 'inline-size' \}\}>/);
+    const kosong = sumber.slice(sumber.indexOf('(periods?.length || 0) === 0'), sumber.indexOf('Belum ada Periode PMB'));
+    assert.match(kosong, /position: 'sticky'/);
+    assert.match(kosong, /width: 'calc\(100cqw - 32px\)'/);
+  });
+});
+
 describe('B5a: kelas tanpa murid', () => {
   it('tombol lulus nonaktif tidak mengaku kelas sudah pernah diluluskan', () => {
     const pohon = renderDangkal(m.kelas.default, {

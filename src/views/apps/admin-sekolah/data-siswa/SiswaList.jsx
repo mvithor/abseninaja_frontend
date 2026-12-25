@@ -332,6 +332,7 @@ const SiswaList = () => {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
             gap: 2,
             width: "100%",
             mb: 3,
