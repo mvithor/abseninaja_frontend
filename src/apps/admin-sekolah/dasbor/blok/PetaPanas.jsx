@@ -63,7 +63,9 @@ BarisPop.propTypes = { warna: PropTypes.string.isRequired, label: PropTypes.stri
 const hariRingkas = (tanggal) => `${hariPendek(tanggal)} ${angkaTanggal(tanggal)}`;
 
 const IsiSel = ({ kelas, sel }) => {
-  let ringkas = `${formatAngka(sel.tidakHadir)}${kelas.jumlahMurid !== null ? ` dari ${formatAngka(kelas.jumlahMurid)}` : ''} murid tidak hadir`;
+  // Murid wajib hari itu; `jumlahMurid` adalah murid sekarang, hanya dipakai bila server belum mengirim murid wajib per sel.
+  const penyebut = sel.muridWajib ?? kelas.jumlahMurid;
+  let ringkas = `${formatAngka(sel.tidakHadir)}${penyebut !== null ? ` dari ${formatAngka(penyebut)}` : ''} murid tidak hadir`;
   if (sel.tidakHadir === null) ringkas = sel.kbm === false ? 'Tidak wajib hadir pada hari ini.' : 'Belum ada data.';
   return (
     <>

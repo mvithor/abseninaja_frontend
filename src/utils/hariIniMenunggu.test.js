@@ -4,13 +4,13 @@ import { after, afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal as renderAsli, teksPohon } from './ujiKomponen.js';
 
-import { delapanTeratas, petakanPeta, saringKelas } from '../apps/admin-sekolah/dasbor/sumber/peta.js';
+import { delapanTeratas, petakanPeta, saringKelas, tandaiTanpaData } from '../apps/admin-sekolah/dasbor/sumber/peta.js';
 import { detailHari, kelasKotak, susunKalender } from '../apps/kepala-sekolah/aturanLaporanKalender.js';
 import { susunKalenderGuru } from '../apps/guru-sekolah/laporan/aturanLaporanGuru.js';
 import { susunKolomAngka } from '../apps/waka-kurikulum/lapkal/aturanLapkal.js';
 import { susunTren } from '../apps/kepala-sekolah/aturanKepalaSekolah.js';
 import { susunBatang } from '../apps/kepala-sekolah/ringkasan/aturanRingkasan.js';
-import { garisMurid } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
+import { garisMurid, susunKelas } from '../apps/kepala-sekolah/ringkasan/aturanK1.js';
 
 const KETERANGAN = /Hari ini dihitung sesudah jam pulang/;
 
@@ -27,6 +27,9 @@ before(async () => {
     laporan: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
     peta: 'src/apps/admin-sekolah/dasbor/blok/PetaPanas.jsx',
     kartuTren: 'src/apps/kepala-sekolah/ringkasan/KartuTren.jsx',
+    kelasSamping: 'src/apps/kepala-sekolah/ringkasan/KelasSamping.jsx',
+    kartuKelas: 'src/apps/kepala-sekolah/ringkasan/KartuKelas.jsx',
+    rincian: 'src/apps/kepala-sekolah/laporan/kalender/RincianKalender.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klien.get(...a) };',
@@ -407,5 +410,178 @@ describe('tren kepala sekolah: titik hari ini yang sementara', () => {
     const basi = susunTren([titikTren('2026-12-14', 90, 10, false), titikTren('2026-12-15', 30, 5, true)]).titik;
     const garis = garisMurid(basi, HARI_INI, 80);
     assert.deepEqual([garis.nilai, garis.selisih, garis.sebelum], [[90, 80], -10, '2026-12-14']);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Temuan tinjauan
+// ---------------------------------------------------------------------------------------------
+
+const TIDAK_DIHITUNG = { murid_wajib: 0, belum_tercatat: 0 };
+const LIBUR_PETA = { kbm: false, sakit: null, izin: null, tanpa_keterangan: null, tidak_hadir: null, murid_wajib: null };
+const petaDari = (...kelas) => petakanPeta({ data: { hari: [{ tanggal: '2026-12-15' }, { tanggal: '2026-12-16' }], kelas } });
+const duaHari = (lalu, ini) => [sel('2026-12-15', lalu), sel('2026-12-16', ini)];
+
+describe('P2-1 peta: tanpa satu pun sel berangka, total tidak diketahui', () => {
+  it('kelas tanpa murid, semua hari tanpa pemindaian, atau semua libur: total "-", bukan 0', () => {
+    for (const isi of [TIDAK_DIHITUNG, LIBUR_PETA]) {
+      const [k] = petaDari(kelasPeta(1, 'XII Kosong', 0, duaHari(isi, isi))).kelas;
+      assert.equal(k.total, null);
+    }
+  });
+
+  it('urut di bawah kelas yang benar-benar 0 tidak hadir', () => {
+    const { kelas } = petaDari(kelasPeta(1, 'A Kosong', 0, duaHari(TIDAK_DIHITUNG, TIDAK_DIHITUNG)), kelasPeta(2, 'B Hadir', 0, duaHari({}, {})));
+    assert.deepEqual(delapanTeratas(kelas).map((k) => k.nama), ['B Hadir', 'A Kosong']);
+  });
+
+  it('satu hari berangka saja sudah cukup: total dari server tetap', () => {
+    const [k] = petaDari(kelasPeta(1, 'X-1', 2, duaHari({ tidak_hadir: 2 }, TIDAK_DIHITUNG))).kelas;
+    assert.equal(k.total, 2);
+  });
+
+  it('server lama (tanpa murid_wajib): total 0 untuk kelas yang libur semua tetap', () => {
+    const lama = (tanggal) => ({ tanggal, kbm: false });
+    const [k] = petaDari(kelasPeta(1, 'X-1', 0, [lama('2026-12-15'), lama('2026-12-16')])).kelas;
+    assert.equal(k.total, 0);
+  });
+
+  it('cadangan ringkasan: total ikut "-" bila semua sel dikosongkan, tetap bila sebagian atau tidak ada', () => {
+    const selLama = (tanggal, ubah) => ({ tanggal, kbm: true, sakit: 0, izin: 0, tanpa_keterangan: 0, tidak_hadir: 0, ...ubah });
+    const { kelas } = petaDari(kelasPeta(1, 'X-1', 0, [selLama('2026-12-15'), selLama('2026-12-16')]));
+    const hari = (...tanggal) => ({ seri: tanggal.map((t) => ({ tanggal: t, muridWajib: 0 })) });
+    assert.equal(tandaiTanpaData(kelas, hari('2026-12-15', '2026-12-16'))[0].total, null);
+    assert.equal(tandaiTanpaData(kelas, hari('2026-12-15'))[0].total, 0);
+    const libur = petaDari(kelasPeta(2, 'X-2', 0, [{ tanggal: '2026-12-15', kbm: false }, { tanggal: '2026-12-16', kbm: false }])).kelas;
+    assert.equal(tandaiTanpaData(libur, hari('2026-12-14'))[0].total, 0);
+  });
+});
+
+describe('P2-2 popover peta: penyebut murid wajib sel itu', () => {
+  const popover = (ubah) => {
+    const { hari: kolom, kelas } = petaDari({
+      ...kelasPeta(1, 'X-A', 3, duaHari({ sakit: 3, tidak_hadir: 3, ...ubah }, {})), jumlah_murid: 1,
+    });
+    const r = renderDangkal(m.peta.default, { hari: kolom, kelas, hariIni: '2026-12-16', judul: 'Peta' });
+    semua(r.render(), 'ButtonBase')[0].props.onClick({ currentTarget: {} });
+    const isi = satu(r.render(), 'IsiSel');
+    return teksPohon(isi.type(isi.props));
+  };
+
+  it('server baru: "3 dari 3", bukan "3 dari 1"', () => {
+    assert.match(popover({ murid_wajib: 3 }), /3 dari 3 murid tidak hadir/);
+  });
+
+  it('server lama (tanpa murid_wajib): memakai jumlah murid kelas seperti sebelumnya', () => {
+    assert.match(popover({ murid_wajib: undefined }), /3 dari 1 murid tidak hadir/);
+  });
+});
+
+const barisKelas = (kelas, tingkat, hadir, wajib, belum, ubah = {}) => ({
+  kunci: kelas, kelas, tingkatId: tingkat, tingkat, libur: false, hadir, wajib, belum, sakit: 0, izin: 0, alpa: 0,
+  persen: wajib > 0 ? (hadir * 100) / wajib : null, ...ubah,
+});
+
+describe('P2-3 rata-rata per tingkat: kelas wajib yang belum tercatat ikut pembagi', () => {
+  const pagi = [barisKelas('X A', 'X', 27, 30, 3), barisKelas('X B', 'X', 0, 30, 30)];
+  const belumSemua = [barisKelas('XI A', 'XI', 0, 30, 30), barisKelas('XI B', 'XI', 0, 28, 28)];
+
+  it('27 dari 60 murid menjadi 45%; baris kelas yang belum tercatat tetap strip', () => {
+    const hasil = susunKelas(pagi);
+    assert.equal(hasil.tingkat[0].persen, 45);
+    assert.deepEqual(hasil.semua.map((k) => k.persen), [90, null]);
+    assert.equal(hasil.donat.tanpa, 1);
+  });
+
+  it('tingkat tanpa satu pun catatan: strip, bukan 0%', () => {
+    const hasil = susunKelas([...pagi, ...belumSemua]);
+    assert.deepEqual(hasil.tingkatTampil.map((t) => [t.nama, t.persen]), [['X', 45], ['XI', null]]);
+    assert.deepEqual(hasil.tingkat.map((t) => t.nama), ['X']);
+    const samping = renderDangkal(m.kelasSamping.default, { kelas: hasil }).render();
+    const cincin = semua(samping, 'Cincin').map((c) => teksPohon(c.type(c.props)));
+    assert.deepEqual(cincin, ['45%Kelas X', '-Kelas XI']);
+    const kartu = renderDangkal(m.kartuKelas.default, { kelas: hasil });
+    const isi = () => cariSemua(kartu.render(), (el) => el.props?.judul === 'Kehadiran per kelas')[0];
+    cariSemua(isi().props.kanan, (el) => el.type === 'button')[1].props.onClick();
+    const daftar = satu(isi(), 'SemuaKelas');
+    const kepala = cariSemua(daftar.type(daftar.props), (el) => el.type === 'h3').map(teksPohon);
+    assert.deepEqual(kepala, ['Kelas XRata-rata 45%', 'Kelas XIRata-rata -']);
+  });
+
+  it('libur, tanpa murid wajib, dan server lama (belum null) seperti sebelumnya', () => {
+    const libur = barisKelas('X C', 'X', 0, 30, 30, { libur: true });
+    const tanpaWajib = barisKelas('X D', 'X', 0, 0, 0);
+    assert.equal(susunKelas([...pagi, libur, tanpaWajib]).tingkat[0].persen, 45);
+    const lama = [barisKelas('X A', 'X', 27, 30, null), barisKelas('X B', 'X', 0, 30, null, { persen: null, hadir: null })];
+    assert.deepEqual(susunKelas(lama).tingkat.map((t) => t.persen), [90]);
+    assert.deepEqual(susunKelas([barisKelas('XII A', 'XII', null, null, null, { persen: null })]).tingkat, []);
+  });
+});
+
+const nolSesudahPulang = (menunggu) => harian(menunggu, [hari('2026-12-15'), hari(HARI_INI, { kehadiran: { hari_wajib: 30, hadir: 0, persen: 0 } })]);
+
+describe('P3-1 kalender: 0% sesudah jam pulang pada server baru tetap 0%', () => {
+  it('server baru dengan hari_ini_menunggu false: persen, warna, rincian, dan kotak Waka menulis 0%', () => {
+    for (const susun of [susunKalender, susunKalenderGuru]) {
+      const ini = susun(nolSesudahPulang(false)).hari[1];
+      assert.equal(ini.kehadiran.persen, 0);
+      assert.equal(kelasKotak(ini, 'hadir'), 'b1');
+      assert.equal(detailHari(ini, { n: 1 }).hadir, 'Hadir 0 dari 30 murid (0%)');
+    }
+    const [kolom] = susunKolomAngka({
+      kolom: [{ n: 1, mulai: '2026-12-14', selesai: '2026-12-20', hari: [{ ...susunKalender(nolSesudahPulang(false)).hari[1], wd: 2, luar: false }] }],
+      lapisan: 'hadir', hariIni: HARI_INI, tenggat: null, menunggu: false,
+    });
+    assert.equal(kolom.hari[0].ket, 'hadir 0%');
+  });
+
+  it('server lama (tanpa kunci): pengaman "-" tetap berlaku', () => {
+    assert.equal(susunKalender(nolSesudahPulang(undefined)).hari[1].kehadiran.persen, null);
+  });
+});
+
+const tanpaBaris = (menunggu) => ({
+  ...kehadiran(menunggu), total: { jumlah_siswa: 0, hari_wajib: 0, persen_hadir: null }, kelas: [], murid: { total_data: 0, data: [] },
+});
+const KOSONG_HADIR = 'Belum ada hari wajib yang dapat dihitung pada semester ini.';
+
+describe('P3-2 rincian kosong saat menunggu: ada keterangan', () => {
+  for (const [nama, ambil, susun] of [
+    ['kepala sekolah', () => m.kepsek, susunKalender],
+    ['guru wali kelas', () => m.guru, susunKalenderGuru],
+  ]) {
+    it(`halaman ${nama} mengirim pesan kosong hanya saat menunggu`, () => {
+      const sumber = (menunggu) => {
+        const h = halaman(ambil(), { kalender: susun(harian(menunggu)), rekap: tanpaBaris(menunggu) });
+        satu(h.render(), 'KartuKalender').props.onLapisan('hadir');
+        // Kueri murid baru aktif di tabnya.
+        satu(h.render(), 'RincianKalender').props.onTab('murid');
+        return satu(h.render(), 'RincianKalender').props;
+      };
+      assert.deepEqual([sumber(true).kelas.pesanKosong, sumber(true).murid.pesanKosong], [KOSONG_HADIR, KOSONG_HADIR]);
+      for (const nilai of [undefined, false]) assert.deepEqual([sumber(nilai).kelas.pesanKosong, sumber(nilai).murid.pesanKosong], [undefined, undefined]);
+    });
+  }
+
+  const panel = (tab, nama, ubah = {}) => {
+    const dasar = { baris: [], total: 0 };
+    const r = renderDangkal(m.rincian.default, {
+      tab, onTab: () => {}, bulan: [], pekan: [], guru: { baris: [] }, kelas: { ...dasar, ...ubah }, murid: { ...dasar, ...ubah },
+      kelasId: null, onKelas: () => {}, onLihatMurid: () => {},
+    });
+    const el = satu(r.render(), nama);
+    return renderDangkal(el.type, el.props).render();
+  };
+
+  it('tab kelas: pesan sebagai ganti tabel kosong; tanpa pesan tabelnya seperti sebelumnya', () => {
+    const pohon = panel('kelas', 'PanelKelas', { pesanKosong: KOSONG_HADIR });
+    assert.equal(satu(pohon, 'Kosong').props.teks, KOSONG_HADIR);
+    assert.equal(semua(pohon, 'TabelKelas').length, 0);
+    assert.equal(semua(panel('kelas', 'PanelKelas'), 'TabelKelas').length, 1);
+  });
+
+  it('tab murid: pesan yang sama sebagai ganti "Tidak ada murid yang cocok."', () => {
+    assert.equal(satu(panel('murid', 'PanelMurid', { pesanKosong: KOSONG_HADIR }), 'Kosong').props.teks, KOSONG_HADIR);
+    assert.equal(satu(panel('murid', 'PanelMurid'), 'Kosong').props.teks, 'Tidak ada murid yang cocok.');
   });
 });

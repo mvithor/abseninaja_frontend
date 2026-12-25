@@ -136,8 +136,9 @@ function susunHari(h) {
   };
 }
 
-// Hari ini sebelum ada yang hadir: server mengirim 0%, padahal belum ada yang tercatat (dasbor menulis '-'). Kalender hanya
-// membawa `hadir` dan `hari_wajib`, jadi dikenali dari hari ini dengan hadir 0. `pola_hari` (hitungan server) tidak diubah.
+// Server lama saja (tanpa kunci `hari_ini_menunggu`): hari ini sebelum ada yang hadir dikirim 0%, padahal belum ada yang
+// tercatat (dasbor menulis '-'). Kalender hanya membawa `hadir` dan `hari_wajib`, jadi dikenali dari hari ini dengan hadir 0.
+// Server baru mengirim `kehadiran` null selagi menunggu, jadi 0%-nya sah. `pola_hari` (hitungan server) tidak diubah.
 const tanpaPersenHariIni = (h, hariIni) => (
   h.tanggal === hariIni && h.kehadiran?.hadir === 0 ? { ...h, kehadiran: { ...h.kehadiran, persen: null } } : h
 );
@@ -163,7 +164,8 @@ export function susunKalender(badan) {
     dari: teks(badan.dari),
     sampai: teks(badan.sampai),
     peringatan: (Array.isArray(badan.peringatan) ? badan.peringatan : []).filter((k) => typeof k === 'string'),
-    hari: badan.hari.map(susunHari).filter(Boolean).map((h) => tanpaPersenHariIni(h, teks(badan.hari_ini))),
+    hari: badan.hari.map(susunHari).filter(Boolean)
+      .map((h) => (badan.hari_ini_menunggu === undefined ? tanpaPersenHariIni(h, teks(badan.hari_ini)) : h)),
     pola: (Array.isArray(badan.pola_hari) ? badan.pola_hari : []).filter((p) => adalahObjek(p) && Number.isInteger(p.hari_ke)).map(susunPolaHari),
     hariTerendah: { kehadiran: angka(terendah.kehadiran), realisasi: angka(terendah.realisasi) },
     agendaMendatang: (Array.isArray(badan.agenda_mendatang) ? badan.agenda_mendatang : [])
