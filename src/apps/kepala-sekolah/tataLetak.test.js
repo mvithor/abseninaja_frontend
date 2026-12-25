@@ -192,6 +192,12 @@ describe('tabel kepatuhan guru muat tanpa terpotong', () => {
     }
   });
 
+  it('nama guru yang boleh turun baris juga memecah kata panjang tanpa spasi', () => {
+    const aturan = css.match(/^@media \(max-width:900px\)\{[\s\S]*?^\}/m)[0].match(/\.kp \.kg-t-day \.who b\{([^}]+)\}/)[1];
+    assert.match(aturan, /white-space:normal/);
+    assert.match(aturan, /overflow-wrap:(anywhere|break-word)/);
+  });
+
   it('lima kolom tetap ada dan kolom rancangan di layar lebar tidak berubah', () => {
     assert.equal(kolomPada(768).length, 5);
     assert.deepEqual(kolomPada(1440), ['minmax(200px,2fr)', '64px', 'minmax(110px,1fr)', 'minmax(110px,1fr)', '170px']);
