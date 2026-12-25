@@ -69,6 +69,7 @@ import {
   validasiCheckout,
 } from 'src/apps/admin-kantin/kantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
+import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -357,6 +358,9 @@ const KasirPosPage = () => {
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.75 }}>
                                   <Chip size="small" label={metaKategoriMenu(menu.kategori)} variant="outlined" />
                                   {qty > 0 && <Chip size="small" color="primary" label={`${qty}x`} />}
+                                </Box>
+                                <Box sx={{ mb: 1 }}>
+                                  <FotoMenu src={menu.foto_url} nama={menu.nama_menu} />
                                 </Box>
                                 <Typography variant="subtitle2" fontWeight={700}>
                                   {menu.nama_menu}

@@ -30,6 +30,7 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { KATEGORI_MENU } from 'src/apps/admin-kantin/kantin';
+import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
 import { ambilMenuUnitKantin } from '../api';
 import {
   KUNCI_KANTIN_SEKOLAH,
@@ -169,9 +170,12 @@ const MenuUnitDialog = ({ buka, kantin, onTutup }) => {
                         <TableRow key={menu.id} hover>
                           <TableCell>{baseIndex + idx + 1}</TableCell>
                           <TableCell>
-                            <Typography variant="subtitle2" fontWeight={600}>
-                              {menu.nama_menu}
-                            </Typography>
+                            <Stack direction="row" spacing={1.5} alignItems="center">
+                              <FotoMenu src={menu.foto_url} nama={menu.nama_menu} ukuran={38} />
+                              <Typography variant="subtitle2" fontWeight={600}>
+                                {menu.nama_menu}
+                              </Typography>
+                            </Stack>
                           </TableCell>
                           <TableCell align="center">
                             <Chip size="small" label={metaKategoriMenu(menu.kategori)} variant="outlined" />
