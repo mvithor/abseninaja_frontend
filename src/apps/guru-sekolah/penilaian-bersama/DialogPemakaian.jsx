@@ -54,7 +54,7 @@ const Isi = ({ api, userId, offeringId, asal, asalRef, kelas = '', awal = PEMAKA
 
   return (
     <DialogLaporan
-      buka onTutup={onTutup} judul="Pemakaian di LAD" keterangan={kelas} lebar={680}
+      buka onTutup={onTutup} judul="Pemakaian di LAD" keterangan={kelas}
       kaki={manual ? (
         <>
           <button type="button" className="btn-s" disabled={sibuk} onClick={onTutup}>Jangan tautkan</button>
