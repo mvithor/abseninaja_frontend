@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  alamatBuat, asalIsi, bacaTab, gabungMid, kartuSesi, muatSemua, opsiSaringKelas, saringSesi, saringTugas, subJudul,
+  alamatBuat, asalIsi, asalLembar, bacaTab, gabungMid, kartuSesi, muatSemua, opsiSaringKelas, saringSesi, saringTugas, subJudul,
   tanggalPendek, urutSesi, urutTugas,
 } from './aturanDaftar.js';
 
@@ -25,6 +25,21 @@ describe('tab di alamat', () => {
     assert.match(asalIsi({ jenis: 'PTS' }), /\?tab=mid$/);
     assert.doesNotMatch(asalIsi({ jenis: 'PRAKTIK' }), /tab=/);
     assert.doesNotMatch(asalIsi({}), /tab=/);
+  });
+
+  it('tombol kembali lembar nilai mengikuti halaman asal di riwayat', () => {
+    const jendela = (idx, ...alamat) => ({
+      history: { state: { idx } },
+      navigation: alamat.length ? { currentEntry: { index: alamat.length }, entries: () => alamat.map((a) => ({ url: `http://web.tiruan${a}` })) } : undefined,
+    });
+    assert.equal(asalLembar(jendela(2, '/dashboard/guru-sekolah', '/dashboard/guru-sekolah/nilai?offering=o1')), 'Nilai');
+    assert.equal(asalLembar(jendela(1, '/dashboard/guru-sekolah/penilaian?tab=mid')), 'Penilaian');
+    assert.equal(asalLembar(jendela(1, '/dashboard/guru-sekolah/tugas/t1')), 'Tugas');
+    assert.equal(asalLembar(jendela(1, '/dashboard/guru-sekolah')), 'Kembali');
+    assert.equal(asalLembar(jendela(1)), 'Kembali');
+    // Dibuka langsung atau sesudah tab baru: tidak ada riwayat aplikasi.
+    assert.equal(asalLembar(jendela(0, '/login')), null);
+    assert.equal(asalLembar(undefined), null);
   });
 
   it('alamat halaman buat membawa jenis dan kelas bila ada', () => {

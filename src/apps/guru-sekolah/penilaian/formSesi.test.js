@@ -60,6 +60,35 @@ describe('FormSesi', () => {
     assert.match(r.selesai[0][1], /Pemakaian di LAD tidak diubah/);
   });
 
+  it('Ujian Semester yang sudah tersimpan: tombol membukanya, tidak ada yang dibuat atau ditautkan', () => {
+    globalThis.__uji = {
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] === 'guru-pilihan-tp') return { data: PILIHAN_TP };
+        if (opsi.queryKey[0] === 'guru-penilaian-sesi') return { data: { data: [{ offering_id: 'o1', penilaian_id: 's5' }] } };
+        return { data: { data: [KELAS] } };
+      },
+    };
+    const dibuka = [];
+    const layar = renderDangkal(m.form.default, {
+      api: {}, userId: 1, awal: { jenis: 'PAS', offeringId: 'o1' }, hariIni: '2026-12-24',
+      onSelesai: () => {}, onTutup: () => {}, onBuka: (id) => dibuka.push(id),
+    });
+    const pohon = layar.render();
+    const tombol = cariSemua(pohon, (el) => el.type === 'button').map((el) => teksPohon(el));
+    assert.deepEqual(tombol.filter((t) => /Buat|Buka/.test(t)), ['Buka Ujian Semester']);
+    assert.equal(cariNama(pohon, 'PemakaianPenilaian') ?? null, null);
+    cariSemua(pohon, (el) => el.type === 'button' && teksPohon(el) === 'Buka Ujian Semester')[0].props.onClick();
+    assert.deepEqual(dibuka, ['s5']);
+  });
+
+  it('batas tuntas awal 75 ikut dikirim', async () => {
+    let badan;
+    const r = pasang({ kirim: async (d) => { badan = d; return SESI; } });
+    await r.buat();
+    assert.equal(badan.kkm, 75);
+    assert.equal(badan.tanggal, undefined);
+  });
+
   it('sesi masuk berganti saat menautkan: layar tidak dipindahkan', async () => {
     const r = pasang({ jawab: SESI, saatTautkan: () => m.sesi.naikkanGenerasiSesi() });
     await r.buat();

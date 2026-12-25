@@ -1,11 +1,19 @@
-// Bagian kecil menu Penilaian (rancangan penilaian.js): tag status, batang kemajuan, kotak cari, keadaan kosong, dan
-// pembungkus memuat atau gagal untuk satu daftar.
+// Bagian kecil menu Penilaian (rancangan penilaian.js): tombol kembali, tag status, batang kemajuan, kotak cari, keadaan
+// kosong, dan pembungkus memuat atau gagal untuk satu daftar.
 import PropTypes from 'prop-types';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import IkonGuru from '../desain/IkonGuru';
 import { Memuat } from '../penilaian-bersama/HalamanPenilaian';
 import { aksesHilang, uraiGalatNilai } from '../penilaian-bersama/galatPenilaian';
 import { pesanLayar } from './aturanSesi';
+
+export const TombolKembali = ({ onClick, label = 'Penilaian' }) => (
+  <button type="button" className="pnl-kembali" onClick={onClick}>
+    <IkonGuru nama="cl" s={16} />
+    {label}
+  </button>
+);
+TombolKembali.propTypes = { onClick: PropTypes.func.isRequired, label: PropTypes.string };
 
 export const Tag = ({ teks, menonjol = false }) => <span className={menonjol ? 'pn-tag m' : 'pn-tag'}>{teks}</span>;
 Tag.propTypes = { teks: PropTypes.string.isRequired, menonjol: PropTypes.bool };

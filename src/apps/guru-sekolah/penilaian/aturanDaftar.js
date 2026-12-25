@@ -1,6 +1,6 @@
 // Aturan murni daftar menu Penilaian: tiga tab, urutan dan saringan kartu (di peramban, sesudah semua halaman dimuat).
 import { tanggalTampil } from './aturanSesi.js';
-import { RUTE_PENILAIAN, RUTE_PENILAIAN_BUAT } from '../../../theme/admin/rute.js';
+import { RUTE_NILAI, RUTE_PENILAIAN, RUTE_PENILAIAN_BUAT, RUTE_TUGAS } from '../../../theme/admin/rute.js';
 
 export const TAB = Object.freeze({ HARIAN: 'harian', MID: 'mid', TUGAS: 'tugas' });
 const MID = ['PTS', 'PAS'];
@@ -18,6 +18,20 @@ export function bacaTab(params) {
 export function asalIsi({ tugas, jenis }) {
   if (tugas) return `${RUTE_PENILAIAN}?tab=${TAB.TUGAS}`;
   return MID.includes(jenis) ? `${RUTE_PENILAIAN}?tab=${TAB.MID}` : RUTE_PENILAIAN;
+}
+
+/**
+ * Halaman sebelum lembar nilai menurut riwayat aplikasi: lembar dibuka dari Penilaian, Nilai, atau Tugas. `null` bila
+ * lembar dibuka langsung (tidak ada yang bisa dituju dengan kembali); 'Kembali' bila peramban tidak memberi tahu alamatnya.
+ */
+export function asalLembar(jendela) {
+  if (!(jendela?.history?.state?.idx > 0)) return null;
+  const nav = jendela.navigation;
+  const url = nav?.entries?.()[(nav.currentEntry?.index ?? 0) - 1]?.url;
+  if (!url) return 'Kembali';
+  const jalur = new URL(url).pathname;
+  const halaman = [[RUTE_PENILAIAN, 'Penilaian'], [RUTE_NILAI, 'Nilai'], [RUTE_TUGAS, 'Tugas']].find(([rute]) => jalur.startsWith(rute));
+  return halaman ? halaman[1] : 'Kembali';
 }
 
 export function alamatBuat({ jenis, offeringId } = {}) {

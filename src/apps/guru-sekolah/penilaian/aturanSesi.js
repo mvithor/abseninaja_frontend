@@ -37,7 +37,7 @@ export function periksaSesi({ jenis, offeringId, judul, kkm, tanggal }, hariIni)
   const rapi = judul.trim();
   if (!rapi) galat.judul = 'Isi judul penilaian.';
   else if (rapi.length > MAKS_HURUF_JUDUL) galat.judul = `Judul paling panjang ${MAKS_HURUF_JUDUL} huruf.`;
-  if (!kkmSah(kkm.trim())) galat.kkm = 'Isi dengan bilangan bulat 0 sampai 100.';
+  if (!kkmSah(kkm.trim())) galat.kkm = 'Isi 0 sampai 100.';
   if (!satuPerKelas(jenis)) {
     if (!tanggal) galat.tanggal = 'Isi tanggal pelaksanaan.';
     else if (tanggal > hariIni) galat.tanggal = 'Tanggal paling lambat hari ini.';

@@ -6,16 +6,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { hariIniSekolah } from 'src/utils/waktuSekolah';
-import IkonGuru from '../desain/IkonGuru';
 import DaftarNilaiMurid from '../penilaian-bersama/DaftarNilaiMurid';
 import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
 import { Kepala, Memuat } from '../penilaian-bersama/HalamanPenilaian';
 import useIsianNilai from '../penilaian-bersama/useIsianNilai';
-import { asalIsi, tanggalPendek } from './aturanDaftar';
+import { asalIsi, asalLembar, tanggalPendek } from './aturanDaftar';
 import {
   adaJawaban, alasanBacaSaja, belumAdaNilai, bisaHapus, LABEL_KATEGORI_TUGAS, LABEL_TAMPIL, muridSesi, muridTugas,
   pesanLayar, tanggalTampil, waktuKumpul,
 } from './aturanSesi';
+import { TombolKembali } from './Bagian';
 import { DialogHapusSesi, DialogUbahSesi } from './DialogSesi';
 import JawabanMurid from './JawabanMurid';
 
@@ -37,20 +37,25 @@ const useRoster = (kunci, ambil) => {
   return { kueri, kotorRef };
 };
 
-const TombolKembali = ({ onClick }) => (
-  <button type="button" className="pnl-kembali" onClick={onClick}>
-    <IkonGuru nama="cl" s={16} />
-    Penilaian
-  </button>
-);
-TombolKembali.propTypes = { onClick: PropTypes.func.isRequired };
+/**
+ * Tombol kembali lembar: ke halaman asal di riwayat (Penilaian, Nilai, atau Tugas); dibuka langsung, ke daftarnya.
+ * Kembali lewat riwayat saat ada isian ditahan oleh penjaga `useTahanPergi` (jalan yang sama dengan tombol peramban).
+ */
+const useAsal = (pergi) => {
+  const [dari] = useState(() => asalLembar(globalThis.window));
+  return { label: dari ?? 'Penilaian', kembali: (daftar, tahan) => {
+    if (dari) pergi(-1);
+    else if (tahan) tahan.pergi(daftar);
+    else pergi(daftar);
+  } };
+};
 
-const Bingkai = ({ kueri, onKembali, children }) => {
+const Bingkai = ({ kueri, label, onKembali, children }) => {
   const galat = kueri.isError ? uraiGalatNilai(kueri.error) : null;
   if (galat && (aksesHilang(kueri.error) || !kueri.data)) {
     return (
       <div className="pnl-layar">
-        <TombolKembali onClick={onKembali} />
+        <TombolKembali label={label} onClick={onKembali} />
         <Kepala judul="Isi nilai" />
         {galat.jenis === 'belum_ada'
           ? <div className="gp-note mute" role="status"><p>{galat.pesan}</p></div>
@@ -67,9 +72,11 @@ const Bingkai = ({ kueri, onKembali, children }) => {
   );
 };
 
-Bingkai.propTypes = { kueri: PropTypes.object.isRequired, onKembali: PropTypes.func.isRequired, children: PropTypes.func.isRequired };
+Bingkai.propTypes = {
+  kueri: PropTypes.object.isRequired, label: PropTypes.string.isRequired, onKembali: PropTypes.func.isRequired, children: PropTypes.func.isRequired,
+};
 
-const FormTugas = ({ api, tugasId, data, versi, muatUlang, kotorRef, zona, onKembali, pesan = '' }) => {
+const FormTugas = ({ api, tugasId, data, versi, muatUlang, kotorRef, zona, asal, pesan = '' }) => {
   const { tugas, roster } = data.data;
   const terkunci = data.meta?.semester_terkunci === true;
   const maks = tugas.maks ?? tugas.max_score ?? 100;
@@ -89,7 +96,7 @@ const FormTugas = ({ api, tugasId, data, versi, muatUlang, kotorRef, zona, onKem
 
   return (
     <>
-      <TombolKembali onClick={() => isian.tahan.pergi(onKembali)} />
+      <TombolKembali label={asal.label} onClick={() => asal.kembali(asalIsi({ tugas: tugasId }), isian.tahan)} />
       <Kepala
         judul={tugas.judul}
         sub={[gabung([
@@ -118,10 +125,10 @@ const FormTugas = ({ api, tugasId, data, versi, muatUlang, kotorRef, zona, onKem
 FormTugas.propTypes = {
   api: PropTypes.object.isRequired, tugasId: PropTypes.string.isRequired, data: PropTypes.object.isRequired, versi: PropTypes.number,
   muatUlang: PropTypes.func.isRequired, kotorRef: PropTypes.object.isRequired, zona: PropTypes.string,
-  onKembali: PropTypes.string.isRequired, pesan: PropTypes.string,
+  asal: PropTypes.shape({ label: PropTypes.string, kembali: PropTypes.func }).isRequired, pesan: PropTypes.string,
 };
 
-const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotorRef, zona, pergi, pesan = '' }) => {
+const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotorRef, zona, asal, pergi, pesan = '' }) => {
   const meta = data.meta ?? {};
   const klien = useQueryClient();
   const [dialog, setDialog] = useState('');
@@ -136,13 +143,13 @@ const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotor
     muatUlang,
     kotorRef,
   });
-  const asal = asalIsi({ jenis: meta.jenis });
+  const daftar = asalIsi({ jenis: meta.jenis });
   const sesi = { penilaian_id: penilaianId, judul: meta.judul, tanggal: meta.tanggal, metrics: { sudah_dinilai: meta.sudah_dinilai } };
   const buangDaftar = () => klien.removeQueries({ queryKey: ['guru-penilaian-sesi', userId] });
 
   return (
     <>
-      <TombolKembali onClick={() => isian.tahan.pergi(asal)} />
+      <TombolKembali label={asal.label} onClick={() => asal.kembali(daftar, isian.tahan)} />
       <Kepala
         judul={meta.judul ?? 'Isi nilai'}
         sub={[gabung([meta.kelas, meta.mata_pelajaran, LABEL_TAMPIL[meta.jenis], tanggalTampil(meta.tanggal, zona), teksKktp(meta.kkm)])]}
@@ -167,7 +174,7 @@ const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotor
       {dialog === 'hapus' && (
         <DialogHapusSesi
           api={api} sesi={sesi} onTutup={() => setDialog('')}
-          onSelesai={() => { buangDaftar(); pergi(asal); }}
+          onSelesai={() => { buangDaftar(); pergi(daftar); }}
         />
       )}
     </>
@@ -178,18 +185,19 @@ FormNilaiSesi.propTypes = {
   api: PropTypes.object.isRequired, userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   penilaianId: PropTypes.string.isRequired, data: PropTypes.object.isRequired, versi: PropTypes.number,
   muatUlang: PropTypes.func.isRequired, kotorRef: PropTypes.object.isRequired, zona: PropTypes.string,
+  asal: PropTypes.shape({ label: PropTypes.string, kembali: PropTypes.func }).isRequired,
   pergi: PropTypes.func.isRequired, pesan: PropTypes.string,
 };
 
 export const IsiTugas = ({ api, userId, tugasId, zona, pergi, pesan }) => {
   const { kueri, kotorRef } = useRoster(['guru-penilaian-roster-tugas', userId, tugasId], (k) => api.rosterPengumpulan(tugasId, k));
-  const asal = asalIsi({ tugas: tugasId });
+  const asal = useAsal(pergi);
   return (
-    <Bingkai kueri={kueri} onKembali={() => pergi(asal)}>
+    <Bingkai kueri={kueri} label={asal.label} onKembali={() => asal.kembali(asalIsi({ tugas: tugasId }))}>
       {(data) => (
         <FormTugas
           api={api} tugasId={tugasId} data={data} versi={kueri.dataUpdatedAt} muatUlang={() => kueri.refetch()}
-          kotorRef={kotorRef} zona={zona} onKembali={asal} pesan={pesan}
+          kotorRef={kotorRef} zona={zona} asal={asal} pesan={pesan}
         />
       )}
     </Bingkai>
@@ -198,12 +206,13 @@ export const IsiTugas = ({ api, userId, tugasId, zona, pergi, pesan }) => {
 
 export const IsiSesi = ({ api, userId, penilaianId, zona, pergi, pesan }) => {
   const { kueri, kotorRef } = useRoster(['guru-penilaian-roster-sesi', userId, penilaianId], (k) => api.rosterPenilaian(penilaianId, k));
+  const asal = useAsal(pergi);
   return (
-    <Bingkai kueri={kueri} onKembali={() => pergi(asalIsi({}))}>
+    <Bingkai kueri={kueri} label={asal.label} onKembali={() => asal.kembali(asalIsi({}))}>
       {(data) => (
         <FormNilaiSesi
           api={api} userId={userId} penilaianId={penilaianId} data={data} versi={kueri.dataUpdatedAt} muatUlang={() => kueri.refetch()}
-          kotorRef={kotorRef} zona={zona} pergi={pergi} pesan={pesan}
+          kotorRef={kotorRef} zona={zona} asal={asal} pergi={pergi} pesan={pesan}
         />
       )}
     </Bingkai>
@@ -214,7 +223,7 @@ const PROP_LAYAR = {
   api: PropTypes.object.isRequired,
   userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   zona: PropTypes.string,
-  /** Membuka alamat daftar saat tidak ada isian yang perlu dijaga. */
+  /** `navigate` milik halaman: alamat daftar, atau -1 untuk kembali di riwayat. */
   pergi: PropTypes.func.isRequired,
   pesan: PropTypes.string,
 };
