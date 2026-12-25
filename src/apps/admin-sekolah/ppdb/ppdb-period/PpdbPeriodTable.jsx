@@ -75,7 +75,7 @@ const PpdbPeriodTable = ({
 
   return (
     <Paper variant="outlined">
-      <TableContainer>
+      <TableContainer sx={{ containerType: 'inline-size' }}>
         <Table>
           <TableHead>
             <TableRow>
@@ -125,7 +125,8 @@ const PpdbPeriodTable = ({
             ) : (periods?.length || 0) === 0 ? (
               <TableRow>
                 <TableCell colSpan={7}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 120, textAlign: 'center' }}>
+                  {/* Selebar bagian tabel yang terlihat, bukan selebar tabel: di ponsel tabelnya digulir mendatar. */}
+                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 120, textAlign: 'center', position: 'sticky', left: 16, width: 'calc(100cqw - 32px)' }}>
                     <Typography variant="h6">Belum ada Periode PMB</Typography>
                   </Box>
                 </TableCell>

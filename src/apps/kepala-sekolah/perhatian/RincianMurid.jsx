@@ -14,6 +14,7 @@ import { PESAN_RINCIAN_TIDAK_ADA, susunRincianMurid, tanggalTampil } from '../at
 import { CAKUPAN } from '../tenggat';
 import useSisaTenggat from '../useSisaTenggat';
 import { useArahkanBilaTerlarang } from '../usePenggunaKepsek';
+import { KETERANGAN_HARI_INI_MENUNGGU } from '../../agenda-akademik/aturanLaporanKalender';
 import Ikon from '../desain/Ikon';
 import { VARIABEL } from '../desain/variabel';
 import StatusTindakLanjut from './StatusTindakLanjut';
@@ -174,6 +175,7 @@ const RincianMurid = ({ buka, userId, murid, rentang = null, onTutup }) => {
   } else {
     isi = (
       <>
+        {kueri.data.meta?.hari_ini_menunggu === true && <Alert severity="info">{KETERANGAN_HARI_INI_MENUNGGU}</Alert>}
         {bagianKehadiran(r)}
         {bagianTugas(r)}
         {bagianNilai(r)}

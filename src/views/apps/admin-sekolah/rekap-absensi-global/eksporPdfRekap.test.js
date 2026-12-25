@@ -35,21 +35,22 @@ before(async () => {
   });
 });
 
-/** Doc jsPDF tiruan: mencatat simpan; `gagalBuat` membuat autoTable melempar. */
+/** Doc jsPDF tiruan: mencatat simpan dan teks yang ditulis; `gagalBuat` membuat autoTable melempar. */
 const siapkanPustaka = ({ gagalBuat = false } = {}) => {
   const simpan = [];
   const tabel = [];
+  const tulisan = [];
   class JsPdf {
     constructor() { this.internal = { pageSize: { height: 297 } }; }
     setFontSize() {}
-    text() {}
+    text(teks) { tulisan.push(teks); }
     save(nama) { simpan.push(nama); }
   }
   const autoTable = (doc, opsi) => {
     if (gagalBuat) throw new Error('autoTable rusak');
     tabel.push({ doc, opsi });
   };
-  return { simpan, tabel, pustaka: { jsPDF: JsPdf, autoTable } };
+  return { simpan, tabel, tulisan, pustaka: { jsPDF: JsPdf, autoTable } };
 };
 
 beforeEach(() => {
@@ -333,4 +334,84 @@ describe('ekspor PDF: data diganti selama atau sesudah ekspor', () => {
       assert.equal(u.panggilanMuat, 1);
     });
   }
+});
+
+describe('ekspor PDF: bulan berbahasa Indonesia', () => {
+  it('nama berkas, "Periode Rekap", dan "Diunduh pada" memakai nama bulan Indonesia', async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T05:00:00Z') });
+    const { simpan, tulisan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+    assert.deepEqual(simpan, ['Laporan_Absensi_01_Desember_2026_-_31_Desember_2026.pdf']);
+    assert.ok(tulisan.includes('Periode Rekap: 01 Desember 2026 - 31 Desember 2026'), tulisan.join(' | '));
+    assert.ok(tulisan.includes('Diunduh pada: 25 Desember 2026 12:00'), tulisan.join(' | '));
+  });
+});
+
+// `hari_ini_menunggu` di tingkat teratas jawaban rekap: hari ini belum dihitung. Server lama tidak mengirim kuncinya.
+describe('rekap: hari ini menunggu jam pulang', () => {
+  const KALIMAT = 'Hari ini dihitung sesudah jam pulang.';
+  const jawab = (menunggu) => {
+    const tanda = menunggu === undefined ? {} : { hari_ini_menunggu: menunggu };
+    u.ambil = async (url) => (url.includes('/rekap/laporan')
+      ? { data: { data: SISWA, namaSekolah: 'SMA Lama', ...tanda } }
+      : { data: { tanggalArray: ['2026-12-24', '2026-12-25'], rekap: [{ nama_siswa: 'Ani Lama', absensi: ['-', ''] }], ...tanda } });
+  };
+  const keterangan = (h) => cariSemua(dialog(h.render()), (el, n) => n === 'Alert' && teksPohon(el.props.children) === KALIMAT);
+  const unduh = async (h, pustaka) => {
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(pustaka);
+    await tunggu();
+  };
+
+  it('dialog laporan dan PDF memberi keterangan; baris tabel PDF tetap dari angka server', async () => {
+    jawab(true);
+    const { tabel, tulisan, pustaka } = siapkanPustaka();
+    const h = await bukaDialog();
+    assert.equal(keterangan(h).length, 1);
+    assert.equal(keterangan(h)[0].props.severity, 'info');
+    await unduh(h, pustaka);
+    assert.ok(tulisan.includes(KALIMAT));
+    assert.equal(tabel[0].opsi.startY, 52, 'tabel turun supaya tidak menimpa keterangan');
+    assert.deepEqual(tabel[0].opsi.body[0], [1, 'Ani Lama', 3, 0, 0, 0, 0]);
+  });
+
+  it('tanpa bidang itu atau false: dialog dan PDF tidak berubah', async () => {
+    for (const nilai of [undefined, false]) {
+      jawab(nilai);
+      u.antre.length = 0;
+      const { tabel, tulisan, pustaka } = siapkanPustaka();
+      const h = await bukaDialog();
+      assert.equal(keterangan(h).length, 0);
+      await unduh(h, pustaka);
+      assert.equal(tulisan.includes(KALIMAT), false);
+      assert.equal(tabel[0].opsi.startY, 45);
+      h.bongkar();
+    }
+  });
+
+  it('Print menulis keterangan hanya bila menunggu', async () => {
+    for (const nilai of [true, undefined]) {
+      jawab(nilai);
+      const isi = [];
+      globalThis.window = { open: () => ({ document: { write: (t) => isi.push(t), close() {} }, print() {} }) };
+      const h = await bukaDialog();
+      cariSemua(h.render(), (el) => typeof el.props.onChange === 'function' && el.props.value === 'pdf')[0].props.onChange({ target: { value: 'print' } });
+      tombol(h.render(), 'Unduh Laporan').props.onClick();
+      assert.equal(isi.join('').includes(KALIMAT), nilai === true);
+      h.bongkar();
+    }
+  });
+
+  it('tabel per tanggal: keterangan tampil dan sel hari ini tetap kosong, bukan "-"', async () => {
+    jawab(true);
+    const h = renderDangkal(m.rekap.default);
+    cariSemua(h.render(), (el, n) => n === 'Tiruan' && typeof el.props.handleAbsensi === 'function')[0].props.handleAbsensi(11);
+    await tunggu();
+    assert.equal(keterangan(h).length, 1);
+    const [baris] = cariSemua(h.render(), (_el, n) => n === 'DataGrid')[0].props.rows;
+    assert.deepEqual([baris.tanggal_0, baris.tanggal_1], ['-', '']);
+  });
 });
