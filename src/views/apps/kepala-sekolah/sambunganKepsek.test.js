@@ -3,6 +3,7 @@
 // anak tidak dijalankan, prop yang diterimanya dibaca dan dipanggil.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -651,6 +652,18 @@ describe('Murid Perlu Perhatian', () => {
     layar.render();
     await tunggu(layar.klien);
     assert.deepEqual(tanpaRingkasan(klien).map((p) => p.params), [{ jenis: 'terlambat', limit: 25, halaman: 1 }]);
+    layar.bongkar();
+  });
+
+  it('lima tab dapat digeser: tombol geser saat meluap, juga di layar sempit', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    const { variant, scrollButtons, allowScrollButtonsMobile } = cariNama(layar.render(), 'Tabs').props;
+    assert.deepEqual([variant, scrollButtons, allowScrollButtonsMobile], ['scrollable', 'auto', true]);
+    // Tanpa ini tab terpotong 1px dan tombol geser tidak pernah mati.
+    const css = readFileSync(new URL('../../../apps/kepala-sekolah/desain/ph.css', import.meta.url), 'utf8');
+    assert.match(css, /\.kp \.ph-main \.ph-tab\{margin-bottom:0\}/);
+    assert.match(css, /\.kp \.ph-main \.MuiTabs-scrollButtons\{width:28px\}/);
     layar.bongkar();
   });
 

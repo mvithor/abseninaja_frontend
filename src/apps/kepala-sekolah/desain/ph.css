@@ -17,6 +17,11 @@
 .kp .ph-tab:hover{color:var(--t9)}
 .kp .ph-tab[aria-selected=true]{color:var(--m700);border-bottom-color:var(--m500)}
 .kp .ph-tab[aria-selected=true] .ph-n{background:var(--m100);color:var(--m700)}
+/* Tab MUI: margin -1px memotong 1px di wadah geser, sehingga MUI tidak pernah menganggap tab ujung terlihat penuh
+   dan tombol gesernya tidak pernah mati. */
+.kp .ph-main .ph-tab{margin-bottom:0}
+/* Tombol geser dirampingkan (bawaan 40px) supaya tab terpanjang muat utuh di layar 390px. */
+.kp .ph-main .MuiTabs-scrollButtons{width:28px}
 .kp .ph-def{margin:14px 0 0}
 .kp .ph-tool{display:flex;align-items:center;gap:10px 12px;flex-wrap:wrap;margin:14px 0}
 .kp .ph-tool .kx-seg{flex:0 0 auto}

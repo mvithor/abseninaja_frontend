@@ -224,7 +224,9 @@ export const MuridPerluPerhatianPage = () => {
             value={jenis}
             onChange={ubahJenis}
             variant="scrollable"
-            scrollButtons={false}
+            // Lima tab tidak muat di satu baris: tombol geser muncul hanya saat meluap, di semua lebar.
+            scrollButtons="auto"
+            allowScrollButtonsMobile
             aria-label="Jenis daftar murid perlu perhatian"
             sx={{ mb: 2, borderBottom: '1px solid', borderColor: 'divider' }}
           >
