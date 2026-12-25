@@ -15,10 +15,13 @@ const DialogLepasGuru = ({ baris, jadwal, waka = false, sibuk, onTutup, onHapus,
     peringatan = `Penugasan ini masih punya ${jam} jam di jadwal. Bila dihapus, jam itu tetap ada di jadwal tetapi tanpa guru, `
       + 'dan tidak tampil di jadwal guru mana pun sampai diisi guru lain lewat Jadwal Pelajaran.';
   }
-  const lihat = (kelas) => <button type="button" className={`dabt ${kelas}`} onClick={onLihatJadwal}>Lihat jadwal kelas</button>;
+  const lihat = (kelas) => (
+    <button type="button" className={`dabt ${kelas}`} onClick={onLihatJadwal} disabled={sibuk}>Lihat jadwal kelas</button>
+  );
   return (
     <DialogJadwal
       onTutup={onTutup}
+      sibuk={sibuk}
       judul={tahan ? 'Guru belum bisa dihapus' : 'Hapus guru pengampu?'}
       sub={`${baris.nama_mapel} · kelas ${baris.nama_kelas}`}
       kaki={tahan ? (
@@ -30,7 +33,9 @@ const DialogLepasGuru = ({ baris, jadwal, waka = false, sibuk, onTutup, onHapus,
         <>
           <TombolBatal onClick={onTutup} disabled={sibuk} />
           {peringatan && lihat('lunak')}
-          <button type="button" className="dabt tg-bahaya" onClick={onHapus} disabled={sibuk}>Hapus</button>
+          <button type="button" className="dabt tg-bahaya" onClick={onHapus} disabled={sibuk}>
+            {sibuk ? 'Menyimpan...' : 'Hapus'}
+          </button>
         </>
       )}
     >
