@@ -140,8 +140,11 @@ const KasirPosPage = () => {
     jenis: 'belanja',
     kirim: prosesBelanjaKasir,
     sasaranDari: sasaranBelanja,
-    onBerhasil: (res, { sudahTercatat }) => {
+    onBerhasil: (res, { variabel, sudahTercatat }) => {
       segarkanSesudahBelanja();
+      // Jawaban belanja tidak memuat murid dan unit; struk memakai yang sedang dipilih kasir.
+      const transaksi = res?.data?.transaksi;
+      const pembeli = siswaTerpilih?.id === variabel.siswa_id ? siswaTerpilih : undefined;
 
       setDialogPinBuka(false);
       setPinInput('');
@@ -151,7 +154,11 @@ const KasirPosPage = () => {
       setErrorMsg('');
       setSuccessMsg(sudahTercatat ? PESAN_SUDAH_TERCATAT.belanja : res?.msg || 'Pembayaran kasir berhasil diproses.');
       setStrukSudahTercatat(sudahTercatat);
-      setStrukHasil(res?.data?.transaksi || null);
+      setStrukHasil(
+        transaksi
+          ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
+          : null,
+      );
     },
     onGagal: (err, { belumPasti, pesan }) => {
       if (belumPasti) {
