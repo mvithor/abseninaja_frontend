@@ -1,7 +1,6 @@
 /* Halaman Tugas, Penilaian, dan Nilai guru. Tidak ada rancangan khusus; susunan memakai komponen dan variabel desain guru,
    dibatasi ke .kp. */
-.kp .pn{display:flex;flex-direction:column;gap:20px;max-width:880px;min-width:0}
-.kp .pn.pn-lebar{max-width:1080px}
+.kp .pn{display:flex;flex-direction:column;gap:20px;min-width:0}
 .kp .pn-aksi{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .kp .pn-aksi a{text-decoration:none}
 .kp .pn-ket{margin:0;font-size:14px;line-height:1.55;color:var(--t5);overflow-wrap:anywhere}

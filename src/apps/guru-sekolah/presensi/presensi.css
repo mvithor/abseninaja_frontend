@@ -77,7 +77,6 @@
 }
 .kp .ps-g .gr-pr .act{margin-bottom:4px}
 /* Halaman Unduh akun khusus presensi. */
-.kp .ps-un{max-width:760px}
 .kp .ps-un-aksi{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
 .kp .ps-un .ket{margin:12px 0 0;font-size:14px;line-height:1.65;color:var(--t5);overflow-wrap:anywhere}
 .kp .ps-un .ket.gagal{color:var(--alpa-t);font-weight:600}

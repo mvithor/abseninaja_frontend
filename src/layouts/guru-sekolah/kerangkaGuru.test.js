@@ -107,7 +107,6 @@ describe('penentuan kerangka', () => {
         [akun(['guru_bk', 'presensi_pegawai']), PRESENSI, 'KerangkaBk'],
         [akun(['guru_lad']), LAD, 'SidebarLama'],
         [akun(['guru_bk']), '/dashboard/guru-bk', 'KerangkaBk'],
-        [akun(['guru_mapel']), '/akun/ganti-password', 'SidebarLama'],
         [akun(['guru_mapel']), '/dashboard/waka-kurikulum', 'SidebarLama'],
         [akun(['guru_mapel', 'kepala_sekolah']), '/dashboard/kepala-sekolah', 'KerangkaKepsek'],
         [{ role: 'admin sekolah' }, '/dashboard/admin-sekolah', 'KerangkaAdmin'],
@@ -118,6 +117,10 @@ describe('penentuan kerangka', () => {
         assert.equal(cariNama(hasil, 'KerangkaGuru'), null, jalur);
         assert.ok(cariNama(hasil, diharap), `${diharap} ${jalur}`);
       }
+    });
+
+    it('halaman ganti sandi akun guru tetap di KerangkaGuru', () => {
+      assert.ok(cariNama(pohon(akun(['guru_mapel']), '/akun/ganti-password'), 'KerangkaGuru'));
     });
 
     it('kepala sekolah yang juga guru: portal kepala sekolah tetap, halaman guru di kerangka guru', () => {

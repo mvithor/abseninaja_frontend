@@ -24,5 +24,5 @@ export const PORTAL_KEPSEK = Object.freeze({
   Lonceng: LoncengNotifikasi,
 });
 
-/** Halaman di luar portal kepala sekolah (Analitik Pembelajaran): kerangka dan menu sama, isinya tampil seperti semula. */
+/** Halaman di luar portal kepala sekolah (Analitik Pembelajaran, Kepala Jurusan, akun): kerangka dan menu sama, isi seperti semula. */
 export const PORTAL_KEPSEK_LUAR = Object.freeze({ ...PORTAL_KEPSEK, kertasPenuh: false });

@@ -117,7 +117,7 @@ const NilaiPage = () => {
     isi = <Memuat tinggi={[44, 320]} />;
   } else if (offering) {
     return (
-      <HalamanPenilaian judul="Nilai" keterangan="Nilai tiap murid per kelas" lebar>
+      <HalamanPenilaian judul="Nilai" keterangan="Nilai tiap murid per kelas">
         <div className="nlx">
           <KelasNilai
             key={offering.offering_id} api={api} userId={userId} offeringId={offering.offering_id} zona={zona} pergiRef={pergiRef}
@@ -142,7 +142,7 @@ const NilaiPage = () => {
   }
 
   return (
-    <HalamanPenilaian judul="Nilai" keterangan="Nilai tiap murid per kelas" lebar>
+    <HalamanPenilaian judul="Nilai" keterangan="Nilai tiap murid per kelas">
       <div className="nlx">
         {kepala()}
         {isi}

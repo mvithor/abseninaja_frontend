@@ -121,11 +121,12 @@ describe('penentuan kerangka', () => {
       }
     });
 
-    it('Waka dan Guru BK tanpa portal guru tetap di kerangka lama pada rute LAD', () => {
-      for (const kode of [['waka_kurikulum', 'guru_lad'], ['guru_bk', 'guru_lad']]) {
+    it('Waka dan Guru BK tanpa portal guru tetap di kerangka miliknya pada rute LAD', () => {
+      for (const [kode, diharap] of [[['waka_kurikulum', 'guru_lad'], 'KerangkaWaka'], [['guru_bk', 'guru_lad'], 'KerangkaBk']]) {
         const hasil = pohon(akun(kode), '/dashboard/guru-lad');
         assert.equal(cariNama(hasil, 'KerangkaKepsek'), null, kode.join());
-        assert.ok(cariNama(hasil, 'SidebarLama'), kode.join());
+        assert.ok(cariNama(hasil, diharap), kode.join());
+        assert.equal(cariNama(hasil, 'SidebarLama'), null, kode.join());
       }
     });
 
@@ -166,9 +167,12 @@ describe('penentuan kerangka', () => {
       for (const lain of ['KerangkaKepsek', 'SidebarLama', 'HeaderLama']) assert.equal(cariNama(hasil, lain), null, lain);
     });
 
+    it('halaman ganti sandi kepala sekolah tetap di KerangkaKepsek', () => {
+      assert.deepEqual(terpasang(akun(['kepala_sekolah']), '/akun/ganti-password'), ['KerangkaKepsek']);
+    });
+
     it('halaman peran lain dan akun tanpa persona tetap memakai kerangka lama', () => {
       const kasus = [
-        [akun(['kepala_sekolah']), '/akun/ganti-password'],
         [akun(['guru_mapel']), AKAR],
         [{ role: 'super admin' }, AKAR],
       ];

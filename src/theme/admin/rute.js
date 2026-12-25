@@ -124,6 +124,16 @@ export const pakaiIsiDesainGuru = (jalur) => {
 };
 
 /**
+ * Halaman yang dibuka dari menu kerangka baru tetapi tidak punya kerangka sendiri untuk semua akun: Analitik Pembelajaran,
+ * portal Kepala Jurusan, dan halaman akun. Isinya belum didesain ulang; pilihKerangka mempertahankan kerangka milik akun.
+ */
+export const AKAR_KAJUR = '/dashboard/kepala-jurusan';
+export const pakaiKerangkaBersama = (jalur) => {
+  const rapi = rapikanJalur(jalur);
+  return [AKAR_GURU_LAD, AKAR_KAJUR, AKAR_AKUN].some((akar) => diBawah(rapi, akar));
+};
+
+/**
  * Akun yang hanya punya Presensi Pegawai memakai tampilan kerangka guru, tetapi hanya di akar portalnya. `hanyaPresensi` dari registri
  * portal (`hanyaPortalPresensi`), sama dengan syarat halaman dan menunya.
  */

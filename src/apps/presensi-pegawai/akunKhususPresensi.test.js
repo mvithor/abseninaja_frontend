@@ -156,10 +156,14 @@ describe('kerangka akun khusus presensi', () => {
       siapkan({ user: akun(kode) });
       assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'), null, kode.join());
     }
-    for (const jalur of ['/akun/ganti-password', '/dashboard/guru-sekolah']) {
-      siapkan({ pathname: jalur });
-      assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'), null, jalur);
-    }
+    siapkan({ pathname: '/dashboard/guru-sekolah' });
+    assert.equal(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'), null);
+  });
+
+  // Permintaan pemilik: akun berkerangka baru tidak jatuh ke kerangka lama, juga di halaman akun.
+  it('halaman ganti sandi tetap di KerangkaPresensi', () => {
+    siapkan({ pathname: '/akun/ganti-password' });
+    assert.ok(cariNama(renderDangkal(m.tata.default).render(), 'KerangkaPresensi'));
   });
 
   it('halaman Presensi, Unduh, dan panel sakelar mati hanya memanggil rute presensi', async () => {

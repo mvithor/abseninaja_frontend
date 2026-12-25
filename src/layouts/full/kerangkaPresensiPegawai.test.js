@@ -72,7 +72,8 @@ describe('kerangka halaman Presensi dan Unduh', () => {
     for (const jalur of ['/dashboard/kepala-jurusan', '/dashboard/guru-lad', '/akun/ganti-password', `${PRESENSI}/lain`, `${PRESENSI}-lain`]) {
       assert.equal(pilihKerangka(jalur, user), null, jalur);
     }
-    assert.equal(pilihKerangka('/dashboard/guru-lad', akun('guru_bk', 'presensi_pegawai')), null);
+    // Analitik Pembelajaran mempertahankan kerangka BK (rinciannya di kerangkaBersama.test.js).
+    assert.equal(pilihKerangka('/dashboard/guru-lad', akun('guru_bk', 'presensi_pegawai')), 'bk');
     for (const lain of [{ role: 'super admin' }, { role: 'admin sekolah' }, { role: 'guru mandiri', daftarPersona: [{ kode: 'guru_lad' }] }, {}]) {
       assert.equal(pilihKerangka(PRESENSI, lain), null, lain.role);
     }

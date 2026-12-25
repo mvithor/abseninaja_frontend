@@ -70,6 +70,8 @@
 .kp .pn-cara small{font-size:13px;color:var(--t5)}
 .kp .pn-salah-daftar{margin:0;padding:12px 12px 12px 28px;border:1px solid var(--alpa);border-radius:var(--r-btn);font-size:13px;line-height:1.6;color:var(--alpa-t);overflow-wrap:anywhere}
 
+/* layar besar: kategori nilai berjajar, bukan dua kolom yang melar */
+@container nlx (min-width:1400px){.kp .nl-seks{column-count:3}}
 @container nlx (max-width:1060px){
   .kp .nl-stat{grid-template-columns:repeat(3,minmax(0,1fr))}
   .kp .nl-seks{column-count:1}

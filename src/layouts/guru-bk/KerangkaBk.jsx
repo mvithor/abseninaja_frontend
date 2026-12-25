@@ -1,5 +1,6 @@
 // Kerangka portal Guru BK (rancangan dasbor-guru-bk.html): KerangkaAdmin dengan menu, hitungan, logo, bilah atas, dan pencarian
-// portal BK. Dipilih FullLayout lewat pilihKerangka untuk akun berportal Guru BK, di portalnya dan di halaman Presensi.
+// portal BK. Dipilih FullLayout lewat pilihKerangka untuk akun berportal Guru BK, di portalnya, di halaman Presensi, dan di
+// halaman bersama (Analitik Pembelajaran, Kepala Jurusan, ganti sandi); di halaman bersama isinya tampil seperti semula.
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router-dom';
 import KerangkaAdmin from '../admin-sekolah/KerangkaAdmin.jsx';

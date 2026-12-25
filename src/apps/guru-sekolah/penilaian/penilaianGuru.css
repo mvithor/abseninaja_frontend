@@ -1,6 +1,5 @@
 /* Menu Penilaian guru (rancangan guru.html: .tg-*, .pn-*), dibatasi ke .kp. Lebar ditentukan wadah halaman (`.pnx`),
    sama dengan `@container tgx` di rancangan. */
-.kp .ct.pn:has(>.pnx),.kp .ct.pn:has(>.pnl-layar){max-width:none}
 .kp .pnx{display:flex;flex-direction:column;gap:20px;min-width:0;container-type:inline-size;container-name:pnx}
 .kp .pnx .kepala .kx-sub{margin-top:4px;font-size:15px;color:var(--t5)}
 .kp .pn-buat{display:inline-flex;align-items:center;justify-content:center;gap:8px}

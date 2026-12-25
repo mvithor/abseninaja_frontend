@@ -32,13 +32,13 @@ export const Memuat = ({ tinggi = [72, 72] }) => (
 );
 Memuat.propTypes = { tinggi: PropTypes.arrayOf(PropTypes.number) };
 
-const HalamanPenilaian = ({ judul, keterangan, lebar = false, children }) => (
+const HalamanPenilaian = ({ judul, keterangan, children }) => (
   <HalamanKepsek judul={judul} keterangan={keterangan}>
-    <div className={`ct kx pn${lebar ? ' pn-lebar' : ''}`}>{children}</div>
+    <div className="ct kx pn">{children}</div>
   </HalamanKepsek>
 );
 HalamanPenilaian.propTypes = {
-  judul: PropTypes.string.isRequired, keterangan: PropTypes.string.isRequired, lebar: PropTypes.bool, children: PropTypes.node,
+  judul: PropTypes.string.isRequired, keterangan: PropTypes.string.isRequired, children: PropTypes.node,
 };
 
 export default HalamanPenilaian;
