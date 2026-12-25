@@ -198,6 +198,7 @@ export const MuridPerluPerhatianPage = () => {
               <span className="ph-nm">
                 <button type="button" className="ph-nb" title={b.nama} onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>{b.nama}</button>
                 <small>{b.kelas}</small>
+                {b.izinMenunggu > 0 && <small>{`${b.izinMenunggu} hari izin menunggu`}</small>}
               </span>
               {indikatorMurid(jenis, b)}
               <span className="ph-fu"><StatusTindakLanjut label={b.statusLabel} warna={b.statusWarna} tanggal={b.tanggalTindakLanjut} /></span>

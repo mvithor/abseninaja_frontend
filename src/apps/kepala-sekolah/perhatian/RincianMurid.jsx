@@ -31,6 +31,8 @@ const STATUS = Object.freeze({
   sakit: ['Sakit', 'plus', 'sakit'],
   izin: ['Izin', 'dok', 'izin'],
   tanpa_keterangan: ['Tanpa keterangan', 'tanya', 'alpa'],
+  // Gaya sel kosong rancangan (garis putus) berwarna izin: belum diputuskan.
+  izin_menunggu: ['Izin menunggu', 'dok', 'izin'],
 });
 const LEGENDA = ['hadir', 'terlambat', 'sakit', 'izin', 'tanpa_keterangan'];
 const KARTU = [['tanpa_keterangan', 'tanpaKeterangan'], ['terlambat', 'terlambat'], ['sakit', 'sakit'], ['izin', 'izin']];
@@ -47,11 +49,15 @@ const judul = (teks, sub, aktif) => <h3 className="ph-h3"><span>{teks}<small>{su
 
 const bagianKehadiran = (r) => {
   const { hari, ringkasan: rk } = r.kehadiran;
+  // Kartu dan legenda Izin menunggu hanya bila ada; dengannya jumlah status tetap cocok dengan hari sekolah.
+  const adaMenunggu = rk.izinMenunggu > 0 || hari.some((h) => h.status === 'izin_menunggu');
+  const kartu = rk.izinMenunggu > 0 ? [...KARTU, ['izin_menunggu', 'izinMenunggu']] : KARTU;
+  const legenda = adaMenunggu ? [...LEGENDA, 'izin_menunggu'] : LEGENDA;
   return (
     <>
       {judul('Kehadiran', `${tulis(rk.hariSekolah)} hari sekolah dalam periode`, r.memenuhi?.tanpa_keterangan === true)}
       <div className="ph-st4">
-        {KARTU.map(([kunci, kolom]) => (
+        {kartu.map(([kunci, kolom]) => (
           <div key={kunci}>
             <span className="ic">{ikonStatus(kunci, 18)}</span>
             <span className="tx"><small>{STATUS[kunci][0]}</small><b>{tulis(rk[kolom])} <i>hari</i></b></span>
@@ -64,6 +70,13 @@ const bagianKehadiran = (r) => {
           const nama = `${tanggalTampil(h.tanggal)}: ${h.status === 'belum_ada_catatan' ? 'Belum ada catatan' : STATUS[h.status][0]}`;
           if (h.status === 'belum_ada_catatan') return <span className="ph-dc kg-off" key={h.tanggal} title={nama} role="img" aria-label={nama} />;
           const warna = STATUS[h.status][2];
+          if (h.status === 'izin_menunggu') {
+            return (
+              <span className="ph-dc kg-off" key={h.tanggal} title={nama} role="img" aria-label={nama} style={{ color: `var(--${warna}-t)` }}>
+                <Ikon nama={STATUS[h.status][1]} s={14} w={2} />
+              </span>
+            );
+          }
           return (
             <span className="ph-dc" key={h.tanggal} title={nama} role="img" aria-label={nama} style={{ background: `var(--${warna}-l)`, color: `var(--${warna}-t)` }}>
               <Ikon nama={STATUS[h.status][1]} s={14} w={2} />
@@ -72,7 +85,7 @@ const bagianKehadiran = (r) => {
         })}
       </div>
       <div className="ph-lg">
-        {LEGENDA.map((k) => <span key={k}>{ikonStatus(k, 14)}{STATUS[k][0]}</span>)}
+        {legenda.map((k) => <span key={k}>{ikonStatus(k, 14)}{STATUS[k][0]}</span>)}
         <span><span className="ph-dc kg-off ph-dc-kecil" aria-hidden="true" />Belum ada catatan</span>
       </div>
     </>
