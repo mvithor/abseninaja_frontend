@@ -28,11 +28,13 @@ import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import { format } from 'date-fns';
+import { id as localeIndonesia } from 'date-fns/locale/id';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import RekapAbsensiGlobalTable from 'src/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalTable';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import { LOCALE_TEKS_DATAGRID } from './localeTeksDataGrid';
+import { KETERANGAN_HARI_INI_MENUNGGU } from 'src/apps/agenda-akademik/aturanLaporanKalender';
 import { opsiRekapKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { sekarangSekolah, tanggalSekolah } from 'src/utils/waktuSekolah';
@@ -52,8 +54,10 @@ const JALUR_MUAT = {
   laporan: '/api/v1/admin-sekolah/rekap/laporan',
   absensi: '/api/v1/admin-sekolah/rekap/generate-absensi-tanggal',
 };
-const LAPORAN_KOSONG = { siswa: [], namaSekolah: '' };
-const ABSENSI_KOSONG = { tanggalArray: [], rekap: [] };
+// `menunggu`: server menandai hari ini belum dihitung (sampai jam pulang). Server lama tidak mengirim kuncinya.
+const LAPORAN_KOSONG = { siswa: [], namaSekolah: '', menunggu: false };
+const ABSENSI_KOSONG = { tanggalArray: [], rekap: [], menunggu: false };
+const catatanMenunggu = <Alert severity="info" sx={{ mb: 2 }}>{KETERANGAN_HARI_INI_MENUNGGU}</Alert>;
 
 const statusColor = (v) => {
   if (v === '✔') return 'green';     // Hadir
@@ -122,10 +126,11 @@ const RekapAbsensiList = () => {
       const params = { kelasId: idKelas, startDate: format(mulai, 'yyyy-MM-dd'), endDate: format(akhir, 'yyyy-MM-dd') };
       const { data } = await axiosInstance.get(JALUR_MUAT[jenis], { params });
       if (nomor !== nomorMuat.current) return;
+      const menunggu = data?.hari_ini_menunggu === true;
       if (jenis === 'laporan') {
-        setLaporan({ siswa: data.data || [], namaSekolah: data.namaSekolah || 'Nama Sekolah Tidak Diketahui' });
+        setLaporan({ siswa: data.data || [], namaSekolah: data.namaSekolah || 'Nama Sekolah Tidak Diketahui', menunggu });
       } else {
-        setAbsensi({ tanggalArray: data?.tanggalArray || [], rekap: data?.rekap || [] });
+        setAbsensi({ tanggalArray: data?.tanggalArray || [], rekap: data?.rekap || [], menunggu });
       }
     } catch {
       if (nomor !== nomorMuat.current) return;
@@ -206,7 +211,7 @@ const RekapAbsensiList = () => {
     const ekspor = { dibatalkan: false };
     eksporAktif.current = ekspor;
     const berlaku = () => !ekspor.dibatalkan && masihSahSesi();
-    const potret = { siswaData: laporan.siswa, namaSekolah: laporan.namaSekolah, startDate, endDate, adminName: user?.name };
+    const potret = { siswaData: laporan.siswa, namaSekolah: laporan.namaSekolah, menunggu: laporan.menunggu, startDate, endDate, adminName: user?.name };
     setGalatEkspor(null);
     setIsMemuatPdf(true);
     try {
@@ -235,11 +240,12 @@ const RekapAbsensiList = () => {
     }
   };
 
-  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, startDate, endDate, adminName: namaAdmin }, berlaku) => {
+  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, menunggu, startDate, endDate, adminName: namaAdmin }, berlaku) => {
     const doc = new jsPDF();
     const adminName = namaAdmin || "Admin Tidak Diketahui";
-    const tanggalRekap = `${format(startDate, "dd MMMM yyyy")} - ${format(endDate, "dd MMMM yyyy")}`;
-    const currentDate = format(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
+    const formatTanggalPdf = (tanggal, pola) => format(tanggal, pola, { locale: localeIndonesia });
+    const tanggalRekap = `${formatTanggalPdf(startDate, "dd MMMM yyyy")} - ${formatTanggalPdf(endDate, "dd MMMM yyyy")}`;
+    const currentDate = formatTanggalPdf(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
 
     doc.setFontSize(16);
     doc.text("Laporan Absensi", 105, 15, { align: "center" });
@@ -248,6 +254,7 @@ const RekapAbsensiList = () => {
     doc.text(`Nama Sekolah: ${namaSekolah}`, 15, 25);
     doc.text(`Admin: ${adminName}`, 15, 32);
     doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39);
+    if (menunggu) doc.text(KETERANGAN_HARI_INI_MENUNGGU, 15, 46);
 
     const tableColumn = ["No", "Nama Murid", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
     const tableRows = siswaData.map((siswa, index) => {
@@ -269,7 +276,7 @@ const RekapAbsensiList = () => {
     autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
-      startY: isFirstPage ? 45 : 20, 
+      startY: menunggu ? 52 : 45,
       theme: "striped",
       headStyles: { fillColor: [0, 102, 204], textColor: [255, 255, 255], halign: "center" },
       alternateRowStyles: { fillColor: [240, 240, 240] },
@@ -300,6 +307,7 @@ const RekapAbsensiList = () => {
     const printWindow = window.open('', '', 'width=800,height=600');
     printWindow.document.write('<html><head><title>Laporan Absensi</title></head><body>');
     printWindow.document.write('<h2>Laporan Absensi</h2>');
+    if (laporan.menunggu) printWindow.document.write(`<p>${KETERANGAN_HARI_INI_MENUNGGU}</p>`);
     printWindow.document.write('<table border="1" cellspacing="0" cellpadding="5">');
     printWindow.document.write('<tr><th>No</th><th>Nama Murid</th><th>Total Hadir</th><th>Total Terlambat</th><th>Total Sakit</th><th>Total Izin</th><th>Total Tanpa Keterangan</th></tr>');
 
@@ -440,6 +448,7 @@ const RekapAbsensiList = () => {
                 <CircularProgress />
               ) : (
                 <>
+                  {laporan.menunggu && catatanMenunggu}
                   <TableContainer component={Paper} variant="outlined">
                     <Table>
                       <TableHead>
@@ -523,6 +532,8 @@ const RekapAbsensiList = () => {
               ) : isFetching ? (
                 <CircularProgress />
               ) : (
+                <>
+                {absensi.menunggu && catatanMenunggu}
                 <div style={{ height: 500, width: '100%' }}>
                   <DataGrid
                     localeText={LOCALE_TEKS_DATAGRID}
@@ -589,6 +600,7 @@ const RekapAbsensiList = () => {
                     }}
                   />
                 </div>
+                </>
               )}
             </>
           )}

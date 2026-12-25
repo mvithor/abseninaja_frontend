@@ -27,6 +27,7 @@ before(async () => {
     laporan: 'src/apps/agenda-akademik/LaporanKehadiran.jsx',
     peta: 'src/apps/admin-sekolah/dasbor/blok/PetaPanas.jsx',
     kartuTren: 'src/apps/kepala-sekolah/ringkasan/KartuTren.jsx',
+    grafik: 'src/apps/kepala-sekolah/ringkasan/GrafikBatang.jsx',
     kelasSamping: 'src/apps/kepala-sekolah/ringkasan/KelasSamping.jsx',
     kartuKelas: 'src/apps/kepala-sekolah/ringkasan/KartuKelas.jsx',
     rincian: 'src/apps/kepala-sekolah/laporan/kalender/RincianKalender.jsx',
@@ -410,6 +411,38 @@ describe('tren kepala sekolah: titik hari ini yang sementara', () => {
     const basi = susunTren([titikTren('2026-12-14', 90, 10, false), titikTren('2026-12-15', 30, 5, true)]).titik;
     const garis = garisMurid(basi, HARI_INI, 80);
     assert.deepEqual([garis.nilai, garis.selisih, garis.sebelum], [[90, 80], -10, '2026-12-14']);
+  });
+
+  it('penanda: baris tabel hari ini diberi "(sementara)", angkanya tidak diubah', () => {
+    const teks = kartuTren(tren(titikTren(HARI_INI, 10, 40, true))).tabel();
+    assert.equal(teks.match(/sementara/g)?.length, 1);
+    assert.match(teks, /Rab 16 \(sementara\)/);
+    assert.match(teks, /40/);
+  });
+
+  it('penanda: di bawah grafik menyebut hari yang masih sementara', () => {
+    const kartu = kartuTren(tren(titikTren(HARI_INI, 10, 40, true)));
+    assert.match(kartu.teks(), /Rab 16 \(sementara\): belum masuk rata-rata\./);
+  });
+
+  it('penanda: label dan keterangan batang hari ini menyebut sementara', () => {
+    const { batang } = tren(titikTren(HARI_INI, 10, 40, true));
+    const r = renderDangkal(m.grafik.default, { batang });
+    const kolom = () => cariSemua(r.render(), (el) => el.props?.className?.startsWith?.('kx-col') && el.props['aria-label']);
+    assert.deepEqual(kolom().map((k) => / \(sementara\):/.test(k.props['aria-label'])), [false, false, true]);
+    kolom()[2].props.onFocus();
+    const keterangan = cariSemua(r.render(), (el) => el.props?.className === 'kx-tip')[0];
+    assert.match(teksPohon(keterangan), /\(sementara\)/);
+  });
+
+  it('penanda: tanpa bendera sementara tidak ada tambahan apa pun', () => {
+    for (const bendera of [undefined, false]) {
+      const data = tren(titikTren(HARI_INI, 10, 40, bendera));
+      assert.doesNotMatch(kartuTren(data).teks(), /sementara/);
+      assert.doesNotMatch(kartuTren(data).tabel(), /sementara/);
+      const kolom = cariSemua(renderDangkal(m.grafik.default, { batang: data.batang }).render(), (el) => el.props?.['aria-label']);
+      assert.equal(kolom.some((k) => /sementara/.test(k.props['aria-label'])), false);
+    }
   });
 });
 
