@@ -1,6 +1,7 @@
-// Halaman "Unduh" presensi pegawai: catatan presensi sendiri satu bulan sebagai PDF atau CSV, dibuat di
-// peramban. Satu GET riwayat per bulan (kunci cache sama dengan halaman Presensi); menekan tombol tidak meminta apa pun.
-import { useRef, useState } from 'react';
+// Halaman "Unduh" presensi pegawai: catatan presensi sendiri sebagai PDF, dibuat di peramban. Guru mapel melihat rekap per
+// semester (`unduhPresensiSemester`); pegawai lain, atau guru yang daftar semesternya tidak tersedia, satu bulan per layar.
+// Satu GET riwayat per bulan (kunci cache sama dengan halaman Presensi); menekan tombol tidak meminta apa pun.
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
@@ -19,68 +20,30 @@ import { bulanPresensi, tanpaAngkaBulan } from 'src/apps/guru-sekolah/presensi/a
 import { bulanDariTanggal } from 'src/apps/guru-sekolah/dasbor/presensiDasbor';
 import { TEKS_BULAN_KOSONG, TEKS_PEMANTAUAN, hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import { opsiHariIni, opsiRiwayatSaya } from 'src/apps/presensi-pegawai/kueriPresensi';
-import { namaBerkas, susunBerkas, susunCsv, susunPdf } from 'src/apps/presensi-pegawai/unduhPresensi';
+import { namaBerkas, susunBerkas } from 'src/apps/presensi-pegawai/unduhPresensi';
+import useUnduhPdfPresensi from 'src/apps/presensi-pegawai/unduhPresensiPdf';
+import RekapSemester, { Kepala as KepalaSemester } from 'src/apps/presensi-pegawai/unduhPresensiSemester';
+import { opsiSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { GURU_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { PERSONA, hasPersona } from 'src/portals/registry';
 import axiosInstance from 'src/utils/axiosInstance';
 import useLogout from 'src/hooks/useLogout';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
-import { rekamSesi } from 'src/utils/cacheSesi';
-import { galatBuatPdf, galatMuatPdf, muatPustakaPdf } from 'src/utils/pustakaPdf';
-import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { pilihNamaSekolah, pilihPresensiDinyatakanMati } from 'src/utils/sekolahSesi';
-import { MEREK } from 'src/theme/admin/token';
-
-const PESAN_GAGAL_CSV = 'Berkas CSV gagal dibuat. Coba lagi.';
 
 const IsiUnduh = ({ bulan, data, hariIni, zona }) => {
   const namaPegawai = useSelector((state) => state.user.name);
   const namaSekolah = useSelector(pilihNamaSekolah);
-  const sibuk = useRef(false);
-  const [memuat, setMemuat] = useState(false);
-  const [galat, setGalat] = useState(null);
-  const [hasil, setHasil] = useState('');
+  const { memuat, galat, hasil, unduh: unduhPdf } = useUnduhPdfPresensi();
 
   const ringkasan = bulanPresensi(bulan, data.daftar, hariIni, zona, data.presensi_mulai);
   const tanpaAngka = tanpaAngkaBulan(ringkasan);
   const kosong = data.daftar.length === 0;
 
-  const unduh = async (jenis) => {
-    if (sibuk.current || kosong) return;
-    // Sesi dicatat saat tombol ditekan: keluar atau ganti akun selagi pustaka dimuat tidak menghasilkan berkas.
-    const sesiMasihSah = rekamSesi();
-    sibuk.current = true;
-    setGalat(null);
-    setHasil('');
-    const isi = susunBerkas({
-      bulan, daftar: data.daftar, presensiMulai: data.presensi_mulai, hariIni, zona, namaSekolah, namaPegawai,
-    });
-    const nama = namaBerkas(namaPegawai, bulan, jenis);
-    try {
-      let blob;
-      if (jenis === 'csv') {
-        blob = new Blob([susunCsv(isi)], { type: 'text/csv;charset=utf-8' });
-      } else {
-        setMemuat(true);
-        let pustaka;
-        try {
-          pustaka = await muatPustakaPdf();
-        } catch (e) {
-          if (sesiMasihSah()) setGalat(galatMuatPdf(e));
-          return;
-        }
-        if (!sesiMasihSah()) return;
-        blob = susunPdf(pustaka.jsPDF, pustaka.autoTable, isi, MEREK[600]).output('blob');
-      }
-      if (!sesiMasihSah()) return;
-      picuUnduhBlob(blob, nama);
-      setHasil(`Berkas ${nama} diunduh.`);
-    } catch (e) {
-      console.error(e);
-      if (sesiMasihSah()) setGalat(jenis === 'csv' ? { pesan: PESAN_GAGAL_CSV } : galatBuatPdf());
-    } finally {
-      sibuk.current = false;
-      setMemuat(false);
-    }
-  };
+  const unduh = () => (kosong ? undefined : unduhPdf(
+    () => susunBerkas({ bulan, daftar: data.daftar, presensiMulai: data.presensi_mulai, hariIni, zona, namaSekolah, namaPegawai }),
+    namaBerkas(namaPegawai, bulan, 'pdf'),
+  ));
 
   return (
     <>
@@ -90,10 +53,9 @@ const IsiUnduh = ({ bulan, data, hariIni, zona }) => {
       </div>
       {cacahStatus(ringkasan.ringkas, tanpaAngka)}
       <div className="ps-un-aksi">
-        <button type="button" className="btn-p" onClick={() => unduh('pdf')} disabled={kosong || memuat} aria-busy={memuat}>
+        <button type="button" className="btn-p" onClick={unduh} disabled={kosong || memuat} aria-busy={memuat}>
           {memuat ? 'Menyiapkan PDF...' : 'Unduh PDF'}
         </button>
-        <button type="button" className="btn-s" onClick={() => unduh('csv')} disabled={kosong || memuat}>Unduh CSV</button>
       </div>
       {kosong && <p className="ket">{TEKS_BULAN_KOSONG} Tombol unduh aktif bila sudah ada catatan.</p>}
       {galat && <p className="ket gagal" role="alert">{galat.pesan}</p>}
@@ -112,7 +74,8 @@ IsiUnduh.propTypes = {
 };
 
 const UnduhPresensi = () => {
-  const userId = useSelector((state) => state.user.userId);
+  const user = useSelector((state) => state.user);
+  const { userId } = user;
   const mati = useSelector(pilihPresensiDinyatakanMati);
   const zonaToken = useSchoolTimezone();
   const keluar = useLogout();
@@ -122,7 +85,24 @@ const UnduhPresensi = () => {
   const tanggal = hariIniServer?.tanggal ?? hariIniDiZona(zonaToken);
   const bulanIni = bulanDariTanggal(tanggal);
   const bulan = bulanPilihan ?? bulanIni;
-  const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: !mati });
+  // Daftar semester hanya untuk guru mapel (rutenya dijaga persona itu).
+  const guru = hasPersona(user, PERSONA.GURU_MAPEL) && !mati;
+  const semester = useQuery({ ...opsiSemester(GURU_API), enabled: guru });
+  const perSemester = guru && semester.data?.length > 0;
+  const menunggu = guru && semester.isPending && semester.fetchStatus !== 'paused';
+  const riwayat = useQuery({ ...opsiRiwayatSaya(axiosInstance, userId, bulan), enabled: !mati && !perSemester && !menunggu });
+
+  if (menunggu || perSemester) {
+    return (
+      <HalamanKepsek judul="Unduh" keterangan="Unduh catatan presensi sendiri">
+        <div className="ct kx">
+          {perSemester
+            ? <RekapSemester userId={userId} tanggal={tanggal} zonaToken={zonaToken} semester={semester.data} onMasukUlang={keluar} />
+            : <><KepalaSemester /><span className="sk" style={{ height: 420, borderRadius: 12 }} aria-busy="true" /></>}
+        </div>
+      </HalamanKepsek>
+    );
+  }
 
   let isi;
   if (riwayat.isPending && riwayat.fetchStatus === 'paused') {
