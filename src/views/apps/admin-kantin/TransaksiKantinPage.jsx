@@ -269,6 +269,11 @@ const TransaksiKantinPage = () => {
                           <Typography variant="body2" fontWeight={600}>
                             {trx.kode_transaksi}
                           </Typography>
+                          {trx.reversal && (
+                            <Typography variant="caption" color="text.primary">
+                              Sudah dibatalkan ({trx.reversal.kode_transaksi})
+                            </Typography>
+                          )}
                         </TableCell>
                         <TableCell align="center">
                           <Chip size="small" label={jenis.label} color={jenis.color} variant="outlined" />
