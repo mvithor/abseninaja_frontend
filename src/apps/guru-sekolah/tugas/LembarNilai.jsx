@@ -50,6 +50,8 @@ const LembarNilai = ({
   const klien = useQueryClient();
   const { kueri, data, isian, bacaSaja, maks } = useNilaiKelas({
     api, userId, tugasId,
+    // Satu murid satu simpanan: daftar kelas tidak diminta ulang tiap kali (ia tumbuh mengikuti jumlah murid).
+    muatSesudahSimpan: false,
     // Daftar tugas cukup ditandai usang: memuatnya lagi tiap satu murid menghabiskan batas permintaan.
     setelahSimpan: () => klien.invalidateQueries({ queryKey: ['guru-tugas', userId], refetchType: 'none' }),
   });
@@ -62,6 +64,8 @@ const LembarNilai = ({
   const kertas = tugas?.submission_mode === 'TEXT';
   const siap = Boolean(data);
   const draf = tugas?.status === 'DRAFT';
+  const mati = !m || bacaSaja || m.terkunci || isian.mengirim;
+  const difokus = useRef(null);
 
   useEffect(() => {
     if (!siap || draf) return;
@@ -71,18 +75,24 @@ const LembarNilai = ({
     else if (!m) onMaju({ lewati: true });
   }, [siap, kertas, siswaId, Boolean(m)]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => { setGalat(''); }, [siswaId, siap]);
+
+  // Sekali per murid, sesudah kotaknya aktif: kotak yang masih mati (daftar sedang dimuat ulang) tidak bisa difokus.
   useEffect(() => {
-    setGalat('');
-    if (!siswaId || !siap || !window.matchMedia?.('(min-width:768px)').matches) return;
-    kotak.current?.querySelector('input')?.focus({ preventScroll: true });
-    kotak.current?.querySelector('input')?.select();
-  }, [siswaId, siap]);
+    if (!siswaId || mati || difokus.current === siswaId || !window.matchMedia?.('(min-width:768px)').matches) return;
+    const input = kotak.current?.querySelector('input');
+    if (!input) return;
+    difokus.current = siswaId;
+    input.focus({ preventScroll: true });
+    input.select();
+  }, [siswaId, mati]);
 
   // Maju hanya sesudah server menerima simpanan ini, bukan hasil simpanan sebelumnya.
   useEffect(() => {
     if (!tunggu || isian.hasil === tunggu.sebelum || !isian.hasil) return;
     setTunggu(null);
-    if (isian.hasil.jenis === 'berhasil') onMaju({ info: tunggu.info, kunci: tunggu.kunci });
+    // `sudahSama`: sesudah bentrok, angka yang diisi ternyata sudah tersimpan.
+    if (isian.hasil.jenis === 'berhasil' || isian.hasil.sudahSama) onMaju({ info: tunggu.info, kunci: tunggu.kunci });
   }, [isian.hasil]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const judul = tugas?.judul ?? 'Beri nilai';
@@ -109,7 +119,6 @@ const LembarNilai = ({
   const status = keteranganNilai(m.isiAngka, { kkm, maks });
   const bernilai = isian.murid.filter((x) => x.angka !== null && x.angka !== undefined);
   const rata = rataKelas(bernilai.map((x) => x.angka), { maks });
-  const mati = bacaSaja || m.terkunci || isian.mengirim;
   // "Murid sebelumnya" dan "Lewati" tidak membuang isian tanpa bertanya.
   const pindahMurid = (aksi) => {
     const jalan = () => { setBuang(null); setTunggu(null); setGalat(''); isian.batalkan(); aksi(); };

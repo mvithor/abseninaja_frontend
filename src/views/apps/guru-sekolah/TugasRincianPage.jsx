@@ -56,7 +56,10 @@ const TugasRincianPage = () => {
   const t = aksesHilang(rincian.error) ? null : rincian.data;
   // Kelas lain dari tugas yang sama. Selagi daftar belum ada, tugas ini berdiri sendiri.
   const semua = useSemuaTugas(api, userId, Boolean(id));
-  const grup = semua.data ? grupDari(gabungTugas(semua.data), id) : null;
+  // Sesudah simpan nilai hanya rincian yang dimuat ulang: hitungannya menimpa baris daftar kelas yang pernah dibuka.
+  const [metrik, setMetrik] = useState({});
+  if (t?.metrics && metrik[t.id] !== t.metrics) setMetrik({ ...metrik, [t.id]: t.metrics });
+  const grup = semua.data ? grupDari(gabungTugas(semua.data.map((b) => (metrik[b.id] ? { ...b, metrics: metrik[b.id] } : b))), id) : null;
   const hariIni = hariIniDiZona(zona);
 
   const kelas = t ? `${t.jadwal?.mapel ?? ''} ${t.jadwal?.kelas ?? ''}`.trim() : '';

@@ -20,9 +20,11 @@ const KOSONG = Object.freeze({});
  * @param {()=>unknown} [opsi.muatUlang]
  * @param {{current:boolean}} [opsi.kotorRef] diisi status "ada isian", untuk menahan muat ulang saat tab aktif lagi
  * @param {string} [opsi.ingatPertama] peringatan yang harus disetujui sebelum simpan (kontrak 10.8)
+ * @param {boolean} [opsi.muatSesudahSimpan] `false`: simpanan yang diterima penuh tidak memanggil `muatUlang` (angkanya
+ *   sudah tampil dari kiriman); bentrok, murid dilewati, dan galat tetap memuat ulang.
  */
 const useIsianNilai = ({
-  murid, versi = 0, maks = 100, bidang, kirim, muatUlang, kotorRef, ingatPertama = '',
+  murid, versi = 0, maks = 100, bidang, kirim, muatUlang, kotorRef, ingatPertama = '', muatSesudahSimpan = true,
 }) => {
   const [draf, setDraf] = useState(KOSONG);
   const [terkirim, setTerkirim] = useState({ versi, nilai: KOSONG });
@@ -58,6 +60,13 @@ const useIsianNilai = ({
     };
   });
 
+  // Digabung per murid: simpan catatan sesudah angka tidak boleh memundurkan angkanya.
+  const lapisi = (entri) => setTerkirim((lama) => {
+    const nilai = { ...lama.nilai };
+    Object.entries(nilaiTerkirim(entri, bidang)).forEach(([id, baru]) => { nilai[id] = { ...nilai[id], ...baru }; });
+    return { versi: lama.versi, nilai };
+  });
+
   const ubah = (id, kunci, teks) => {
     const m = dasar.find((x) => x.id === id);
     if (!m || m.terkunci || mengirimRef.current) return;
@@ -90,12 +99,7 @@ const useIsianNilai = ({
       const pasti = lewat.jumlah === 0 || lewat.ids.length >= lewat.jumlah;
       if (pasti) {
         setDraf((lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
-        // Digabung per murid: simpan catatan sesudah angka tidak boleh memundurkan angkanya.
-        setTerkirim((lama) => {
-          const nilai = { ...lama.nilai };
-          Object.entries(nilaiTerkirim(tersimpan, bidang)).forEach(([id, baru]) => { nilai[id] = { ...nilai[id], ...baru }; });
-          return { versi: lama.versi, nilai };
-        });
+        lapisi(tersimpan);
       }
       setKonflik(null);
       if (lewat.jumlah > 0) {
@@ -109,7 +113,7 @@ const useIsianNilai = ({
           ? { jenis: 'info', pesan: `${k.entries.length} murid tersimpan. Tekan Simpan lagi untuk ${k.sisa} murid berikutnya.` }
           : { jenis: 'berhasil', pesan: 'Nilai tersimpan.' });
       }
-      await segarkan();
+      if (muatSesudahSimpan || lewat.jumlah > 0) await segarkan();
     } catch (galat) {
       if (!masihSah()) return;
       const u = uraiGalatNilai(galat);
@@ -156,11 +160,19 @@ const useIsianNilai = ({
       tersimpan: { angka: k[bidang.angka] ?? null, catatan: bidang.catatan ? k[bidang.catatan] ?? null : null },
       isian: { angka: draf[k.siswa_id]?.angka, catatan: draf[k.siswa_id]?.catatan },
     })),
-    pakaiIsianSaya: () => {
+    pakaiIsianSaya: async () => {
       const baru = pakaiDasarKonflik(draf, konflik ?? [], bidang, maks);
-      setDraf(baru);
       setKonflik(null);
-      return kirimDraf(baru);
+      if (susunKiriman(drafBerlaku(baru, dasar), bidang, maks).berubah.length > 0) {
+        setDraf(baru);
+        await kirimDraf(baru);
+        return;
+      }
+      // Isian sama dengan yang sudah tersimpan: tidak ada yang dikirim. Angka tersimpan ditampilkan, lalu dimuat ulang.
+      lapisi(konflik ?? []);
+      setDraf(KOSONG);
+      setHasil({ jenis: 'info', pesan: 'Nilai itu sudah tersimpan.', sudahSama: true });
+      await segarkan();
     },
     /** Tutup tanpa memilih: isian tetap di layar, simpan berikutnya menampilkan bedanya lagi. */
     tutupKonflik: () => setKonflik(null),

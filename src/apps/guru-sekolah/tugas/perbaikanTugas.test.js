@@ -214,3 +214,206 @@ describe('daftar tugas disaring per kelas', () => {
     assert.equal(cariNama(pohon, 'Kosongan').props.judul, 'Tidak ada tugas yang cocok');
   });
 });
+
+const BIDANG = { angka: 'score', catatan: 'feedback' };
+const bentrok409 = (konflik) => Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'NILAI_BERBEDA', konflik }, headers: {} } });
+const tekan = (layar, teks) => tombol(layar.render(), teks).props.onClick();
+const isianDari = (layar) => cariNama(layar.render(), 'DialogNilai').props.isian;
+const selesaikan = async (layar) => { await tunggu(); layar.render(); };
+
+describe('bentrok dengan angka yang sama', () => {
+  it('tidak mengirim apa pun, angka tersimpan tetap tampil, dan daftar dimuat ulang', async () => {
+    lingkungan();
+    const kirim = [];
+    const muat = [];
+    let nilai;
+    const opsi = {
+      murid: [{ id: 'a', nama: 'Murid A', angka: null, catatan: null }], versi: 1, maks: 100, bidang: BIDANG, muatUlang: () => muat.push(1),
+      kirim: async (badan) => { kirim.push(badan); throw bentrok409([{ siswa_id: 'a', score: 85, feedback: null }]); },
+    };
+    const layar = renderDangkal(() => { nilai = m.isian.default(opsi); return null; });
+    nilai.ubahAngka('a', '85');
+    layar.render();
+    await nilai.simpan();
+    layar.render();
+    await nilai.pakaiIsianSaya();
+    layar.render();
+    assert.equal(kirim.length, 1);
+    assert.equal(muat.length, 1);
+    assert.equal(nilai.murid[0].isiAngka, '85');
+    assert.equal(nilai.kotor, false);
+    assert.equal(nilai.hasil.sudahSama, true);
+    layar.bongkar();
+  });
+
+  it('menilai satu murid maju ke murid berikutnya', async () => {
+    lingkungan();
+    globalThis.__apiUji.simpanNilaiTugas = async () => { throw bentrok409([{ siswa_id: 'b', score: 85, feedback: null }]); };
+    const r = pasangLembar();
+    r.kotak().onUbah('85');
+    tekan(r.layar, 'Simpan dan lanjut');
+    await isianDari(r.layar).lanjutSimpan();
+    await selesaikan(r.layar);
+    assert.equal(r.maju.length, 0);
+    await isianDari(r.layar).pakaiIsianSaya();
+    await selesaikan(r.layar);
+    assert.deepEqual(r.maju.map((x) => x.kunci), ['t-1:b']);
+    r.layar.bongkar();
+  });
+});
+
+describe('menilai satu murid: satu simpanan tidak memuat ulang daftar kelas', () => {
+  const simpanSatu = async (r, angka) => {
+    r.kotak().onUbah(angka);
+    tekan(r.layar, 'Simpan dan lanjut');
+    const isian = isianDari(r.layar);
+    if (isian.tanya) await isian.lanjutSimpan();
+    await selesaikan(r.layar);
+  };
+
+  it('tanpa GET roster, dan peringatan nilai pertama hanya sekali', async () => {
+    lingkungan();
+    const r = pasangLembar();
+    await simpanSatu(r, '80');
+    r.layar.render({ ...r.props, siswaId: 'a' });
+    r.kotak().onUbah('90');
+    tekan(r.layar, 'Simpan dan lanjut');
+    assert.equal(isianDari(r.layar).tanya, false);
+    await selesaikan(r.layar);
+    assert.deepEqual([simpan.length, muatRoster.length, r.maju.length], [2, 0, 2]);
+    r.layar.bongkar();
+  });
+
+  it('murid yang dilewati server tetap memuat ulang daftar dan tidak maju', async () => {
+    lingkungan();
+    globalThis.__apiUji.simpanNilaiTugas = async () => ({ summary: { updated: 0, invalid: 1 }, results: [{ siswa_id: 'b', status: 'invalid' }] });
+    const r = pasangLembar();
+    await simpanSatu(r, '80');
+    assert.deepEqual([muatRoster.length, r.maju.length], [1, 0]);
+    r.layar.bongkar();
+  });
+
+  it('catatan yang tampil sesudah simpan dipangkas seperti di server, jadi simpan berikutnya menyebut isi tersimpan', async () => {
+    lingkungan();
+    const r = pasangLembar();
+    const catatan = () => cariSemua(r.layar.render(), (e) => e.type === 'textarea')[0].props;
+    catatan().onChange({ target: { value: 'Rapi ' } });
+    await simpanSatu(r, '80');
+    assert.equal(catatan().value, 'Rapi');
+    catatan().onChange({ target: { value: 'Rapi sekali' } });
+    tekan(r.layar, 'Simpan dan lanjut');
+    await selesaikan(r.layar);
+    assert.deepEqual(simpan[1].sebelumnya, [{ siswa_id: 'b', feedback: 'Rapi' }]);
+    r.layar.bongkar();
+  });
+
+  it('fokus sampai ke kotak murid berikutnya walau kotaknya sempat mati', async () => {
+    lingkungan();
+    window.matchMedia = () => ({ matches: true });
+    let lepas;
+    globalThis.__apiUji.simpanNilaiTugas = () => new Promise((selesai) => { lepas = selesai; });
+    const r = pasangLembar();
+    const fokus = [];
+    cariSemua(r.layar.render(), (e) => e.type === 'section' && e.props.className === 'kt tg-isn')[0].props.ref.current = {
+      querySelector: () => ({ focus: () => fokus.push('fokus'), select: () => {} }),
+    };
+    r.kotak().onUbah('80');
+    tekan(r.layar, 'Simpan dan lanjut');
+    const kirim = isianDari(r.layar).lanjutSimpan();
+    r.layar.render({ ...r.props, siswaId: 'a' });
+    assert.equal(r.kotak().disabled, true);
+    assert.equal(fokus.length, 0);
+    lepas({ summary: { updated: 1, invalid: 0 } });
+    await kirim;
+    await selesaikan(r.layar);
+    assert.equal(r.kotak().disabled, false);
+    assert.equal(fokus.length, 1);
+    delete window.matchMedia;
+    r.layar.bongkar();
+  });
+});
+
+describe('rincian sesudah simpan nilai', () => {
+  it('rincian dimuat ulang, daftar tugas hanya ditandai usang', async () => {
+    lingkungan();
+    const layar = renderDangkal(m.pengumpulan.default, propsPengumpulan());
+    cariSemua(layar.render(), (e, n) => n === 'KotakNilai')[0].props.onUbah('80');
+    cariNama(layar.render(), 'BilahSimpan').props.onSimpan();
+    await isianDari(layar).lanjutSimpan();
+    assert.deepEqual(invalid, [
+      { queryKey: ['guru-tugas-rincian', 7, 't-1'] },
+      { queryKey: ['guru-tugas', 7], refetchType: 'none' },
+    ]);
+    layar.bongkar();
+  });
+
+  it('hitungan "Beri nilai" dan kunci ubah mengikuti rincian, bukan daftar yang usang', () => {
+    lingkungan({
+      tugas: tugasRinci({ metrics: { submissions_submitted: 3, submissions_graded: 3 } }),
+      daftar: [barisDaftar('t-1', 'o-1', 'IX A', [3, 0]), barisDaftar('t-2', 'o-2', 'IX B', [2, 0])],
+    });
+    const pohon = renderDangkal(m.rincian.default).render();
+    assert.equal(teksPohon(tombol(pohon, 'Beri nilai')), 'Beri nilai (2)');
+    assert.equal(tombol(pohon, 'Ubah tugas').props.disabled, true);
+    assert.equal(tombol(pohon, 'Arsipkan').props.disabled, true);
+  });
+});
+
+describe('formulir: konfirmasi terbit tidak dilompati', () => {
+  const AWAL = {
+    offeringIds: ['o-1', 'o-2'], judul: 'Latihan', instruksi: '', kategori: 'HARIAN', sifat: '', kkm: '', jenisSoal: '',
+    mode: 'FILE', maksLampiran: '3', tenggat: '2026-12-30', terlambat: false, batasTerlambat: '', nilaiMaks: '', sasaran: 'FULL_CLASS', murid: [],
+  };
+  const KELAS = [{ offeringId: 'o-1', kelas: 'IX A', mapelId: '1', mapel: 'Mapel' }, { offeringId: 'o-2', kelas: 'IX B', mapelId: '1', mapel: 'Mapel' }];
+  const terbuka = (layar) => cariSemua(layar.render(), (e, n) => n === 'DialogLaporan' && e.props.judul === 'Terbitkan tugas?')[0].props.buka;
+
+  const pasang = () => {
+    const terbit = [];
+    globalThis.__uji = { queryClient: { invalidateQueries: () => {}, removeQueries: () => {} }, useQuery: () => ({ data: undefined, error: null }) };
+    const api = {
+      buatTugas: async (d) => {
+        if (d.offering_id === 'o-2') throw new Error('putus');
+        return { data: { id: 't-1', status: 'DRAFT' } };
+      },
+      terbitkanTugas: async (id) => { terbit.push(id); return { data: { id, status: 'PUBLISHED' } }; },
+    };
+    const layar = renderDangkal(m.formulir.default, { api, userId: 7, hariIni: '2026-12-24', awal: AWAL, mode: 'baru', kelasList: KELAS, onSelesai: () => {} });
+    return { layar, terbit };
+  };
+
+  it('draf yang tersimpan sebagian: tombol tetap "Terbitkan" dan membuka konfirmasi', async () => {
+    const { layar, terbit } = pasang();
+    await tekan(layar, 'Simpan draf');
+    await tunggu();
+    assert.equal(tombol(layar.render(), 'Coba terbitkan lagi'), null);
+    await tekan(layar, 'Terbitkan');
+    assert.equal(terbuka(layar), true);
+    assert.equal(terbit.length, 0);
+  });
+
+  it('terbit yang sudah dikonfirmasi dan gagal sebagian: dicoba lagi tanpa konfirmasi, sampai guru menyimpan draf', async () => {
+    const { layar } = pasang();
+    await tekan(layar, 'Terbitkan');
+    await cariSemua(layar.render(), (e) => e.type === 'button' && e.props.className === 'btn-p tg-ya')[0].props.onClick();
+    await tunggu();
+    assert.ok(tombol(layar.render(), 'Coba terbitkan lagi'));
+    await tekan(layar, 'Simpan draf');
+    await tunggu();
+    assert.equal(tombol(layar.render(), 'Coba terbitkan lagi'), null);
+  });
+});
+
+describe('catatan untuk murid yang belum mengumpulkan', () => {
+  const roster = { ...ROSTER, data: { ...ROSTER.data, roster: [murid('a', 'Murid A'), murid('b', 'Murid B', { submitted_at: null, feedback: 'Susulan' }), murid('c', 'Murid C', { submitted_at: null })] } };
+
+  it('dicatat langsung di baris; yang mengumpulkan tetap lewat "Buka"', () => {
+    lingkungan({ roster });
+    const layar = renderDangkal(m.pengumpulan.default, propsPengumpulan());
+    const label = () => cariSemua(layar.render(), (e) => e.type === 'button' && e.props.className === 'bt tolak').map((e) => e.props['aria-label']);
+    assert.deepEqual(label(), ['Buka jawaban Murid A', 'Ubah catatan Murid B', 'Catatan Murid C']);
+    tekan({ render: () => cariSemua(layar.render(), (e) => e.props['aria-label'] === 'Catatan Murid C')[0] }, 'Catatan');
+    cariSemua(layar.render(), (e) => e.type === 'textarea')[0].props.onChange({ target: { value: 'Belum menyerahkan' } });
+    assert.equal(isianDari(layar).jumlahBerubah, 1);
+    layar.bongkar();
+  });
+});

@@ -26,7 +26,12 @@ const DaftarPengumpulan = ({
 }) => {
   const klien = useQueryClient();
   const { kueri, data, isian, bacaSaja } = useNilaiKelas({
-    api, userId, tugasId, setelahSimpan: () => klien.invalidateQueries({ queryKey: ['guru-tugas', userId] }),
+    api, userId, tugasId,
+    // Rincian dimuat ulang (kunci ubah dan arsip, hitungan kelas ini); daftar tugas cukup ditandai usang.
+    setelahSimpan: () => {
+      klien.invalidateQueries({ queryKey: ['guru-tugas-rincian', userId, tugasId] });
+      klien.invalidateQueries({ queryKey: ['guru-tugas', userId], refetchType: 'none' });
+    },
   });
   const [cari, setCari] = useState('');
   const [saring, setSaring] = useState('semua');
@@ -92,6 +97,7 @@ const DaftarPengumpulan = ({
                 {tampil.map((m) => {
                   const mati = bacaSaja || isian.mengirim;
                   const catatanTampil = Boolean(buka[m.id]);
+                  const bisaDibuka = !kertas && Boolean(m.submitted_at || adaJawaban(m));
                   return (
                     <li key={m.id} className={m.berubah ? 'ubah' : undefined}>
                       <div className="tg-mr-n">
@@ -107,12 +113,13 @@ const DaftarPengumpulan = ({
                         onUbah={(v) => { setTahanPindah(false); isian.ubahAngka(m.id, v.trim()); }}
                       />
                       <div className="tg-mr-a">
-                        {kertas && (!bacaSaja || m.catatan) && (
+                        {/* Yang tidak punya jawaban untuk dibuka (kertas, atau belum mengumpulkan) dicatat langsung di baris. */}
+                        {!bisaDibuka && (!bacaSaja || m.catatan) && (
                           <button type="button" className="bt tolak" aria-expanded={catatanTampil} aria-label={`${m.catatan ? 'Ubah catatan' : 'Catatan'} ${m.nama}`} onClick={() => setBuka((b) => ({ ...b, [m.id]: !b[m.id] }))}>
                             {m.catatan ? 'Ubah catatan' : 'Catatan'}
                           </button>
                         )}
-                        {!kertas && (m.submitted_at || adaJawaban(m) || m.catatan) && (
+                        {bisaDibuka && (
                           <button type="button" className="bt tolak" aria-label={`Buka jawaban ${m.nama}`} onClick={() => bilaBersih(() => onBuka(m.id))}>Buka</button>
                         )}
                       </div>

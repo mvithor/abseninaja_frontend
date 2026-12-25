@@ -1,16 +1,19 @@
 // Daftar pengumpulan satu tugas kelas beserta isian nilainya, dipakai rincian dan menilai satu murid. Satu permintaan
 // `roster-pengumpulan` per tugas kelas yang dibuka; kuncinya per tugas sehingga kedua halaman berbagi muatan.
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import useIsianNilai from '../penilaian-bersama/useIsianNilai.js';
+import { dilewati } from '../penilaian-bersama/aturanNilai.js';
 import { aksesHilang, ulangiMuat } from '../penilaian-bersama/galatPenilaian.js';
 import { belumAdaNilai, muridTugas } from '../penilaian/aturanSesi.js';
 import { rekamSesi } from '../../../utils/cacheSesi.js';
 
 export const INGAT_PERTAMA = 'Nilai langsung terlihat oleh murid dan wali. Sesudah nilai pertama tersimpan, tenggat, judul, dan nilai maksimal tugas tidak bisa diubah.';
 
-const useNilaiKelas = ({ api, userId, tugasId, setelahSimpan }) => {
+const useNilaiKelas = ({ api, userId, tugasId, setelahSimpan, muatSesudahSimpan = true }) => {
   const kotorRef = useRef(false);
+  // Tanpa muat ulang, daftar di memori belum tahu bahwa nilai pertama sudah tersimpan.
+  const [sudahBernilai, setSudahBernilai] = useState(false);
   const kueri = useQuery({
     queryKey: ['guru-tugas-roster', userId, tugasId],
     queryFn: () => api.rosterPengumpulan(tugasId, { sesiMasihSama: rekamSesi() }),
@@ -33,12 +36,14 @@ const useNilaiKelas = ({ api, userId, tugasId, setelahSimpan }) => {
     bidang: { angka: 'score', catatan: 'feedback' },
     kirim: async (kiriman, konfig) => {
       const jawaban = await api.simpanNilaiTugas({ tugas_id: tugasId, ...kiriman }, konfig);
+      if (!muatSesudahSimpan && dilewati(jawaban).jumlah === 0 && kiriman.entries.some((e) => (e.score ?? null) !== null)) setSudahBernilai(true);
       setelahSimpan?.();
       return jawaban;
     },
     muatUlang: () => kueri.refetch(),
     kotorRef,
-    ingatPertama: belumAdaNilai(roster) ? INGAT_PERTAMA : '',
+    ingatPertama: !sudahBernilai && belumAdaNilai(roster) ? INGAT_PERTAMA : '',
+    muatSesudahSimpan,
   });
   return { kueri, data, isian, bacaSaja, maks };
 };

@@ -107,6 +107,7 @@ const FormulirTugas = ({
   const [hapus, setHapus] = useState(null);
   const [tanyaTerbit, setTanyaTerbit] = useState(false);
   const [galatTerbit, setGalatTerbit] = useState('');
+  const [upayaTerbit, setUpayaTerbit] = useState(false); // kiriman terakhir adalah terbit yang sudah dikonfirmasi
   const [seret, setSeret] = useState(false);
   const [kunciBuat] = useState(kunciBaru);
   // Kunci pengganti per kelas (hanya sesudah bentrok): kunci kelas lain, yang jawabannya mungkin belum sampai, tidak berubah.
@@ -187,6 +188,7 @@ const FormulirTugas = ({
     }
     sibukRef.current = true;
     setSibuk(true);
+    setUpayaTerbit(terbitkan);
     try {
       if (terbit) {
         await simpanTerbit();
@@ -229,9 +231,11 @@ const FormulirTugas = ({
     }
   };
 
-  // Terbit pertama kali lewat jendela konfirmasi beserta pemakaiannya di LAD; percobaan ulang langsung dikirim.
+  // Terbit pertama kali lewat jendela konfirmasi beserta pemakaiannya di LAD; hanya percobaan ulang terbit yang langsung
+  // dikirim. Draf yang baru tersimpan sebagian belum pernah dikonfirmasi.
+  const adaDraf = upayaTerbit && Boolean(daftarKelas?.some((k) => k.id));
   const tekanTerbit = () => {
-    if (daftarKelas?.some((k) => k.id)) { kirim(true); return; }
+    if (adaDraf) { kirim(true); return; }
     setDiperiksa('terbit');
     setPesan(null);
     if (Object.keys(periksaTugas(isian, { ...opsiGalat, terbitkan: true })).length > 0 || galatBerkas) {
@@ -287,7 +291,6 @@ const FormulirTugas = ({
   const kelasMapel = kelasList.filter((k) => k.mapelId === mapel);
   const mati = sibuk || (selesai && !terbit);
   const matiDraf = mati || terbit;
-  const adaDraf = daftarKelas?.some((k) => k.id);
   const wajibMurid = wajibMuridTertentu(isian.kategori);
   const kelasPilihan = kelasMapel.map((k) => ({ id: k.offeringId, teks: k.kelas }));
   const namaKelasPertama = kelasList.find((k) => k.offeringId === offeringPertama)?.kelas ?? tugas?.jadwal?.kelas ?? '';

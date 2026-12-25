@@ -138,7 +138,8 @@ export function nilaiTerkirim(entries, bidang) {
   return Object.fromEntries(entries.map((en) => {
     const nilai = {};
     if (bidang.angka in en) nilai.angka = en[bidang.angka];
-    if (bidang.catatan && bidang.catatan in en) nilai.catatan = en[bidang.catatan] === '' ? null : en[bidang.catatan];
+    // Server memangkas spasi tepi komentar; tanpa ini simpan berikutnya menyebut `sebelumnya` yang tidak pernah tersimpan.
+    if (bidang.catatan && bidang.catatan in en) nilai.catatan = en[bidang.catatan]?.trim() || null;
     return [String(en.siswa_id), nilai];
   }));
 }
