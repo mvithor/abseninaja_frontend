@@ -45,11 +45,9 @@ describe('baris murid perlu perhatian (rancangan revisi 16 Des)', () => {
   const halaman = readFileSync(new URL('../../views/apps/kepala-sekolah/MuridPerluPerhatianPage.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('./desain/ph.css', import.meta.url), 'utf8');
 
-  it('hanya nama yang berupa tombol (ph-nb), dan status memakai prefiks "Tindak lanjut:"', () => {
+  it('hanya nama yang berupa tombol (ph-nb); tanpa lencana tindak lanjut', () => {
     assert.match(halaman, /<button type="button" className="ph-nb"/);
-    assert.match(halaman, /<StatusTindakLanjut label=\{b\.statusLabel\}/);
-    const lencana = readFileSync(new URL('./perhatian/StatusTindakLanjut.jsx', import.meta.url), 'utf8');
-    assert.match(lencana, /<span className="pre">Tindak lanjut:<\/span>/);
+    assert.doesNotMatch(halaman, /StatusTindakLanjut|ph-fu/);
   });
 
   it('indikator dalam grup ber-label dengan chip "Memenuhi batas"', () => {
@@ -58,8 +56,8 @@ describe('baris murid perlu perhatian (rancangan revisi 16 Des)', () => {
     assert.match(halaman, /Memenuhi batas/);
   });
 
-  it('css: grid empat kolom, baris indikator di bawah, tanpa hover latar baris', () => {
-    assert.match(css, /\.ph-r\{grid-template-columns:40px minmax\(0,1fr\) auto auto;gap:16px 24px;padding:24px 8px/);
+  it('css: grid tiga kolom (tanpa kolom status), baris indikator di bawah, tanpa hover latar baris', () => {
+    assert.match(css, /\.ph-r\{grid-template-columns:40px minmax\(0,1fr\) auto;gap:16px 24px;padding:24px 8px/);
     assert.match(css, /\.kp \.ph-r \.ph-ev\{grid-column:2\/-1;grid-row:2/);
     assert.match(css, /\.kp \.ph-ind\{[^}]*padding:16px/);
     assert.match(css, /\.kp \.ph-r:hover\{background:transparent\}/);

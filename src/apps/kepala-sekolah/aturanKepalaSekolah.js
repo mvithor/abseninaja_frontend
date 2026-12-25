@@ -368,10 +368,6 @@ export function susunDaftarPerhatian(respons) {
       tugas: susunTugasMurid(b.tugas),
       nilai: susunNilaiMurid(b.nilai),
       memenuhi: susunMemenuhiBatas(b.memenuhi_batas),
-      status: b.status_tindak_lanjut ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
-      statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),
-      tanggalTindakLanjut: b.tindak_lanjut_pada ? tanggalDariWaktu(b.tindak_lanjut_pada, meta.zona) : null,
     }));
   return {
     jenis,
@@ -414,8 +410,6 @@ export function susunRincianMurid(respons) {
   const meta = respons?.meta ?? data.meta ?? {};
   const keh = data.kehadiran ?? {};
   const rk = keh.ringkasan ?? {};
-  const tl = data.tindak_lanjut ?? {};
-  const zona = meta.zona;
   return {
     murid: {
       siswaId: Number.isInteger(data.murid?.siswa_id) ? data.murid.siswa_id : null,
@@ -443,19 +437,6 @@ export function susunRincianMurid(respons) {
     tugas: susunTugasMurid(data.tugas),
     nilai: susunNilaiMurid(data.nilai),
     memenuhi: susunMemenuhiBatas(data.memenuhi_batas),
-    tindakLanjut: {
-      status: tl.status ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(tl.status),
-      statusWarna: warnaStatusTindakLanjut(tl.status),
-      pada: tl.pada ? tanggalDariWaktu(tl.pada, zona) : null,
-      riwayat: (Array.isArray(tl.riwayat) ? tl.riwayat : []).slice(0, 10).map((b, urut) => ({
-        kunci: b?.id ?? `r-${urut}`,
-        statusLabel: labelStatusTindakLanjut(b?.status),
-        catatanLabel: labelKodeCatatan(b?.catatan),
-        tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, zona) : null,
-      })),
-      adaLebih: tl.ada_lebih === true,
-    },
     ambang: meta.ambang ?? null,
   };
 }
@@ -612,7 +593,7 @@ export function susunPerluPerhatian({ ringkasan, perKelas } = {}) {
 
   butir.push({
     kunci: 'beruntun',
-    teks: 'Periksa murid yang absen beruntun dan catat tindak lanjutnya.',
+    teks: 'Periksa murid yang absen beruntun bersama wali kelas dan BK.',
     tautan: `${URL_KEPSEK.perhatian}?jenis=beruntun`,
     labelTautan: 'Buka murid perlu perhatian',
   });

@@ -161,7 +161,8 @@ describe('daftar murid perlu perhatian', () => {
     assert.equal(hasil.jenis, 'beruntun');
     assert.equal(hasil.baris.length, 1);
     assert.equal(hasil.baris[0].keteranganJumlah, '3 kali dalam 5 hari sekolah');
-    assert.equal(hasil.baris[0].statusLabel, 'Belum ditindaklanjuti');
+    // Hanya baca: status tindak lanjut dari server tidak dibawa ke layar.
+    assert.deepEqual(Object.keys(hasil.baris[0]).filter((k) => /status|tindak/i.test(k)), []);
     assert.equal(hasil.baris[0].persenAlpa, null);
     assert.equal(hasil.adaHalamanBerikutnya, false);
   });
@@ -190,16 +191,14 @@ describe('daftar murid perlu perhatian', () => {
     assert.equal(keteranganJumlah('beruntun', { jumlah: null }), '-');
   });
 
-  it('nama dan kelas kosong memakai cadangan; baris tanpa id murid dibuang; status asing tampil kodenya', () => {
+  it('nama dan kelas kosong memakai cadangan; baris tanpa id murid dibuang', () => {
     const hasil = susunDaftarPerhatian({
-      data: [baris({ nama: '  ', kelas: null }), { nama: 'Tanpa id' }, baris({ siswa_id: 9, status_tindak_lanjut: 'DITUNDA' })],
+      data: [baris({ nama: '  ', kelas: null }), { nama: 'Tanpa id' }, baris({ siswa_id: 9 })],
       meta: { jenis: 'beruntun' },
     });
     assert.equal(hasil.baris.length, 2);
     assert.equal(hasil.baris[0].nama, NAMA_MURID_KOSONG);
     assert.equal(hasil.baris[0].kelas, KELAS_KOSONG);
-    assert.equal(hasil.baris[1].statusLabel, 'DITUNDA');
-    assert.equal(hasil.baris[1].statusWarna, 'default');
   });
 
   it('nama diperlakukan sebagai teks biasa (tidak diubah)', () => {
@@ -207,32 +206,24 @@ describe('daftar murid perlu perhatian', () => {
     assert.equal(hasil.baris[0].nama, '<img src=x onerror=alert(1)>');
   });
 
-  it('tanggal tindak lanjut dibaca dari waktu ISO; halaman berikutnya dari server', () => {
-    const hasil = susunDaftarPerhatian({
-      data: [baris({ status_tindak_lanjut: 'SELESAI', tindak_lanjut_pada: '2026-12-16T05:00:00.000Z' })],
-      meta: { jenis: 'beruntun', halaman: 2, ada_halaman_berikutnya: true },
-    });
-    assert.equal(hasil.baris[0].tanggalTindakLanjut, '2026-12-16');
+  it('halaman berikutnya dari server', () => {
+    const hasil = susunDaftarPerhatian({ data: [baris()], meta: { jenis: 'beruntun', halaman: 2, ada_halaman_berikutnya: true } });
     assert.equal(hasil.adaHalamanBerikutnya, true);
     assert.equal(hasil.halaman, 2);
   });
 
-  it('tanggal tindak lanjut mengikuti meta.zona: pergantian hari untuk WITA dan WIT', () => {
+  it('tanggal riwayat tindak lanjut (dialog) mengikuti meta.zona: pergantian hari untuk WITA dan WIT', () => {
     // 16 Des 2026 16:15 UTC = 17 Des 00.15 WITA = 17 Des 01.15 WIT = 16 Des 23.15 WIB.
     const waktu = '2026-12-16T16:15:00.000Z';
-    const tanggal = (zona) => susunDaftarPerhatian({
-      data: [baris({ status_tindak_lanjut: 'SELESAI', tindak_lanjut_pada: waktu })],
-      meta: { jenis: 'beruntun', zona },
-    }).baris[0].tanggalTindakLanjut;
+    const tanggal = (zona, w = waktu) => susunRiwayat({ data: [{ status: 'SELESAI', created_at: w }], meta: { zona } }).baris[0].tanggal;
     assert.equal(tanggal('Asia/Jakarta'), '2026-12-16');
     assert.equal(tanggal('Asia/Makassar'), '2026-12-17');
     assert.equal(tanggal('Asia/Jayapura'), '2026-12-17');
     assert.equal(tanggal(undefined), '2026-12-16');
     // Batas WIT yang berbeda dari WITA: 16:30 UTC masih 17 Des di keduanya, 14:30 UTC hanya 16 Des di WITA (22.30).
-    const tepi = (zona, w) => susunDaftarPerhatian({ data: [baris({ tindak_lanjut_pada: w })], meta: { jenis: 'beruntun', zona } }).baris[0].tanggalTindakLanjut;
-    assert.equal(tepi('Asia/Makassar', '2026-12-16T15:59:00.000Z'), '2026-12-16');
-    assert.equal(tepi('Asia/Jayapura', '2026-12-16T15:00:00.000Z'), '2026-12-17');
-    assert.equal(tepi('Asia/Jayapura', '2026-12-16T14:59:00.000Z'), '2026-12-16');
+    assert.equal(tanggal('Asia/Makassar', '2026-12-16T15:59:00.000Z'), '2026-12-16');
+    assert.equal(tanggal('Asia/Jayapura', '2026-12-16T15:00:00.000Z'), '2026-12-17');
+    assert.equal(tanggal('Asia/Jayapura', '2026-12-16T14:59:00.000Z'), '2026-12-16');
   });
 
   it('tanggal riwayat memakai meta.zona respons', () => {

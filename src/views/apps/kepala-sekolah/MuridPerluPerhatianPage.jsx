@@ -1,9 +1,9 @@
 // Murid Perlu Perhatian menurut rancangan: lima daftar (absen beruntun, absen tinggi, terlambat berulang, tugas tidak dikumpulkan,
 // nilai di bawah KKTP), masing-masing dimuat hanya saat tabnya aktif, satu halaman
-// (25 baris) per panggilan, panel rincian murid ("Lihat"), dan dialog Tindak Lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
-// "Unduh" (menunggu keputusan pemilik). Hitungan per status, kelas terbanyak, dan pola hari datang dari ringkasan tanpa
-// nama. Daftar tidak bisa disaring menurut status di server, jadi saringan status rancangan tidak digambar.
-import { useRef, useState } from 'react';
+// (25 baris) per panggilan, dan panel rincian murid ("Lihat"). Hanya baca: penanganan murid ada pada wali kelas dan BK, jadi
+// tanpa tombol, kolom, saringan, atau cacah tindak lanjut. Nama murid hanya tampil di layar ini. Tanpa tombol ekspor dan tanpa
+// "Unduh" (menunggu keputusan pemilik). Jumlah murid, kelas terbanyak, dan pola hari datang dari ringkasan tanpa nama.
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { Alert, Box, Button, Dialog, Tab, Tabs } from '@mui/material';
@@ -11,7 +11,6 @@ import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import { KETERANGAN_HARI_INI_MENUNGGU } from 'src/apps/agenda-akademik/aturanLaporanKalender';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import axiosInstance from 'src/utils/axiosInstance';
-import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import {
   OPSI_KUERI, OPSI_KUERI_NAMA, ambilHitunganPerhatian, ambilPerhatian, ambilRingkasan, kunciHitunganPerhatian, kunciPerhatian, kunciRingkasan, pesanGalatKueri,
 } from 'src/apps/kepala-sekolah/apiKepalaSekolah';
@@ -21,7 +20,6 @@ import {
 } from 'src/apps/kepala-sekolah/aturanKepalaSekolah';
 import { useArahkanBilaTerlarang, usePenggunaKepsek } from 'src/apps/kepala-sekolah/usePenggunaKepsek';
 import useBuangDaftarBernamaSaatLepas from 'src/apps/kepala-sekolah/useBuangDaftarBernamaSaatLepas';
-import DialogTindakLanjut from 'src/apps/kepala-sekolah/DialogTindakLanjut';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { geserTanggal, inisialNama } from 'src/apps/admin-sekolah/sesi/aturan';
 import HalamanKepsek from 'src/apps/kepala-sekolah/desain/HalamanKepsek';
@@ -31,7 +29,6 @@ import RingkasanHitungan from 'src/apps/kepala-sekolah/perhatian/RingkasanHitung
 import SisiPerhatian from 'src/apps/kepala-sekolah/perhatian/SisiPerhatian';
 import CaraMenghitung from 'src/apps/kepala-sekolah/perhatian/CaraMenghitung';
 import RincianMurid from 'src/apps/kepala-sekolah/perhatian/RincianMurid';
-import StatusTindakLanjut from 'src/apps/kepala-sekolah/perhatian/StatusTindakLanjut';
 import KakiDaftar from 'src/views/apps/kepala-sekolah/kinerja-guru/KakiDaftar';
 import { useBarisTampil } from 'src/views/apps/kepala-sekolah/kinerja-guru/useBarisTampil';
 import { susunHitungan, totalMuridUntukHitungan } from 'src/apps/kepala-sekolah/ringkasan/aturanK1';
@@ -61,12 +58,6 @@ const indikatorMurid = (jenis, baris) => (
   </span>
 );
 
-const TombolBuka = ({ baris, onBuka }) => (
-  <button type="button" className="bt ph-bt ph-gh" onClick={(e) => { e.stopPropagation(); onBuka(baris, e.currentTarget); }} aria-label={`Tindak lanjut ${baris.nama}`}>
-    Tindak lanjut
-  </button>
-);
-
 export const MuridPerluPerhatianPage = () => {
   const { userId, hariIni, jabatanKecil } = usePenggunaKepsek();
   const aktif = Boolean(userId);
@@ -79,15 +70,9 @@ export const MuridPerluPerhatianPage = () => {
   const [rentang, setRentang] = useState(null);
   const [periode, setPeriode] = useState('bawaan');
   const [dialogRentang, setDialogRentang] = useState(false);
-  // Murid dipertahankan selama dialog menutup supaya isinya tidak berkedip; `terbuka` yang menentukan tampil.
-  const [murid, setMurid] = useState(null);
-  const [terbuka, setTerbuka] = useState(false);
   // Panel rincian ("Lihat" dan nama): satu GET per pembukaan, dimuat hanya sesudah dibuka.
   const [rincian, setRincian] = useState(null);
   const [rincianBuka, setRincianBuka] = useState(false);
-  const [berhasil, setBerhasil] = useState('');
-  const pemicu = useRef(null);
-  const judulRef = useRef(null);
 
   const galatRentang = pesanRentang(draf, hariIni);
   const rentangSiapTerapkan = draf.dari && draf.sampai && galatRentang === null;
@@ -115,20 +100,6 @@ export const MuridPerluPerhatianPage = () => {
   // Daftar lama tidak dirender bersama pesan galat (mis. audit akses gagal): nama tidak ditampilkan.
   const isi = daftar.data && !daftar.isError ? susunDaftarPerhatian(daftar.data) : null;
   const kaki = useBarisTampil(isi?.baris ?? []);
-
-  const buka = (baris, pemicuEl) => {
-    pemicu.current = pemicuYangDicatat(pemicuEl);
-    setBerhasil('');
-    setMurid({ siswaId: baris.siswaId, nama: baris.nama, kelas: baris.kelas });
-    setTerbuka(true);
-  };
-  // Dialog sudah tertutup sepenuhnya (berhasil, ditutup, atau galat): fokus kembali ke pemicu, atau ke judul bila baris hilang.
-  const pulihkan = () => {
-    if (!pulihkanFokus(pemicu.current)) judulRef.current?.focus();
-    pemicu.current = null;
-    // Murid dibersihkan setelah transisi tutup selesai, bukan saat tombol ditekan (isi dialog tidak berkedip).
-    setMurid(null);
-  };
 
   const bukaRincian = (baris) => {
     setRincian({ siswaId: baris.siswaId, nama: baris.nama, kelas: baris.kelas });
@@ -201,10 +172,8 @@ export const MuridPerluPerhatianPage = () => {
                 {b.izinMenunggu > 0 && <small>{`${b.izinMenunggu} hari izin menunggu`}</small>}
               </span>
               {indikatorMurid(jenis, b)}
-              <span className="ph-fu"><StatusTindakLanjut label={b.statusLabel} warna={b.statusWarna} tanggal={b.tanggalTindakLanjut} /></span>
               <span className="ph-ac">
                 <button type="button" className="bt ph-bt ph-gh" onClick={() => bukaRincian(b)} aria-label={`Lihat rincian ${b.nama}`}>Lihat</button>
-                <TombolBuka baris={b} onBuka={buka} />
               </span>
             </li>
           ))}
@@ -230,15 +199,13 @@ export const MuridPerluPerhatianPage = () => {
       <div className="ct kx">
         <div className="kepala">
           <div>
-            <h1 className="ju" tabIndex={-1} ref={judulRef}>Murid Perlu Perhatian</h1>
+            <h1 className="ju">Murid Perlu Perhatian</h1>
             <div className="kx-sub"><span>{BANTU_PRIVASI}</span></div>
           </div>
           <div className="kx-acts">
             <div className="ph-per"><Dropdown id="ph-periode" label="Periode" teks={opsiPeriode.find((o) => o.dipilih).teks} opsi={opsiPeriode} onPilih={pilihPeriode} abaikanPilihUlang /></div>
           </div>
         </div>
-
-        {berhasil && <Alert severity="success" role="status" onClose={() => setBerhasil('')}>{berhasil}</Alert>}
 
         {[daftar.data?.meta, ringkas.data?.meta].some((x) => x?.hari_ini_menunggu === true) && (
           <Alert severity="info">{KETERANGAN_HARI_INI_MENUNGGU}</Alert>
@@ -324,14 +291,6 @@ export const MuridPerluPerhatianPage = () => {
 
       <RincianMurid buka={rincianBuka} userId={userId} murid={rincian} rentang={rentang} onTutup={() => setRincianBuka(false)} />
 
-      <DialogTindakLanjut
-        userId={userId}
-        buka={terbuka}
-        murid={murid}
-        onTutup={() => setTerbuka(false)}
-        onBerhasil={(pesan) => { setBerhasil(pesan); setTerbuka(false); }}
-        onSelesaiTutup={pulihkan}
-      />
     </HalamanKepsek>
   );
 };

@@ -1,5 +1,5 @@
-// Panel rincian satu murid (rancangan `phOpenSheet`, tombol "Lihat" dan nama murid): kehadiran per hari, tugas, nilai, dan
-// tindak lanjut. Satu GET per pembukaan panel (kunci: murid dan rentang), tidak pernah diambil di muka untuk banyak baris.
+// Panel rincian satu murid (rancangan `phOpenSheet`, tombol "Lihat" dan nama murid): kehadiran per hari, tugas, dan nilai.
+// Catatan tindak lanjut rancangan tidak digambar: penanganan murid ada pada wali kelas dan BK. Satu GET per pembukaan panel (kunci: murid dan rentang), tidak pernah diambil di muka untuk banyak baris.
 // Hanya baca. Tanpa peringkat murid; isi catatan BK tidak ada di jawaban server.
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +17,6 @@ import { useArahkanBilaTerlarang } from '../usePenggunaKepsek';
 import { KETERANGAN_HARI_INI_MENUNGGU } from '../../agenda-akademik/aturanLaporanKalender';
 import Ikon from '../desain/Ikon';
 import { VARIABEL } from '../desain/variabel';
-import StatusTindakLanjut from './StatusTindakLanjut';
 import '../desain/dasar.css';
 import '../desain/kg.css';
 import '../desain/kx2.css';
@@ -129,32 +128,6 @@ const bagianNilai = (r) => {
   return <>{judul('Nilai di bawah KKTP', sub, Boolean(n) && r.memenuhi?.nilai === true)}{isi}</>;
 };
 
-const bagianTindakLanjut = (r) => {
-  const tl = r.tindakLanjut;
-  return (
-    <>
-      <h3 className="ph-h3"><span>Catatan tindak lanjut</span></h3>
-      <div className="ph-tl">
-        <StatusTindakLanjut label={tl.statusLabel} warna={tl.statusWarna} tanggal={tl.pada} awalan={false} />
-        {tl.status === 'BELUM' && tl.riwayat.length === 0 ? <p>Belum ada catatan tindak lanjut untuk murid ini.</p> : (
-          <>
-            <ul className="ph-li ph-rwl" aria-label="Riwayat tindak lanjut">
-              {tl.riwayat.map((b) => (
-                <li className="ph-rw" key={b.kunci}>
-                  <span>{b.catatanLabel ? `${b.statusLabel}, ${b.catatanLabel}` : b.statusLabel}</span>
-                  {b.tanggal && <b>{tanggalTampil(b.tanggal)}</b>}
-                </li>
-              ))}
-            </ul>
-            {tl.adaLebih && <p>Menampilkan 10 riwayat terbaru.</p>}
-            <p>Isi catatan tidak ditampilkan di sini.</p>
-          </>
-        )}
-      </div>
-    </>
-  );
-};
-
 const RincianMurid = ({ buka, userId, murid, rentang = null, onTutup }) => {
   const siswaId = murid?.siswaId ?? null;
   const kueri = useQuery({
@@ -192,7 +165,6 @@ const RincianMurid = ({ buka, userId, murid, rentang = null, onTutup }) => {
         {bagianKehadiran(r)}
         {bagianTugas(r)}
         {bagianNilai(r)}
-        {bagianTindakLanjut(r)}
       </>
     );
   }
