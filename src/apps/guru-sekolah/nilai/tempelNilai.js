@@ -11,8 +11,8 @@ const kunciNama = (teks) => String(teks ?? '').replace(/\s+/g, ' ').trim().toLow
 const tampakAngka = (teks) => /^\d+([.,]\d+)?$/.test(teks);
 const barisKosong = (sel) => sel.every((t) => t.trim() === '');
 
-/** Sidik sasaran pratinjau: ID dan urutan kolom serta murid. Berubah berarti pilihan guru harus diulang. */
-export const sidikSasaran = (kolom, baris) => JSON.stringify([kolom.map((k) => k.id), baris.map((m) => m.siswa_id)]);
+/** Sidik sasaran pratinjau: ID dan urutan kolom serta murid (juga daftar per kategori). Berubah berarti pilihan diulang. */
+export const sidikSasaran = (kolom, baris) => JSON.stringify([kolom.map((k) => [k.id, k.daftarMurid]), baris.map((m) => m.siswa_id)]);
 
 /** Cara urutan: seluruh blok ditolak bila ada tanda barisnya bergeser. */
 function periksaUrutan(data, jumlahMurid) {

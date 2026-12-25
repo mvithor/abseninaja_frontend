@@ -60,8 +60,10 @@ export function gabungRoster(muatan) {
     const meta = jawaban?.meta;
     if (meta?.semester_terkunci === true) terkunci = true;
     const tugas = meta?.write_target === 'tugas_mapel';
-    kolomDari(meta, kategori).forEach((k) => kolom.push({ ...k, writeTarget: meta.write_target, tugas, versi }));
     const data = jawaban?.data ?? [];
+    // Daftar murid kategori itu, urutan server: hanya kategori tugas yang membawa murid yang sudah pindah kelas.
+    const daftarMurid = data.map((m) => m.siswa_id);
+    kolomDari(meta, kategori).forEach((k) => kolom.push({ ...k, writeTarget: meta.write_target, tugas, versi, daftarMurid }));
     if (data.length > terpanjang.length) terpanjang = data;
     data.forEach((m) => {
       const ada = murid.get(m.siswa_id) ?? { siswa_id: m.siswa_id, nama: m.nama, nilai_per_sesi: {}, bisa_diisi: {} };
@@ -70,8 +72,8 @@ export function gabungRoster(muatan) {
       murid.set(m.siswa_id, ada);
     });
   });
-  // Urutan server dipertahankan (dipakai "menurut urutan daftar" saat menempel). Murid yang hanya ada di kategori lain
-  // (sasaran tugas yang sudah pindah kelas) disisipkan menurut nama.
+  // Urutan server dipertahankan. Murid yang hanya ada di kategori lain (sasaran tugas yang sudah pindah kelas)
+  // disisipkan menurut nama.
   const baris = terpanjang.map((m) => murid.get(m.siswa_id));
   const tercatat = new Set(terpanjang.map((m) => m.siswa_id));
   [...murid.values()].filter((m) => !tercatat.has(m.siswa_id)).forEach((m) => {
@@ -80,6 +82,16 @@ export function gabungRoster(muatan) {
   });
   return { kolom, baris, terkunci };
 }
+
+/**
+ * Murid menurut daftar kategori kolom itu (dipakai saat menempel): murid yang tidak ada di daftarnya tidak boleh
+ * memakan baris tempelan.
+ */
+export const muridDaftar = (baris, kolom) => {
+  if (!kolom?.daftarMurid) return baris;
+  const peta = new Map(baris.map((m) => [m.siswa_id, m]));
+  return kolom.daftarMurid.map((id) => peta.get(id)).filter(Boolean);
+};
 
 export const tanggalKolom = (kolom, zona) => {
   const teks = String(kolom.tanggal ?? '');
@@ -120,7 +132,9 @@ export function ringkasMurid(kolom, selMurid, { hariIni, zona, semesterTerkunci 
     const jenis = jenisSel(k, sel, semesterTerkunci);
     if (jenis !== 'isian' && jenis !== 'baca') return;
     if (sel.teks.trim() === '') {
-      const hitung = jenis === 'isian' || k.kategori !== 'TUGAS_SUSULAN';
+      // Semester terkunci ('baca'): server menutup semua sel, jadi sel tugas yang kosong tidak dapat dibedakan dari
+      // murid bukan sasaran dan tidak dihitung.
+      const hitung = jenis === 'isian' || !k.tugas;
       if (hitung && sudahLewat(k, hariIni, zona)) kosong += 1;
     } else if (statusNilai(sel.teks, { kktp: k.kkm, maks: k.maks }).bawah) bawah += 1;
     // Susulan Mid dan Ujian Semester dirata-rata sendiri-sendiri, tidak digabung dengan penilaian aslinya.

@@ -8,6 +8,7 @@ import { IconPlus } from '@tabler/icons-react';
 import HalamanPenilaian, { Kepala } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
 import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPenilaian';
 import { ulangiMuat } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
+import { SEGAR_MS } from 'src/apps/guru-sekolah/penilaian-bersama/segarBaca';
 import { alamatBuat, bacaTab, gabungMid, subJudul, TAB } from 'src/apps/guru-sekolah/penilaian/aturanDaftar';
 import { IsiDaftar } from 'src/apps/guru-sekolah/penilaian/Bagian';
 import DaftarMid from 'src/apps/guru-sekolah/penilaian/DaftarMid';
@@ -32,6 +33,7 @@ const PenilaianPage = () => {
   const semester = useQuery({
     queryKey: ['guru-penilaian-semester', userId],
     queryFn: () => api.semesterAktif({ sesiMasihSama: rekamSesi() }),
+    staleTime: SEGAR_MS,
     retry: ulangiMuat,
   });
   const terkunci = semester.data?.is_locked === true;

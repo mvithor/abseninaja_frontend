@@ -14,6 +14,7 @@ import 'src/apps/guru-sekolah/nilai/nilai.css';
 import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPenilaian';
 import { uraiGalatNilai, ulangiMuat } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
 import HalamanPenilaian, { Kepala, Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
+import { SEGAR_MS } from 'src/apps/guru-sekolah/penilaian-bersama/segarBaca';
 import { pesanLayar } from 'src/apps/guru-sekolah/penilaian/aturanSesi';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { AKAR_GURU, RUTE_NILAI } from 'src/theme/admin/rute';
@@ -37,12 +38,14 @@ const NilaiPage = () => {
   const kueri = useQuery({
     queryKey: ['guru-nilai-kelas', userId],
     queryFn: () => api.offeringNilai({ sesiMasihSama: rekamSesi() }),
+    staleTime: SEGAR_MS,
     retry: ulangiMuat,
   });
   // Hanya untuk kalimat di bawah judul; kuncinya sama dengan halaman Penilaian.
   const semester = useQuery({
     queryKey: ['guru-penilaian-semester', userId],
     queryFn: () => api.semesterAktif({ sesiMasihSama: rekamSesi() }),
+    staleTime: SEGAR_MS,
     retry: ulangiMuat,
   });
   const daftar = kueri.data?.data ?? [];
@@ -74,25 +77,29 @@ const NilaiPage = () => {
   const sub = nama
     ? `Nilai tiap murid per kelas, semester ${[nama, semester.data.tahun_ajaran].filter(Boolean).join(' ')}`
     : 'Nilai tiap murid per kelas';
+  // Galat unduh PDF tampil di bawah judul, dekat tombolnya.
   const kepala = ({ tempel = null, sesudahUnduh = null } = {}) => (
-    <Kepala
-      judul="Nilai"
-      sub={[sub]}
-      aksi={(
-        <>
-          <button type="button" className="btn-t" onClick={() => (pergiRef.current ?? navigate)(AKAR_GURU)}>Kembali</button>
-          {tempel}
-          {offering && (
-            <button
-              type="button" className="btn-s" disabled={unduhan.dikunci} title="PDF memuat semua nilai tersimpan di kelas ini"
-              onClick={() => { unduhPdf(); sesudahUnduh?.(); }}
-            >
-              {unduhan.berjalan ? 'Mengunduh...' : 'Unduh PDF'}
-            </button>
-          )}
-        </>
-      )}
-    />
+    <>
+      <Kepala
+        judul="Nilai"
+        sub={[sub]}
+        aksi={(
+          <>
+            <button type="button" className="btn-t" onClick={() => (pergiRef.current ?? navigate)(AKAR_GURU)}>Kembali</button>
+            {tempel}
+            {offering && (
+              <button
+                type="button" className="btn-s" disabled={unduhan.dikunci} title="PDF memuat semua nilai tersimpan di kelas ini"
+                onClick={() => { unduhPdf(); sesudahUnduh?.(); }}
+              >
+                {unduhan.berjalan ? 'Mengunduh...' : 'Unduh PDF'}
+              </button>
+            )}
+          </>
+        )}
+      />
+      {offering && unduhan.galat && <div className="kx-er" role="alert">{unduhan.galat.pesan}</div>}
+    </>
   );
   const pemilih = (
     <PilihKelas
@@ -112,7 +119,6 @@ const NilaiPage = () => {
     return (
       <HalamanPenilaian judul="Nilai" keterangan="Nilai tiap murid per kelas" lebar>
         <div className="nlx">
-          {unduhan.galat && <div className="kx-er" role="alert">{unduhan.galat.pesan}</div>}
           <KelasNilai
             key={offering.offering_id} api={api} userId={userId} offeringId={offering.offering_id} zona={zona} pergiRef={pergiRef}
             pemilih={pemilih} kepala={kepala}

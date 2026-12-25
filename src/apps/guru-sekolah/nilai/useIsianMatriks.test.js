@@ -79,6 +79,38 @@ describe('useIsianMatriks', () => {
     r.bongkar();
   });
 
+  it('409 dengan angka yang sama: "Pakai isian saya" tidak mengirim, angka server tetap tampil dan jadi dasar berikutnya', async () => {
+    const r = pasang({
+      jawab: async (_badan, ke) => {
+        if (ke === 1) throw Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'NILAI_BERBEDA', konflik: [{ siswa_id: 'b', nilai: 80 }] }, headers: {} } });
+        return { message: 'ok' };
+      },
+    });
+    await r.lakukan((n) => n.ubah('k1', 'b', '80'));
+    await r.lakukan((n) => n.simpan('k1'));
+    await r.lakukan((n) => n.pakaiIsianSaya());
+    assert.equal(r.kirim.length, 1);
+    assert.equal(r.nilai().sel('k1', 'b').teks, '80');
+    assert.equal(r.nilai().kotor, false);
+    assert.equal(r.nilai().konflik, null);
+    assert.equal(r.nilai().hasil.pesan, 'Nilai itu sudah tersimpan.');
+    assert.equal(r.muat.length, 1);
+    await r.lakukan((n) => n.ubah('k1', 'b', '85'));
+    await r.lakukan((n) => n.simpan('k1'));
+    assert.deepEqual(r.kirim[1].sebelumnya, [{ siswa_id: 'b', nilai: 80 }]);
+    r.bongkar();
+  });
+
+  it('angka tidak sah menyebut murid yang salah', async () => {
+    const r = pasang();
+    await r.lakukan((n) => n.ubah('k1', 'b', '880'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.kirim.length, 0);
+    assert.equal(r.nilai().hasil.pesan, 'Tugas 1: ada angka yang belum sah pada Murid B. Perbaiki lalu simpan lagi.');
+    r.bongkar();
+  });
+
   it('murid yang dilewati server tetap tertunda dan disebut namanya', async () => {
     const r = pasang({ jawab: async () => ({ kode: 'SEBAGIAN_NILAI_DILEWATI', dilewati: ['b'] }) });
     await r.lakukan((n) => n.ubah('k1', 'a', '90'));

@@ -3,6 +3,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { LABEL_JENIS } from '../penilaian/aturanSesi.js';
+import { gabungRoster } from './aturanMatriks.js';
 
 let m;
 before(async () => {
@@ -17,11 +18,12 @@ before(async () => {
       kelas: 'src/apps/guru-sekolah/nilai/KelasNilai.jsx',
       dialog: 'src/apps/guru-sekolah/nilai/DialogTempel.jsx',
       lembar: 'src/apps/guru-sekolah/nilai/LembarMurid.jsx',
+      rincian: 'src/apps/guru-sekolah/nilai/DialogRincian.jsx',
     },
     {
       tiruan: {
         'utils/axiosInstance$': 'export default {};',
-        'arsip/useUnduhArsip$': 'export default () => ({ dikunci: false, berjalan: null, galat: null, unduh: () => {} });',
+        'arsip/useUnduhArsip$': 'export default () => ({ dikunci: false, berjalan: null, galat: globalThis.__galatUnduh ?? null, unduh: () => {} });',
         'hooks/useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
       },
     },
@@ -210,5 +212,88 @@ describe('pintasan buat penilaian pada kategori yang masih kosong', () => {
 
   it('semester terkunci: tidak ada pintasan membuat', () => {
     assert.equal(pasang({ terkunci: true }).tombol.length, 0);
+  });
+});
+
+describe('tempel menurut urutan daftar saat ada murid sasaran tugas yang sudah pindah kelas', () => {
+  const jawaban = (kategori, nama) => ({
+    meta: { write_target: kategori.startsWith('TUGAS') ? 'tugas_mapel' : 'penilaian_langsung', sesi_list: [{ id: kategori, urutan: 1, maks: 100 }] },
+    data: nama.map((n) => ({ siswa_id: n, nama: n, nilai_per_sesi: {}, bisa_diisi: { [kategori]: true } })),
+  });
+  // Server: kategori tugas menyertakan murid pindahan (Abdul, Budi); kategori sesi hanya murid aktif kelas itu.
+  const { kolom, baris } = gabungRoster([
+    { kategori: 'TUGAS_HARIAN', jawaban: jawaban('TUGAS_HARIAN', ['Abdul', 'Andi', 'Budi', 'Citra', 'Dewi']) },
+    { kategori: 'PRAKTIK', jawaban: jawaban('PRAKTIK', ['Andi', 'Citra', 'Dewi']) },
+  ]);
+
+  const tempel = (mulai, teks) => {
+    const terapan = [];
+    const layar = renderDangkal(m.dialog.default, { kolom, baris, mulaiAwal: mulai, onTerapkan: (isi) => terapan.push(isi), onTutup: () => {} });
+    const cari = (cocok) => cariSemua(layar.render(), cocok);
+    cari((e) => e.type === 'input' && e.props.type === 'radio')[1].props.onChange();
+    cari((e) => e.type === 'textarea')[0].props.onChange({ target: { value: teks } });
+    const petunjuk = teksPohon(layar.render());
+    cari((e) => e.type === 'button' && e.props.children === 'Masukkan nilai')[0].props.onClick();
+    return { isi: terapan[0].map((s) => [s.muridId, s.baru]), petunjuk };
+  };
+
+  it('Praktik memakai daftar Praktik: tidak ada baris yang termakan murid pindahan', () => {
+    const h = tempel('PRAKTIK', '80\n90\n75');
+    assert.deepEqual(h.isi, [['Andi', 80], ['Citra', 90], ['Dewi', 75]]);
+    assert.match(h.petunjuk, /Baris pertama untuk Andi,/);
+    assert.doesNotMatch(h.petunjuk, /bukan sasaran/);
+  });
+
+  it('Tugas memakai daftar Tugas: murid pindahan tetap mendapat barisnya', () => {
+    const h = tempel('TUGAS_HARIAN', '1\n2\n3\n4\n5');
+    assert.deepEqual(h.isi, [['Abdul', 1], ['Andi', 2], ['Budi', 3], ['Citra', 4], ['Dewi', 5]]);
+    assert.match(h.petunjuk, /Baris pertama untuk Abdul,/);
+  });
+});
+
+describe('rincian penilaian saat semester terkunci', () => {
+  it('tugas: jumlah dinilai tanpa penyebut, karena sasarannya tidak dapat dibedakan', () => {
+    const baris = muridTempel('m1', 'm2', 'm3');
+    const isian = { sel: (_k, id) => ({ teks: id === 'm1' ? '80' : '', terkunci: true }), tertunda: [], mengirim: false };
+    const butir = (tugas) => teksPohon(renderDangkal(m.rincian.default, {
+      kolom: { id: 'a', kategori: tugas ? 'TUGAS_HARIAN' : 'PRAKTIK', tugas, maks: 100, nama: 'A' }, baris, isian,
+      zona: 'Asia/Jakarta', semesterTerkunci: true, judulKelas: '', onTutup: () => {}, onLembar: () => {},
+    }).render());
+    assert.match(butir(true), /Sudah dinilai1 muridRata-rata/);
+    assert.match(butir(false), /Sudah dinilai1 dari 3 murid/);
+  });
+});
+
+describe('galat unduh PDF', () => {
+  it('tampil di bawah judul halaman, bukan di atasnya', () => {
+    globalThis.__uji = { useQuery: () => ({ data: { data: [kelas('o1')] } }) };
+    globalThis.__galatUnduh = { pesan: 'PDF gagal disiapkan.' };
+    try {
+      const pohon = renderDangkal(m.halaman.default).render();
+      assert.equal(cariSemua(pohon, (e) => e.props.role === 'alert').length, 0);
+      const atas = cariNama(pohon, 'KelasNilai').props.kepala();
+      const urutan = cariSemua(atas, (e, nama) => nama === 'Kepala' || e.props.role === 'alert').map((e) => e.props.role ?? 'kepala');
+      assert.deepEqual(urutan, ['kepala', 'alert']);
+    } finally {
+      delete globalThis.__galatUnduh;
+    }
+  });
+});
+
+describe('bacaan roster Nilai', () => {
+  it('disimpan sebentar per kelas; kategori yang dijawab 400 tidak diminta ulang saat kelas dibuka lagi', () => {
+    let daftar = [];
+    const lama = { response: { status: 400 } };
+    globalThis.__uji = {
+      queryClient: {
+        removeQueries: () => {},
+        getQueryState: (kunci) => (kunci[3] === 'TUGAS_PROYEK' ? { error: lama } : undefined),
+      },
+      useQueries: (queries) => { daftar = queries; return queries.map(() => ({ isError: false, data: undefined, refetch: () => {} })); },
+    };
+    renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', pergiRef: { current: null } });
+    assert.equal(daftar.length, 8);
+    daftar.forEach((q) => assert.deepEqual([q.gcTime > 0, typeof q.staleTime], [true, 'function'], q.queryKey[3]));
+    assert.deepEqual(daftar.filter((q) => q.retryOnMount === false).map((q) => q.queryKey[3]), ['TUGAS_PROYEK']);
   });
 });

@@ -72,6 +72,14 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
   };
 
   const gantiDraf = (kolomId, fn) => setDraf((lama) => ({ ...lama, [kolomId]: fn(lama[kolomId] ?? KOSONG) }));
+  /** Nilai yang sudah ada di server ditampilkan di atas muatan kolom itu sampai dimuat ulang. */
+  const lapisi = (p, entri) => setTerkirim((lama) => ({
+    ...lama,
+    [p.kolom.id]: {
+      versi: p.versi,
+      nilai: { ...(lama[p.kolom.id]?.versi === p.versi ? lama[p.kolom.id].nilai : {}), ...nilaiTerkirim(entri, BIDANG_MATRIKS) },
+    },
+  }));
   const namaDari = (id) => (baris ?? []).find((m) => String(m.siswa_id) === String(id))?.nama ?? 'Murid';
 
   /** Kirim satu kolom. Hasilnya `{ jenis, pesan?, konflik?, muat?, henti? }`, atau `null` bila sesi berganti. */
@@ -87,13 +95,7 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
       // Tanpa daftar id, murid yang dilewati tidak dapat ditunjuk: isian dipertahankan seluruhnya.
       if (lewat.jumlah === 0 || lewat.ids.length >= lewat.jumlah) {
         gantiDraf(k.id, (lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
-        setTerkirim((lama) => ({
-          ...lama,
-          [k.id]: {
-            versi: p.versi,
-            nilai: { ...(lama[k.id]?.versi === p.versi ? lama[k.id].nilai : {}), ...nilaiTerkirim(tersimpan, BIDANG_MATRIKS) },
-          },
-        }));
+        lapisi(p, tersimpan);
       }
       if (lewat.jumlah > 0) {
         const nama = lewat.ids.map((id) => (baris ?? []).find((m) => String(m.siswa_id) === id)?.nama).filter(Boolean);
@@ -171,7 +173,13 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
     const sasaran = ids.map((id) => peta.get(id)).filter(Boolean);
     const salah = sasaran.filter((p) => p.salah.size > 0);
     if (salah.length > 0) {
-      setHasil({ jenis: 'galat', pesan: `${salah.map((p) => p.kolom.nama).join(', ')}: ada angka yang belum sah. Perbaiki lalu simpan lagi.` });
+      // Tampilan per murid: muridnya disebut supaya tidak dicari satu per satu.
+      const nama = [...new Set(salah.flatMap((p) => [...p.salah]))].map(namaDari);
+      const murid = `${nama.slice(0, 5).join(', ')}${nama.length > 5 ? `, dan ${nama.length - 5} lainnya` : ''}`;
+      setHasil({
+        jenis: 'galat',
+        pesan: `${salah.map((p) => p.kolom.nama).join(', ')}: ada angka yang belum sah pada ${murid}. Perbaiki lalu simpan lagi.`,
+      });
       return undefined;
     }
     const pertama = sasaran.filter((p) => (p.kolom.tugas ?? ingatTugas) && p.berubah.size > 0 && p.dasar.every((m) => m.angka === null));
@@ -213,14 +221,23 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
         isian: draf[konflik.kolomId]?.[k.siswa_id]?.angka,
       })),
     } : null,
-    pakaiIsianSaya: () => {
+    pakaiIsianSaya: async () => {
       const { kolomId, daftar } = konflik;
       const p = peta.get(kolomId);
       setBentrok((lama) => lama.filter((b) => b.kolomId !== kolomId));
-      if (!p) return undefined;
+      if (!p) return;
+      // Angka tersimpan menurut server langsung tampil, supaya isian yang sama dengannya tidak kembali ke angka lama.
+      lapisi(p, daftar);
       const baru = pakaiDasarKonflik(draf[kolomId] ?? KOSONG, daftar, BIDANG_MATRIKS, p.kolom.maks);
-      gantiDraf(kolomId, () => baru);
-      return jalankan([kolomId], { ...draf, [kolomId]: baru });
+      if (susunKiriman(drafBerlaku(baru, p.dasar), BIDANG_MATRIKS, p.kolom.maks).berubah.length > 0) {
+        gantiDraf(kolomId, () => baru);
+        await jalankan([kolomId], { ...draf, [kolomId]: baru });
+        return;
+      }
+      // Isian sama dengan yang sudah tersimpan: tidak ada yang dikirim.
+      gantiDraf(kolomId, () => KOSONG);
+      setHasil({ jenis: 'info', pesan: 'Nilai itu sudah tersimpan.' });
+      await muatUlang?.([kolomId]);
     },
     /** Tutup tanpa memilih: isian tetap di layar, simpan berikutnya menampilkan bedanya lagi. */
     tutupKonflik: () => setBentrok([]),

@@ -56,7 +56,7 @@ describe('lembar nilai', () => {
     assert.deepEqual(nama(r.pohon()), ['Dodo']);
   });
 
-  it('tugas: kolom pengumpulan, jawaban hanya bagi yang punya, dan "Belum dinilai" hanya yang mengumpulkan', () => {
+  it('tugas: kolom pengumpulan, jawaban hanya bagi yang punya, dan "Belum dinilai" juga memuat yang tidak mengumpulkan', () => {
     const r = pasang(
       [murid('a', 'Adi', null, { submitted_at: '2026-12-20T00:00:00Z' }), murid('b', 'Budi', null, { submitted_at: null })],
       { pengumpulan: { jumlah: '1 dari 2', waktu: () => '20 Desember, 07.00', ada: (x) => x.id === 'a', isi: (x) => `jawaban ${x.nama}` } },
@@ -68,7 +68,8 @@ describe('lembar nilai', () => {
     tombol[0].props.onClick();
     assert.match(teksPohon(r.pohon()), /jawaban Adi/);
     saring(r.pohon(), 'Belum dinilai');
-    assert.deepEqual(nama(r.pohon()), ['Adi']);
+    // Tugas di kertas atau luar aplikasi, dan murid yang tidak mengumpulkan, tetap boleh diberi nilai.
+    assert.deepEqual(nama(r.pohon()), ['Adi', 'Budi']);
   });
 
   it('baca saja: kotak mati, tanpa bilah simpan', () => {

@@ -44,7 +44,8 @@ const DaftarNilaiMurid = ({ isian, kkm = null, bacaSaja = false, alasanBacaSaja 
   // Saringan memakai angka tersimpan, supaya baris tidak hilang saat sedang diketik.
   const lolos = (m) => {
     if (kata && !m.nama.toLowerCase().includes(kata)) return false;
-    if (saring === 'belum') return !ada(m.angka) && (!pengumpulan || Boolean(m.submitted_at));
+    // Termasuk yang tidak mengumpulkan: tugas di kertas atau luar aplikasi tetap diberi nilai di sini.
+    if (saring === 'belum') return !ada(m.angka);
     if (saring === 'bawah') return ada(m.angka) && ada(kkm) && m.angka < kkm;
     return true;
   };

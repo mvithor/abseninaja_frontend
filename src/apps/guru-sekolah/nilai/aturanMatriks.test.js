@@ -91,6 +91,17 @@ describe('ringkasan murid', () => {
   });
 });
 
+describe('semester terkunci', () => {
+  it('sel tugas kosong tidak dihitung kosong: sasaran tidak dapat dibedakan; sel sesi tetap dihitung', () => {
+    const kolom = [
+      { id: 't', kategori: 'TUGAS_HARIAN', tugas: true, tanggal: '2026-09-01', maks: 100 },
+      { id: 'p', kategori: 'PRAKTIK', tugas: false, tanggal: '2026-09-01', maks: 100 },
+    ];
+    const konteks = { hariIni: '2026-12-25', zona: 'Asia/Jakarta', semesterTerkunci: true };
+    assert.equal(ringkasMurid(kolom, () => ({ teks: '', terkunci: true }), konteks).kosong, 1);
+  });
+});
+
 describe('gabungan kategori', () => {
   const murid = (id, nama, kolom) => ({ siswa_id: id, nama, nilai_per_sesi: { [kolom]: 1 }, bisa_diisi: { [kolom]: true } });
 

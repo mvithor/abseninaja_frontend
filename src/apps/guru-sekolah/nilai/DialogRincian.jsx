@@ -18,7 +18,8 @@ const DialogRincian = ({ kolom, baris, isian, zona, semesterTerkunci, judulKelas
     [kolom.tugas ? 'Batas pengumpulan' : 'Tanggal pelaksanaan', tanggal ? tanggalTampil(tanggal, zona) : 'Tanpa tanggal'],
     ['KKTP', kolom.kkm ?? '-'],
     ['Nilai maksimal', kolom.maks],
-    ['Sudah dinilai', `${terisi.length} dari ${sasaran.length} murid`],
+    // Tugas saat semester terkunci: murid bukan sasaran tidak dapat dibedakan, jadi tanpa penyebut.
+    ['Sudah dinilai', semesterTerkunci && kolom.tugas ? `${terisi.length} murid` : `${terisi.length} dari ${sasaran.length} murid`],
     ['Rata-rata kelas', rata === null ? '-' : tampilAngka(rata)],
   ];
   const berubah = isian.tertunda.some((t) => t.id === kolom.id);

@@ -3,7 +3,7 @@
 // Dipasang ulang tiap kelas berganti, sehingga isian tidak terbawa ke kelas lain.
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import { RUTE_PENILAIAN, RUTE_PENILAIAN_BUAT, RUTE_PENILAIAN_ISI, RUTE_TUGAS } from 'src/theme/admin/rute';
 import { rekamSesi } from 'src/utils/cacheSesi';
@@ -11,6 +11,7 @@ import { hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru from '../desain/IkonGuru';
 import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
 import { Kosong, Memuat } from '../penilaian-bersama/HalamanPenilaian';
+import { buangBasi, opsiSegar } from '../penilaian-bersama/segarBaca';
 import { pesanLayar } from '../penilaian/aturanSesi';
 import {
   badanKolom, gabungRoster, jenisSel, KATEGORI_NILAI, kategoriKosong, KETERANGAN_TANPA_TAMBAHAN, ringkasMurid, SARINGAN, SEMUA_KATEGORI, sudahLewat,
@@ -36,15 +37,25 @@ const KelasNilai = ({ api, userId, offeringId, zona, pergiRef, pemilih = null, k
   const [muridId, setMuridId] = useState(null);
   const [buka, setBuka] = useState(false);
 
+  // Roster disimpan sebentar (segarBaca): pindah bolak-balik antar kelas tidak meminta delapan kategori lagi. Yang
+  // ditulisi sesudah diambil dibuang saat kelasnya dibuka.
+  const klien = useQueryClient();
+  const kelompok = (kunci) => (kunci[3].startsWith('TUGAS') ? 'tugas' : 'sesi');
+  useState(() => buangBasi(klien, ['guru-nilai-roster', userId, offeringId], kelompok));
   const kueri = useQueries({
-    queries: SEMUA_KATEGORI.map(([kategori]) => ({
-      queryKey: ['guru-nilai-roster', userId, offeringId, kategori],
-      queryFn: () => api.rosterNilai({ offering_id: offeringId, kategori }, { sesiMasihSama: rekamSesi() }),
-      gcTime: 0,
-      retry: ulangiMuat,
-      refetchOnWindowFocus: () => !kotorRef.current,
-      refetchOnReconnect: () => !kotorRef.current,
-    })),
+    queries: SEMUA_KATEGORI.map(([kategori]) => {
+      const queryKey = ['guru-nilai-roster', userId, offeringId, kategori];
+      return {
+        queryKey,
+        queryFn: () => api.rosterNilai({ offering_id: offeringId, kategori }, { sesiMasihSama: rekamSesi() }),
+        ...opsiSegar(kelompok(queryKey)),
+        // Kategori yang belum dikenal server (400) tidak diminta lagi tiap kelas ini dibuka.
+        retryOnMount: klien?.getQueryState(queryKey)?.error?.response?.status !== 400,
+        retry: ulangiMuat,
+        refetchOnWindowFocus: () => !kotorRef.current,
+        refetchOnReconnect: () => !kotorRef.current,
+      };
+    }),
   });
   // Akses dicabut atau kelasnya hilang: data murid yang sudah dimuat dilepas.
   const dicabut = kueri.find((q) => q.isError && aksesHilang(q.error));

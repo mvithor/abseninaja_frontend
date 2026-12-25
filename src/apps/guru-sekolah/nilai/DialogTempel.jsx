@@ -4,6 +4,7 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
+import { muridDaftar } from './aturanMatriks';
 import { CARA_COCOK, sidikSasaran, susunTempel } from './tempelNilai';
 
 const DialogTempel = ({ kolom, baris, sekarang, mulaiAwal, judulKelas = '', onTerapkan, onTutup }) => {
@@ -15,7 +16,8 @@ const DialogTempel = ({ kolom, baris, sekarang, mulaiAwal, judulKelas = '', onTe
   const { cara, mulai, berubah } = pilihanGuru;
   const [teks, setTeks] = useState('');
   const awal = kolom.find((k) => k.id === mulai);
-  const hasil = susunTempel({ teks, baris, kolom: kolom.filter((k) => k.kategori === awal?.kategori), mulai, cara, sekarang });
+  const daftar = muridDaftar(baris, awal);
+  const hasil = susunTempel({ teks, baris: daftar, kolom: kolom.filter((k) => k.kategori === awal?.kategori), mulai, cara, sekarang });
   const diganti = hasil.isi.filter((s) => s.lama !== null && String(s.lama) !== String(s.baru)).length;
   const catatan = [
     hasil.terkunci > 0 ? `${hasil.terkunci} sel bukan sasaran penilaian dan dilewati.` : '',
@@ -23,7 +25,7 @@ const DialogTempel = ({ kolom, baris, sekarang, mulaiAwal, judulKelas = '', onTe
   ].filter(Boolean);
   const pilihan = [
     [CARA_COCOK.NAMA, 'Kolom pertama berisi nama murid', 'Tiap baris masuk ke murid dengan nama yang sama.'],
-    [CARA_COCOK.URUTAN, 'Hanya angka, menurut urutan daftar', `Baris pertama untuk ${baris[0].nama}, lalu berurutan ke bawah.`],
+    [CARA_COCOK.URUTAN, 'Hanya angka, menurut urutan daftar', `Baris pertama untuk ${(daftar[0] ?? baris[0]).nama}, lalu berurutan ke bawah.`],
   ];
   const namaKolom = (k) => [k.nama, k.judul].filter(Boolean).join(': ');
 

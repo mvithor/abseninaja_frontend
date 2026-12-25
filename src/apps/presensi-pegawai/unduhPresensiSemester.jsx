@@ -116,7 +116,11 @@ const RekapSemester = ({ userId, tanggal, zonaToken, semester, onMasukUlang }) =
     />
   );
 
-  const teksBelumLengkap = gagal ? 'Belum lengkap: ada bulan yang gagal dimuat' : 'Memuat...';
+  // Luring: bulan yang belum termuat terjeda. Bulan yang sudah ada tetap tampil, jadi keadaannya disebut.
+  const luring = semuaBulan.some((b) => dicatat(b) && !peta.get(b).data && peta.get(b).fetchStatus === 'paused');
+  const teksBelumLengkap = (gagal && 'Belum lengkap: ada bulan yang gagal dimuat')
+    || (luring ? 'Belum lengkap: perangkat sedang luring' : 'Memuat...');
+  const teksTunggu = (b) => (b === gagal && 'Gagal dimuat') || (gagal && 'Menunggu') || (luring ? 'Menunggu sambungan' : 'Memuat...');
 
   const unduhBulan = (b) => unduhan.unduh(
     () => susunBerkas({ ...isiBulan(b), namaSekolah, namaPegawai }), namaBerkas(namaPegawai, b, 'pdf'),
@@ -137,11 +141,10 @@ const RekapSemester = ({ userId, tanggal, zonaToken, semester, onMasukUlang }) =
     />
   );
 
-  const pertama = peta.get(semuaBulan[0]);
   let badan;
   if (!termuat && semuaBulan.some(dicatat)) {
     if (gagal) badan = galatMuat;
-    else if (pertama?.fetchStatus === 'paused') badan = <LuringPresensi />;
+    else if (luring) badan = <LuringPresensi />;
     else badan = <div className="un-daftar" aria-busy="true"><span className="sk un-sk" /></div>;
   } else {
     const isi = kartu.map((s) => ({ ...s, tampil: s.bulan.filter(tampil) })).filter((s) => s.tampil.length > 0);
@@ -153,6 +156,7 @@ const RekapSemester = ({ userId, tanggal, zonaToken, semester, onMasukUlang }) =
       </section>
     ) : (
       <div className="un-daftar">
+        {luring && <LuringPresensi />}
         {isi.map((s) => {
           const lengkap = s.tampil.every((b) => peta.get(b).data);
           const berisi = s.tampil.filter((b) => peta.get(b).data?.daftar.length > 0);
@@ -189,7 +193,7 @@ const RekapSemester = ({ userId, tanggal, zonaToken, semester, onMasukUlang }) =
                     <tr className="un-br" key={b}>
                       <td className="bl un-tunggu" colSpan={8}>
                         <b>{labelBulan(b)}</b>
-                        <span>{(b === gagal && 'Gagal dimuat') || (gagal ? 'Menunggu' : 'Memuat...')}</span>
+                        <span>{teksTunggu(b)}</span>
                       </td>
                     </tr>
                   )))}
@@ -209,7 +213,8 @@ const RekapSemester = ({ userId, tanggal, zonaToken, semester, onMasukUlang }) =
 
   return (
     <>
-      <Kepala aksi={termuat ? pemilih : null} />
+      {/* Selalu ada: tahun lain yang gagal dimuat harus bisa ditinggalkan. */}
+      <Kepala aksi={pemilih} />
       <div className="unx">
         {unduhan.galat && !rinci.buka && <GalatUnduh galat={unduhan.galat} />}
         {badan}
