@@ -414,4 +414,27 @@ describe('rekap: hari ini menunggu jam pulang', () => {
     const [baris] = cariSemua(h.render(), (_el, n) => n === 'DataGrid')[0].props.rows;
     assert.deepEqual([baris.tanggal_0, baris.tanggal_1], ['-', '']);
   });
+
+  it('tabel per tanggal saat menunggu: sel null atau larik pendek tidak menjadi "-"; muat berikutnya tanpa bidang seperti semula', async () => {
+    const isi = (tanda) => async () => ({
+      data: {
+        tanggalArray: ['2026-12-23', '2026-12-24', '2026-12-25'],
+        rekap: [{ nama_siswa: 'Ani Lama', absensi: ['✔', null] }, { nama_siswa: 'Budi Lama' }],
+        ...tanda,
+      },
+    });
+    const sel = (h) => cariSemua(h.render(), (_el, n) => n === 'DataGrid')[0].props.rows.map((b) => [b.tanggal_0, b.tanggal_1, b.tanggal_2]);
+    u.ambil = isi({ hari_ini_menunggu: true });
+    const h = renderDangkal(m.rekap.default);
+    cariSemua(h.render(), (el, n) => n === 'Tiruan' && typeof el.props.handleAbsensi === 'function')[0].props.handleAbsensi(11);
+    await tunggu();
+    assert.deepEqual(sel(h), [['✔', '', ''], ['', '', '']]);
+    for (const tanda of [{ hari_ini_menunggu: false }, {}]) {
+      u.ambil = isi(tanda);
+      tombol(h.render(), 'Terapkan').props.onClick();
+      await tunggu();
+      assert.deepEqual(sel(h), [['✔', '-', '-'], ['-', '-', '-']]);
+      assert.equal(keterangan(h).length, 0);
+    }
+  });
 });

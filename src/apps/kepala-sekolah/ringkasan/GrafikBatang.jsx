@@ -111,7 +111,7 @@ const GrafikBatang = ({ batang, dipilih: tanggalPilih, onPilih }) => {
       </div>
       {dipilih && (
         <div className="kx-tip" style={{ left: Math.max(44, Math.min((aktif + 0.5) * kolom + 52, lebar - 190)), top: 6 }}>
-          <b>{`${dipilih.label}${dipilih.sementara ? ' (sementara)' : ''}`}</b>
+          <b>{`${dipilih.label}${dipilih.sementara && dipilih.absen !== null ? ' (sementara)' : ''}`}</b>
           {dipilih.absen === null ? <div><span>{dipilih.libur ? 'Libur' : 'Belum ada data'}</span></div> : (
             <>
               <div><span>Sakit</span>{dipilih.sakit ?? 0}</div>

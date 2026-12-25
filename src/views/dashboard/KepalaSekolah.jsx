@@ -127,6 +127,8 @@ export const RingkasanKepalaSekolah = () => {
   const muatUlang = () => {
     [ringkasan, tren, trenGaris, perKelas, hitungan, sesi].forEach((k) => k.refetch());
     if (fiturPegawai) pegawai.refetch();
+    // Daftar nama hanya disegarkan bila butirnya terbuka; penanda "hari ini menunggu" juga dibaca darinya.
+    if (bukaMurid) beruntun.refetch();
   };
   const unduh = () => {
     const isi = csvRingkasan({
