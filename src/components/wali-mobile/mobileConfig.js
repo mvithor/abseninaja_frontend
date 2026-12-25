@@ -232,11 +232,13 @@ export const statusTugas = (kode) => STATUS_TUGAS.find((s) => s.kode === kode) |
 
 export const KATEGORI_NILAI = [
   { kode: 'TUGAS_HARIAN', label: 'Tugas Harian', berulang: true },
+  { kode: 'TUGAS_PROYEK', label: 'Proyek', berulang: true },
   { kode: 'PRAKTIK', label: 'Praktik', berulang: true },
   { kode: 'TES_LISAN', label: 'Tes Lisan', berulang: true },
   { kode: 'TES_TERTULIS', label: 'Tes Tertulis', berulang: true },
   { kode: 'PTS', label: 'PTS', berulang: false },
   { kode: 'PAS', label: 'PAS', berulang: false },
+  { kode: 'TUGAS_SUSULAN', label: 'Susulan', berulang: true },
 ];
 
 export const nadaKeteranganNilai = (k) => (k === 'Lulus' ? 'sukses' : k === 'Tidak Lulus' ? 'galat' : 'netral');

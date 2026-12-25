@@ -29,5 +29,17 @@ export const urutkanNilai = (baris, cara) =>
 export const semesterData = (opsi, semesterAjaranId, cadangan) =>
   Object.entries(opsi?.semester || {}).find(([, s]) => s && s.id === semesterAjaranId)?.[0] || cadangan;
 
-/** "Tugas Harian ke-2"; PTS dan PAS tanpa urutan. */
-export const judulPenilaian = (kategori, meta) => `${kategori}${meta?.butuh_posisi && meta.posisi_dipilih ? ` ke-${meta.posisi_dipilih}` : ''}`;
+/**
+ * Proyek dan susulan berasal dari tugas. Posisinya dinomori ulang per murid (bukan nomor kolom guru), sehingga yang
+ * ditampilkan judul tugasnya. Server yang belum mengenal keduanya membalas 400.
+ */
+export const berjudul = (kategori) => kategori === 'TUGAS_PROYEK' || kategori === 'TUGAS_SUSULAN';
+
+const ASAL_SUSULAN = { PTS: 'Mid', PAS: 'Ujian Semester' };
+
+/** "Poster Sejarah"; susulan menyebut asalnya: "Mid · Susulan Sejarah". Kosong untuk penilaian tanpa tugas. */
+export const asalTugas = ({ judul, kategori_tugas: asal }) => [ASAL_SUSULAN[asal], judul].filter(Boolean).join(' · ');
+
+/** "Tugas Harian ke-2"; PTS, PAS, Proyek, dan Susulan tanpa urutan. */
+export const judulPenilaian = (kategori, meta) =>
+  `${kategori}${meta?.butuh_posisi && meta.posisi_dipilih && !berjudul(meta.kategori) ? ` ke-${meta.posisi_dipilih}` : ''}`;

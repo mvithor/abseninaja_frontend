@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { IconAlertTriangle, IconChartBar, IconCheck, IconHelpCircle, IconMinus } from '@tabler/icons-react';
 import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import Info from 'src/apps/wali/dasbor/Info';
-import { judulPenilaian, ringkasNilai, tandaNilai, urutkanNilai } from './dataNilai';
+import { asalTugas, judulPenilaian, ringkasNilai, tandaNilai, urutkanNilai } from './dataNilai';
 
 const SUMBER = 'Penilaian guru';
 
@@ -135,7 +135,10 @@ const IsiNilai = ({ hasil, kategori, semester, urut, onUrut, redup = false }) =>
             <tbody>
               {tampil.map((b) => (
                 <tr key={b.offering_id}>
-                  <th scope="row">{b.mata_pelajaran}</th>
+                  <th scope="row">
+                    {b.mata_pelajaran}
+                    {asalTugas(b) && <div className="nlkktp">{asalTugas(b)}</div>}
+                  </th>
                   <td>{b.kkm ?? '–'}</td>
                   <td><Angka baris={b} /></td>
                   <td><TandaNilai baris={b} /></td>
@@ -150,6 +153,7 @@ const IsiNilai = ({ hasil, kategori, semester, urut, onUrut, redup = false }) =>
               <div className="ch">
                 <div>
                   <h3>{b.mata_pelajaran}</h3>
+                  {asalTugas(b) && <p className="nlkktp">{asalTugas(b)}</p>}
                   <TandaNilai baris={b} />
                 </div>
                 <div className="ak">

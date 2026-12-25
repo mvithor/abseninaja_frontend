@@ -10,7 +10,7 @@ import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong, TabPil
 import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
 import useAnakPilihan from 'src/apps/wali/pantau/useAnakPilihan';
 import IsiNilai, { PilihanRancangan } from 'src/apps/wali/nilai/IsiNilai';
-import { semesterData } from 'src/apps/wali/nilai/dataNilai';
+import { berjudul, semesterData } from 'src/apps/wali/nilai/dataNilai';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/nilai/nilai.css';
 
@@ -32,6 +32,8 @@ const NilaiWali = () => {
   const jumlahAnak = daftar.length || 1;
   // Judul mengikuti DATA yang tampil: saat berpindah, data lama masih di layar (diredupkan).
   const labelKategori = KATEGORI_NILAI.find((k) => k.kode === (meta?.kategori || kategori))?.label || '';
+  // Server lama belum mengenal Proyek dan susulan: diberi tahu, bukan galat dengan "Coba lagi" yang pasti gagal.
+  const belumTersedia = berjudul(kategori) && q.isError && q.error?.response?.status === 400;
 
   const ubahKategori = (k) => {
     setKategori(k);
@@ -79,26 +81,32 @@ const NilaiWali = () => {
                       <TabPil label="Urutan penilaian" nilai={meta.posisi_dipilih || posisi} onUbah={(n) => ubahPilihan({ posisi: n })} opsi={Array.from({ length: meta.max_posisi }, (_, i) => ({ nilai: i + 1, label: String(i + 1) }))} />
                     </Box>
                   )}
-                  <KeadaanPantau
-                    query={q}
-                    kosong={(d) => !d?.data?.some((r) => r.nilai != null)}
-                    judulKosong={`Belum ada nilai ${labelKategori} di semester ${semesterAktif}`}
-                    pesanKosong="Nilai muncul setelah guru mengisinya."
-                    ikonKosong={IconChartBar}
-                    tinggi={360}
-                    bingkai
-                  >
-                    {(d) => (
-                      <IsiNilai
-                        hasil={d}
-                        kategori={labelKategori}
-                        semester={semesterData(opsi, d.meta?.semester_ajaran_id, semesterAktif)}
-                        urut={urut}
-                        onUrut={setUrut}
-                        redup={Boolean(q.isPlaceholderData)}
-                      />
-                    )}
-                  </KeadaanPantau>
+                  {belumTersedia ? (
+                    <KartuWali>
+                      <Kosong ikon={IconChartBar} judul={`${labelKategori} belum dapat ditampilkan`}>Sekolah belum menyediakan nilai ini di halaman orang tua.</Kosong>
+                    </KartuWali>
+                  ) : (
+                    <KeadaanPantau
+                      query={q}
+                      kosong={(d) => !d?.data?.some((r) => r.nilai != null)}
+                      judulKosong={`Belum ada nilai ${labelKategori} di semester ${semesterAktif}`}
+                      pesanKosong="Nilai muncul setelah guru mengisinya."
+                      ikonKosong={IconChartBar}
+                      tinggi={360}
+                      bingkai
+                    >
+                      {(d) => (
+                        <IsiNilai
+                          hasil={d}
+                          kategori={labelKategori}
+                          semester={semesterData(opsi, d.meta?.semester_ajaran_id, semesterAktif)}
+                          urut={urut}
+                          onUrut={setUrut}
+                          redup={Boolean(q.isPlaceholderData)}
+                        />
+                      )}
+                    </KeadaanPantau>
+                  )}
                 </>
               )}
             </KeadaanPantau>

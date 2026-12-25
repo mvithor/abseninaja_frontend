@@ -2,7 +2,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { judulPenilaian, ringkasNilai, semesterData, tandaNilai, urutkanNilai } from './dataNilai.js';
+import { asalTugas, judulPenilaian, ringkasNilai, semesterData, tandaNilai, urutkanNilai } from './dataNilai.js';
 
 const baris = (nama, nilai, keterangan, kkm = 75) => ({ offering_id: nama, mata_pelajaran: nama, kkm, nilai, keterangan });
 const CONTOH = [baris('Matematika', 70, 'Tidak Lulus'), baris('IPA', 90, 'Lulus'), baris('PJOK', null, '-', null), baris('Seni', 81, '-', null)];
@@ -103,5 +103,67 @@ describe('NilaiWali', () => {
     assert.ok(tanda.includes('Di bawah KKTP'));
     assert.doesNotMatch(teksPohon(pohon), /Lulus|KKM/);
     assert.match(teksPohon(pohon), /KKTP/);
+  });
+});
+
+describe('NilaiWali: Proyek dan susulan (NW-12)', () => {
+  const tabKategori = (isi) => cariSemua(isi, (el, n) => n === 'TabPil')[0];
+  /** Membuka satu tab: opsi dulu, klik tab, lalu render ulang. */
+  const buka = (kategori, nilai) => {
+    globalThis.__uji = { opsi: OPSI, anak: { data: { data: [{ siswa_id: 0 }] } }, nilai };
+    const layar = renderDangkal(m.halaman.default);
+    tabKategori(dalam(layar.render()).isi).props.onUbah(kategori);
+    return dalam(layar.render());
+  };
+
+  it('delapan tab, Proyek sesudah Tugas Harian dan Susulan paling akhir', () => {
+    const { isi } = dalam(halaman({ nilai: {} }));
+    assert.deepEqual(tabKategori(isi).props.opsi.map((o) => o.label),
+      ['Tugas Harian', 'Proyek', 'Praktik', 'Tes Lisan', 'Tes Tertulis', 'PTS', 'PAS', 'Susulan']);
+    buka('TUGAS_PROYEK', {});
+    assert.equal(globalThis.__uji.param.kategori, 'TUGAS_PROYEK');
+  });
+
+  it('judul kartu tanpa nomor urut: posisi dinomori ulang per murid', () => {
+    const meta = { butuh_posisi: true, posisi_dipilih: 2 };
+    assert.equal(judulPenilaian('Proyek', { ...meta, kategori: 'TUGAS_PROYEK' }), 'Proyek');
+    assert.equal(judulPenilaian('Susulan', { ...meta, kategori: 'TUGAS_SUSULAN' }), 'Susulan');
+    assert.equal(judulPenilaian('Praktik', { ...meta, kategori: 'PRAKTIK' }), 'Praktik ke-2');
+  });
+
+  it('judul tugas, dan untuk susulan asalnya', () => {
+    assert.equal(asalTugas({ judul: 'Poster Sejarah', kategori_tugas: 'PROYEK' }), 'Poster Sejarah');
+    assert.equal(asalTugas({ judul: 'Susulan Sejarah', kategori_tugas: 'PTS' }), 'Mid · Susulan Sejarah');
+    assert.equal(asalTugas({ judul: 'Susulan Kimia', kategori_tugas: 'PAS' }), 'Ujian Semester · Susulan Kimia');
+    assert.equal(asalTugas({ judul: null, kategori_tugas: null }), '');
+    assert.equal(asalTugas(baris('x', 80, 'Lulus')), '');
+  });
+
+  it('judul tugas tampil di tabel dan di kartu', () => {
+    const data = [{ ...baris('Sejarah', 88, 'Lulus'), judul: 'Susulan Sejarah', kategori_tugas: 'PTS' }, baris('Kimia', null, '-', null)];
+    const pohon = renderDangkal(m.isi.default, {
+      hasil: { meta: { kategori: 'TUGAS_SUSULAN', butuh_posisi: true, posisi_dipilih: 1 }, data },
+      kategori: 'Susulan', semester: 'ganjil', urut: 'mapel', onUrut: () => {},
+    }).render();
+    assert.equal(teksPohon(pohon).split('Mid · Susulan Sejarah').length - 1, 2);
+    assert.doesNotMatch(teksPohon(pohon), /Susulan ke-1/);
+  });
+
+  it('server lama membalas 400: keterangan belum tersedia, tab tetap bisa dipakai', () => {
+    const galat = { isError: true, error: { response: { status: 400, data: { message: 'kategori harus salah satu dari' } } } };
+    const { isi, kueri } = buka('TUGAS_SUSULAN', galat);
+    assert.equal(kueri, undefined);
+    assert.equal(cariSemua(isi, (el, n) => n === 'Kosong')[0].props.judul, 'Susulan belum dapat ditampilkan');
+    assert.ok(tabKategori(isi));
+    // Kategori lama dan galat lain tetap lewat keadaan bersama (dengan Coba lagi).
+    assert.ok(buka('PRAKTIK', galat).kueri);
+    assert.ok(buka('TUGAS_PROYEK', { isError: true, error: { response: { status: 500 } } }).kueri);
+  });
+
+  it('belum ada tugas (max_posisi 0): tanpa pemilih urutan dan dianggap kosong', () => {
+    const data = { meta: { kategori: 'TUGAS_PROYEK', butuh_posisi: true, posisi_dipilih: 1, max_posisi: 0 }, data: [baris('Kimia', null, '-', null)] };
+    const { isi, kueri } = buka('TUGAS_PROYEK', { data });
+    assert.equal(cariSemua(isi, (el, n) => n === 'TabPil').length, 1);
+    assert.equal(kueri.props.kosong(data), true);
   });
 });
