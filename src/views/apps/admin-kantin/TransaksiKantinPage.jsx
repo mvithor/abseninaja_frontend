@@ -35,8 +35,10 @@ import {
   prosesReversalTransaksi,
 } from 'src/apps/admin-kantin/api';
 import {
+  BATAS_REVERSAL_KASIR_JAM,
   KUNCI_KANTIN,
   formatRupiah,
+  lewatBatasBatalKasir,
   formatWaktu,
   metaJenisTransaksi,
   pesanGalatKantin,
@@ -127,6 +129,7 @@ const TransaksiKantinPage = () => {
 
   const bolehReversalDetail =
     unitAktif && detailData?.jenis_transaksi === 'BELANJA' && !detailData?.reversal;
+  const lewatBatasKasir = bolehReversalDetail && lewatBatasBatalKasir(detailData.dibuat_pada);
 
   return (
     <PageContainer title="Riwayat Transaksi Kantin" description="Daftar buku besar transaksi kantin dan reversal">
@@ -331,7 +334,11 @@ const TransaksiKantinPage = () => {
         isLoading={detailTrxQuery.isLoading}
         timeZone={timeZone}
         aksiTambahan={
-          bolehReversalDetail ? (
+          lewatBatasKasir ? (
+            <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+              Batas pembatalan kasir {BATAS_REVERSAL_KASIR_JAM} jam sudah lewat. Ajukan ke Admin Sekolah.
+            </Typography>
+          ) : bolehReversalDetail ? (
             <Button
               color="warning"
               variant="outlined"

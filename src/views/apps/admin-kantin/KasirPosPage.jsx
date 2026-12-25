@@ -61,6 +61,7 @@ import {
   hitungRingkasanKeranjang,
   metaKategoriMenu,
   metaStatusDompet,
+  muridTidakAktif,
   pesanGalatKantin,
   sisaLimitHarian,
   tambahItemKeranjang,
@@ -440,7 +441,12 @@ const KasirPosPage = () => {
                           NISN: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
                         </Typography>
                       </Box>
-                      <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
+                      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+                        {muridTidakAktif(siswaTerpilih) && (
+                          <Chip size="small" label="Murid Tidak Aktif" color="error" />
+                        )}
+                        <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
+                      </Stack>
                     </Box>
 
                     <Box sx={{ mt: 1.25 }}>

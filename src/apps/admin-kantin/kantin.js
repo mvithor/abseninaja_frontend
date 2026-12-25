@@ -200,6 +200,17 @@ export const hitungRingkasanKeranjang = (keranjang) => {
   };
 };
 
+// ---------------- Batas dari server ----------------
+
+/** Server menolak transaksi dan pembatalan untuk murid berstatus selain `aktif`. */
+export const muridTidakAktif = (siswa) => Boolean(siswa?.status) && siswa.status !== 'aktif';
+
+/** `BATAS_REVERSAL_KASIR_JAM` di server; hanya berlaku bagi kasir, tidak bagi Admin Sekolah. */
+export const BATAS_REVERSAL_KASIR_JAM = 24;
+
+export const lewatBatasBatalKasir = (dibuatPada, now = new Date()) =>
+  Boolean(dibuatPada) && now.getTime() - new Date(dibuatPada).getTime() > BATAS_REVERSAL_KASIR_JAM * 3600 * 1000;
+
 // ---------------- Validasi & Payload Builders ----------------
 
 export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
@@ -306,6 +317,7 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
 export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
   if (!siswa?.id) return 'Pilih atau scan kartu siswa terlebih dahulu.';
+  if (muridTidakAktif(siswa)) return 'Status murid ini tidak aktif sehingga tidak dapat bertransaksi di kantin.';
   if (!dompet) return 'Siswa ini belum memiliki dompet aktif. Silakan top-up atau atur PIN dompet terlebih dahulu.';
   if (!dompet.is_aktif) return 'Dompet siswa sedang dinonaktifkan.';
   if (!dompet.punya_pin) return 'PIN dompet siswa belum diatur. Atur PIN terlebih dahulu di menu Dompet Siswa.';
