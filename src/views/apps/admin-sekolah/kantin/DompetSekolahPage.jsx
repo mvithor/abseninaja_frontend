@@ -215,7 +215,7 @@ const DompetSekolahPage = () => {
                     const statusDompet = metaStatusDompet(siswa.dompet);
                     const punyaLimit =
                       siswa.dompet?.limit_harian !== null && siswa.dompet?.limit_harian !== undefined;
-                    const sudahPunyaPin = Boolean(siswa.dompet?.pin_sudah_diatur);
+                    const sudahPunyaPin = Boolean(siswa.dompet?.punya_pin);
                     return (
                       <TableRow key={siswa.id} hover>
                         <TableCell>{baseIndex + idx + 1}</TableCell>
