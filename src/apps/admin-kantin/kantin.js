@@ -3,8 +3,17 @@
 // Validasi klien mencerminkan aturan abseninaja_backend/src/kantin/skema.js.
 
 import { keIsoSekolah } from '../admin-sekolah/pengumuman/aturan.js';
+import {
+  BATAS_GAMBAR_BYTE,
+  deteksiJenisBerkasUnggah,
+  validasiSatuBerkasUnggah,
+} from '../../utils/galatUnggah.js';
 
 export const KANTIN_API = '/api/v1/kantin';
+
+export const FORMAT_FOTO_MENU = Object.freeze(['jpeg', 'png', 'webp', 'heic']);
+export const ACCEPT_FOTO_MENU =
+  'image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif';
 
 export const KUNCI_KANTIN = Object.freeze({
   profil: 'kantin-profil',
@@ -187,7 +196,25 @@ export const hitungRingkasanKeranjang = (keranjang) => {
 
 // ---------------- Validasi & Payload Builders ----------------
 
-export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
+export const validasiBerkasFotoMenu = (berkas) => {
+  // Pembantu bersama hanya menolak ukuran negatif; berkas kosong pasti ditolak server (BERKAS_RUSAK).
+  if (berkas && berkas.size === 0) {
+    return { valid: false, pesan: 'Berkas foto kosong (0 byte). Pilih berkas lain.' };
+  }
+  return validasiSatuBerkasUnggah(berkas, {
+    kategoriDiizinkan: ['gambar'],
+    formatDiizinkan: FORMAT_FOTO_MENU,
+    batasGambarByte: BATAS_GAMBAR_BYTE,
+    batasTotalByte: BATAS_GAMBAR_BYTE,
+  });
+};
+
+export const bisaPratinjauFotoMenu = (berkas) => {
+  const info = deteksiJenisBerkasUnggah(berkas);
+  return Boolean(info && info.kategori === 'gambar' && info.format !== 'heic');
+};
+
+export const validasiMenu = ({ nama_menu, kategori, harga, foto_file }) => {
   const nama = String(nama_menu ?? '').trim();
   if (!nama) return 'Nama menu wajib diisi.';
   if (nama.length < BATAS_KANTIN.NAMA_MENU_MIN) {
@@ -203,29 +230,102 @@ export const validasiMenu = ({ nama_menu, kategori, harga, foto_url }) => {
   if (harga === '' || harga === null || harga === undefined || !Number.isInteger(hargaNum) || hargaNum < 0) {
     return 'Harga menu harus berupa bilangan bulat rupiah minimal 0.';
   }
-  const url = String(foto_url ?? '').trim();
-  if (url) {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        return 'URL foto menu harus diawali http:// atau https://.';
-      }
-    } catch {
-      return 'Format URL foto menu tidak valid.';
+  if (foto_file) {
+    const hasilFoto = validasiBerkasFotoMenu(foto_file);
+    if (!hasilFoto.valid) {
+      return hasilFoto.pesan || 'Berkas foto menu tidak valid.';
     }
   }
   return '';
 };
 
-export const bangunPayloadMenu = ({ nama_menu, kategori, harga, is_tersedia, foto_url }) => {
-  const url = String(foto_url ?? '').trim();
-  return {
+export const bangunPayloadMenu = ({ nama_menu, kategori, harga, is_tersedia, hapus_foto = false }) => {
+  const payload = {
     nama_menu: String(nama_menu ?? '').trim(),
     kategori,
     harga: Math.trunc(Number(harga)),
     is_tersedia: Boolean(is_tersedia),
-    foto_url: url || null,
   };
+  if (hapus_foto) payload.hapus_foto = true;
+  return payload;
+};
+
+export const bangunFormDataMenu = ({ nama_menu, kategori, harga, is_tersedia, foto_file = null, hapus_foto = false }) => {
+  const payload = bangunPayloadMenu({
+    nama_menu,
+    kategori,
+    harga,
+    is_tersedia,
+    hapus_foto: !foto_file && Boolean(hapus_foto),
+  });
+  const formData = new FormData();
+  formData.append('nama_menu', payload.nama_menu);
+  formData.append('kategori', payload.kategori);
+  formData.append('harga', String(payload.harga));
+  formData.append('is_tersedia', String(payload.is_tersedia));
+  if (payload.hapus_foto) {
+    formData.append('hapus_foto', 'true');
+  }
+  if (foto_file) {
+    formData.append('foto', foto_file);
+  }
+  return formData;
+};
+
+// ---------------- Hasil kiriman menu yang belum pasti ----------------
+
+/** Sasaran kunci kirim ulang (`useKunciHasilTidakPasti`): per akun, lalu "tambah" atau menu yang diubah. */
+export const kunciSasaranMenu = (userId, mode, id) =>
+  mode === 'ubah' ? `menu-kantin:${userId}:ubah:${id}` : `menu-kantin:${userId}:buat`;
+
+/** Ringkasan kecil kiriman untuk dibandingkan dengan daftar sesudah muat ulang. */
+export const konteksKirimMenu = ({ mode, id, payload, awal }) => ({
+  mode,
+  id,
+  nama_menu: String(payload?.get('nama_menu') ?? ''),
+  kategori: payload?.get('kategori'),
+  harga: Number(payload?.get('harga')),
+  is_tersedia: payload?.get('is_tersedia') === 'true',
+  gantiFoto: Boolean(payload?.get('foto')),
+  hapusFoto: payload?.get('hapus_foto') === 'true',
+  awal: awal
+    ? {
+        nama_menu: awal.nama_menu,
+        kategori: awal.kategori,
+        harga: awal.harga,
+        is_tersedia: awal.is_tersedia,
+        foto_url: awal.foto_url,
+      }
+    : null,
+});
+
+const isianSama = (a, b) =>
+  a.nama_menu === b.nama_menu &&
+  a.kategori === b.kategori &&
+  Number(a.harga) === Number(b.harga) &&
+  Boolean(a.is_tersedia) === Boolean(b.is_tersedia);
+
+/** Keterangan sesudah muat ulang. `items` hanya halaman daftar yang sedang tampil, jadi "tidak ada" tidak pasti. */
+export const bandingkanKirimanMenu = (konteks, items = []) => {
+  const { mode, id, nama_menu, gantiFoto, hapusFoto, awal } = konteks;
+  if (mode !== 'ubah') {
+    const nama = nama_menu.toLowerCase();
+    return items.some((it) => String(it.nama_menu).trim().toLowerCase() === nama)
+      ? `Menu bernama "${nama_menu}" sudah ada di daftar. Jangan simpan lagi bila itu menu yang baru dikirim.`
+      : `Menu bernama "${nama_menu}" tidak terlihat pada daftar yang sedang tampil. Periksa daftar menu sebelum menyimpan lagi.`;
+  }
+  const server = items.find((it) => it.id === id);
+  if (!server) {
+    return 'Menu ini tidak terlihat pada daftar yang sedang tampil. Periksa daftar menu sebelum menyimpan lagi.';
+  }
+  const fotoBerubah = (server.foto_url || '') !== (awal?.foto_url || '');
+  if (isianSama(server, konteks) && (!gantiFoto || fotoBerubah) && (!hapusFoto || !server.foto_url)) {
+    return 'Data menu di server sudah sama dengan isian yang dikirim. Tutup dialog tanpa menyimpan lagi.';
+  }
+  if (awal && isianSama(server, awal) && !fotoBerubah) {
+    return 'Data menu di server belum berubah. Simpan lagi bila masih diperlukan.';
+  }
+  return 'Data menu di server sudah berubah dan tidak sama dengan isian yang dikirim. Tutup dialog, lalu buka lagi menu ini dari daftar sebelum menyimpan.';
 };
 
 export const validasiPinForm = ({ pin_baru, pin_lama, punyaPin }) => {
