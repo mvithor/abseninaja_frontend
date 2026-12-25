@@ -69,7 +69,8 @@ const GuruMapelList = () => {
   const [urut, setUrut] = useState('mapel-asc');
   // { id } = ubah; {} = tambah
   const [dialog, setDialog] = useState(null);
-  const [deleteId, setDeleteId] = useState(null);
+  // Potret baris saat konfirmasi hapus dibuka: isi dan `versi`-nya tidak mengikuti daftar yang dibaca ulang.
+  const [akanDihapus, setAkanDihapus] = useState(null);
 
   const navigate = useNavigate();
   const layar = useLayar('guru-mapel');
@@ -111,17 +112,20 @@ const GuruMapelList = () => {
 
   // delete flow
   const deleteMutation = useMutation({
+    // Tanpa jaringan permintaan gagal dengan pesan; bila ditunda, konfirmasi yang terkunci tidak bisa ditutup.
+    networkMode: 'always',
     mutationFn: async (id) => {
-      const versi = rows.find((r) => r.id === id)?.versi;
-      const response = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, versi));
+      // Baris yang berubah sesudah konfirmasi dibuka ditolak server.
+      const response = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, akanDihapus?.versi));
       return response.data;
     },
     onSuccess: (resp) => {
-      queryClient.invalidateQueries({ queryKey: ['guru-mapel-paged'] });
       // Jam di jadwal ikut kehilangan gurunya (Admin boleh menghapus pengampu yang masih punya jam).
       queryClient.invalidateQueries({ queryKey: ['jadwal-mapel-paged'] });
       setSuccess(resp?.msg || "Guru mata pelajaran berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
+      // Ditunggu: konfirmasi baru tertutup sesudah baris yang dihapus hilang dari daftar.
+      return queryClient.invalidateQueries({ queryKey: ['guru-mapel-paged'] });
     },
     // Dikosongkan dulu supaya pesan yang sama muncul lagi pada percobaan berikutnya.
     onMutate: () => setError(""),
@@ -141,14 +145,10 @@ const GuruMapelList = () => {
       setError(details.length ? details.join(', ') : msg);
       setTimeout(() => setError(""), 3000);
     },
+    onSettled: () => setAkanDihapus(null),
   });
 
-  const handleDelete = () => {
-    if (!deleteId) { setError("Guru mata pelajaran tidak ditemukan"); return; }
-    deleteMutation.mutate(deleteId);
-    setDeleteId(null);
-  };
-  const dihapus = deleteId ? rows.find((r) => r.id === deleteId) : null;
+  const handleDelete = (id) => setAkanDihapus(rows.find((r) => r.id === id) ?? null);
 
   return (
     <HalamanPenyusunan judul="Guru Mata Pelajaran" keterangan="Siapa mengajar mapel apa di tiap kelas" langkah="guru-mapel">
@@ -195,7 +195,7 @@ const GuruMapelList = () => {
             mulai={rowsPerPage < 0 ? 0 : halaman * rowsPerPage}
             adaData={rows.length > 0}
             handleEdit={handleEdit}
-            handleDelete={setDeleteId}
+            handleDelete={handleDelete}
             isLoading={isLoading}
             isError={isError}
             errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
@@ -214,16 +214,16 @@ const GuruMapelList = () => {
       </section>
 
       {dialog && <DialogGuru id={dialog.id} offeringAwal={dialog.offeringId} onTutup={() => setDialog(null)} />}
-      {dihapus && (
+      {akanDihapus && (
         <DialogLepasGuru
-          baris={dihapus}
+          baris={akanDihapus}
           jadwal={d.jadwal.data}
           waka={layar.waka}
           sibuk={deleteMutation.isPending}
-          onTutup={() => setDeleteId(null)}
-          onHapus={handleDelete}
+          onTutup={() => setAkanDihapus(null)}
+          onHapus={() => deleteMutation.mutate(akanDihapus.id)}
           onLihatJadwal={() => {
-            const kelasId = d.offering.data?.find((o) => o.kode_offering === dihapus.kode_offering)?.kelas_id;
+            const kelasId = d.offering.data?.find((o) => o.kode_offering === akanDihapus.kode_offering)?.kelas_id;
             navigate(`${layar.alamat('jadwal-mapel')}${kelasId ? `?kelas_id=${kelasId}` : ''}`);
           }}
         />

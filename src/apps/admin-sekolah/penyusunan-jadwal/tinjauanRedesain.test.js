@@ -1025,3 +1025,106 @@ describe('ubah mapel dari rincian simpanan yang usang: hanya pilihan pengguna ya
     assert.deepEqual(kelasServer(s), [1, 2]);
   });
 });
+
+describe('hapus pengampu: konfirmasi menunggu server dan memakai potret', () => {
+  const BARIS = {
+    id: 7, nama_guru: 'Guru Satu', nama_mapel: 'Matematika', nama_kelas: 'X A', kode_offering: 'MTK-XA', versi: 'v-potret',
+  };
+
+  const pasang = (jawab = () => ({ msg: 'Pengampu dihapus' })) => {
+    pasangApi(jawab);
+    const data = { baris: [BARIS] };
+    let opsi;
+    let berjalan = false;
+    let kiriman;
+    let lepasSegar;
+    globalThis.__uji = {
+      queryClient: {
+        invalidateQueries: (s) => (s.queryKey[0] === 'guru-mapel-paged'
+          ? new Promise((selesai) => { lepasSegar = selesai; })
+          : Promise.resolve()),
+      },
+      useQuery: (o) => ({
+        data: o.queryKey[1]?.limit === 'all' ? { rows: data.baris } : [],
+        isError: false, refetch() {},
+      }),
+      useMutation: (o) => {
+        opsi = o;
+        return { isPending: berjalan, mutate: (v) => { berjalan = true; kiriman = v; } };
+      },
+    };
+    const r = renderDangkal(m.daftarGuru.default);
+    cariNama(r.render(), 'GuruMapelTable').props.handleDelete(BARIS.id);
+    r.render();
+    const konfirmasi = () => cariNama(r.render(), 'DialogLepasGuru');
+    return {
+      data, konfirmasi,
+      render: () => r.render(),
+      opsi: () => opsi,
+      /** Menjalankan mutasi seperti TanStack: mutationFn, onMutate, onSuccess (ditunggu) atau onError, lalu onSettled. */
+      selesaikan: async () => {
+        opsi.onMutate?.(kiriman);
+        try {
+          const hasil = await opsi.mutationFn(kiriman);
+          const menunggu = opsi.onSuccess(hasil, kiriman);
+          r.render();
+          assert.ok(konfirmasi(), 'konfirmasi masih terbuka selagi daftar dimuat ulang');
+          lepasSegar?.();
+          await menunggu;
+        } catch (err) {
+          if (err.code === 'ERR_ASSERTION') throw err;
+          opsi.onError(err, kiriman);
+        }
+        opsi.onSettled?.();
+        berjalan = false;
+        r.render();
+      },
+    };
+  };
+  const hapus = () => panggilan.filter(([metode]) => metode === 'delete').map(([, url]) => url);
+
+  it('tombol Hapus tidak menutup konfirmasi; selama berjalan dialog sibuk, satu DELETE', async () => {
+    const h = pasang();
+    h.konfirmasi().props.onHapus();
+    assert.ok(h.konfirmasi(), 'konfirmasi tetap terbuka');
+    assert.equal(h.konfirmasi().props.sibuk, true);
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.equal(hapus().length, 1);
+  });
+
+  it('versi dan isi konfirmasi dari potret saat dibuka, bukan dari daftar yang sudah berubah', async () => {
+    const h = pasang();
+    h.data.baris = [{ ...BARIS, nama_guru: 'Guru Lain', versi: 'v-sesi-lain' }];
+    h.render();
+    assert.equal(h.konfirmasi().props.baris.nama_guru, 'Guru Satu');
+    h.konfirmasi().props.onHapus();
+    await h.selesaikan();
+    assert.deepEqual(hapus(), ['/api/v1/admin-sekolah/guru-mapel/7?versi=v-potret']);
+  });
+
+  it('penolakan server menutup konfirmasi sesudah jawaban datang, dengan pesannya', async () => {
+    const h = pasang(() => { throw basi(); });
+    h.konfirmasi().props.onHapus();
+    assert.ok(h.konfirmasi());
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.match(cariNama(h.render(), 'Alerts').props.error, new RegExp(BERUBAH));
+  });
+
+  it('tanpa jaringan permintaan gagal, tidak ditunda dengan dialog terkunci', () => {
+    assert.equal(pasang().opsi().networkMode, 'always');
+  });
+
+  it('dialog terkunci selama berjalan: kerangka sibuk dan semua tombol nonaktif', () => {
+    const pohon = renderDangkal(m.lepas.default, {
+      baris: BARIS, jadwal: [{ kategori: 'KBM', kelas: 'X A', kode_offering: 'MTK-XA', nama_guru: 'Guru Satu' }],
+      sibuk: true, onTutup() {}, onHapus() {}, onLihatJadwal() {},
+    }).render();
+    assert.equal(cariNama(pohon, 'DialogJadwal').props.sibuk, true);
+    const kaki = cariSemua(pohon, (_el, n) => n === 'button' || n === 'TombolBatal');
+    assert.equal(kaki.length, 3);
+    assert.ok(kaki.every((el) => el.props.disabled));
+    assert.equal(tombol(pohon, 'Menyimpan...').length, 1);
+  });
+});
