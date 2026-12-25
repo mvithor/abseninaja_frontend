@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -43,6 +43,7 @@ import {
   TopupDompetDialog,
 } from 'src/apps/admin-kantin/dompet/DompetAksiDialogs';
 import { KUNCI_KANTIN, formatRupiah, metaStatusDompet, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
@@ -114,7 +115,7 @@ const DompetSiswaPage = () => {
     },
   });
 
-  const pinMutation = useMutation({
+  const pinMutation = useKirimSekali({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: simpanPinDompet,
     onSuccess: (res) => {
@@ -127,7 +128,7 @@ const DompetSiswaPage = () => {
     onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal menyimpan PIN dompet murid.')),
   });
 
-  const limitMutation = useMutation({
+  const limitMutation = useKirimSekali({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: simpanLimitHarian,
     onSuccess: (res) => {

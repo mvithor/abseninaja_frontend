@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -49,6 +49,7 @@ import {
   BuatPencairanDialog,
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
@@ -151,7 +152,7 @@ const KeuanganSekolahPage = () => {
     },
   });
 
-  const ubahStatusMutation = useMutation({
+  const ubahStatusMutation = useKirimSekali({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ubahStatusPencairanSekolah,
     onSuccess: (res) => {
