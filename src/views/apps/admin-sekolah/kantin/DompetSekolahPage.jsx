@@ -97,17 +97,17 @@ const DompetSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
   };
 
-  const buatMutasi = (mutationFn, fallbackMsg) => ({
+  const buatMutasi = (mutationFn, pesanBerhasil, pesanGagal) => ({
     ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn,
     onSuccess: (res) => {
       segarkanCache();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || fallbackMsg);
+      setSuccess(res?.msg || pesanBerhasil);
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, fallbackMsg)),
+    onError: (err) => setErrorDialog(pesanGalatKantin(err, pesanGagal)),
   });
 
   const topupMutation = useMutasiUang({
@@ -131,9 +131,15 @@ const DompetSekolahPage = () => {
       setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.'));
     },
   });
-  const pinMutation = useMutation(buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.'));
-  const resetPinMutation = useMutation(buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.'));
-  const limitMutation = useMutation(buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.'));
+  const pinMutation = useMutation(
+    buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.', 'Gagal menyimpan PIN dompet murid.'),
+  );
+  const resetPinMutation = useMutation(
+    buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.', 'Gagal mereset PIN dompet murid.'),
+  );
+  const limitMutation = useMutation(
+    buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.', 'Gagal menyimpan limit belanja harian.'),
+  );
 
   const bukaAksi = (jenis, item) => {
     setErrorDialog('');
