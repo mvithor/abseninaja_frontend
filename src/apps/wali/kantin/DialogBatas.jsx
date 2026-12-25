@@ -25,6 +25,9 @@ const DialogBatas = ({
   const simpan = useAturBatas(siswaId);
   // `isPending` baru berubah pada render berikutnya, jadi klik atau Enter ganda ditahan lewat ref.
   const mengirim = useRef(false);
+  // Bacaan dompet dihitung, bukan dibandingkan dengan jam dinding: jam perangkat yang berubah tidak boleh memengaruhi.
+  const bacaan = useRef({ tanda: terbacaPada, ke: 0 });
+  if (bacaan.current.tanda !== terbacaPada) bacaan.current = { tanda: terbacaPada, ke: bacaan.current.ke + 1 };
   const [belumPastiSejak, setBelumPastiSejak] = useState(null);
   const limit = data.dompet?.limit_harian ?? null;
   // Selama belum disentuh, isian mengikuti server: dialog yang dibuka selagi dompet dimuat ulang tidak membawa nilai lama.
@@ -35,8 +38,8 @@ const DialogBatas = ({
   const sibuk = simpan.isPending;
   const boleh = Boolean(data.bisa_ubah_limit);
   const tutup = () => { if (!sibuk) onTutup(); };
-  // Dibandingkan dengan waktu bacaan, bukan hanya `basi`: saat peramban luring kueri dijeda tanpa galat.
-  const belumTerbaca = belumPastiSejak !== null && (basi || memeriksa || !(terbacaPada >= belumPastiSejak));
+  // Ditahan sampai ada bacaan baru, bukan hanya selagi `basi`: saat peramban luring kueri dijeda tanpa galat.
+  const belumTerbaca = belumPastiSejak === bacaan.current.ke;
   const perluDiperiksa = basi || belumTerbaca;
   const tahan = belumTerbaca || (ubahan === null && memeriksa);
   let keadaanPeriksa = '';
@@ -59,7 +62,7 @@ const DialogBatas = ({
         const hasil = hasilSimpan(err);
         setPesan(hasil.pesan);
         setGalatIsian(hasil.isian);
-        if (hasil.takPasti) setBelumPastiSejak(Date.now());
+        if (hasil.takPasti) setBelumPastiSejak(bacaan.current.ke);
       },
       onSettled: () => { mengirim.current = false; },
     });

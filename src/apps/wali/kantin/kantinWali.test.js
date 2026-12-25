@@ -272,6 +272,23 @@ describe('formulir batas', () => {
     assert.equal(f.kirim.length, 2);
   });
 
+  it('hasil belum pasti: bacaan baru melepas tahanan walau jam perangkat mundur, dan muat ulang gagal sesudahnya tidak menahan lagi', () => {
+    const f = buka(25000, {}, { onPeriksa: () => {}, terbacaPada: Date.now() + 3_600_000 });
+    f.simpan();
+    f.kirim[0].opsi.onError({ request: {} });
+    f.selesai();
+    assert.equal(tombolSimpan(f).disabled, true);
+
+    // Bacaan baru dengan jam yang lebih kecil daripada bacaan sebelumnya.
+    f.r.render({ ...f.props, terbacaPada: 1000 });
+    assert.equal(tombolSimpan(f).disabled, false);
+
+    // Muat ulang latar sesudahnya gagal: hasil tadi sudah diperiksa, jadi simpan tidak ditahan lagi.
+    f.r.render({ ...f.props, terbacaPada: 1000, basi: true });
+    assert.equal(tombolSimpan(f).disabled, false);
+    assert.equal(tombolPeriksa(f).length, 1);
+  });
+
   it('galat yang pasti tidak menahan simpan; data basi tetap menyediakan periksa batas', () => {
     const f = buka(25000, {}, { onPeriksa: () => {}, terbacaPada: 1000 });
     f.simpan();
