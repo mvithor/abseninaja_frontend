@@ -244,6 +244,9 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
     pakaiTersimpan: async () => {
       const { kolomId, daftar } = konflik;
       gantiDraf(kolomId, (lama) => buangDraf(lama, daftar.map((k) => k.siswa_id)));
+      // Angka tersimpan langsung tampil: kotaknya difokus lagi sebelum muat ulang selesai.
+      const p = peta.get(kolomId);
+      if (p) lapisi(p, daftar);
       setBentrok((lama) => lama.filter((b) => b.kolomId !== kolomId));
       await muatUlang?.([kolomId]);
     },

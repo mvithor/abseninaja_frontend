@@ -12,6 +12,7 @@ import { statusNilai } from '../desain/aturanKotakNilai.js';
 import { rataKelas } from '../desain/rataRata.js';
 import DialogTinggalkan from './DialogTinggalkan';
 import { MAKS_HURUF_CATATAN, teksAngka } from './aturanNilai.js';
+import useFokusSesudahBentrok from './useFokusSesudahBentrok.js';
 
 const SARING = [['semua', 'Semua'], ['belum', 'Belum dinilai'], ['bawah', 'Di bawah KKTP']];
 const KOSONG_SARING = { semua: 'Tidak ada murid.', belum: 'Tidak ada lagi yang belum dinilai.', bawah: 'Tidak ada murid di bawah KKTP.' };
@@ -27,6 +28,7 @@ const DaftarNilaiMurid = ({ isian, kkm = null, bacaSaja = false, alasanBacaSaja 
   const [saring, setSaring] = useState('semua');
   const [catatanBuka, setCatatanBuka] = useState({});
   const [jawab, setJawab] = useState(null);
+  useFokusSesudahBentrok(Boolean(isian.konflik), isian.mengirim);
   const kata = cari.trim().toLowerCase();
   const { murid, maks, bidang } = isian;
 

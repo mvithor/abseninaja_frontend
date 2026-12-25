@@ -58,6 +58,7 @@ const LembarNilai = ({
   const [galat, setGalat] = useState('');
   const [tunggu, setTunggu] = useState(null);
   const [buang, setBuang] = useState(null); // pindah murid yang menunggu persetujuan membuang isian
+  const [infoUsang, setInfoUsang] = useState(false);
   const kotak = useRef(null);
   const m = siswaId ? isian.murid.find((x) => String(x.id) === siswaId) ?? null : null;
   const tugas = data?.tugas;
@@ -75,7 +76,11 @@ const LembarNilai = ({
     else if (!m) onMaju({});
   }, [siap, kertas, siswaId, Boolean(m)]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { setGalat(''); }, [siswaId, siap]);
+  useEffect(() => { setGalat(''); setInfoUsang(false); }, [siswaId, siap]);
+
+  // Sesudah bentrok, pesan "tersimpan" milik murid sebelumnya tidak berlaku lagi di kartu ini.
+  const bentrok = Boolean(isian.konflik);
+  useEffect(() => { if (bentrok) setInfoUsang(true); }, [bentrok]);
 
   // Sekali per murid, sesudah kotaknya aktif: kotak yang masih mati (daftar sedang dimuat ulang) tidak bisa difokus.
   useEffect(() => {
@@ -157,7 +162,7 @@ const LembarNilai = ({
             <span>{`Murid ${nomor} dari ${jumlah}`}</span>
             <span className="tg-bar" aria-hidden="true"><i style={{ width: `${Math.round(((nomor - 1) / jumlah) * 100)}%` }} /></span>
           </div>
-          {info && <p className="tg-info" role="status"><IconCheck size={16} stroke={2.4} aria-hidden="true" /><span>{info}</span></p>}
+          {info && !infoUsang && <p className="tg-info" role="status"><IconCheck size={16} stroke={2.4} aria-hidden="true" /><span>{info}</span></p>}
           <div>
             <h2>{m.nama}</h2>
             <p className="tg-ket">

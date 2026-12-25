@@ -178,6 +178,8 @@ const useIsianNilai = ({
     tutupKonflik: () => setKonflik(null),
     pakaiTersimpan: async () => {
       setDraf(buangDraf(draf, (konflik ?? []).map((k) => k.siswa_id)));
+      // Angka tersimpan langsung tampil: kotaknya difokus lagi sebelum muat ulang selesai.
+      lapisi(konflik ?? []);
       setKonflik(null);
       await segarkan();
     },
