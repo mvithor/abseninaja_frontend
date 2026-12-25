@@ -9,6 +9,7 @@ import { hariIniSekolah } from 'src/utils/waktuSekolah';
 import DaftarNilaiMurid from '../penilaian-bersama/DaftarNilaiMurid';
 import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
 import { Kepala, Memuat } from '../penilaian-bersama/HalamanPenilaian';
+import { asalBatas, batasBerlaku } from '../desain/batasKktp';
 import useIsianNilai from '../penilaian-bersama/useIsianNilai';
 import { asalIsi, asalLembar, tanggalPendek } from './aturanDaftar';
 import {
@@ -20,7 +21,10 @@ import { DialogHapusSesi, DialogUbahSesi } from './DialogSesi';
 import JawabanMurid from './JawabanMurid';
 
 const INGAT_PERTAMA = 'Nilai langsung terlihat oleh murid dan wali. Sesudah nilai pertama tersimpan, batas pengumpulan, judul, dan nilai maksimal tugas tidak bisa diubah.';
-const teksKktp = (kkm) => (kkm === null || kkm === undefined ? '' : `KKTP ${kkm}`);
+const teksKktp = (x) => {
+  const batas = batasBerlaku(x);
+  return asalBatas(x) || (batas === null ? '' : `KKTP ${batas}`);
+};
 const gabung = (bagian) => bagian.filter(Boolean).join(' · ');
 
 /** Muatan daftar murid. Tidak disimpan sesudah layar ditinggalkan; muat ulang saat tab aktif lagi ditahan selama ada isian. */
@@ -104,12 +108,12 @@ const FormTugas = ({ api, tugasId, data, versi, muatUlang, kotorRef, zona, asal,
           tugas.mata_pelajaran,
           kategori ? `Tugas ${kategori.length > 3 ? kategori.toLowerCase() : kategori}` : 'Tugas',
           tugas.due_at ? `batas ${tanggalPendek(tugas.due_at, zona)}` : '',
-          teksKktp(tugas.kkm),
+          teksKktp(tugas),
         ])]}
       />
       {pesan && <div className="gp-note" role="status"><p>{pesan}</p></div>}
       <DaftarNilaiMurid
-        isian={isian} kkm={tugas.kkm ?? null} bacaSaja={bacaSaja}
+        isian={isian} kkm={batasBerlaku(tugas)} bacaSaja={bacaSaja}
         alasanBacaSaja={alasanBacaSaja({ terkunci, status: tugas.status, bisaDiisi: tugas.bisa_diisi })}
         pengumpulan={{
           jumlah: `${sudah} dari ${roster.length}`,
@@ -152,7 +156,7 @@ const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotor
       <TombolKembali label={asal.label} onClick={() => asal.kembali(daftar, isian.tahan)} />
       <Kepala
         judul={meta.judul ?? 'Isi nilai'}
-        sub={[gabung([meta.kelas, meta.mata_pelajaran, LABEL_TAMPIL[meta.jenis], tanggalTampil(meta.tanggal, zona), teksKktp(meta.kkm)])]}
+        sub={[gabung([meta.kelas, meta.mata_pelajaran, LABEL_TAMPIL[meta.jenis], tanggalTampil(meta.tanggal, zona), teksKktp(meta)])]}
         aksi={bacaSaja ? null : (
           <>
             <button type="button" className="btn-s" onClick={() => setDialog('ubah')}>Ubah</button>
@@ -162,7 +166,7 @@ const FormNilaiSesi = ({ api, userId, penilaianId, data, versi, muatUlang, kotor
       />
       {pesan && <div className="gp-note" role="status"><p>{pesan}</p></div>}
       <DaftarNilaiMurid
-        isian={isian} kkm={meta.kkm ?? null} bacaSaja={bacaSaja}
+        isian={isian} kkm={batasBerlaku(meta)} bacaSaja={bacaSaja}
         alasanBacaSaja={alasanBacaSaja({ terkunci, bisaDiisi: meta.bisa_diisi })}
       />
       {dialog === 'ubah' && (

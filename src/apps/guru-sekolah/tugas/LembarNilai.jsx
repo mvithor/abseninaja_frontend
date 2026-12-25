@@ -10,6 +10,7 @@ import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import KotakNilai from 'src/apps/guru-sekolah/desain/KotakNilai';
 import { rataKelas } from 'src/apps/guru-sekolah/desain/rataRata';
 import { tampilAngka } from 'src/apps/guru-lad/rentang';
+import { asalBatas, batasBerlaku } from '../desain/batasKktp.js';
 import { MAKS_HURUF_CATATAN } from '../penilaian-bersama/aturanNilai.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { alasanBacaSaja, tautanAman } from '../penilaian/aturanSesi.js';
@@ -120,7 +121,8 @@ const LembarNilai = ({
   if (!data || !m || kertas) return <>{kepala}<Memuat tinggi={[320, 200]} /></>;
 
   const semesterTerkunci = kueri.data?.meta?.semester_terkunci === true;
-  const kkm = tugas.kkm ?? null;
+  const kkm = batasBerlaku(tugas);
+  const asal = asalBatas(tugas);
   const status = keteranganNilai(m.isiAngka, { kkm, maks });
   const bernilai = isian.murid.filter((x) => x.angka !== null && x.angka !== undefined);
   const rata = rataKelas(bernilai.map((x) => x.angka), { maks });
@@ -191,6 +193,7 @@ const LembarNilai = ({
             <div><dt>Rata-rata kelas</dt><dd>{rata === null ? '-' : tampilAngka(rata)}</dd></div>
             <div><dt>Sudah dinilai</dt><dd>{`${bernilai.length} murid`}</dd></div>
           </dl>
+          {asal && <p className="tg-ket">{asal}</p>}
           <label className="tg-fld">
             <span>Catatan (opsional)</span>
             <textarea

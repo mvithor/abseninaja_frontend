@@ -572,3 +572,40 @@ describe('ringkasan antrean hanya menghitung simpanan baru', () => {
     r.layar.bongkar();
   });
 });
+
+describe('batas ketuntasan dari TP (kkm_berlaku)', () => {
+  const dariTp = { kkm: 70, kkm_berlaku: 75, kkm_sumber: 'TP', kktp_tp: [{ kode: '1.1', kktp: 75 }] };
+  const dengan = (tugas) => ({ ...ROSTER, data: { ...ROSTER.data, tugas: { ...ROSTER.data.tugas, ...tugas } } });
+  const teksLembar = (r) => teksPohon(r.layar.render());
+
+  it('menilai satu murid: tanda, angka KKTP, dan keterangannya memakai batas yang berlaku', () => {
+    lingkungan({ roster: dengan(dariTp) });
+    const r = pasangLembar();
+    r.kotak().onUbah('72');
+    assert.equal(r.kotak().kktp, 75);
+    assert.match(teksLembar(r), /Di bawah KKTP 75\./);
+    assert.match(teksLembar(r), /Batas 75 dari KKTP TP 1\.1/);
+    r.layar.bongkar();
+  });
+
+  it('tidak ada batas (null): tanpa tanda tuntas atau belum tuntas', () => {
+    lingkungan({ roster: dengan({ kkm: 70, kkm_berlaku: null, kkm_sumber: null }) });
+    const r = pasangLembar();
+    r.kotak().onUbah('10');
+    assert.equal(r.kotak().kktp, null);
+    assert.doesNotMatch(teksLembar(r), /Di bawah KKTP|mencapai KKTP/);
+    r.layar.bongkar();
+  });
+
+  it('rincian menampilkan batas yang berlaku beserta asalnya dan meneruskannya ke daftar; Ubah tugas tidak disentuh', () => {
+    lingkungan({ tugas: tugasRinci(dariTp) });
+    const pohon = renderDangkal(m.rincian.default).render();
+    assert.match(teksPohon(pohon), /Batas tuntas \(KKTP\)Batas 75 dari KKTP TP 1\.1/);
+    assert.equal(cariNama(pohon, 'DaftarPengumpulan').props.kkm, 75);
+    lingkungan({ tugas: tugasRinci({ kkm: 70, kkm_berlaku: null }) });
+    const kosong = renderDangkal(m.rincian.default).render();
+    assert.doesNotMatch(teksPohon(kosong), /Batas tuntas/);
+    assert.equal(cariNama(kosong, 'DaftarPengumpulan').props.kkm, null);
+  });
+});
+
