@@ -90,7 +90,7 @@ const ReversalDialog = ({ buka, transaksi, sibuk = false, errorServer = '', onKi
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Proses Reversal</SubmitButton>
         </DialogActions>
       </Box>

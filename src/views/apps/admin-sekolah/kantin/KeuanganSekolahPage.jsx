@@ -51,6 +51,7 @@ import {
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM_PENCAIRAN = 9;
 
@@ -151,6 +152,7 @@ const KeuanganSekolahPage = () => {
   });
 
   const ubahStatusMutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ubahStatusPencairanSekolah,
     onSuccess: (res) => {
       segarkanKeuangan();

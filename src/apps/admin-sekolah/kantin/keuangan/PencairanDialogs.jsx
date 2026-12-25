@@ -238,7 +238,7 @@ export const BuatPencairanDialog = ({
           </Grid>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Catat Pencairan</SubmitButton>
         </DialogActions>
       </Box>
@@ -376,7 +376,7 @@ export const UbahStatusPencairanDialog = ({
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Simpan Status</SubmitButton>
         </DialogActions>
       </Box>

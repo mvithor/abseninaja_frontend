@@ -2,7 +2,10 @@
 import { cariSemua } from '../../utils/ujiKomponen.js';
 
 export const TIRUAN_KANTIN = Object.freeze({
-  '^react-router-dom$': 'export const useOutletContext = () => globalThis.__uji.outlet;',
+  '^react-router-dom$': `
+    export const useOutletContext = () => globalThis.__uji.outlet;
+    export const useNavigate = () => () => {};
+  `,
   // Semua permintaan diteruskan ke `__uji.http` supaya metode, alamat, dan muatannya dapat diperiksa.
   '(^|/)axiosInstance$': `
     const kirim = (metode) => (url, data) => globalThis.__uji.http({ metode, url, data });

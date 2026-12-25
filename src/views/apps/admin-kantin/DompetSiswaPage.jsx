@@ -45,6 +45,7 @@ import {
 import { KUNCI_KANTIN, formatRupiah, metaStatusDompet, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM = 6;
 
@@ -114,6 +115,7 @@ const DompetSiswaPage = () => {
   });
 
   const pinMutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: simpanPinDompet,
     onSuccess: (res) => {
       segarkanCacheDompet();
@@ -126,6 +128,7 @@ const DompetSiswaPage = () => {
   });
 
   const limitMutation = useMutation({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: simpanLimitHarian,
     onSuccess: (res) => {
       segarkanCacheDompet();

@@ -162,7 +162,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Proses Top-Up</SubmitButton>
         </DialogActions>
       </Box>
@@ -257,7 +257,7 @@ export const AturPinDialog = ({ buka, siswa, dompet, sibuk = false, errorServer 
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Simpan PIN</SubmitButton>
         </DialogActions>
       </Box>
@@ -344,7 +344,7 @@ export const AturLimitDialog = ({ buka, siswa, dompet, sibuk = false, errorServe
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Simpan Limit</SubmitButton>
         </DialogActions>
       </Box>

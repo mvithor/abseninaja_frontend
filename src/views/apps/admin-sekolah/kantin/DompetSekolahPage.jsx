@@ -51,6 +51,7 @@ import {
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM = 6;
 
@@ -97,6 +98,7 @@ const DompetSekolahPage = () => {
   };
 
   const buatMutasi = (mutationFn, fallbackMsg) => ({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn,
     onSuccess: (res) => {
       segarkanCache();
