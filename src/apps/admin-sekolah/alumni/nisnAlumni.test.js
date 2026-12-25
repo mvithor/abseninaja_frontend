@@ -45,11 +45,15 @@ describe('templat impor alumni', () => {
     const [siswa, wali] = cariSemua(pohon, (_el, n) => n === 'ColTable').map((t) => t.props.cols);
     assert.deepEqual(siswa.map((c) => c.key),
       ['nama', 'nis', 'nisn', 'jenis_kelamin', 'tempat_lahir', 'tanggal_lahir', 'alamat', 'kelas_terakhir', 'tahun_lulus']);
-    assert.equal(wali[0].key, 'nis_siswa');
+    assert.equal(wali[0].key, 'nisn_siswa');
     const ket = (kunci, daftar = siswa) => daftar.find((c) => c.key === kunci).desc;
-    // Kolom `nis` yang selalu dibaca server; `nisn` hanya salinannya.
-    assert.match(ket('nis'), /^NISN murid/);
-    assert.match(ket('nisn'), /dikosongkan.*kolom nis\b/);
-    assert.match(ket('nis_siswa', wali), /^NISN murid.*kolom nis\b/);
+    // Server membaca `nisn || nis`: kolom `nisn` yang utama, `nis` hanya cadangan templat lama.
+    assert.match(ket('nisn'), /^NISN murid, 10 digit angka\. Isi di kolom ini$/);
+    assert.match(ket('nis'), /templat lama.*hanya dipakai bila kolom nisn kosong/i);
+    assert.doesNotMatch(ket('nis'), /^NISN murid/);
+    // Wali dicocokkan dengan nomor di kolom nisn maupun nis pada berkas yang sama.
+    assert.match(ket('nisn_siswa', wali), /^NISN murid.*kolom nisn di Sheet Siswa.*kolom nis\b/);
+    assert.deepEqual(cariSemua(pohon, (el) => el.type === 'code' && /_siswa$/.test(el.props.children))
+      .map((el) => el.props.children), ['nisn_siswa']);
   });
 });

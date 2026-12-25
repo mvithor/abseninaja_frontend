@@ -173,6 +173,35 @@ describe('Penempatan peserta tes tanpa periode yang dibuka', () => {
     assert.deepEqual(label, ['Session: Sesi dari tautan', 'Room: Ruang dari tautan']);
   });
 
+  it('sesi dari alamat tidak disebut "Sesi dari tautan" selagi daftar sesi masih dimuat', () => {
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: async () => {} },
+      searchParams: [new URLSearchParams('ppdb_test_session_id=s-1'), () => {}],
+      useQuery: (o) => ({ data: undefined, isLoading: o.enabled !== false, isError: false, error: null }),
+      useMutation: () => ({ mutate: () => {}, isPending: false, error: null }),
+    };
+    const pohon = renderDangkal(m.peserta.default).render();
+    const { isian } = pilihanKosong(pohon);
+    // Nilai terpilih tetap punya butir, sehingga isian tidak kosong selagi menunggu.
+    assert.deepEqual(cariSemua(isian.props.children, (el) => el.props.value === 's-1').map(teksPohon), ['Memuat sesi...']);
+    const label = cariSemua(pohon, (el, n) => n === 'Chip' && el.props.onDelete).map((el) => el.props.label);
+    assert.deepEqual(label, ['Session: Memuat sesi...']);
+  });
+
+  it('sesudah daftar dimuat, sesi dari alamat tampil dengan judulnya atau sebagai sesi dari tautan', async () => {
+    for (const [data, butir, penanda] of [
+      [[{ id: 's-1', title: 'Tes Akademik' }], /^Tes Akademik/, 'Session: Tes Akademik'],
+      [[], /^Sesi dari tautan$/, 'Session: Sesi dari tautan'],
+    ]) {
+      const { pohon } = await pasang(m.peserta.default, jawabPeserta(() => ({ data })),
+        { params: 'ppdb_test_session_id=s-1' });
+      const pilihan = cariSemua(pilihanKosong(pohon).isian.props.children, (el) => el.props.value === 's-1');
+      assert.equal(pilihan.length, 1);
+      assert.match(teksPohon(pilihan[0]), butir);
+      assert.deepEqual(cariSemua(pohon, (el, n) => n === 'Chip' && el.props.onDelete).map((el) => el.props.label), [penanda]);
+    }
+  });
+
   it('tabel kosong tidak menyuruh memilih sesi yang belum bisa dipilih', () => {
     globalThis.__uji = {};
     const isiKosong = (props) => {
