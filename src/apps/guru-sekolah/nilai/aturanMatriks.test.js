@@ -105,3 +105,39 @@ describe('gabungan kategori', () => {
     assert.equal(hasil.terkunci, true);
   });
 });
+
+// Jawaban contoh dari kontrak akhir server (NW-12), nama bidangnya apa adanya.
+const CONTOH_SUSULAN = {
+  meta: {
+    offering_id: '0a1b', mata_pelajaran: 'Sejarah', kelas: 'X-A', kategori: 'TUGAS_SUSULAN', semester_ajaran_id: '7c2d',
+    write_target: 'tugas_mapel', total_siswa: 2,
+    sesi_list: [
+      { id: 't-1', urutan: 1, tanggal: '2026-10-05T07:00:00.000Z', judul: 'Susulan Mid Sejarah', maks: 100, kkm: 75, kategori_tugas: 'PTS' },
+      { id: 't-2', urutan: 2, tanggal: '2026-12-08T07:00:00.000Z', judul: 'Susulan Ujian Sejarah', maks: 100, kkm: 75, kategori_tugas: 'PAS' },
+    ],
+    need_create: false,
+  },
+  data: [
+    { siswa_id: 's-1', nama: 'Andi', nilai_per_sesi: { 't-1': 80, 't-2': null }, bisa_diisi: { 't-1': true, 't-2': false } },
+    { siswa_id: 's-2', nama: 'Bunga', nilai_per_sesi: { 't-1': null, 't-2': null }, bisa_diisi: { 't-1': false, 't-2': true } },
+  ],
+};
+
+describe('kontrak server proyek dan susulan', () => {
+  it('jawaban contoh: kolom per jenis, dan tiap murid hanya melihat susulan sasarannya', () => {
+    const { kolom, baris } = gabungRoster([{ kategori: 'TUGAS_SUSULAN', versi: 1, jawaban: CONTOH_SUSULAN }]);
+    assert.deepEqual(kolom.map((k) => [k.id, k.nama, k.tugas, k.writeTarget]), [
+      ['t-1', 'Susulan Mid Semester', true, 'tugas_mapel'], ['t-2', 'Susulan Ujian Semester', true, 'tugas_mapel'],
+    ]);
+    const tampil = baris.map((m) => kolom.filter((k) => {
+      const terkunci = m.bisa_diisi[k.id] !== true;
+      return jenisSel(k, { teks: String(m.nilai_per_sesi[k.id] ?? ''), terkunci }, false) !== null;
+    }).map((k) => k.id));
+    assert.deepEqual(tampil, [['t-1'], ['t-2']]);
+  });
+
+  it('need_create pada kategori baru: tidak ada kolom, jadi tidak ada kartu maupun tombol membuat sesi', () => {
+    const kosong = { meta: { ...CONTOH_SUSULAN.meta, kategori: 'TUGAS_PROYEK', sesi_list: [], need_create: true }, data: [] };
+    assert.deepEqual(gabungRoster([{ kategori: 'TUGAS_PROYEK', versi: 1, jawaban: kosong }]).kolom, []);
+  });
+});
