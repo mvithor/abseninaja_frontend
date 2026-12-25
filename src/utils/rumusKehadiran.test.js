@@ -1,6 +1,6 @@
 // Satu definisi persen kehadiran murid (operasional.MD backend bagian 103): (Hadir + Terlambat) / murid wajib. Tiap bagian
 // diuji dua bentuk jawaban: server baru (bidang tambahan) dan server lama (tampilan dan perilaku seperti sebelumnya).
-import { afterEach, before, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it, mock } from 'node:test';
 import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
@@ -46,9 +46,12 @@ const renderDangkal = (komponen, props) => {
   terpasang.push(r.bongkar);
   return r;
 };
+// Kartu dasbor membandingkan tanggal jawaban dengan "hari ini" di zona sekolah: jam uji dipaku ke tanggal data uji.
+beforeEach(() => mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T10:00:00+07:00') }));
 afterEach(() => {
   terpasang.forEach((bongkar) => bongkar());
   terpasang = [];
+  mock.timers.reset();
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -133,6 +136,12 @@ describe('kartu Rincian kehadiran', () => {
   it('server lama dan hari final: tanpa tanda Sementara', () => {
     assert.ok(!kartuRincian(petakanKehadiran({ data: DATA_KARTU })).kartu.props.aksi);
     assert.ok(!kartuRincian(petakanKehadiran({ data: DATA_KARTU, meta: metaBaru({ sementara: false }) })).kartu.props.aksi);
+  });
+
+  it('jawaban bertanggal hari lain: tanpa tanda Sementara', () => {
+    const data = petakanKehadiran({ data: DATA_KARTU, meta: metaBaru({ tanggal: '2026-12-24' }) });
+    assert.equal(data.sementara, true);
+    assert.ok(!kartuRincian(data).kartu.props.aksi);
   });
 
   it('murid wajib 0: Belum ada data kehadiran', () => {
