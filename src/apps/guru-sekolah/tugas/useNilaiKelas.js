@@ -1,0 +1,46 @@
+// Daftar pengumpulan satu tugas kelas beserta isian nilainya, dipakai rincian dan menilai satu murid. Satu permintaan
+// `roster-pengumpulan` per tugas kelas yang dibuka; kuncinya per tugas sehingga kedua halaman berbagi muatan.
+import { useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import useIsianNilai from '../penilaian-bersama/useIsianNilai.js';
+import { aksesHilang, ulangiMuat } from '../penilaian-bersama/galatPenilaian.js';
+import { belumAdaNilai, muridTugas } from '../penilaian/aturanSesi.js';
+import { rekamSesi } from '../../../utils/cacheSesi.js';
+
+export const INGAT_PERTAMA = 'Nilai langsung terlihat oleh murid dan wali. Sesudah nilai pertama tersimpan, tenggat, judul, dan nilai maksimal tugas tidak bisa diubah.';
+
+const useNilaiKelas = ({ api, userId, tugasId, setelahSimpan }) => {
+  const kotorRef = useRef(false);
+  const kueri = useQuery({
+    queryKey: ['guru-tugas-roster', userId, tugasId],
+    queryFn: () => api.rosterPengumpulan(tugasId, { sesiMasihSama: rekamSesi() }),
+    enabled: Boolean(tugasId),
+    gcTime: 0,
+    retry: ulangiMuat,
+    // Muat ulang saat tab aktif lagi tidak boleh mengganti daftar selagi ada isian.
+    refetchOnWindowFocus: () => !kotorRef.current,
+    refetchOnReconnect: () => !kotorRef.current,
+  });
+  const data = aksesHilang(kueri.error) ? null : kueri.data?.data ?? null;
+  const roster = data?.roster ?? [];
+  const tugas = data?.tugas;
+  const maks = tugas?.maks ?? tugas?.max_score ?? 100;
+  const bacaSaja = !data || kueri.data?.meta?.semester_terkunci === true || tugas?.bisa_diisi === false || tugas?.status !== 'PUBLISHED';
+  const isian = useIsianNilai({
+    murid: muridTugas(roster),
+    versi: kueri.dataUpdatedAt,
+    maks,
+    bidang: { angka: 'score', catatan: 'feedback' },
+    kirim: async (kiriman, konfig) => {
+      const jawaban = await api.simpanNilaiTugas({ tugas_id: tugasId, ...kiriman }, konfig);
+      setelahSimpan?.();
+      return jawaban;
+    },
+    muatUlang: () => kueri.refetch(),
+    kotorRef,
+    ingatPertama: belumAdaNilai(roster) ? INGAT_PERTAMA : '',
+  });
+  return { kueri, data, isian, bacaSaja, maks };
+};
+
+export default useNilaiKelas;

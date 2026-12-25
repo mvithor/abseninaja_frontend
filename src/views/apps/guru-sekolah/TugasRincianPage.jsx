@@ -1,10 +1,11 @@
-// Rincian satu tugas (?id=): isi, lampiran soal, dan pengumpulan per murid; arsip dan hapus draf. Permintaan: rincian dan,
-// bila sudah terbit, roster-pengumpulan (kontrak 10.7: rincian memotong pengumpulan di 50).
+// Rincian satu tugas kelas (?id=): isi di kiri, pengumpulan dengan kotak nilai di kanan; arsip, hapus draf, salin, dan
+// pemakaian di LAD. Permintaan: rincian, roster-pengumpulan bila sudah terbit (kontrak 10.7: rincian memotong
+// pengumpulan di 50), dan daftar tugas untuk mengenali kelas lain dari tugas yang sama.
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import HalamanPenilaian, { Kepala, Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
+import HalamanPenilaian, { Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
@@ -12,35 +13,27 @@ import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPen
 import { aksesHilang, ulangiMuat, uraiGalatNilai } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
 import DialogPemakaian from 'src/apps/guru-sekolah/penilaian-bersama/DialogPemakaian';
 import BerkasGuru from 'src/apps/guru-sekolah/tugas/BerkasGuru';
-import { tautanAman } from 'src/apps/guru-sekolah/tugas/aturanBerkas';
+import DaftarPengumpulan from 'src/apps/guru-sekolah/tugas/DaftarPengumpulan';
+import KepalaTugas from 'src/apps/guru-sekolah/tugas/KepalaTugas';
+import MenuLainnya from 'src/apps/guru-sekolah/tugas/MenuLainnya';
+import PilihKelasTugas from 'src/apps/guru-sekolah/tugas/PilihKelasTugas';
+import useSemuaTugas from 'src/apps/guru-sekolah/tugas/useSemuaTugas';
 import {
-  JENIS_SOAL, KATEGORI_TUGAS, labelDari, MODE_PENGUMPULAN, SIFAT_TUGAS, STATUS_TUGAS, tanggalDiZona, waktuDiZona,
+  barisUtama, gabungTugas, grupDari, hariTanggal, perluBaris, sisaHari, teksSisa,
+} from 'src/apps/guru-sekolah/tugas/kelompokTugas';
+import {
+  JENIS_SOAL, KATEGORI_TUGAS, labelDari, MODE_PENGUMPULAN, SIFAT_TUGAS, STATUS_TUGAS, tanggalDiZona,
 } from 'src/apps/guru-sekolah/tugas/aturanTugas';
 import 'src/apps/guru-sekolah/tugas/tugas.css';
 import { tanggalPanjang } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
+import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { RUTE_PENILAIAN_ISI, RUTE_TUGAS, RUTE_TUGAS_FORM } from 'src/theme/admin/rute';
+import { RUTE_TUGAS, RUTE_TUGAS_FORM, RUTE_TUGAS_NILAI, RUTE_TUGAS_RINCIAN } from 'src/theme/admin/rute';
 
-const SARINGAN = [['semua', 'Semua'], ['sudah', 'Sudah mengumpulkan'], ['belum', 'Belum mengumpulkan']];
-
-const Jawaban = ({ r }) => {
-  const taut = tautanAman(r.jawaban_link);
-  const lampiran = r.lampiran ?? [];
-  if (!r.jawaban_text && !r.jawaban_link && lampiran.length === 0 && !r.feedback) return null;
-  return (
-    <details className="tg-jawab">
-      <summary>Lihat jawaban</summary>
-      {r.jawaban_text && <p>{r.jawaban_text}</p>}
-      {r.jawaban_link && (taut
-        ? <p><a href={taut} target="_blank" rel="noopener noreferrer">{r.jawaban_link}</a></p>
-        : <p>{r.jawaban_link}</p>)}
-      <BerkasGuru lampiran={lampiran} />
-      {r.feedback && <p className="pn-ket">{`Catatan guru: ${r.feedback}`}</p>}
-    </details>
-  );
-};
+const alamatRincian = (id) => `${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(id)}`;
+const alamatForm = (kunci, id) => `${RUTE_TUGAS_FORM}?${kunci}=${encodeURIComponent(id)}`;
 
 const TugasRincianPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -50,33 +43,45 @@ const TugasRincianPage = () => {
   const id = useSearchParams()[0].get('id');
   const api = useMemo(() => buatApiPenilaian(axiosInstance), []);
   const klien = useQueryClient();
-  const [saring, setSaring] = useState('semua');
   const [tanya, setTanya] = useState(null);
   const [pakai, setPakai] = useState(false);
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState(null);
+  const [fokus, setFokus] = useState(kiriman?.fokusNilai ? 1 : 0);
 
   const rincian = useQuery({
     queryKey: ['guru-tugas-rincian', userId, id], queryFn: () => api.rincianTugas(id), enabled: Boolean(id), gcTime: 0, retry: ulangiMuat,
   });
   const t = aksesHilang(rincian.error) ? null : rincian.data;
-  const terbit = t && t.status !== 'DRAFT';
-  const roster = useQuery({
-    queryKey: ['guru-tugas-roster', userId, id], queryFn: () => api.rosterPengumpulan(id), enabled: Boolean(terbit), gcTime: 0, retry: ulangiMuat,
-  });
-
-  const daftar = aksesHilang(roster.error) ? null : roster.data?.data;
-  const murid = daftar?.roster ?? [];
-  // "Mengumpulkan" = submitted_at terisi (kontrak 10.5).
-  const sudah = murid.filter((r) => r.submitted_at);
-  const tampil = saring === 'sudah' ? sudah : saring === 'belum' ? murid.filter((r) => !r.submitted_at) : murid;
+  // Kelas lain dari tugas yang sama. Selagi daftar belum ada, tugas ini berdiri sendiri.
+  const semua = useSemuaTugas(api, userId, Boolean(t));
+  const grup = semua.data ? grupDari(gabungTugas(semua.data), id) : null;
+  const hariIni = hariIniDiZona(zona);
 
   const kelas = t ? `${t.jadwal?.mapel ?? ''} ${t.jadwal?.kelas ?? ''}`.trim() : '';
   const terkunci = Boolean(t?.semester_terkunci);
   const dinilai = (t?.metrics?.submissions_graded ?? 0) > 0;
-  const bolehUbah = t && !terkunci && !dinilai && t.status === 'PUBLISHED';
+  const terbit = t?.status === 'PUBLISHED';
+  const bolehUbah = terbit && !terkunci && !dinilai;
   const status = t ? STATUS_TUGAS[t.status] ?? { teks: t.status, nada: null } : null;
-  const kembali = () => navigate(kiriman?.dari ?? RUTE_TUGAS);
+  const kertas = t?.submission_mode === 'TEXT';
+  const perlu = !terbit ? 0 : grup ? grup.perlu : perluBaris(t);
+  const dari = kiriman?.dari ?? RUTE_TUGAS;
+
+  const gantiKelas = (ke) => {
+    setPesan(null);
+    navigate(alamatRincian(ke), { replace: true, state: { dari } });
+  };
+  // Kelas yang dibuka bila masih menunggu; bila tidak, kelas lain dari tugas ini.
+  const beriNilai = () => {
+    const sasaran = grup && perluBaris(t) === 0 ? barisUtama(grup).id : id;
+    if (!kertas) navigate(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(sasaran)}`, { state: { dari, asal: 'rinci' } });
+    else if (sasaran === id) setFokus((n) => n + 1);
+    else {
+      navigate(alamatRincian(sasaran), { replace: true, state: { dari, fokusNilai: true } });
+      setFokus((n) => n + 1);
+    }
+  };
 
   const jalankan = async () => {
     const aksi = tanya;
@@ -107,15 +112,58 @@ const TugasRincianPage = () => {
 
   const fakta = t ? [
     ['Batas pengumpulan', t.due_at ? tanggalPanjang(tanggalDiZona(t.due_at, zona)) : 'Tanpa batas'],
+    ['Pengumpulan', labelDari(MODE_PENGUMPULAN, t.submission_mode)],
     ['Terlambat', t.allow_late && t.late_until ? `Diterima sampai ${tanggalPanjang(tanggalDiZona(t.late_until, zona))}` : 'Tidak diterima'],
-    ['Kategori', labelDari(KATEGORI_TUGAS, t.kategori_tugas)],
+    ['Nilai maksimal', t.max_score ?? 100],
+    ['Batas tuntas (KKTP)', t.kkm ?? null],
     ['Sifat', t.metadata?.jenis_tugas ? labelDari(SIFAT_TUGAS, t.metadata.jenis_tugas) : null],
     ['Jenis soal', t.jenis_soal ? labelDari(JENIS_SOAL, t.jenis_soal) : null],
-    ['Pengumpulan', labelDari(MODE_PENGUMPULAN, t.submission_mode)],
-    ['KKM', t.kkm ?? null],
-    ['Nilai maksimal', t.max_score ?? 100],
-    ['Sasaran', t.is_targeted ? 'Murid tertentu' : 'Satu kelas'],
   ].filter(([, v]) => v !== null) : [];
+
+  const sisa = t ? sisaHari(t.due_at, hariIni, zona) : null;
+  const sub = t ? [
+    t.jadwal?.mapel,
+    labelDari(KATEGORI_TUGAS, t.kategori_tugas),
+    t.due_at ? `batas ${hariTanggal(t.due_at, zona)}` : 'tanpa batas',
+    terbit ? teksSisa(sisa).toLowerCase() : '',
+  ].filter(Boolean).join(' · ') : '';
+
+  let aksi = null;
+  if (t) {
+    aksi = (
+      <>
+        {terbit && !terkunci && perlu > 0 && <button type="button" className="btn-p" onClick={beriNilai}>{`Beri nilai (${perlu})`}</button>}
+        {!terkunci && (
+          <MenuLainnya>
+            {t.status === 'DRAFT' && (
+              <>
+                <button type="button" onClick={() => navigate(alamatForm('id', t.id))}>Lanjutkan draf</button>
+                <button type="button" onClick={() => setTanya('hapus')}>Hapus draf</button>
+              </>
+            )}
+            {terbit && (
+              <button type="button" disabled={!bolehUbah} onClick={() => navigate(alamatForm('id', t.id))}>
+                Ubah tugas
+                {dinilai && <small>Sudah ada nilai di kelas ini</small>}
+              </button>
+            )}
+            {t.status !== 'DRAFT' && <button type="button" onClick={() => navigate(alamatForm('salin', t.id))}>Salin ke tugas baru</button>}
+            {terbit && t.offering_id && <button type="button" onClick={() => setPakai(true)}>Pemakaian di LAD</button>}
+            {terbit && (
+              <button type="button" disabled={!bolehUbah} onClick={() => setTanya('arsip')}>
+                Arsipkan
+                {dinilai && <small>Sudah ada nilai di kelas ini</small>}
+              </button>
+            )}
+          </MenuLainnya>
+        )}
+      </>
+    );
+  }
+
+  const pilihanKelas = grup && grup.baris.length > 1
+    ? (bilaBersih) => <PilihKelasTugas baris={grup.baris} id={id} onPilih={(ke) => bilaBersih(() => gantiKelas(ke))} />
+    : null;
 
   let isi;
   if (!id) isi = <Kosong judul="Tugas tidak dipilih" pesan="Buka tugas dari daftar." />;
@@ -124,90 +172,47 @@ const TugasRincianPage = () => {
   else {
     isi = (
       <>
-        <section className="kt gr-card">
-          <div className="kx-hd">
-            <div><h2>{t.judul}</h2><p className="kx-sb">{kelas}</p></div>
-            <TagGuru nada={status.nada} teks={status.teks} />
-          </div>
-          <dl className="tg-fakta">
-            {fakta.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-          </dl>
-          {t.instruksi && <p className="tg-instruksi">{t.instruksi}</p>}
-          <BerkasGuru lampiran={t.lampiran ?? []} />
-        </section>
-
         {terkunci && <div className="gp-note mute" role="status"><p>Semester sudah dikunci: tugas hanya dapat dilihat.</p></div>}
-        {bolehUbah === false && t.status === 'PUBLISHED' && !terkunci && (
-          <div className="gp-note mute"><p>Sudah ada nilai, jadi tugas tidak dapat diubah atau diarsipkan.</p></div>
-        )}
-
-        <div className="pn-aksi">
-          {t.status === 'DRAFT' && !terkunci && (
-            <>
-              <button type="button" className="btn-t" onClick={() => setTanya('hapus')}>Hapus draf</button>
-              <button type="button" className="btn-p" onClick={() => navigate(`${RUTE_TUGAS_FORM}?id=${encodeURIComponent(t.id)}`)}>Lanjutkan draf</button>
-            </>
-          )}
-          {bolehUbah && (
-            <>
-              <button type="button" className="btn-t" onClick={() => setTanya('arsip')}>Arsipkan</button>
-              <button type="button" className="btn-s" onClick={() => navigate(`${RUTE_TUGAS_FORM}?id=${encodeURIComponent(t.id)}`)}>Ubah</button>
-            </>
-          )}
-          {t.status === 'PUBLISHED' && !terkunci && t.offering_id && (
-            <button type="button" className="btn-s" onClick={() => setPakai(true)}>Pemakaian di LAD</button>
-          )}
-          {t.status === 'PUBLISHED' && (
-            <button type="button" className="btn-p" onClick={() => navigate(`${RUTE_PENILAIAN_ISI}?tugas=${encodeURIComponent(t.id)}`)}>Beri nilai</button>
-          )}
-        </div>
-
-        {terbit && (
-          <section className="kt gr-card" aria-labelledby="tg-kumpul">
-            <div className="kx-hd">
-              <div>
-                <h2 id="tg-kumpul">Pengumpulan</h2>
-                {daftar && <p className="kx-sb">{`${sudah.length} dari ${murid.length} murid sudah mengumpulkan`}</p>}
-              </div>
-            </div>
-            {roster.isError && <GalatKp judul="Daftar pengumpulan belum bisa dimuat" pesan={uraiGalatNilai(roster.error).pesan} onUlang={() => roster.refetch()} />}
-            {roster.isLoading && <Memuat />}
-            {daftar && (
+        <div className="tg-2k">
+          <aside className="kt tg-ring" aria-labelledby="tg-isi">
+            <h2 id="tg-isi">Isi tugas</h2>
+            {t.instruksi && <p className="tg-ins">{t.instruksi}</p>}
+            <BerkasGuru lampiran={t.lampiran ?? []} />
+            <dl className="tg-fakta">
+              {fakta.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          </aside>
+          <section className="kt tg-nil" aria-label="Pengumpulan murid">
+            {t.status === 'DRAFT' ? (
               <>
-                <div className="kx-seg gr-fl tg-seg" role="group" aria-label="Saring murid">
-                  {SARINGAN.map(([k, label]) => <button key={k} type="button" aria-pressed={saring === k} onClick={() => setSaring(k)}>{label}</button>)}
-                </div>
-                <ul className="tg-kumpul">
-                  {tampil.map((r) => (
-                    <li key={r.siswa_id}>
-                      <div>
-                        <b>{r.nama}</b>
-                        <small>{r.submitted_at ? `Dikumpulkan ${waktuDiZona(r.submitted_at, zona)}` : 'Belum mengumpulkan'}</small>
-                      </div>
-                      <span className="tg-tanda">
-                        {r.is_late && <TagGuru nada="ms" teks="Terlambat" />}
-                        {r.score !== null && r.score !== undefined && <TagGuru nada="m" teks={`Nilai ${r.score}`} />}
-                      </span>
-                      <Jawaban r={r} />
-                    </li>
-                  ))}
-                </ul>
-                {tampil.length === 0 && <div className="kx-ok"><span>Tidak ada murid pada saringan ini.</span></div>}
+                <div className="tg-nil-h">{pilihanKelas ? pilihanKelas((lanjut) => lanjut()) : <h2>{t.jadwal?.kelas}</h2>}</div>
+                <p className="tg-ket">Draf: murid belum melihat tugas ini.</p>
               </>
+            ) : (
+              <DaftarPengumpulan
+                key={t.id} api={api} userId={userId} tugasId={t.id} kertas={kertas} sasaranMurid={Boolean(t.is_targeted)} kkm={t.kkm ?? null}
+                zona={zona} kelas={t.jadwal?.kelas ?? ''} pilihanKelas={pilihanKelas} fokus={fokus}
+                onBuka={(siswaId) => navigate(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(t.id)}&siswa=${encodeURIComponent(siswaId)}`, { state: { dari, asal: 'rinci' } })}
+              />
             )}
           </section>
-        )}
+        </div>
       </>
     );
   }
 
   return (
     <HalamanPenilaian judul="Rincian tugas" keterangan="Pengumpulan tugas per murid">
-      <Kepala judul="Rincian tugas" aksi={<button type="button" className="btn-s" onClick={kembali}>Kembali</button>} />
-      {kiriman?.pesan && !pesan && <div className="gp-note strong" role="status"><p>{kiriman.pesan}</p></div>}
-      {pesan?.jenis === 'galat' && <div className="kx-er" role="alert">{pesan.teks}</div>}
-      {pesan?.jenis === 'info' && <div className="gp-note strong" role="status"><p>{pesan.teks}</p></div>}
-      {isi}
+      <div className="tgx">
+        <KepalaTugas
+          judul={t?.judul ?? 'Rincian tugas'} sub={sub} aksi={aksi} kembali={{ ke: dari, teks: 'Daftar tugas' }}
+          tag={status && <TagGuru nada={status.nada} teks={status.teks} />}
+        />
+        {kiriman?.pesan && !pesan && <div className="gp-note strong" role="status"><p>{kiriman.pesan}</p></div>}
+        {pesan?.jenis === 'galat' && <div className="kx-er" role="alert">{pesan.teks}</div>}
+        {pesan?.jenis === 'info' && <div className="gp-note strong" role="status"><p>{pesan.teks}</p></div>}
+        {isi}
+      </div>
       <DialogLaporan
         buka={Boolean(tanya)} onTutup={() => setTanya(null)}
         judul={tanya === 'hapus' ? 'Hapus draf?' : 'Arsipkan tugas?'}
