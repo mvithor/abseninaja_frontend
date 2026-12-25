@@ -852,3 +852,19 @@ describe('lepas kelas sekaligus ubah mapel: celah versi', () => {
     assert.equal(d.luar.render().type, sebelum.type);
   });
 });
+
+describe('Admin menghapus pengampu: cache jadwal ikut dibaca ulang', () => {
+  it('invalidasi mencakup daftar pengampu dan jadwal', () => {
+    const disegarkan = [];
+    let opsi;
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: (s) => disegarkan.push(s.queryKey[0]) },
+      useQuery: () => ({ data: undefined, isError: false, refetch() {} }),
+      useMutation: (o) => { opsi = o; return { mutate() {}, isPending: false }; },
+    };
+    renderDangkal(m.daftarGuru.default).render();
+    opsi.onSuccess({ msg: 'ok' });
+    assert.ok(disegarkan.includes('guru-mapel-paged'));
+    assert.ok(disegarkan.includes('jadwal-mapel-paged'));
+  });
+});
