@@ -20,6 +20,7 @@ import { useKonteksBk } from "./useKonteksBk";
 const RUTE_REVAMP = [
   "/dashboard/guru-bk",
   "/dashboard/guru-bk/pemetaan-siswa",
+  "/dashboard/guru-bk/perlu-perhatian",
   "/dashboard/guru-bk/jadwal",
   "/dashboard/guru-bk/jurnal",
   "/dashboard/guru-bk/jurnal/tambah",
