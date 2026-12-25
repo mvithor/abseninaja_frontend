@@ -238,6 +238,9 @@ const PpdbPesertaTesList = () => {
     return sessionOptions.find((s) => String(s?.id) === String(sessionId)) || null;
   }, [sessionOptions, sessionId]);
 
+  // Selagi daftar dimuat, sesi dari tautan belum tentu di luar daftar.
+  const labelSesiTanpaJudul = isLoadingSessions ? 'Memuat sesi...' : 'Sesi dari tautan';
+
   // ============ Dropdown: Session Rooms (for filter) ============
   const roomDropdownKey = useMemo(
     () => ['ppdb-test-session-rooms-dropdown', { sessionId }],
@@ -297,7 +300,7 @@ const PpdbPesertaTesList = () => {
     const chips = [];
 
     if (sessionId) {
-      const label = `Session: ${selectedSession?.title || 'Sesi dari tautan'}`;
+      const label = `Session: ${selectedSession?.title || labelSesiTanpaJudul}`;
       chips.push({ key: 'ppdb_test_session_id', label });
     }
 
@@ -314,7 +317,7 @@ const PpdbPesertaTesList = () => {
     if (q) chips.push({ key: 'q', label: `Cari: ${q}` });
 
     return chips.filter(Boolean);
-  }, [sessionId, sessionRoomId, status, q, selectedSession, selectedRoom]);
+  }, [sessionId, sessionRoomId, status, q, selectedSession, selectedRoom, labelSesiTanpaJudul]);
 
   const isFilterBroken =
     isErrorSessions || (!!sessionId && isErrorRooms);
@@ -625,7 +628,7 @@ const PpdbPesertaTesList = () => {
                       </MenuItem>
                     ))}
                     {sessionId && !selectedSession ? (
-                      <MenuItem value={sessionId}>Sesi dari tautan</MenuItem>
+                      <MenuItem value={sessionId}>{labelSesiTanpaJudul}</MenuItem>
                     ) : null}
                   </CustomSelect>
 
