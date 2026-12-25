@@ -56,6 +56,7 @@ const DialogTempel = ({ kolom, baris, sekarang, mulaiAwal, judulKelas = '', onTe
         <div className="pn-bidang">
           <span>Mulai dari penilaian</span>
           <Dropdown
+            abaikanPilihUlang
             id="nl-mulai" label="Mulai dari penilaian" teks={awal ? namaKolom(awal) : 'Pilih penilaian'} cari teksCari="Cari penilaian"
             opsi={kolom.map((k) => ({ nilai: k.id, teks: k.nama, sub: k.judul || undefined, q: namaKolom(k), dipilih: k.id === mulai }))}
             onPilih={(id) => setPilihanGuru((lama) => ({ ...lama, mulai: id }))}

@@ -121,6 +121,7 @@ const TugasPage = () => {
           </label>
           <div className="tg-dd">
             <Dropdown
+              abaikanPilihUlang
               id="tg-saring-kelas" label="Kelas" cari teksCari="Cari kelas"
               teks={kelasList.filter((k) => k.offeringId === offering).map((k) => `${k.mapel} ${k.kelas}`)[0] ?? 'Semua kelas'}
               opsi={[{ nilai: '', teks: 'Semua kelas', dipilih: !offering }, ...kelasList.map((k) => ({ nilai: k.offeringId, teks: `${k.mapel} ${k.kelas}`, dipilih: k.offeringId === offering }))]}

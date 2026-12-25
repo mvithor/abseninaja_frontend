@@ -61,12 +61,14 @@ const DaftarSesi = ({ daftar, kelas, offeringId, onKelas, zona, terkunci = false
         <KotakCari label="Cari judul penilaian" value={cari} onUbah={(t) => { setCari(t); setSemua(false); }} />
         <div className="pn-dd">
           <Dropdown
+            abaikanPilihUlang
             id="pn-f-kelas" label="Kelas" teks={(opsiKelas.find((o) => o.dipilih) ?? opsiKelas[0]).teks} opsi={opsiKelas}
             onPilih={(v) => { onKelas(v); setSemua(false); }} cari teksCari="Cari kelas"
           />
         </div>
         <div className="pn-dd">
           <Dropdown
+            abaikanPilihUlang
             id="pn-f-jenis" label="Jenis" teks={opsiJenis.find((o) => o.dipilih).teks} opsi={opsiJenis}
             onPilih={(v) => { setJenis(v); setSemua(false); }}
           />

@@ -34,6 +34,7 @@ const DaftarMid = ({ kelas, offeringId, onKelas, terkunci = false, onBuka, onBua
       <div className="pn-saring">
         <div className="pn-dd">
           <Dropdown
+            abaikanPilihUlang
             id="pn-m-kelas" label="Kelas" teks={(opsi.find((o) => o.dipilih) ?? opsi[0]).teks} opsi={opsi}
             onPilih={onKelas} cari teksCari="Cari kelas"
           />
