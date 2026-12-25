@@ -39,8 +39,8 @@ const RingkasanDompet = ({ data, onUbah }) => {
   const { belumPakai, semuaTutup } = keadaanKantin(data.daftar_kantin);
 
   if (!dompet) {
-    // Di sekolah tanpa kantin, keterangan "hanya wali utama" tidak berguna.
-    const catatan = belumPakai ? null : bukanUtama;
+    // Selama batas belum dapat diatur siapa pun (tanpa kantin atau semuanya tutup), keterangan "hanya wali utama" tidak berguna.
+    const catatan = belumPakai || semuaTutup ? null : bukanUtama;
     return (
       <section className="kt knkosong" aria-label="Dompet kantin">
         <Kosong ikon={IconWallet} judul={belumPakai ? BELUM_PAKAI : 'Belum punya dompet kantin'}>

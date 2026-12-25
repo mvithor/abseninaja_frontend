@@ -468,6 +468,13 @@ describe('daftar kantin di kartu dompet', () => {
     assert.doesNotMatch(t, /belum memakai kantin/);
   });
 
+  it('semua kantin tutup: catatan wali utama disembunyikan selama belum ada dompet', () => {
+    const lain = { is_wali_utama: false, bisa_ubah_limit: false, daftar_kantin: [TUTUP] };
+    assert.doesNotMatch(kartu({ ...KOSONG, ...lain }), /wali utama/);
+    assert.match(kartu(lain), /wali utama/);
+    assert.match(kartu({ ...KOSONG, ...lain, daftar_kantin: [AKTIF] }), /wali utama/);
+  });
+
   it('kantin aktif, atau server lama tanpa daftar: tanpa keterangan tambahan', () => {
     for (const daftar_kantin of [[AKTIF], undefined]) {
       assert.doesNotMatch(kartu({ ...KOSONG, daftar_kantin }), /belum memakai kantin|kantin yang buka/);
