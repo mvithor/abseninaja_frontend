@@ -346,7 +346,7 @@ describe('kerangka kepala sekolah', () => {
     const lad = gambar('/dashboard/guru-lad/profil');
     assert.equal(lad.utama.props.style.backgroundColor, 'abu');
     assert.equal(Boolean(lad.isi.props.theme.tandaAdmin), false);
-    assert.deepEqual(cariNama(lad.isi.props.children, 'Container').props.sx, { maxWidth: 'lg', marginTop: '5px' });
+    assert.deepEqual(cariNama(lad.isi.props.children, 'Container').props.sx, { maxWidth: 'xl', marginTop: '5px' });
     const beranda = gambar(AKAR).portal;
     assert.equal(lad.portal.useMenu, beranda.useMenu);
     assert.equal(lad.portal.akar, AKAR);

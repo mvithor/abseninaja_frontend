@@ -79,7 +79,8 @@ const KerangkaAdmin = ({ halaman, portal = PORTAL_ADMIN }) => {
   const desain = isiDesain(pathname);
   const kertas = desain || kertasPenuh;
   const boxed = customizer.isLayout === 'boxed';
-  let gayaWadah = { maxWidth: boxed ? 'lg' : '100%!important', marginTop: '5px' };
+  // Halaman yang belum berdesain selebar halaman desain (xl), supaya bingkai tidak berubah lebar saat pindah halaman.
+  let gayaWadah = { maxWidth: boxed ? 'xl' : '100%!important', marginTop: '5px' };
   if (desain) gayaWadah = jarakDesain ? [gayaIsiDesain(boxed), jarakDesain] : gayaIsiDesain(boxed);
   else if (kertasPenuh) gayaWadah = gayaJarak(boxed);
   const dispatch = useDispatch();
@@ -110,7 +111,7 @@ const KerangkaAdmin = ({ halaman, portal = PORTAL_ADMIN }) => {
         </ThemeProvider>
         {/* Halaman yang belum berdesain menerima tema luar apa adanya: tampilannya tidak berubah. */}
         <ThemeProvider theme={desain ? tema : temaLuar}>
-          <Container component="main" sx={gayaWadah}>
+          <Container component="main" maxWidth="xl" sx={gayaWadah}>
             <Box sx={kertas ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
               {!tanpaJejak && (
                 <ThemeProvider theme={tema}>

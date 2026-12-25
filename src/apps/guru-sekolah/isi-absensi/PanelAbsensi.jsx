@@ -165,7 +165,8 @@ const PanelAbsensi = ({ a }) => {
                         </button>
                       ))}
                     </div>
-                    {!m.terkunci && (
+                    {/* Baris terkunci tetap memesan tempat tombol, supaya pilihan status sejajar dengan baris lain. */}
+                    {m.terkunci ? <span className="bt tolak ia-ganjal" aria-hidden="true">Catatan</span> : (
                       <button type="button" className="bt tolak" aria-expanded={Boolean(bukaCatatan[m.id] || catatan)} onClick={() => setBukaCatatan((b) => ({ ...b, [m.id]: !b[m.id] }))}>
                         Catatan
                       </button>

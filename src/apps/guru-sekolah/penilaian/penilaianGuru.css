@@ -9,6 +9,7 @@
 /* saringan */
 .kp .pn-saring{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .kp .pn-saring .kq{flex:1 1 240px}
+@media (min-width:900px){.kp .pn-saring .kq{max-width:360px}}
 .kp .pn-dd{flex:0 0 232px;min-width:0}
 
 /* kartu */

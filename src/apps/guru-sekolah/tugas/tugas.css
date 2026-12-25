@@ -22,6 +22,7 @@
 /* daftar */
 .kp .tg-saring{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
 .kp .tg-saring .kq{flex:1 1 240px}
+@media (min-width:900px){.kp .tg-saring .kq{max-width:360px}}
 .kp .tg-dd{flex:0 0 232px;min-width:0}
 .kp .tg-segb em{margin-left:4px;color:var(--t5);font-style:normal}
 .kp .tg-status{align-self:flex-start}

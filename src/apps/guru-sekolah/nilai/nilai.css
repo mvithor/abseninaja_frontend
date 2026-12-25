@@ -29,7 +29,7 @@
 .kp .nl-rata{display:flex;flex-direction:column;gap:12px;padding-top:16px;border-top:1px solid var(--gr)}
 .kp .nl-cap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 16px;margin:0;color:var(--t7);font-size:13px}
 .kp .nl-cap span+span{color:var(--t5)}
-.kp .nl-stat{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:0}
+.kp .nl-stat{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;margin:0}
 .kp .nl-stat>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:4px;min-width:0;padding:12px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
 .kp .nl-stat dt{color:var(--t7);font-size:12px;line-height:1.4}
 .kp .nl-stat dd{margin:0;font:600 24px/1.2 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
@@ -72,8 +72,10 @@
 
 /* layar besar: kategori nilai berjajar, bukan dua kolom yang melar */
 @container nlx (min-width:1400px){.kp .nl-seks{column-count:3}}
+/* kotak rata-rata sebaris berapa pun jumlahnya (bisa sampai sembilan): bantalan samping dirapatkan */
+@container nlx (min-width:1061px){.kp .nl-stat>div{padding:12px 8px;overflow-wrap:anywhere}}
 @container nlx (max-width:1060px){
-  .kp .nl-stat{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kp .nl-stat{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
   .kp .nl-seks{column-count:1}
 }
 /* layar sempit: daftar dulu, lalu halaman murid */

@@ -332,7 +332,9 @@ describe('kerangka guru', () => {
     assert.equal(wadah(`${GURU}/perangkat-ajar`)(tema).padding, '32px 32px 48px !important');
     assert.equal(wadah(`${GURU}/pengumuman/12`)(tema).padding, '32px 32px 48px !important');
     assert.equal(wadah(`${GURU}/laporan-kalender`)(tema).padding, '32px 32px 48px !important');
-    assert.deepEqual(wadah(`${GURU}/pengumuman/12/lain`), { maxWidth: 'lg', marginTop: '5px' });
+    assert.deepEqual(wadah(`${GURU}/pengumuman/12/lain`), { maxWidth: 'xl', marginTop: '5px' });
+    // Prop bawaan Container (lg) punya aturan @media sendiri yang mengalahkan sx, jadi prop-nya ikut xl.
+    assert.equal(cariNama(gambar(LAD).isi.props.children, 'Container').props.maxWidth, 'xl');
   });
 });
 
