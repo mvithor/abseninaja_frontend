@@ -1,27 +1,150 @@
-// Aturan murni tabel Nilai (murid x penilaian satu kategori, `GET /nilai/roster`). Satu kolom = satu sesi atau satu
-// tugas, disimpan sendiri lewat `POST /nilai/submit`.
+// Aturan murni menu Nilai. Data satu kelas = satu `GET /nilai/roster` per kategori (jumlah permintaan tetap, tidak
+// mengikuti jumlah murid atau penilaian). Satu kolom = satu sesi atau satu tugas, disimpan sendiri lewat `POST /nilai/submit`.
+import { tanggalDiZona } from '../../presensi-pegawai/aturanPresensi.js';
+import { rataKategori } from '../desain/rataRata.js';
+import { statusNilai } from '../desain/aturanKotakNilai.js';
+
+/** Enam kategori yang dikenal semua server: kunci, judul kartu, sebutan kolom. */
 export const KATEGORI_NILAI = Object.freeze([
-  ['TUGAS_HARIAN', 'Tugas Harian', 'Tugas'], ['PRAKTIK', 'Praktik', 'Praktik'], ['TES_LISAN', 'Tes Lisan', 'Tes Lisan'],
-  ['TES_TERTULIS', 'Tes Tertulis', 'Tes Tertulis'], ['PTS', 'Mid Semester (PTS)', 'PTS'], ['PAS', 'Ujian Semester (PAS)', 'PAS'],
+  ['TUGAS_HARIAN', 'Tugas harian', 'Tugas'], ['PRAKTIK', 'Praktik', 'Praktik'], ['TES_LISAN', 'Tes lisan', 'Tes lisan'],
+  ['TES_TERTULIS', 'Tes tertulis', 'Tes tertulis'], ['PTS', 'Mid Semester', 'Mid Semester'], ['PAS', 'Ujian Semester', 'Ujian Semester'],
 ]);
+/** Kategori tambahan: server lama menjawab 400, sehingga hanya kartunya yang tidak tampil. */
+export const KATEGORI_TAMBAHAN = Object.freeze([
+  ['TUGAS_PROYEK', 'Tugas proyek', 'Proyek'], ['TUGAS_SUSULAN', 'Susulan', 'Susulan'],
+]);
+export const SEMUA_KATEGORI = Object.freeze([...KATEGORI_NILAI, ...KATEGORI_TAMBAHAN]);
+/** Urutan kartu dan kotak rata-rata di layar. */
+export const URUTAN_KARTU = Object.freeze(['TUGAS_HARIAN', 'TUGAS_PROYEK', 'PRAKTIK', 'TES_LISAN', 'TES_TERTULIS', 'PTS', 'PAS', 'TUGAS_SUSULAN']);
 export const BIDANG_MATRIKS = Object.freeze({ angka: 'nilai', catatan: null });
-export const KETERANGAN_TABEL = 'Tabel ini tidak memuat tugas proyek dan tugas susulan PTS atau PAS. Nilainya diisi di menu Penilaian.';
+export const KETERANGAN_TANPA_TAMBAHAN = 'Tugas proyek dan tugas susulan PTS atau PAS tidak tampil di halaman ini. Nilainya diisi di menu Tugas atau Penilaian.';
 
-export const bacaKategori = (nilai) => (KATEGORI_NILAI.some(([k]) => k === nilai) ? nilai : 'TUGAS_HARIAN');
-export const labelKategori = (kategori) => KATEGORI_NILAI.find(([k]) => k === kategori)?.[1] ?? '';
+export const SARINGAN = Object.freeze([['semua', 'Semua'], ['kosong', 'Kosong'], ['bawah', 'Di bawah KKTP']]);
 
-/** Kolom tabel. `nama` bernomor sama dengan layar murid dan PDF (urutan dari server). */
+const infoKategori = (kategori) => SEMUA_KATEGORI.find(([k]) => k === kategori);
+export const labelKategori = (kategori) => infoKategori(kategori)?.[1] ?? '';
+
+const SUSULAN = Object.freeze({ PTS: 'Susulan Mid Semester', PAS: 'Susulan Ujian Semester' });
+
+/** Kolom satu kategori. Nomor mengikuti urutan server; Mid dan Ujian Semester yang tunggal tanpa nomor. */
 export function kolomDari(meta, kategori) {
-  const pendek = KATEGORI_NILAI.find(([k]) => k === kategori)?.[2] ?? 'Nilai';
+  const pendek = infoKategori(kategori)?.[2] ?? 'Nilai';
   const sesi = meta?.sesi_list ?? [];
+  const sebutan = (s) => (kategori === 'TUGAS_SUSULAN' ? SUSULAN[s.kategori_tugas] ?? pendek : pendek);
+  const jumlah = sesi.reduce((peta, s) => peta.set(sebutan(s), (peta.get(sebutan(s)) ?? 0) + 1), new Map());
+  const urut = new Map();
   return sesi.map((s, i) => {
-    const urutan = s.urutan ?? i + 1;
-    const nama = sesi.length === 1 && (kategori === 'PTS' || kategori === 'PAS') ? pendek : `${pendek} ${urutan}`;
+    const nama = sebutan(s);
+    const ke = (urut.get(nama) ?? 0) + 1;
+    urut.set(nama, ke);
+    const tunggal = jumlah.get(nama) === 1 && ['PTS', 'PAS', 'TUGAS_SUSULAN'].includes(kategori);
+    const nomor = kategori === 'TUGAS_SUSULAN' ? ke : s.urutan ?? i + 1;
     return {
-      id: s.id, nama, judul: s.judul ?? '', tanggal: s.tanggal ?? null, maks: s.maks ?? 100, kkm: s.kkm ?? null,
+      id: s.id, kategori, nama: tunggal ? nama : `${nama} ${nomor}`, judul: s.judul ?? '', tanggal: s.tanggal ?? null,
+      maks: s.maks ?? 100, kkm: s.kkm ?? null, kategoriTugas: s.kategori_tugas ?? null,
     };
   });
 }
+
+/**
+ * Jawaban per kategori menjadi satu tabel kelas.
+ * @param {Array<{kategori: string, jawaban: object, versi: number}>} muatan hanya kategori yang datanya ada
+ * @returns {{ kolom: object[], baris: object[], terkunci: boolean }}
+ */
+export function gabungRoster(muatan) {
+  const kolom = [];
+  const murid = new Map();
+  let terkunci = false;
+  let terpanjang = [];
+  muatan.forEach(({ kategori, jawaban, versi }) => {
+    const meta = jawaban?.meta;
+    if (meta?.semester_terkunci === true) terkunci = true;
+    const tugas = meta?.write_target === 'tugas_mapel';
+    kolomDari(meta, kategori).forEach((k) => kolom.push({ ...k, writeTarget: meta.write_target, tugas, versi }));
+    const data = jawaban?.data ?? [];
+    if (data.length > terpanjang.length) terpanjang = data;
+    data.forEach((m) => {
+      const ada = murid.get(m.siswa_id) ?? { siswa_id: m.siswa_id, nama: m.nama, nilai_per_sesi: {}, bisa_diisi: {} };
+      Object.assign(ada.nilai_per_sesi, m.nilai_per_sesi);
+      Object.assign(ada.bisa_diisi, m.bisa_diisi);
+      murid.set(m.siswa_id, ada);
+    });
+  });
+  // Urutan server dipertahankan (dipakai "menurut urutan daftar" saat menempel). Murid yang hanya ada di kategori lain
+  // (sasaran tugas yang sudah pindah kelas) disisipkan menurut nama.
+  const baris = terpanjang.map((m) => murid.get(m.siswa_id));
+  const tercatat = new Set(terpanjang.map((m) => m.siswa_id));
+  [...murid.values()].filter((m) => !tercatat.has(m.siswa_id)).forEach((m) => {
+    const di = baris.findIndex((b) => b.nama.localeCompare(m.nama, 'id') > 0);
+    baris.splice(di < 0 ? baris.length : di, 0, m);
+  });
+  return { kolom, baris, terkunci };
+}
+
+export const tanggalKolom = (kolom, zona) => {
+  const teks = String(kolom.tanggal ?? '');
+  if (teks === '') return '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(teks) ? teks : tanggalDiZona(teks, zona) ?? teks.slice(0, 10);
+};
+
+/** Tanggalnya sudah lewat: kosong di sini berarti belum diisi. Tugas sesudah hari batasnya, sesi sejak harinya. */
+export const sudahLewat = (kolom, hariIni, zona) => {
+  const tanggal = tanggalKolom(kolom, zona);
+  if (kolom.tugas) return tanggal !== '' && tanggal < hariIni;
+  return tanggal === '' || tanggal <= hariIni;
+};
+
+/**
+ * Sel yang tampil untuk seorang murid. `bisa_diisi` false berarti bukan sasaran (atau semester terkunci): susulan
+ * tidak ditampilkan sama sekali, kecuali sudah bernilai; tugas lain ditandai "bukan sasaran".
+ * @param {{teks: string, terkunci: boolean}} sel
+ * @returns {'isian'|'baca'|'bukan'|null}
+ */
+export function jenisSel(kolom, sel, semesterTerkunci) {
+  if (!sel.terkunci) return 'isian';
+  if (semesterTerkunci) return kolom.kategori === 'TUGAS_SUSULAN' && sel.teks === '' ? null : 'baca';
+  return kolom.kategori === 'TUGAS_SUSULAN' ? null : 'bukan';
+}
+
+/**
+ * Ringkasan satu murid: jumlah kosong (hanya sel yang boleh diisi dan sudah lewat), jumlah penilaian di bawah KKTP
+ * (dibandingkan apa adanya per penilaian), dan rata-rata per kategori (hanya ringkasan layar).
+ * @param {(kolomId: string) => {teks: string, terkunci: boolean}} selMurid
+ */
+export function ringkasMurid(kolom, selMurid, { hariIni, zona, semesterTerkunci }) {
+  let kosong = 0;
+  let bawah = 0;
+  const skor = new Map();
+  kolom.forEach((k) => {
+    const sel = selMurid(k.id);
+    const jenis = jenisSel(k, sel, semesterTerkunci);
+    if (jenis !== 'isian' && jenis !== 'baca') return;
+    if (sel.teks.trim() === '') {
+      const hitung = jenis === 'isian' || k.kategori !== 'TUGAS_SUSULAN';
+      if (hitung && sudahLewat(k, hariIni, zona)) kosong += 1;
+    } else if (statusNilai(sel.teks, { kktp: k.kkm, maks: k.maks }).bawah) bawah += 1;
+    // Susulan Mid dan Ujian Semester dirata-rata sendiri-sendiri, tidak digabung dengan penilaian aslinya.
+    const kunci = k.kategori === 'TUGAS_SUSULAN' ? SUSULAN[k.kategoriTugas] ?? 'Susulan' : labelKategori(k.kategori);
+    const daftar = skor.get(kunci) ?? { kategori: k.kategori, butir: [] };
+    daftar.butir.push({ skor: sel.teks, maks: k.tugas ? k.maks : undefined });
+    skor.set(kunci, daftar);
+  });
+  // Enam kategori selalu tampil; proyek dan susulan hanya bila murid ini punya selnya.
+  const tetap = KATEGORI_NILAI.map(([kategori, label]) => ({ kategori, label }));
+  const tambahan = [...skor].filter(([, d]) => KATEGORI_TAMBAHAN.some(([k]) => k === d.kategori))
+    .map(([label, d]) => ({ kategori: d.kategori, label }));
+  const rata = [...tetap, ...tambahan]
+    .sort((a, b) => URUTAN_KARTU.indexOf(a.kategori) - URUTAN_KARTU.indexOf(b.kategori))
+    .map((r) => ({ ...r, rata: rataKategori(skor.get(r.label)?.butir).rata }));
+  return { kosong, bawah, rata };
+}
+
+export const badanKolom = (writeTarget, kolomId, { entries, sebelumnya }) => ({
+  write_target: writeTarget,
+  [writeTarget === 'tugas_mapel' ? 'tugas_id' : 'penilaian_id']: kolomId,
+  entries,
+  sebelumnya,
+});
 
 /** Murid satu kolom dalam bentuk yang dibaca aturan isian bersama. `terkunci`: sel tidak diterima penulis server. */
 export const muridKolom = (baris, kolomId) => (baris ?? []).map((m) => ({
@@ -31,12 +154,5 @@ export const muridKolom = (baris, kolomId) => (baris ?? []).map((m) => ({
   catatan: null,
   terkunci: m.bisa_diisi?.[kolomId] !== true,
 }));
-
-export const badanKolom = (writeTarget, kolomId, { entries, sebelumnya }) => ({
-  write_target: writeTarget,
-  [writeTarget === 'tugas_mapel' ? 'tugas_id' : 'penilaian_id']: kolomId,
-  entries,
-  sebelumnya,
-});
 
 export const namaBerkasPdf = (meta) => `Nilai_${meta?.mata_pelajaran ?? 'Mapel'}_${meta?.kelas ?? 'Kelas'}.pdf`.replace(/\s+/g, '_');

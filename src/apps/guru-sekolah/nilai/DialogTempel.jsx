@@ -1,43 +1,47 @@
-// Tempel dari Excel dengan pratinjau. Guru memilih cara mencocokkan lebih dulu. Teks tempelan hanya ada di memori selama
-// dialog terbuka.
+// Tempel dari Excel satu kelas sekaligus, dengan pratinjau. Guru memilih cara mencocokkan dan penilaian awal; kolom
+// Excel berikutnya masuk ke penilaian sesudahnya di KATEGORI YANG SAMA. Teks tempelan hanya ada di memori.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import DialogLaporan from 'src/apps/kepala-sekolah/laporan/DialogLaporan';
 import { CARA_COCOK, sidikSasaran, susunTempel } from './tempelNilai';
 
-const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
+const DialogTempel = ({ kolom, baris, sekarang, mulaiAwal, judulKelas = '', onTerapkan, onTutup }) => {
   // Pilihan guru terikat ke daftar kolom dan murid saat dipilih. Daftar yang berubah (dimuat ulang saat dialog terbuka)
   // membuang pilihan, sehingga penerapan tertahan sampai guru memilih lagi.
   const sidik = sidikSasaran(kolom, baris);
-  const [pilihanGuru, setPilihanGuru] = useState({ sidik, cara: '', mulai: kolom[0].id, berubah: false });
+  const [pilihanGuru, setPilihanGuru] = useState({ sidik, cara: '', mulai: mulaiAwal ?? kolom[0].id, berubah: false });
   if (pilihanGuru.sidik !== sidik) setPilihanGuru({ sidik, cara: '', mulai: '', berubah: true });
   const { cara, mulai, berubah } = pilihanGuru;
   const [teks, setTeks] = useState('');
-  const hasil = susunTempel({ teks, baris, kolom, mulai, cara, sekarang });
+  const awal = kolom.find((k) => k.id === mulai);
+  const hasil = susunTempel({ teks, baris, kolom: kolom.filter((k) => k.kategori === awal?.kategori), mulai, cara, sekarang });
   const diganti = hasil.isi.filter((s) => s.lama !== null && String(s.lama) !== String(s.baru)).length;
   const catatan = [
     hasil.terkunci > 0 ? `${hasil.terkunci} sel bukan sasaran penilaian dan dilewati.` : '',
-    hasil.terpotong > 0 ? `${hasil.terpotong} sel di luar tabel dan dilewati.` : '',
+    hasil.terpotong > 0 ? `${hasil.terpotong} angka di luar kategori ini dilewati.` : '',
   ].filter(Boolean);
   const pilihan = [
     [CARA_COCOK.NAMA, 'Kolom pertama berisi nama murid', 'Tiap baris masuk ke murid dengan nama yang sama.'],
     [CARA_COCOK.URUTAN, 'Hanya angka, menurut urutan daftar', `Baris pertama untuk ${baris[0].nama}, lalu berurutan ke bawah.`],
   ];
+  const namaKolom = (k) => [k.nama, k.judul].filter(Boolean).join(': ');
 
   return (
     <DialogLaporan
-      buka onTutup={onTutup} judul="Tempel dari Excel" lebar="sm" keterangan="Nilai belum tersimpan sebelum tombol Simpan ditekan."
+      buka onTutup={onTutup} judul="Tempel dari Excel"
+      keterangan={`${judulKelas ? `${judulKelas}. ` : ''}Nilai belum tersimpan sebelum tombol Simpan nilai ditekan.`}
       kaki={(
         <>
-          <button type="button" className="btn-s" onClick={onTutup}>Batal</button>
-          <button type="button" className="btn-p" disabled={hasil.isi.length === 0} onClick={() => onTerapkan(hasil.isi)}>Masukkan ke tabel</button>
+          <button type="button" className="btn-t" onClick={onTutup}>Batal</button>
+          <button type="button" className="btn-p" disabled={hasil.isi.length === 0} onClick={() => onTerapkan(hasil.isi)}>Masukkan nilai</button>
         </>
       )}
     >
       <div className="pn-tempel">
         {berubah && (!cara || !mulai) && (
           <div className="kx-er" role="alert">
-            Daftar penilaian atau murid berubah. Pilih lagi cara mencocokkan dan kolom awal, lalu periksa pratinjau.
+            Daftar penilaian atau murid berubah. Pilih lagi cara mencocokkan dan penilaian awal, lalu periksa pratinjau.
           </div>
         )}
         <fieldset className="pn-cara">
@@ -49,22 +53,24 @@ const DialogTempel = ({ kolom, baris, sekarang, onTerapkan, onTutup }) => {
             </label>
           ))}
         </fieldset>
-        <label className="pn-bidang">
-          <span>Mulai dari kolom</span>
-          <select className="sel" value={mulai} onChange={(e) => setPilihanGuru((lama) => ({ ...lama, mulai: e.target.value }))}>
-            {!mulai && <option value="" disabled>Pilih kolom</option>}
-            {kolom.map((k) => <option key={k.id} value={k.id}>{[k.nama, k.judul].filter(Boolean).join(': ')}</option>)}
-          </select>
-        </label>
+        <div className="pn-bidang">
+          <span>Mulai dari penilaian</span>
+          <Dropdown
+            id="nl-mulai" label="Mulai dari penilaian" teks={awal ? namaKolom(awal) : 'Pilih penilaian'} cari teksCari="Cari penilaian"
+            opsi={kolom.map((k) => ({ nilai: k.id, teks: k.nama, sub: k.judul || undefined, q: namaKolom(k), dipilih: k.id === mulai }))}
+            onPilih={(id) => setPilihanGuru((lama) => ({ ...lama, mulai: id }))}
+          />
+          <small>Kolom Excel berikutnya masuk ke penilaian sesudahnya di kategori yang sama.</small>
+        </div>
         <label className="pn-bidang">
           <span>Tempel di sini</span>
-          <textarea className="txa" rows={5} value={teks} onChange={(e) => setTeks(e.target.value)} />
+          <textarea className="txa" rows={5} placeholder="Salin sel di Excel, lalu tempel di sini" value={teks} onChange={(e) => setTeks(e.target.value)} />
         </label>
         {teks.trim() !== '' && (
           <div role="status">
             <p>{cara && mulai
               ? `${hasil.isi.length} nilai akan masuk.${diganti > 0 ? ` ${diganti} nilai yang sudah terisi akan diganti.` : ''}`
-              : `Pilih dulu ${cara ? 'kolom awal' : 'cara mencocokkan'}.`}</p>
+              : `Pilih dulu ${cara ? 'penilaian awal' : 'cara mencocokkan'}.`}</p>
             {catatan.map((c) => <p key={c}>{c}</p>)}
           </div>
         )}
@@ -93,6 +99,8 @@ DialogTempel.propTypes = {
   kolom: PropTypes.array.isRequired,
   baris: PropTypes.array.isRequired,
   sekarang: PropTypes.func,
+  mulaiAwal: PropTypes.string,
+  judulKelas: PropTypes.string,
   onTerapkan: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };

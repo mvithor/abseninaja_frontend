@@ -15,7 +15,7 @@ before(async () => {
       halaman: 'src/views/apps/guru-sekolah/NilaiPage.jsx',
       kelas: 'src/apps/guru-sekolah/nilai/KelasNilai.jsx',
       dialog: 'src/apps/guru-sekolah/nilai/DialogTempel.jsx',
-      tabel: 'src/apps/guru-sekolah/nilai/TabelNilai.jsx',
+      lembar: 'src/apps/guru-sekolah/nilai/LembarMurid.jsx',
     },
     {
       tiruan: {
@@ -28,6 +28,7 @@ before(async () => {
 });
 
 const kelas = (id) => ({ offering_id: id, label: id, mapel: {}, kelas: {} });
+const pemilihKelas = (pohon) => cariSemua(pohon, (_e, nama) => nama === 'PilihKelas');
 
 describe('halaman Nilai', () => {
   it('tanpa ?offering=, urutan daftar yang berubah tidak memasang ulang tabel', () => {
@@ -35,9 +36,9 @@ describe('halaman Nilai', () => {
     globalThis.__uji = { useQuery: () => ({ data: { data: daftar } }) };
     const layar = renderDangkal(m.halaman.default);
     const kunci = () => cariNama(layar.render(), 'KelasNilai').key;
-    assert.equal(kunci(), 'o1|TUGAS_HARIAN');
+    assert.equal(kunci(), 'o1');
     daftar = [kelas('o0'), kelas('o1'), kelas('o2')];
-    assert.equal(kunci(), 'o1|TUGAS_HARIAN');
+    assert.equal(kunci(), 'o1');
   });
 
   [['pilihan bawaan', ''], ['pilihan dari alamat', 'offering=o1']].forEach(([nama, alamat]) => {
@@ -50,15 +51,15 @@ describe('halaman Nilai', () => {
         navigate: (ke) => pindah.push(ke),
       };
       const layar = renderDangkal(m.halaman.default);
-      assert.equal(cariNama(layar.render(), 'KelasNilai').key, 'o1|TUGAS_HARIAN');
+      assert.equal(cariNama(layar.render(), 'KelasNilai').key, 'o1');
       daftar = [kelas('o2')];
       const pohon = layar.render();
       assert.equal(cariNama(pohon, 'KelasNilai'), null);
       assert.match(teksPohon(cariSemua(pohon, (e) => e.props.role === 'alert')), /tidak ada lagi.*Pilih kelas/);
-      const [pilihan, ...lain] = cariSemua(pohon, (e) => e.type === 'select');
-      assert.deepEqual([pilihan.props.value, lain.length], ['', 0]);
-      pilihan.props.onChange({ target: { value: 'o2' } });
-      assert.deepEqual(pindah, ['/dashboard/guru-sekolah/nilai?offering=o2&kategori=TUGAS_HARIAN']);
+      const [pilihan, ...lain] = pemilihKelas(pohon);
+      assert.deepEqual([pilihan.props.nilai, lain.length], ['', 0]);
+      pilihan.props.onUbah('o2');
+      assert.deepEqual(pindah, ['/dashboard/guru-sekolah/nilai?offering=o2']);
     });
   });
 
@@ -72,7 +73,7 @@ describe('halaman Nilai', () => {
     assert.equal(cariNama(pohon, 'KelasNilai'), null);
     assert.match(teksPohon(cariSemua(pohon, (e) => e.props.role === 'alert')), /tidak ada lagi.*belum disimpan.*tidak tersimpan/);
     assert.equal(cariNama(pohon, 'Kosong').props.judul, 'Belum ada kelas');
-    assert.equal(cariSemua(pohon, (e) => e.type === 'select').length, 0);
+    assert.equal(pemilihKelas(pohon).length, 0);
   });
 
   it('belum pernah ada kelas: hanya keadaan kosong, tanpa peringatan', () => {
@@ -85,7 +86,7 @@ describe('halaman Nilai', () => {
   it('penahan isian dilepas saat tabel dilepas', () => {
     globalThis.__uji = { useQuery: () => ({ isError: false, data: undefined, dataUpdatedAt: 0, refetch: () => {} }) };
     const pergiRef = { current: null };
-    const layar = renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', kategori: 'PRAKTIK', pergiRef });
+    const layar = renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', pergiRef });
     assert.equal(typeof pergiRef.current, 'function');
     layar.bongkar();
     assert.equal(pergiRef.current, null);
@@ -102,10 +103,10 @@ const pasangTempel = () => {
   const layar = renderDangkal(m.dialog.default, awal);
   const cari = (cocok) => cariSemua(layar.render(), cocok);
   const pilihCara = () => cari((e) => e.type === 'input' && e.props.type === 'radio')[1].props.onChange();
-  const pilihKolom = (id) => cari((e) => e.type === 'select')[0].props.onChange({ target: { value: id } });
+  const pilihKolom = (id) => cari((_e, nama) => nama === 'Dropdown')[0].props.onPilih(id);
   pilihCara();
   cari((e) => e.type === 'textarea')[0].props.onChange({ target: { value: '80\t90' } });
-  const masukkan = () => cari((e) => e.type === 'button' && e.props.children === 'Masukkan ke tabel')[0].props;
+  const masukkan = () => cari((e) => e.type === 'button' && e.props.children === 'Masukkan nilai')[0].props;
   const sasaran = () => { masukkan().onClick(); return terapan.at(-1).map((s) => [s.muridId, s.kolomId, s.baru]); };
   const peringatan = () => teksPohon(cari((e) => e.props.role === 'alert'));
   const muatUlang = (baru) => layar.render({ ...awal, ...baru });
@@ -142,12 +143,21 @@ describe('dialog Tempel dari Excel saat daftar dimuat ulang', () => {
   });
 });
 
-describe('isian tabel Nilai', () => {
-  it('nilai bilangan bulat: papan ketik angka tanpa pecahan', () => {
-    const isian = { sel: () => ({ teks: '80', terkunci: false, berubah: false, salah: false }), ubah: () => {}, mengirim: null };
-    const props = { kolom: kolomTempel('a'), baris: muridTempel('m1'), isian, onBuka: () => {} };
-    const el = cariNama(renderDangkal(m.tabel.default, props).render(), 'Isian');
-    const [masukan] = cariSemua(renderDangkal(el.type, el.props).render(), (e) => e.type === 'input');
+describe('kotak nilai lembar murid', () => {
+  it('nilai bilangan bulat: papan ketik angka tanpa pecahan; bukan sasaran tidak berkotak', () => {
+    const isian = { sel: (k) => ({ teks: '80', terkunci: k === 'b', berubah: false, salah: false }), ubah: () => {}, mengirim: false };
+    const kolom = kolomTempel('a', 'b').map((k) => ({ ...k, kategori: 'PRAKTIK', kkm: 75 }));
+    const props = {
+      kemRef: { current: null }, kolom, murid: muridTempel('m1')[0], nomor: 0, jumlah: 1, judulKelas: '', rata: [], isian,
+      konteks: { hariIni: '2026-12-25', zona: 'Asia/Jakarta', semesterTerkunci: false }, onDaftar: () => {}, onGeser: () => {}, onRincian: () => {},
+    };
+    const baris = cariSemua(renderDangkal(m.lembar.default, props).render(), (_e, nama) => nama === 'BarisNilai');
+    const isi = baris.map((el) => renderDangkal(el.type, el.props).render());
+    const kotak = isi.map((pohon) => cariNama(pohon, 'KotakNilai'));
+    assert.equal(kotak[1], null);
+    assert.match(teksPohon(isi[1]), /Bukan sasaran/);
+    const [masukan] = cariSemua(renderDangkal(kotak[0].type, kotak[0].props).render(), (e) => e.type === 'input');
     assert.equal(masukan.props.inputMode, 'numeric');
+    assert.equal(cariSemua(renderDangkal(m.lembar.default, props).render(), (e) => e.props['data-kn-grup'] !== undefined).length, 1);
   });
 });

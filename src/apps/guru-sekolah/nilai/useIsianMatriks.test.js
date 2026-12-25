@@ -161,3 +161,98 @@ describe('useIsianMatriks: tidak ada entri yang sah', () => {
     r.bongkar();
   });
 });
+
+describe('useIsianMatriks: satu tombol simpan', () => {
+  const galat = (status, data) => Object.assign(new Error('x'), { response: { status, data, headers: {} } });
+
+  it('satu permintaan per kolom berurutan; kolom gagal disebut dan drafnya tetap', async () => {
+    const r = pasang({ jawab: async (_b, ke) => { if (ke === 1) throw galat(400, { kode: 'X', msg: 'Ditolak' }); return { message: 'ok' }; } });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    assert.equal(r.nilai().jumlah, 2);
+    await r.lakukan((n) => n.simpan());
+    assert.deepEqual(r.kirim.map((k) => k.kolomId), ['k1', 'k2']);
+    assert.deepEqual(r.nilai().tertunda.map((t) => t.id), ['k1']);
+    assert.equal(r.nilai().sel('k1', 'a').teks, '90');
+    assert.equal(r.nilai().hasil.jenis, 'galat');
+    assert.equal(r.nilai().hasil.pesan, 'Tersimpan: Tugas 2. Belum tersimpan: Tugas 1: Ditolak');
+    r.bongkar();
+  });
+
+  it('jaringan putus menghentikan pengiriman; sisanya disebut belum dikirim', async () => {
+    const r = pasang({ jawab: async () => { throw new Error('putus'); } });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.kirim.length, 1);
+    assert.match(r.nilai().hasil.pesan, /Belum dikirim: Tugas 2\./);
+    assert.equal(r.nilai().jumlah, 2);
+    r.bongkar();
+  });
+
+  it('satu angka tidak sah menahan seluruh kiriman', async () => {
+    const r = pasang();
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '99'));
+    assert.equal(r.nilai().adaSalah, true);
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.kirim.length, 0);
+    assert.match(r.nilai().hasil.pesan, /^Tugas 2: ada angka/);
+    r.bongkar();
+  });
+
+  it('409 pada dua kolom ditanyakan satu per satu', async () => {
+    const r = pasang({
+      jawab: async (badan, ke) => {
+        if (ke <= 2) throw galat(409, { kode: 'NILAI_BERBEDA', konflik: [{ siswa_id: 'a', nilai: 5 }] });
+        return { message: 'ok' };
+      },
+    });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.nilai().konflik.nama, 'Tugas 1');
+    await r.lakukan((n) => n.pakaiIsianSaya());
+    assert.equal(r.nilai().konflik.nama, 'Tugas 2');
+    await r.lakukan((n) => n.pakaiTersimpan());
+    assert.equal(r.nilai().konflik, null);
+    assert.equal(r.nilai().kotor, false);
+    r.bongkar();
+  });
+
+  it('nilai pertama dua kolom tugas: satu persetujuan untuk semuanya', async () => {
+    const baris = BARIS.map((m) => ({ ...m, nilai_per_sesi: {} }));
+    const r = pasang({ baris, kolom: KOLOM.map((k) => ({ ...k, tugas: true })) });
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    await r.lakukan((n) => n.simpan());
+    assert.equal(r.kirim.length, 0);
+    await r.lakukan((n) => n.lanjutSimpan());
+    assert.equal(r.kirim.length, 2);
+    assert.equal(r.nilai().kotor, false);
+    r.bongkar();
+  });
+
+  it('batalkan semua membuang seluruh isian', async () => {
+    const r = pasang();
+    await r.lakukan((n) => n.ubah('k1', 'a', '90'));
+    await r.lakukan((n) => n.ubah('k2', 'a', '18'));
+    await r.lakukan((n) => n.batalkan());
+    assert.equal(r.nilai().kotor, false);
+    r.bongkar();
+  });
+
+  it('nilai terkirim dilapis per kolom: muat ulang kolom lain tidak mengembalikan angka lama', async () => {
+    const kolom = KOLOM.map((k) => ({ ...k, versi: 1 }));
+    const r = pasang({ kolom });
+    await r.lakukan((n) => n.ubah('k1', 'b', '80'));
+    await r.lakukan((n) => n.simpan());
+    kolom[1].versi = 2;
+    await r.lakukan(() => {});
+    assert.equal(r.nilai().sel('k1', 'b').teks, '80');
+    kolom[0].versi = 2;
+    await r.lakukan(() => {});
+    assert.equal(r.nilai().sel('k1', 'b').teks, '');
+    r.bongkar();
+  });
+});

@@ -1,6 +1,7 @@
-// Keadaan isian tabel Nilai: draf per kolom, simpan satu kolom dengan `sebelumnya`, 409 NILAI_BERBEDA, murid yang
-// dilewati server, dan satu penahan pindah halaman untuk semua kolom. Aturannya sama dengan `useIsianNilai` (dipakai
-// ulang dari aturanNilai); bedanya banyak kolom berbagi satu layar. Data murid hanya di memori.
+// Keadaan isian Nilai satu kelas: draf per kolom (penilaian), disimpan bersama lewat satu tombol tetapi dikirim SATU
+// PERMINTAAN PER KOLOM, berurutan, dengan `sebelumnya`. Kolom yang gagal disebut dan drafnya tetap ada; 409
+// NILAI_BERBEDA ditanyakan per kolom; murid yang dilewati server tetap tertunda; satu penahan pindah halaman untuk semua
+// kolom. Aturannya sama dengan `useIsianNilai` (dipakai ulang dari aturanNilai). Data murid hanya di memori.
 import { useRef, useState } from 'react';
 import useTahanPergi from '../isi-absensi/useTahanPergi.js';
 import {
@@ -13,33 +14,36 @@ import { BIDANG_MATRIKS, muridKolom } from './aturanMatriks.js';
 
 const KOSONG = Object.freeze({});
 const PERLU_MUAT = ['SISWA_TIDAK_AKTIF', 'TANPA_ENTRI_SAH', 'SEMESTER_TERKUNCI', 'TUGAS_DIARSIPKAN', 'TUGAS_BELUM_TERBIT', 'SESI_TIDAK_DITEMUKAN'];
+// Galat yang akan berulang pada kolom berikutnya: pengiriman dihentikan.
+const HENTIKAN = ['jaringan', 'server', 'sibuk', 'akses'];
 
 /**
  * @param {object} opsi
- * @param {Array} opsi.kolom `{ id, nama, maks }`
- * @param {Array} opsi.baris baris `GET /nilai/roster`
- * @param {number} opsi.versi berubah tiap data server dimuat ulang
+ * @param {Array} opsi.kolom `{ id, nama, maks, tugas?, versi? }`
+ * @param {Array} opsi.baris baris gabungan `GET /nilai/roster`
+ * @param {number} [opsi.versi] dipakai bila kolom tidak membawa `versi` sendiri; berubah tiap datanya dimuat ulang
  * @param {(kolomId: string, kiriman: object, konfig: object) => Promise<object>} opsi.kirim
- * @param {boolean} [opsi.ingatTugas] peringatan sebelum nilai pertama sebuah tugas (kontrak 10.8)
+ * @param {(kolomId: string[]) => Promise<unknown>} [opsi.muatUlang] muat ulang data kolom itu
+ * @param {boolean} [opsi.ingatTugas] peringatan sebelum nilai pertama sebuah tugas, bila kolom tidak membawa `tugas`
  */
 const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, ingatTugas = false }) => {
   const [draf, setDraf] = useState(KOSONG);
-  const [terkirim, setTerkirim] = useState({ versi, nilai: KOSONG });
-  const [konflik, setKonflik] = useState(null);
+  // Nilai yang baru diterima server, ditampilkan sampai data kolom itu dimuat ulang (versinya berganti).
+  const [terkirim, setTerkirim] = useState(KOSONG);
+  const [bentrok, setBentrok] = useState(() => []);
   const [hasil, setHasil] = useState(null);
-  const [mengirim, setMengirim] = useState(null);
-  const [tanya, setTanya] = useState(null);
+  const [mengirim, setMengirim] = useState(false);
+  const [perlu, setPerlu] = useState(null);
   const mengirimRef = useRef(false);
 
-  if (terkirim.versi !== versi) setTerkirim({ versi, nilai: KOSONG });
-  const lapis = terkirim.versi === versi ? terkirim.nilai : KOSONG;
-
   const peta = new Map(kolom.map((k) => {
-    const dasar = muridKolom(baris, k.id).map((m) => (lapis[k.id]?.[m.id] ? { ...m, ...lapis[k.id][m.id] } : m));
+    const v = k.versi ?? versi;
+    const lapis = terkirim[k.id]?.versi === v ? terkirim[k.id].nilai : KOSONG;
+    const dasar = muridKolom(baris, k.id).map((m) => (lapis[m.id] ? { ...m, ...lapis[m.id] } : m));
     const berlaku = drafBerlaku(draf[k.id] ?? KOSONG, dasar);
     const { salah, berubah } = susunKiriman(berlaku, BIDANG_MATRIKS, k.maks);
     return [k.id, {
-      kolom: k, dasar, draf: berlaku, salah: new Set(salah), berubah: new Set(berubah), murid: new Map(dasar.map((m) => [m.id, m])),
+      kolom: k, versi: v, dasar, draf: berlaku, salah: new Set(salah), berubah: new Set(berubah), murid: new Map(dasar.map((m) => [m.id, m])),
     }];
   }));
   const tertunda = [...peta.values()].filter((p) => p.berubah.size > 0)
@@ -50,10 +54,13 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
 
   const sel = (kolomId, muridId) => {
     const p = peta.get(kolomId);
-    const m = p.murid.get(muridId);
-    const teks = p.draf[muridId]?.angka ?? teksAngka(m.angka);
+    const m = p?.murid.get(muridId);
+    if (!m) return { teks: '', terkunci: true, berubah: false, salah: false };
     return {
-      teks, terkunci: m.terkunci, berubah: p.berubah.has(String(muridId)), salah: p.salah.has(String(muridId)),
+      teks: p.draf[muridId]?.angka ?? teksAngka(m.angka),
+      terkunci: m.terkunci,
+      berubah: p.berubah.has(String(muridId)),
+      salah: p.salah.has(String(muridId)),
     };
   };
 
@@ -65,65 +72,114 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
   };
 
   const gantiDraf = (kolomId, fn) => setDraf((lama) => ({ ...lama, [kolomId]: fn(lama[kolomId] ?? KOSONG) }));
+  const namaDari = (id) => (baris ?? []).find((m) => String(m.siswa_id) === String(id))?.nama ?? 'Murid';
 
-  const kirimKolom = async (kolomId, dipakai) => {
-    if (mengirimRef.current) return;
-    const p = peta.get(kolomId);
-    if (!p) return;
+  /** Kirim satu kolom. Hasilnya `{ jenis, pesan?, konflik?, muat?, henti? }`, atau `null` bila sesi berganti. */
+  const kirimSatu = async (p, dipakai, masihSah) => {
     const k = p.kolom;
     const susun = susunKiriman(drafBerlaku(dipakai, p.dasar), BIDANG_MATRIKS, k.maks);
-    const catat = (jenis, pesan) => setHasil({ jenis, pesan: `${k.nama}: ${pesan}` });
-    if (susun.salah.length > 0) { catat('galat', 'ada angka yang belum sah. Perbaiki lalu simpan lagi.'); return; }
-    if (susun.entries.length === 0) { gantiDraf(kolomId, () => KOSONG); catat('info', 'tidak ada perubahan nilai.'); return; }
-    mengirimRef.current = true;
-    setMengirim(kolomId);
-    setHasil(null);
-    const masihSah = rekamSesi();
+    if (susun.entries.length === 0) { gantiDraf(k.id, () => KOSONG); return { jenis: 'tetap' }; }
     try {
-      const jawaban = await kirim(kolomId, { entries: susun.entries, sebelumnya: susun.sebelumnya }, { sesiMasihSama: masihSah });
-      if (!masihSah()) return;
+      const jawaban = await kirim(k.id, { entries: susun.entries, sebelumnya: susun.sebelumnya }, { sesiMasihSama: masihSah });
+      if (!masihSah()) return null;
       const lewat = dilewati(jawaban);
       const tersimpan = susun.entries.filter((en) => !lewat.ids.includes(String(en.siswa_id)));
       // Tanpa daftar id, murid yang dilewati tidak dapat ditunjuk: isian dipertahankan seluruhnya.
       if (lewat.jumlah === 0 || lewat.ids.length >= lewat.jumlah) {
-        gantiDraf(kolomId, (lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
+        gantiDraf(k.id, (lama) => buangDraf(lama, tersimpan.map((en) => en.siswa_id)));
         setTerkirim((lama) => ({
-          versi: lama.versi,
-          nilai: { ...lama.nilai, [kolomId]: { ...lama.nilai[kolomId], ...nilaiTerkirim(tersimpan, BIDANG_MATRIKS) } },
+          ...lama,
+          [k.id]: {
+            versi: p.versi,
+            nilai: { ...(lama[k.id]?.versi === p.versi ? lama[k.id].nilai : {}), ...nilaiTerkirim(tersimpan, BIDANG_MATRIKS) },
+          },
         }));
       }
-      setKonflik(null);
       if (lewat.jumlah > 0) {
-        const nama = (baris ?? []).filter((m) => lewat.ids.includes(String(m.siswa_id))).map((m) => m.nama);
-        catat('galat', `${lewat.jumlah} murid tidak tersimpan${nama.length ? `: ${nama.join(', ')}` : ''}. Periksa lagi daftarnya.`);
-      } else {
-        catat(susun.sisa > 0 ? 'info' : 'berhasil', susun.sisa > 0
-          ? `${susun.entries.length} murid tersimpan. Tekan Simpan lagi untuk ${susun.sisa} murid berikutnya.`
-          : 'nilai tersimpan.');
+        const nama = lewat.ids.map((id) => (baris ?? []).find((m) => String(m.siswa_id) === id)?.nama).filter(Boolean);
+        return { jenis: 'gagal', muat: true, pesan: `${lewat.jumlah} murid tidak tersimpan${nama.length ? `: ${nama.join(', ')}` : ''}. Periksa lagi daftarnya.` };
       }
-      await muatUlang?.();
+      return { jenis: 'tersimpan', muat: true, jumlah: susun.entries.length, sisa: susun.sisa };
     } catch (galat) {
-      if (!masihSah()) return;
+      if (!masihSah()) return null;
       const u = uraiGalatNilai(galat);
-      if (u.jenis === 'berbeda') setKonflik({ kolomId, daftar: u.konflik });
-      else {
-        catat('galat', pesanLayar(u));
-        if (PERLU_MUAT.includes(u.kode) || u.jenis === 'hilang') await muatUlang?.();
-      }
-    } finally {
-      mengirimRef.current = false;
-      setMengirim(null);
+      if (u.jenis === 'berbeda') return { jenis: 'bentrok', konflik: u.konflik };
+      return {
+        jenis: 'gagal', pesan: pesanLayar(u), muat: PERLU_MUAT.includes(u.kode) || u.jenis === 'hilang', henti: HENTIKAN.includes(u.jenis),
+      };
     }
   };
 
-  const simpan = (kolomId) => {
-    const p = peta.get(kolomId);
-    const belumBernilai = p.dasar.every((m) => m.angka === null);
-    if (ingatTugas && belumBernilai && p.salah.size === 0) { setTanya(kolomId); return undefined; }
-    return kirimKolom(kolomId, draf[kolomId] ?? KOSONG);
+  const ringkas = ({ tersimpan, gagal, belum, sisa, tetap }) => {
+    if (gagal.length === 0 && belum.length === 0) {
+      if (tersimpan.length === 0) return tetap > 0 ? { jenis: 'info', pesan: 'Tidak ada perubahan nilai.' } : null;
+      const lanjut = sisa > 0 ? ` Tekan Simpan nilai lagi untuk ${sisa} nilai berikutnya.` : '';
+      return { jenis: sisa > 0 ? 'info' : 'berhasil', pesan: `Tersimpan: ${tersimpan.join(', ')}.${lanjut}` };
+    }
+    const bagian = [
+      ...(tersimpan.length ? [`Tersimpan: ${tersimpan.join(', ')}. Belum tersimpan:`] : []),
+      ...gagal,
+      ...(belum.length ? [`Belum dikirim: ${belum.join(', ')}.`] : []),
+    ];
+    return { jenis: 'galat', pesan: bagian.join(' ') };
   };
 
-  const namaDari = (id) => (baris ?? []).find((m) => String(m.siswa_id) === String(id))?.nama ?? 'Murid';
+  const jalankan = async (ids, sumber) => {
+    if (mengirimRef.current) return;
+    const daftar = ids.map((id) => peta.get(id)).filter(Boolean);
+    if (daftar.length === 0) return;
+    mengirimRef.current = true;
+    setMengirim(true);
+    setHasil(null);
+    const masihSah = rekamSesi();
+    const catatan = { tersimpan: [], gagal: [], belum: [], sisa: 0, tetap: 0 };
+    const baru = [];
+    const muat = [];
+    try {
+      for (let i = 0; i < daftar.length; i += 1) {
+        const p = daftar[i];
+        // Satu per satu dan berurutan: kegagalan harus bisa disebut per kolom.
+        const r = await kirimSatu(p, sumber[p.kolom.id] ?? KOSONG, masihSah);
+        if (!r) return;
+        if (r.muat) muat.push(p.kolom.id);
+        if (r.jenis === 'tersimpan') { catatan.tersimpan.push(p.kolom.nama); catatan.sisa += r.sisa; }
+        if (r.jenis === 'tetap') catatan.tetap += 1;
+        if (r.jenis === 'gagal') catatan.gagal.push(`${p.kolom.nama}: ${r.pesan}`);
+        if (r.jenis === 'bentrok') {
+          baru.push({ kolomId: p.kolom.id, daftar: r.konflik });
+          catatan.gagal.push(`${p.kolom.nama}: nilai sudah diubah di tempat lain.`);
+        }
+        if (r.henti) {
+          catatan.belum = daftar.slice(i + 1).map((x) => x.kolom.nama);
+          break;
+        }
+      }
+      const dikirim = new Set(ids);
+      setBentrok((lama) => [...lama.filter((b) => !dikirim.has(b.kolomId)), ...baru]);
+      setHasil(ringkas(catatan));
+      if (muat.length) await muatUlang?.(muat);
+    } finally {
+      mengirimRef.current = false;
+      setMengirim(false);
+    }
+  };
+
+  /** Simpan satu kolom, atau semua kolom yang berubah bila `kolomId` kosong. */
+  const simpan = (kolomId) => {
+    if (mengirimRef.current) return undefined;
+    const ids = kolomId ? [kolomId] : tertunda.map((t) => t.id);
+    const sasaran = ids.map((id) => peta.get(id)).filter(Boolean);
+    const salah = sasaran.filter((p) => p.salah.size > 0);
+    if (salah.length > 0) {
+      setHasil({ jenis: 'galat', pesan: `${salah.map((p) => p.kolom.nama).join(', ')}: ada angka yang belum sah. Perbaiki lalu simpan lagi.` });
+      return undefined;
+    }
+    const pertama = sasaran.filter((p) => (p.kolom.tugas ?? ingatTugas) && p.berubah.size > 0 && p.dasar.every((m) => m.angka === null));
+    if (pertama.length > 0) { setPerlu({ ids, pertama: pertama[0].kolom.id }); return undefined; }
+    return jalankan(ids, draf);
+  };
+
+  const konflik = bentrok[0];
 
   return {
     sel,
@@ -131,15 +187,24 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
     simpan,
     tertunda,
     kotor,
+    jumlah: tertunda.reduce((n, t) => n + t.jumlah, 0),
+    adaSalah: [...peta.values()].some((p) => p.salah.size > 0),
     mengirim,
     hasil,
+    umumkan: (pesan) => setHasil({ jenis: 'info', pesan }),
     tahan,
-    batalkan: (kolomId) => { gantiDraf(kolomId, () => KOSONG); setHasil(null); },
-    tanya,
-    batalTanya: () => setTanya(null),
-    lanjutSimpan: () => { setTanya(null); return kirimKolom(tanya, draf[tanya] ?? KOSONG); },
+    /** Buang isian satu kolom, atau semuanya. */
+    batalkan: (kolomId) => {
+      if (kolomId) gantiDraf(kolomId, () => KOSONG);
+      else setDraf(KOSONG);
+      setBentrok((lama) => (kolomId ? lama.filter((b) => b.kolomId !== kolomId) : []));
+      setHasil(null);
+    },
+    tanya: perlu?.pertama ?? null,
+    batalTanya: () => setPerlu(null),
+    lanjutSimpan: () => { const { ids } = perlu; setPerlu(null); return jalankan(ids, draf); },
     /** Daftar beda sesudah 409 untuk satu kolom: nilai tersimpan dan isian guru. */
-    konflik: konflik && {
+    konflik: konflik ? {
       nama: peta.get(konflik.kolomId)?.kolom.nama ?? '',
       daftar: konflik.daftar.map((k) => ({
         id: String(k.siswa_id),
@@ -147,21 +212,23 @@ const useIsianMatriks = ({ kolom, baris, versi = 0, kirim, muatUlang, kotorRef, 
         tersimpan: k.nilai ?? null,
         isian: draf[konflik.kolomId]?.[k.siswa_id]?.angka,
       })),
-    },
+    } : null,
     pakaiIsianSaya: () => {
       const { kolomId, daftar } = konflik;
-      const baru = pakaiDasarKonflik(draf[kolomId] ?? KOSONG, daftar, BIDANG_MATRIKS, peta.get(kolomId).kolom.maks);
+      const p = peta.get(kolomId);
+      setBentrok((lama) => lama.filter((b) => b.kolomId !== kolomId));
+      if (!p) return undefined;
+      const baru = pakaiDasarKonflik(draf[kolomId] ?? KOSONG, daftar, BIDANG_MATRIKS, p.kolom.maks);
       gantiDraf(kolomId, () => baru);
-      setKonflik(null);
-      return kirimKolom(kolomId, baru);
+      return jalankan([kolomId], { ...draf, [kolomId]: baru });
     },
     /** Tutup tanpa memilih: isian tetap di layar, simpan berikutnya menampilkan bedanya lagi. */
-    tutupKonflik: () => setKonflik(null),
+    tutupKonflik: () => setBentrok([]),
     pakaiTersimpan: async () => {
       const { kolomId, daftar } = konflik;
       gantiDraf(kolomId, (lama) => buangDraf(lama, daftar.map((k) => k.siswa_id)));
-      setKonflik(null);
-      await muatUlang?.();
+      setBentrok((lama) => lama.filter((b) => b.kolomId !== kolomId));
+      await muatUlang?.([kolomId]);
     },
   };
 };
