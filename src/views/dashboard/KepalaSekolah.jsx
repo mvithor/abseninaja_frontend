@@ -209,6 +209,7 @@ export const RingkasanKepalaSekolah = () => {
             }}
             kelas={kelas?.pantau[0] ?? null}
             jendela={jendelaHari(hitungan.data?.meta, beruntun.data?.meta)}
+            menunggu={[hitungan.data?.meta, beruntun.data?.meta].some((x) => x?.hari_ini_menunggu === true)}
             rataSekolah={murid?.persen ?? null}
             izin={izin}
             memuat={muat || perKelas.isLoading}

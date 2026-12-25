@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { Alert, Box, Button, Dialog, Tab, Tabs } from '@mui/material';
 import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
+import { KETERANGAN_HARI_INI_MENUNGGU } from 'src/apps/agenda-akademik/aturanLaporanKalender';
 import { tanggalKeYMD, ymdKeTanggal } from 'src/components/forms/pemilih/formatPemilih';
 import axiosInstance from 'src/utils/axiosInstance';
 import { pemicuYangDicatat, pulihkanFokus } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
@@ -237,6 +238,10 @@ export const MuridPerluPerhatianPage = () => {
         </div>
 
         {berhasil && <Alert severity="success" role="status" onClose={() => setBerhasil('')}>{berhasil}</Alert>}
+
+        {[daftar.data?.meta, ringkas.data?.meta].some((x) => x?.hari_ini_menunggu === true) && (
+          <Alert severity="info">{KETERANGAN_HARI_INI_MENUNGGU}</Alert>
+        )}
 
         {ringkas.isError && (
           <Alert severity="warning" action={<Button color="inherit" size="small" onClick={() => ringkas.refetch()}>Coba lagi</Button>}>
