@@ -362,7 +362,7 @@ AturLimitDialog.propTypes = {
   onTutup: PropTypes.func.isRequired,
 };
 
-export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessage = '', onTutup }) => {
+export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessage = '', onCobaLagi, onTutup }) => {
   const status = metaStatusDompet(detail?.dompet);
   const sisa = sisaLimitHarian(detail?.dompet, detail?.pemakaian_hari_ini);
   // Server hanya mengirim zona_waktu bila dompet ada; sisanya mengikuti zona sekolah.
@@ -374,7 +374,17 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessa
       <DialogTitle id="judul-detail-dompet">Detail Dompet Siswa</DialogTitle>
       <DialogContent dividers>
         {!isLoading && errorMessage && (
-          <Alert severity="error" sx={{ mb: detail ? 2 : 0 }}>
+          <Alert
+            severity="error"
+            sx={{ mb: detail ? 2 : 0 }}
+            action={
+              onCobaLagi && (
+                <Button color="inherit" size="small" onClick={onCobaLagi}>
+                  Coba Lagi
+                </Button>
+              )
+            }
+          >
             {errorMessage}
           </Alert>
         )}
@@ -441,5 +451,6 @@ DetailDompetDialog.propTypes = {
   detail: PropTypes.object,
   isLoading: PropTypes.bool,
   errorMessage: PropTypes.string,
+  onCobaLagi: PropTypes.func,
   onTutup: PropTypes.func.isRequired,
 };

@@ -392,6 +392,7 @@ const DompetSekolahPage = () => {
         errorMessage={
           detailDompetQuery.isError ? pesanGalatKantin(detailDompetQuery.error, 'Gagal memuat detail dompet.') : ''
         }
+        onCobaLagi={() => detailDompetQuery.refetch()}
         onTutup={() => setSiswaDetailId(null)}
       />
     </PageContainer>
