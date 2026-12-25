@@ -9,6 +9,7 @@ import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
 import BilahSimpan from 'src/apps/guru-sekolah/desain/BilahSimpan';
 import KotakNilai from 'src/apps/guru-sekolah/desain/KotakNilai';
 import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
+import { statusNilai } from 'src/apps/guru-sekolah/desain/aturanKotakNilai.js';
 import { MAKS_HURUF_CATATAN } from '../penilaian-bersama/aturanNilai.js';
 import { uraiGalatNilai } from '../penilaian-bersama/galatPenilaian.js';
 import { adaJawaban, alasanBacaSaja } from '../penilaian/aturanSesi.js';
@@ -95,7 +96,7 @@ const DaftarPengumpulan = ({
               <div className="tg-mr-h" aria-hidden="true"><span>Murid</span><span>Status</span><span>Nilai</span><span /></div>
               <ul className="tg-ml">
                 {tampil.map((m) => {
-                  const mati = bacaSaja || isian.mengirim;
+                  const mati = bacaSaja || m.terkunci || isian.mengirim;
                   const catatanTampil = Boolean(buka[m.id]);
                   const bisaDibuka = !kertas && Boolean(m.submitted_at || adaJawaban(m));
                   return (
@@ -108,10 +109,14 @@ const DaftarPengumpulan = ({
                         {adaAngka(m) ? <TagGuru nada="m" teks="Dinilai" /> : m.submitted_at ? <TagGuru teks="Perlu dinilai" /> : null}
                         {m.is_late && <TagGuru nada="ms" teks="Terlambat" />}
                       </div>
-                      <KotakNilai
-                        className="tg-angka" label={`Nilai ${m.nama}`} kktp={kkm} maks={maks} value={m.isiAngka} berubah={m.berubah} disabled={mati}
-                        onUbah={(v) => { setTahanPindah(false); isian.ubahAngka(m.id, v.trim()); }}
-                      />
+                      <div className="tg-mr-k">
+                        <KotakNilai
+                          className="tg-angka" label={`Nilai ${m.nama}`} kktp={kkm} maks={maks} value={m.isiAngka} berubah={m.berubah} disabled={mati}
+                          onUbah={(v) => { setTahanPindah(false); isian.ubahAngka(m.id, v.trim()); }}
+                        />
+                        {/* Warna bukan satu-satunya tanda; label kotaknya sudah menyebut hal yang sama ke pembaca layar. */}
+                        {statusNilai(m.isiAngka, { kktp: kkm, maks }).bawah && <small aria-hidden="true">Di bawah KKTP</small>}
+                      </div>
                       <div className="tg-mr-a">
                         {/* Yang tidak punya jawaban untuk dibuka (kertas, atau belum mengumpulkan) dicatat langsung di baris. */}
                         {!bisaDibuka && (!bacaSaja || m.catatan) && (
@@ -143,7 +148,7 @@ const DaftarPengumpulan = ({
           )}
           {!bacaSaja && murid.length > 0 && (
             <BilahSimpan
-              jumlah={isian.jumlahBerubah} mengirim={isian.mengirim} onSimpan={isian.simpan} onBatal={isian.batalkan}
+              jumlah={isian.jumlahBerubah} mengirim={isian.mengirim} mati={murid.some((m) => m.salah)} onSimpan={isian.simpan} onBatal={isian.batalkan}
               ket="Nilai langsung terlihat oleh murid dan wali sesudah disimpan"
             />
           )}

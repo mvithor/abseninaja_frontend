@@ -194,7 +194,7 @@ const TugasRincianPage = () => {
             {t.status === 'DRAFT' ? (
               <>
                 <div className="tg-nil-h">{pilihanKelas ? pilihanKelas((lanjut) => lanjut()) : <h2>{t.jadwal?.kelas}</h2>}</div>
-                <p className="tg-ket">Draf: murid belum melihat tugas ini.</p>
+                <p className="tg-ket">{`Draf: murid belum melihat tugas ini. Sasaran: ${t.is_targeted ? 'murid tertentu' : 'satu kelas'}.`}</p>
               </>
             ) : (
               <DaftarPengumpulan

@@ -29,7 +29,8 @@ const Antrean = ({ api, userId, tugasId, siswaAwal = null, dari, asal = '' }) =>
   const [antre, setAntre] = useState([]);
   const [dimuat, setDimuat] = useState(0);
   const [pos, setPos] = useState(0);
-  const [dinilai, setDinilai] = useState([]);
+  const [dinilai, setDinilai] = useState([]); // yang disimpan di antrean ini
+  const [dilewati, setDilewati] = useState([]); // yang dilewati dan belum bernilai
   const [info, setInfo] = useState('');
   const [judul, setJudul] = useState('Beri nilai');
 
@@ -48,7 +49,7 @@ const Antrean = ({ api, userId, tugasId, siswaAwal = null, dari, asal = '' }) =>
 
   if (!kelas) {
     const n = dinilai.length;
-    const lewat = antre.length - n;
+    const lewat = dilewati.length;
     const lain = grup ? tugasBerikutnya(grup, tugasId) : null;
     const lanjutkan = () => {
       if (lain.mode === 'TEXT') navigate(alamatRincian(lain.id), { state: { dari, fokusNilai: true } });
@@ -92,7 +93,11 @@ const Antrean = ({ api, userId, tugasId, siswaAwal = null, dari, asal = '' }) =>
       }}
       onMaju={({ info: pesan = '', kunci, lewati = false }) => {
         setInfo(pesan);
-        if (!lewati && kunci) setDinilai((d) => (d.includes(kunci) ? d : [...d, kunci]));
+        if (kunci && lewati) setDilewati((d) => (d.includes(kunci) || dinilai.includes(kunci) ? d : [...d, kunci]));
+        if (kunci && !lewati) {
+          setDinilai((d) => (d.includes(kunci) ? d : [...d, kunci]));
+          setDilewati((d) => d.filter((x) => x !== kunci));
+        }
         setPos((p) => p + 1);
         window.scrollTo?.(0, 0);
       }}

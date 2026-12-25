@@ -72,7 +72,7 @@ const LembarNilai = ({
     if (kertas) { onKertas(); return; }
     if (!siswaId) onAntre(isian.murid, tugas);
     // Murid bisa hilang dari daftar sesudah dimuat ulang.
-    else if (!m) onMaju({ lewati: true });
+    else if (!m) onMaju({});
   }, [siap, kertas, siswaId, Boolean(m)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setGalat(''); }, [siswaId, siap]);
@@ -133,7 +133,8 @@ const LembarNilai = ({
     if (salah) return;
     const kunci = `${tugasId}:${m.id}`;
     const pesan = `Nilai ${m.nama} tersimpan: ${m.isiAngka}.`;
-    if (!m.berubah) { onMaju({ kunci }); return; }
+    // Tanpa perubahan tidak ada simpanan, jadi tidak dihitung "sudah dinilai".
+    if (!m.berubah) { onMaju({}); return; }
     setTunggu({ sebelum: isian.hasil, info: pesan, kunci });
     isian.simpan();
   };
@@ -202,8 +203,8 @@ const LembarNilai = ({
               : <span />}
             <button
               type="button" className="btn-t" disabled={isian.mengirim}
-              // Yang sudah bernilai dan dilewati tetap terhitung dinilai, bukan menunggu.
-              onClick={() => pindahMurid(() => onMaju(m.angka === null || m.angka === undefined ? { lewati: true } : { kunci: `${tugasId}:${m.id}` }))}
+              // Yang sudah bernilai tidak menunggu apa pun, dan tidak ada simpanan baru untuk dihitung.
+              onClick={() => pindahMurid(() => onMaju(m.angka === null || m.angka === undefined ? { lewati: true, kunci: `${tugasId}:${m.id}` } : {}))}
             >
               Lewati
             </button>

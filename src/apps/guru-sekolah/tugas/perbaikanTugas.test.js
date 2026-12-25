@@ -417,3 +417,75 @@ describe('catatan untuk murid yang belum mengumpulkan', () => {
     layar.bongkar();
   });
 });
+
+describe('kerapian rincian', () => {
+  const kotak = (layar) => cariSemua(layar.render(), (e, n) => n === 'KotakNilai')[0].props;
+  const tandaKktp = (layar) => cariSemua(layar.render(), (e) => e.type === 'small' && e.props.children === 'Di bawah KKTP').length;
+
+  it('nilai di bawah KKTP diberi teks, dan angka tidak sah mematikan tombol Simpan', () => {
+    lingkungan();
+    const layar = renderDangkal(m.pengumpulan.default, propsPengumpulan());
+    assert.equal(tandaKktp(layar), 0);
+    kotak(layar).onUbah('60');
+    assert.equal(tandaKktp(layar), 1);
+    assert.equal(cariNama(layar.render(), 'BilahSimpan').props.mati, false);
+    kotak(layar).onUbah('900');
+    assert.equal(cariNama(layar.render(), 'BilahSimpan').props.mati, true);
+    layar.bongkar();
+  });
+
+  it('draf tetap menyebut sasarannya', () => {
+    for (const [targeted, sasaran] of [[true, /Sasaran: murid tertentu\./], [false, /Sasaran: satu kelas\./]]) {
+      lingkungan({ tugas: tugasRinci({ status: 'DRAFT', is_targeted: targeted }) });
+      assert.match(teksPohon(cariSemua(renderDangkal(m.rincian.default).render(), (e) => e.type === 'p' && e.props.className === 'tg-ket')), sasaran);
+    }
+  });
+});
+
+describe('ringkasan antrean hanya menghitung simpanan baru', () => {
+  const pasang = () => {
+    lingkungan({ daftar: [barisDaftar('t-1', 'o-1', 'IX A', [3, 1])], params: { tugas: 't-1' } });
+    const antrean = cariNama(renderDangkal(m.nilai.default).render(), 'Antrean');
+    const layar = renderDangkal(antrean.type, antrean.props);
+    const lembar = () => cariNama(layar.render(), 'LembarNilai').props;
+    const isi = (id, lain = {}) => ({ id, submitted_at: 'x', angka: null, ...lain });
+    lembar().onAntre([isi('a'), isi('b'), isi('c')], { judul: 'Latihan' });
+    const selesai = () => [
+      teksPohon(cariSemua(layar.render(), (e) => e.type === 'b')),
+      teksPohon(cariSemua(layar.render(), (e) => e.type === 'p')),
+    ];
+    return { lembar, selesai };
+  };
+
+  it('dilewati yang sudah bernilai dan lanjut tanpa perubahan tidak dihitung apa pun', () => {
+    const r = pasang();
+    r.lembar().onMaju({});
+    r.lembar().onMaju({ lewati: true, kunci: 't-1:b' });
+    r.lembar().onMaju({ kunci: 't-1:c' });
+    const [judul, rincian] = r.selesai();
+    assert.equal(judul, '1 jawaban sudah dinilai');
+    assert.match(rincian, /^1 dilewati dan masih menunggu\./);
+  });
+
+  it('yang dilewati lalu dinilai tidak lagi terhitung menunggu', () => {
+    const r = pasang();
+    r.lembar().onMaju({ lewati: true, kunci: 't-1:a' });
+    r.lembar().onMundur();
+    r.lembar().onMaju({ kunci: 't-1:a' });
+    r.lembar().onMaju({});
+    r.lembar().onMaju({});
+    const [judul, rincian] = r.selesai();
+    assert.equal(judul, '1 jawaban sudah dinilai');
+    assert.doesNotMatch(rincian, /dilewati/);
+  });
+
+  it('Lewati dan "Simpan dan lanjut" tanpa perubahan pada murid bernilai tidak mengirim kunci', () => {
+    const roster = { ...ROSTER, data: { ...ROSTER.data, roster: [murid('b', 'Murid B', { score: 80 })] } };
+    lingkungan({ roster });
+    const r = pasangLembar();
+    tekan(r.layar, 'Lewati');
+    tekan(r.layar, 'Simpan dan lanjut');
+    assert.deepEqual(r.maju, [{}, {}]);
+    r.layar.bongkar();
+  });
+});

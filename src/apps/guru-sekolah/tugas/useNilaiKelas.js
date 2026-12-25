@@ -1,5 +1,6 @@
 // Daftar pengumpulan satu tugas kelas beserta isian nilainya, dipakai rincian dan menilai satu murid. Satu permintaan
-// `roster-pengumpulan` per tugas kelas yang dibuka; kuncinya per tugas sehingga kedua halaman berbagi muatan.
+// `roster-pengumpulan` tiap daftar kelas dipasang: `gcTime: 0` tidak menyimpan data murid di memori sesudah dilepas,
+// jadi pindah antara rincian dan menilai satu murid (atau mundur ke kelas sebelumnya) memintanya lagi.
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import useIsianNilai from '../penilaian-bersama/useIsianNilai.js';
