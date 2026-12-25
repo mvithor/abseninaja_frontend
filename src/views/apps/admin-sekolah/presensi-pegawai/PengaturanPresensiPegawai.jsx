@@ -41,6 +41,15 @@ import DialogJamKerja from 'src/apps/presensi-pegawai/admin/DialogJamKerja';
 
 const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+// Halaman selebar area isi. Bila area isinya (bukan layarnya, karena sidebar memakan tempat) cukup lebar, form pengaturan
+// dan daftar jam kerja bersebelahan agar isian tidak melar; di bawah itu bersusun.
+const WADAH_HALAMAN = { display: 'grid', gap: 2, containerType: 'inline-size' };
+const SUSUNAN_KARTU = {
+  display: 'grid',
+  gap: 2,
+  '@container (min-width: 1000px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' },
+};
+
 // Tanpa jam yang berlaku pada suatu tanggal, server menolak presensi masuk (PENGATURAN_PRESENSI_BELUM_LENGKAP).
 // `jam` null saat dialog menutup. Selagi `menyala`, server menolak penghapusan jam bawaan (409 JAM_KERJA_WAJIB_SAAT_AKTIF),
 // jadi tombol Hapus di dialog dinonaktifkan.
@@ -477,15 +486,17 @@ const PengaturanPresensiPegawai = () => {
     isi = (
       <>
         {mati && <CatatanBelumAktif>{BOLEH_DIISI}</CatatanBelumAktif>}
-        <FormPengaturan data={kueri.data} userId={userId} />
-        {!kueri.isError && <DaftarJamKerja userId={userId} />}
+        <Box sx={SUSUNAN_KARTU}>
+          <FormPengaturan data={kueri.data} userId={userId} />
+          {!kueri.isError && <DaftarJamKerja userId={userId} />}
+        </Box>
       </>
     );
   }
 
   return (
     <PageContainer title="Pengaturan Presensi Pegawai" description="Titik sekolah, radius, dan jam kerja presensi pegawai">
-      <Box sx={{ maxWidth: 760, display: 'grid', gap: 2 }}>
+      <Box sx={WADAH_HALAMAN}>
         <Box>
           <Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>Pengaturan Presensi Pegawai</Typography>
           <CatatanPemantauan teks={teksAdminTanpaData(jabatanKecil)} sx={{ mt: 1 }} />
