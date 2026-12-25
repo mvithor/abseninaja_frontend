@@ -94,6 +94,15 @@ describe('NilaiWali', () => {
     assert.equal(kueri.props.kosong({ data: CONTOH }), false);
   });
 
+  it('pesan kosong menyebut nomor penilaian yang dipilih bila nomornya lebih dari satu', () => {
+    const judul = (meta) => dalam(halaman({ nilai: { data: { meta, data: [] } } })).kueri.props.judulKosong;
+    const harian = { kategori: 'TUGAS_HARIAN', butuh_posisi: true, posisi_dipilih: 4, max_posisi: 5 };
+    assert.equal(judul(harian), 'Belum ada nilai Tugas Harian ke-4 di semester genap');
+    // Tanpa pemilih nomor, pesannya tetap soal seluruh semester.
+    assert.equal(judul({ ...harian, posisi_dipilih: 1, max_posisi: 1 }), 'Belum ada nilai Tugas Harian di semester genap');
+    assert.equal(judul({ kategori: 'PTS', butuh_posisi: false }), 'Belum ada nilai PTS di semester genap');
+  });
+
   it('tabel dan kartu memakai istilah KKTP, bukan Lulus/KKM', () => {
     const pohon = renderDangkal(m.isi.default, {
       hasil: { meta: {}, data: CONTOH }, kategori: 'Praktik', semester: 'ganjil', urut: 'mapel', onUrut: () => {},

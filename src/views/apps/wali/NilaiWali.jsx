@@ -10,7 +10,7 @@ import { JudulHalaman, KartuSesiPantau, KartuWali, KeadaanPantau, Kosong, TabPil
 import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
 import useAnakPilihan from 'src/apps/wali/pantau/useAnakPilihan';
 import IsiNilai, { PilihanRancangan } from 'src/apps/wali/nilai/IsiNilai';
-import { berjudul, semesterData } from 'src/apps/wali/nilai/dataNilai';
+import { berjudul, judulPenilaian, semesterData } from 'src/apps/wali/nilai/dataNilai';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/nilai/nilai.css';
 
@@ -89,7 +89,7 @@ const NilaiWali = () => {
                     <KeadaanPantau
                       query={q}
                       kosong={(d) => !d?.data?.some((r) => r.nilai != null)}
-                      judulKosong={`Belum ada nilai ${labelKategori} di semester ${semesterAktif}`}
+                      judulKosong={`Belum ada nilai ${meta?.max_posisi > 1 ? judulPenilaian(labelKategori, meta) : labelKategori} di semester ${semesterAktif}`}
                       pesanKosong="Nilai muncul setelah guru mengisinya."
                       ikonKosong={IconChartBar}
                       tinggi={360}
