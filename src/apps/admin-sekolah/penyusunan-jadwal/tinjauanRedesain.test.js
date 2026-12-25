@@ -611,3 +611,520 @@ describe('daftar mata pelajaran dengan saringan kelas', () => {
     assert.equal(layar.dropdown().teks, 'Semua kelas');
   });
 });
+
+// ================================================================ temuan tinjauan calon rilis
+
+describe('hapus jam dari Daftar: konfirmasi menunggu server dan memakai potret', () => {
+  const BARIS = {
+    id: '11111111-1111-4111-8111-111111111111', hari: 'Kamis', waktu: '10:15:00 - 11:35:00', kelas: 'X A',
+    mata_pelajaran: 'Matematika', kategori: 'KBM', versi: 'v-potret',
+  };
+  const pasang = () => {
+    pasangApi(() => ({ msg: 'Jadwal dihapus' }));
+    const layar = pasangJadwal('');
+    layar.data.baris = [BARIS];
+    const disegarkan = [];
+    let opsi;
+    let berjalan = false;
+    let kiriman;
+    let lepasSegar;
+    globalThis.__uji.queryClient.invalidateQueries = (s) => {
+      disegarkan.push(s.queryKey[0]);
+      return new Promise((selesai) => { lepasSegar = selesai; });
+    };
+    globalThis.__uji.useMutation = (o) => {
+      opsi = o;
+      return { isPending: berjalan, mutate: (v) => { berjalan = true; kiriman = v; } };
+    };
+    layar.tampilan('daftar');
+    cariNama(layar.render(), 'JadwalMapelTable').props.handleDelete(BARIS.id);
+    layar.render();
+    const konfirmasi = () => cariNama(layar.render(), 'DialogJadwal');
+    const kaki = () => konfirmasi().props.kaki.props;
+    return {
+      layar, konfirmasi, kaki, disegarkan,
+      /** Menjalankan mutasi seperti TanStack: mutationFn, onSuccess (ditunggu) atau onError, lalu onSettled. */
+      selesaikan: async () => {
+        try {
+          const hasil = await opsi.mutationFn(kiriman);
+          const menunggu = opsi.onSuccess(hasil, kiriman);
+          layar.render();
+          assert.ok(konfirmasi(), 'konfirmasi masih terbuka selagi daftar dimuat ulang');
+          lepasSegar?.();
+          await menunggu;
+        } catch (err) {
+          if (err.code === 'ERR_ASSERTION') throw err;
+          opsi.onError(err, kiriman);
+        }
+        opsi.onSettled?.();
+        berjalan = false;
+        layar.render();
+      },
+    };
+  };
+
+  it('tombol Hapus tidak menutup konfirmasi; selama berjalan dialog sibuk sehingga tidak ada DELETE kedua', async () => {
+    const h = pasang();
+    h.kaki().onSimpan();
+    assert.ok(h.konfirmasi(), 'konfirmasi tetap terbuka');
+    assert.equal(h.konfirmasi().props.sibuk, true);
+    assert.equal(h.kaki().sibuk, true);
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.equal(panggilan.filter(([m_]) => m_ === 'delete').length, 1);
+  });
+
+  it('versi diambil dari potret saat konfirmasi dibuka, bukan dari daftar yang sudah berubah', async () => {
+    const h = pasang();
+    h.layar.data.baris = [{ ...BARIS, versi: 'v-sesi-lain' }];
+    h.layar.render();
+    h.kaki().onSimpan();
+    await h.selesaikan();
+    assert.deepEqual(panggilan.map(([metode, url]) => [metode, url]), [
+      ['delete', `/api/v1/admin-sekolah/jadwal-mapel/${BARIS.id}?versi=v-potret`],
+    ]);
+  });
+});
+
+/** Server tiruan untuk celah versi: versi offering dari kode, kelas, dan metadata, seperti aturan server. */
+const serverVersi = () => {
+  const s = {
+    kode: 'MTK', nama: 'Matematika', gagalBaca: 0, sebelumPut: () => {},
+    kelas: [
+      { id: 'oa', kelas_id: 1, nama_kelas: 'X A', metadata: '' },
+      { id: 'ob', kelas_id: 2, nama_kelas: 'X B', metadata: '' },
+    ].map((k) => ({ ...k, kode: `MTK-${k.id}` })),
+    versiMapel() { return `${this.kode}|${this.nama}`; },
+    versiKelas: (k) => `${k.kode}|${k.kelas_id}|${k.metadata}`,
+    daftar() {
+      return this.kelas.map((k) => ({
+        id: k.id, kelas_id: k.kelas_id, nama_kelas: k.nama_kelas, kode_offering: k.kode, guru: [], versi: this.versiKelas(k),
+      }));
+    },
+  };
+  const versi = (url) => new URLSearchParams(url.split('?')[1]).get('versi');
+  pasangApi((metode, url, badan) => {
+    if (metode === 'get') {
+      if (s.gagalBaca > 0 && s.gagalBaca-- === 1) throw new Error('jaringan putus');
+      return {
+        data: {
+          id: 5, kode_mapel: s.kode, nama_mapel: s.nama, versi: s.versiMapel(),
+          kelas_terdaftar: s.daftar().map(({ id, ...k }) => ({ offering_id: id, ...k })),
+        },
+      };
+    }
+    if (metode === 'put') {
+      if (versi(url) !== s.versiMapel()) throw basi();
+      s.kode = badan.kode_mapel;
+      s.nama = badan.nama_mapel;
+      s.kelas.forEach((k) => { k.kode = `${s.kode}-${k.id}`; });
+      return {};
+    }
+    const id = /offering\/([^?]+)/.exec(url)[1];
+    const k = s.kelas.find((x) => x.id === id);
+    if (versi(url) !== s.versiKelas(k)) throw basi();
+    s.kelas = s.kelas.filter((x) => x !== k);
+    return {};
+  });
+  return s;
+};
+
+describe('lepas kelas sekaligus ubah mapel: celah versi', () => {
+  const ubah = (s, isi, mapel) => m.tulis.ubahMapel(
+    { id: 5, versi: s.versiMapel(), ...mapel }, { kode: 'MTK', nama: 'Matematika', kelasIds: [1], ...isi }, [s.daftar()[1]],
+  );
+
+  for (const [nama, sentuh] of [
+    ['metadata', (k) => { k.metadata = 'diubah sesi lain'; }],
+    ['kode offering', (k) => { k.kode = 'KHUSUS-XB'; }],
+  ]) {
+    for (const [aksi, isi] of [['ubah nama saja', { nama: 'Matematika Wajib' }], ['ubah kode', { kode: 'MAT' }]]) {
+      it(`${nama} offering diubah sesi lain, ${aksi}: tidak dihapus dengan versi segar`, async () => {
+        const s = serverVersi();
+        const dilepas = [s.daftar()[1]];
+        sentuh(s.kelas[1]);
+        const hasil = await m.tulis.ubahMapel(
+          { id: 5, versi: s.versiMapel() }, { kode: 'MTK', nama: 'Matematika', kelasIds: [1], ...isi }, dilepas,
+        );
+        assert.equal(hasil.basi, true);
+        assert.equal(hasil.terhapus, 0);
+        assert.equal(s.kelas.length, 2);
+      });
+    }
+  }
+
+  it('ubah nama saja tanpa perubahan sesi lain tetap melepas kelas', async () => {
+    const s = serverVersi();
+    const hasil = await ubah(s, { nama: 'Matematika Wajib' });
+    assert.deepEqual(hasil.gagal, []);
+    assert.deepEqual(s.kelas.map((k) => k.id), ['oa']);
+  });
+
+  it('data tidak terbaca sebelum PUT: tidak ada yang ditulis', async () => {
+    const s = serverVersi();
+    s.gagalBaca = 1;
+    await assert.rejects(() => ubah(s, { kode: 'MAT' }));
+    assert.equal(s.kode, 'MTK');
+    assert.deepEqual(panggilan.map(([metode]) => metode), ['get']);
+  });
+
+  const pasangDialog = (s) => {
+    let simpan;
+    let rincianGagal = false;
+    const ditutup = [];
+    const beku = s.daftar(); // penyegaran daftar kelas ikut gagal: dialog tetap memegang data lama
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: async () => {} },
+      useQuery: (opsi) => (opsi.queryKey[0] === 'mapelDetail'
+        ? { data: beku, isError: rincianGagal, refetch() {} }
+        : { data: [{ id: 1, nama_kelas: 'X A' }, { id: 2, nama_kelas: 'X B' }], isError: false, refetch() {} }),
+      useMutation: (opsi) => { simpan = opsi; return { mutate() {}, isPending: false }; },
+    };
+    const luar = renderDangkal(m.mapel.default, {
+      mapel: { id: 5, kode_mapel: 'MTK', nama_mapel: 'Matematika', versi: s.versiMapel() }, onTutup: () => ditutup.push(true),
+    });
+    const elemen = luar.render();
+    const dalam = renderDangkal(elemen.type, elemen.props);
+    const render = () => dalam.render(elemen.props);
+    const kirim = async () => {
+      render();
+      const opsi = simpan;
+      opsi.onMutate?.();
+      try {
+        await opsi.onSuccess(await opsi.mutationFn());
+      } catch (err) {
+        await opsi.onError(err);
+      }
+    };
+    return {
+      ditutup, render, kirim, luar,
+      rincianGagal: () => { rincianGagal = true; },
+      isiKode: (v) => cariSemua(render(), (_el, n) => n === 'input')[0].props.onChange({ target: { value: v } }),
+      lepas: (kelas) => cariSemua(render(), (el, n) => n === 'button' && teksPohon(el) === kelas)[0].props.onClick(),
+      tercentang: (kelas) => cariSemua(render(), (el, n) => n === 'button' && teksPohon(el) === kelas)[0].props['aria-pressed'],
+    };
+  };
+
+  /** Baca sebelum PUT berhasil, baca sesudah PUT gagal. */
+  const gagalSesudahPut = async (s, d) => {
+    let baca = 0;
+    const asli = globalThis.__api.get;
+    globalThis.__api.get = async (...a) => {
+      baca += 1;
+      if (baca === 2) throw new Error('jaringan putus');
+      return asli(...a);
+    };
+    d.isiKode('MAT');
+    d.lepas('X B');
+    await d.kirim();
+    globalThis.__api.get = asli;
+  };
+
+  it('baca ulang gagal sesudah PUT: Simpan ulang berhasil, kelas tetap tidak tercentang', async () => {
+    const s = serverVersi();
+    const d = pasangDialog(s);
+    await gagalSesudahPut(s, d);
+    assert.equal(s.kode, 'MAT');
+    assert.match(galatDialog(d.render()), /Coba simpan lagi/);
+    await d.kirim();
+    assert.doesNotMatch(galatDialog(d.render()), new RegExp(BERUBAH));
+    assert.deepEqual(d.ditutup, [true]);
+    assert.deepEqual(s.kelas.map((k) => k.id), ['oa']);
+  });
+
+  it('baca ulang gagal lalu mapel diubah sesi lain: Simpan ulang tetap ditolak sebagai data berubah', async () => {
+    const s = serverVersi();
+    const d = pasangDialog(s);
+    await gagalSesudahPut(s, d);
+    s.nama = 'Matematika Orang Lain';
+    await d.kirim();
+    assert.match(galatDialog(d.render()), new RegExp(BERUBAH));
+    assert.equal(s.nama, 'Matematika Orang Lain');
+    assert.equal(s.kelas.length, 2);
+    assert.deepEqual(d.ditutup, []);
+  });
+
+  it('penyegaran daftar kelas gagal di belakang dialog: isian dan pesannya tidak dibuang', () => {
+    const s = serverVersi();
+    const d = pasangDialog(s);
+    const sebelum = d.luar.render();
+    d.rincianGagal();
+    assert.equal(d.luar.render().type, sebelum.type);
+  });
+});
+
+describe('Admin menghapus pengampu: cache jadwal ikut dibaca ulang', () => {
+  it('invalidasi mencakup daftar pengampu dan jadwal', () => {
+    const disegarkan = [];
+    let opsi;
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: (s) => disegarkan.push(s.queryKey[0]) },
+      useQuery: () => ({ data: undefined, isError: false, refetch() {} }),
+      useMutation: (o) => { opsi = o; return { mutate() {}, isPending: false }; },
+    };
+    renderDangkal(m.daftarGuru.default).render();
+    opsi.onSuccess({ msg: 'ok' });
+    assert.ok(disegarkan.includes('guru-mapel-paged'));
+    assert.ok(disegarkan.includes('jadwal-mapel-paged'));
+  });
+});
+
+describe('ubah mapel dari rincian simpanan yang usang: hanya pilihan pengguna yang ditulis', () => {
+  const NAMA_KELAS = { 1: 'X A', 2: 'X B', 3: 'X C' };
+
+  /** Server celah versi yang juga menambah kelas lewat PUT, seperti server sebenarnya. */
+  const serverTambah = () => {
+    const s = serverVersi();
+    s.tambah = (kelasId) => {
+      if (s.kelas.some((k) => k.kelas_id === kelasId)) return;
+      s.kelas.push({
+        id: `o${kelasId}`, kelas_id: kelasId, nama_kelas: NAMA_KELAS[kelasId], metadata: '', kode: `${s.kode}-o${kelasId}`,
+      });
+    };
+    const put = globalThis.__api.put;
+    globalThis.__api.put = async (url, badan) => {
+      const hasil = await put(url, badan);
+      badan.kelas_ids.forEach((id) => s.tambah(id));
+      return hasil;
+    };
+    return s;
+  };
+
+  /** `tampil.diajarkan` = isi cache rincian; `segarkan()` meniru jawaban penyegaran yang tiba sesudah dialog terbuka. */
+  const pasangDialog = (s) => {
+    let simpan;
+    const ditutup = [];
+    const tampil = { diajarkan: s.daftar() };
+    globalThis.__uji = {
+      queryClient: { invalidateQueries: async () => {} },
+      useQuery: (opsi) => ({
+        data: opsi.queryKey[0] === 'mapelDetail'
+          ? tampil.diajarkan : Object.entries(NAMA_KELAS).map(([id, nama_kelas]) => ({ id: Number(id), nama_kelas })),
+        isError: false, refetch() {},
+      }),
+      useMutation: (opsi) => { simpan = opsi; return { mutate() {}, isPending: false }; },
+    };
+    const luar = renderDangkal(m.mapel.default, {
+      mapel: { id: 5, kode_mapel: 'MTK', nama_mapel: 'Matematika', versi: s.versiMapel() }, onTutup: () => ditutup.push(true),
+    });
+    const elemen = luar.render();
+    const dalam = renderDangkal(elemen.type, elemen.props);
+    const render = () => dalam.render({ ...elemen.props, diajarkan: tampil.diajarkan });
+    const tombolKelas = (teks) => cariSemua(render(), (el, n) => n === 'button' && teksPohon(el) === teks)[0];
+    render();
+    return {
+      ditutup, render,
+      segarkan: () => { tampil.diajarkan = s.daftar(); render(); },
+      klik: (teks) => tombolKelas(teks).props.onClick(),
+      tercentang: (teks) => tombolKelas(teks).props['aria-pressed'],
+      peringatan: () => cariNama(render(), 'Info'),
+      kirim: async () => {
+        render();
+        const opsi = simpan;
+        opsi.onMutate?.();
+        try {
+          await opsi.onSuccess(await opsi.mutationFn());
+        } catch (err) {
+          await opsi.onError(err);
+        }
+      },
+    };
+  };
+  const dihapus = () => panggilan.filter(([metode]) => metode === 'delete').map(([, url]) => /offering\/([^?]+)/.exec(url)[1]);
+  const badanPut = () => panggilan.find(([metode]) => metode === 'put')[2];
+  const kelasServer = (s) => s.kelas.map((k) => k.kelas_id).sort();
+
+  it('kelas yang baru ditambah sesi lain tampil tercentang dan tidak ikut dilepas', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    s.tambah(3);
+    d.segarkan();
+    assert.equal(d.tercentang('X C'), true);
+    assert.equal(d.peringatan(), null);
+    await d.kirim();
+    assert.deepEqual(dihapus(), []);
+    assert.deepEqual(kelasServer(s), [1, 2, 3]);
+    assert.deepEqual(d.ditutup, [true]);
+  });
+
+  it('pengguna melepas satu kelas: hanya kelas itu yang dihapus, tambahan sesi lain tetap ada', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('X B');
+    s.tambah(3);
+    d.segarkan();
+    await d.kirim();
+    assert.deepEqual(dihapus(), ['ob']);
+    assert.deepEqual(kelasServer(s), [1, 3]);
+  });
+
+  it('Batalkan semua lalu data terbaru tiba: hanya kelas yang tampil saat diklik yang dilepas', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('Batalkan semua');
+    s.tambah(3);
+    d.segarkan();
+    assert.equal(d.tercentang('X C'), true);
+    await d.kirim();
+    assert.deepEqual(dihapus(), ['oa', 'ob']);
+    assert.deepEqual(kelasServer(s), [3]);
+  });
+
+  it('centang lalu batal pada kelas yang belum diajar tidak menjadi pelepasan saat sesi lain menambahnya', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('X C');
+    d.klik('X C');
+    s.tambah(3);
+    d.segarkan();
+    await d.kirim();
+    assert.deepEqual(dihapus(), []);
+    assert.deepEqual(kelasServer(s), [1, 2, 3]);
+  });
+
+  it('mapel kelas yang dipindah sesi lain sesudah dicentang lepas tidak dihapus', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('X B');
+    s.kelas[1].kelas_id = 3;
+    s.kelas[1].nama_kelas = 'X C';
+    d.segarkan();
+    assert.equal(d.tercentang('X C'), true);
+    await d.kirim();
+    assert.deepEqual(dihapus(), []);
+    assert.equal(s.kelas.length, 2);
+  });
+
+  it('PUT hanya membawa kelas yang ditambahkan pengguna', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('X C');
+    await d.kirim();
+    assert.deepEqual(badanPut().kelas_ids, [3]);
+    assert.deepEqual(kelasServer(s), [1, 2, 3]);
+  });
+
+  it('kelas yang sudah dilepas sesi lain tidak ditambahkan lagi oleh Simpan dari data lama', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    s.kelas.pop();
+    await d.kirim();
+    assert.deepEqual(kelasServer(s), [1]);
+    assert.deepEqual(dihapus(), []);
+  });
+
+  it('kelas yang dilepas lalu dicentang lagi tidak dihapus', async () => {
+    const s = serverTambah();
+    const d = pasangDialog(s);
+    d.klik('X B');
+    assert.equal(d.tercentang('X B'), false);
+    d.klik('X B');
+    assert.equal(d.tercentang('X B'), true);
+    await d.kirim();
+    assert.deepEqual(dihapus(), []);
+    assert.deepEqual(kelasServer(s), [1, 2]);
+  });
+});
+
+describe('hapus pengampu: konfirmasi menunggu server dan memakai potret', () => {
+  const BARIS = {
+    id: 7, nama_guru: 'Guru Satu', nama_mapel: 'Matematika', nama_kelas: 'X A', kode_offering: 'MTK-XA', versi: 'v-potret',
+  };
+
+  const pasang = (jawab = () => ({ msg: 'Pengampu dihapus' })) => {
+    pasangApi(jawab);
+    const data = { baris: [BARIS] };
+    let opsi;
+    let berjalan = false;
+    let kiriman;
+    let lepasSegar;
+    globalThis.__uji = {
+      queryClient: {
+        invalidateQueries: (s) => (s.queryKey[0] === 'guru-mapel-paged'
+          ? new Promise((selesai) => { lepasSegar = selesai; })
+          : Promise.resolve()),
+      },
+      useQuery: (o) => ({
+        data: o.queryKey[1]?.limit === 'all' ? { rows: data.baris } : [],
+        isError: false, refetch() {},
+      }),
+      useMutation: (o) => {
+        opsi = o;
+        return { isPending: berjalan, mutate: (v) => { berjalan = true; kiriman = v; } };
+      },
+    };
+    const r = renderDangkal(m.daftarGuru.default);
+    cariNama(r.render(), 'GuruMapelTable').props.handleDelete(BARIS.id);
+    r.render();
+    const konfirmasi = () => cariNama(r.render(), 'DialogLepasGuru');
+    return {
+      data, konfirmasi,
+      render: () => r.render(),
+      opsi: () => opsi,
+      /** Menjalankan mutasi seperti TanStack: mutationFn, onMutate, onSuccess (ditunggu) atau onError, lalu onSettled. */
+      selesaikan: async () => {
+        opsi.onMutate?.(kiriman);
+        try {
+          const hasil = await opsi.mutationFn(kiriman);
+          const menunggu = opsi.onSuccess(hasil, kiriman);
+          r.render();
+          assert.ok(konfirmasi(), 'konfirmasi masih terbuka selagi daftar dimuat ulang');
+          lepasSegar?.();
+          await menunggu;
+        } catch (err) {
+          if (err.code === 'ERR_ASSERTION') throw err;
+          opsi.onError(err, kiriman);
+        }
+        opsi.onSettled?.();
+        berjalan = false;
+        r.render();
+      },
+    };
+  };
+  const hapus = () => panggilan.filter(([metode]) => metode === 'delete').map(([, url]) => url);
+
+  it('tombol Hapus tidak menutup konfirmasi; selama berjalan dialog sibuk, satu DELETE', async () => {
+    const h = pasang();
+    h.konfirmasi().props.onHapus();
+    assert.ok(h.konfirmasi(), 'konfirmasi tetap terbuka');
+    assert.equal(h.konfirmasi().props.sibuk, true);
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.equal(hapus().length, 1);
+  });
+
+  it('versi dan isi konfirmasi dari potret saat dibuka, bukan dari daftar yang sudah berubah', async () => {
+    const h = pasang();
+    h.data.baris = [{ ...BARIS, nama_guru: 'Guru Lain', versi: 'v-sesi-lain' }];
+    h.render();
+    assert.equal(h.konfirmasi().props.baris.nama_guru, 'Guru Satu');
+    h.konfirmasi().props.onHapus();
+    await h.selesaikan();
+    assert.deepEqual(hapus(), ['/api/v1/admin-sekolah/guru-mapel/7?versi=v-potret']);
+  });
+
+  it('penolakan server menutup konfirmasi sesudah jawaban datang, dengan pesannya', async () => {
+    const h = pasang(() => { throw basi(); });
+    h.konfirmasi().props.onHapus();
+    assert.ok(h.konfirmasi());
+    await h.selesaikan();
+    assert.equal(h.konfirmasi(), null);
+    assert.match(cariNama(h.render(), 'Alerts').props.error, new RegExp(BERUBAH));
+  });
+
+  it('tanpa jaringan permintaan gagal, tidak ditunda dengan dialog terkunci', () => {
+    assert.equal(pasang().opsi().networkMode, 'always');
+  });
+
+  it('dialog terkunci selama berjalan: kerangka sibuk dan semua tombol nonaktif', () => {
+    const pohon = renderDangkal(m.lepas.default, {
+      baris: BARIS, jadwal: [{ kategori: 'KBM', kelas: 'X A', kode_offering: 'MTK-XA', nama_guru: 'Guru Satu' }],
+      sibuk: true, onTutup() {}, onHapus() {}, onLihatJadwal() {},
+    }).render();
+    assert.equal(cariNama(pohon, 'DialogJadwal').props.sibuk, true);
+    const kaki = cariSemua(pohon, (_el, n) => n === 'button' || n === 'TombolBatal');
+    assert.equal(kaki.length, 3);
+    assert.ok(kaki.every((el) => el.props.disabled));
+    assert.equal(tombol(pohon, 'Menyimpan...').length, 1);
+  });
+});

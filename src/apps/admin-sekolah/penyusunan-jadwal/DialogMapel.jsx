@@ -18,29 +18,48 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
   const toast = useToast();
   const [kode, setKode] = useState(mapel?.kode_mapel ?? '');
   const [nama, setNama] = useState(mapel?.nama_mapel ?? '');
-  const [pilih, setPilih] = useState(() => new Set(diajarkan.map((o) => String(o.kelas_id))));
+  // Yang disimpan hanya perbuatan pengguna, bukan salinan daftar: `diajarkan` bisa berasal dari simpanan yang usang dan
+  // diganti saat dialog terbuka. `tambah`: id kelas yang dicentang. `lepas`: id mapel kelas -> id kelasnya saat dilepas.
+  const [tambah, setTambah] = useState(() => new Set());
+  const [lepas, setLepas] = useState(() => new Map());
   const [galat, setGalat] = useState('');
   // Versi yang dikirim; diganti sesudah PUT sendiri atau sesudah data terbaru ditampilkan.
   const [versi, setVersi] = useState(mapel?.versi);
-  const kelasIds = kelas.filter((k) => pilih.has(String(k.id))).map((k) => k.id);
-  const dilepas = diajarkan.filter((o) => !pilih.has(String(o.kelas_id)));
+  // PUT sudah berhasil tetapi versi barunya belum terbaca (lihat `ubahMapel`).
+  const [tertunda, setTertunda] = useState(null);
+  // Mapel kelas yang dipindah ke kelas lain sesudah dicentang lepas tidak lagi cocok, jadi tidak ikut dilepas.
+  const akanDilepas = (o) => lepas.get(String(o.id)) === String(o.kelas_id);
+  const dilepas = diajarkan.filter(akanDilepas);
+  const diajar = new Set(diajarkan.map((o) => String(o.kelas_id)));
+  const tetap = new Set(diajarkan.filter((o) => !akanDilepas(o)).map((o) => String(o.kelas_id)));
+  const tercentang = (id) => (diajar.has(String(id)) ? tetap : tambah).has(String(id));
+  const kelasIds = kelas.filter((k) => tercentang(k.id)).map((k) => k.id);
+
+  const bersihkanPilihan = () => {
+    setTambah(new Set());
+    setLepas(new Map());
+  };
 
   const muatTerbaru = () => bacaMapel(mapel.id).then((kini) => {
     setVersi(kini.versi);
+    setTertunda(null);
     setKode(kini.kode_mapel);
     setNama(kini.nama_mapel);
-    setPilih(new Set(kini.kelas_terdaftar.map((o) => String(o.kelas_id))));
+    bersihkanPilihan();
   }).catch(() => setGalat(`${PESAN_DATA_BERUBAH} Data terbaru belum dapat dimuat, tutup lalu buka lagi.`));
 
   const simpan = useMutation({
+    // Saat mengubah, server hanya menambah: yang dikirim kelas tambahan saja, supaya kelas yang sudah dilepas sesi lain
+    // tidak ditambahkan lagi dari daftar usang.
     mutationFn: () => (mapel
-      ? ubahMapel({ ...mapel, versi }, { kode, nama, kelasIds }, dilepas, konfig)
+      ? ubahMapel({ ...mapel, versi, tertunda }, { kode, nama, kelasIds: kelasIds.filter((id) => !diajar.has(String(id))) }, dilepas, konfig)
       : tambahMapel({ kode, nama, kelasIds, semuaKelas: kelasIds.length === kelas.length }, konfig)),
     onMutate: () => setGalat(''),
     onSuccess: (hasil) => {
       segarkanSusunan(queryClient);
       if (hasil?.gagal?.length) {
         if (hasil.versi) setVersi(hasil.versi);
+        setTertunda(hasil.tertunda ?? null);
         setGalat(`Mata pelajaran disimpan, tetapi kelas ini belum dilepas. ${hasil.gagal.join(' ')}`);
         return hasil.basi ? muatTerbaru() : undefined;
       }
@@ -59,11 +78,21 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
     },
   });
 
-  const ubahPilih = (id) => setPilih((lama) => {
-    const baru = new Set(lama);
-    if (!baru.delete(String(id))) baru.add(String(id));
-    return baru;
-  });
+  const setCentang = (ids, nyala) => {
+    const sasaran = new Set(ids.map(String));
+    setTambah((lama) => {
+      const baru = new Set(lama);
+      sasaran.forEach((id) => (nyala && !diajar.has(id) ? baru.add(id) : baru.delete(id)));
+      return baru;
+    });
+    setLepas((lama) => {
+      const baru = new Map(lama);
+      diajarkan.filter((o) => sasaran.has(String(o.kelas_id))).forEach((o) => (nyala
+        ? baru.delete(String(o.id))
+        : baru.set(String(o.id), String(o.kelas_id))));
+      return baru;
+    });
+  };
   const lengkap = kode.trim() && nama.trim() && (kelas.length === 0 || kelasIds.length > 0 || Boolean(mapel));
 
   return (
@@ -98,18 +127,21 @@ const Isian = ({ mapel, diajarkan, kelas, onTutup }) => {
           <span className="js-hb">
             <button
               type="button" className="js-ln" disabled={kelasIds.length === kelas.length}
-              onClick={() => setPilih(new Set(kelas.map((k) => String(k.id))))}
+              onClick={() => setCentang(kelas.map((k) => k.id), true)}
             >
               Pilih semua
             </button>
-            <button type="button" className="js-ln" disabled={kelasIds.length === 0} onClick={() => setPilih(new Set())}>
+            <button
+              type="button" className="js-ln" disabled={kelasIds.length === 0}
+              onClick={() => setCentang(kelas.map((k) => k.id), false)}
+            >
               Batalkan semua
             </button>
           </span>
         </div>
         <div className="js-pil t3">
           {kelas.map((k) => (
-            <button type="button" key={k.id} aria-pressed={pilih.has(String(k.id))} onClick={() => ubahPilih(k.id)}>
+            <button type="button" key={k.id} aria-pressed={tercentang(k.id)} onClick={() => setCentang([k.id], !tercentang(k.id))}>
               {k.nama_kelas}
             </button>
           ))}
@@ -139,7 +171,8 @@ const DialogMapel = ({ mapel, onTutup }) => {
   const rincian = useQuery({ ...rincianMapel(mapel?.id), enabled: Boolean(mapel) });
   const gagal = d.kelas.galat || (mapel && rincian.isError);
   const siap = d.kelas.data && (!mapel || rincian.data);
-  if (siap && !gagal) {
+  // Penyegaran yang gagal di belakang layar tidak membuang isian yang sedang terbuka.
+  if (siap) {
     return <Isian mapel={mapel} diajarkan={mapel ? rincian.data : KOSONG} kelas={d.kelas.data} onTutup={onTutup} />;
   }
   return (

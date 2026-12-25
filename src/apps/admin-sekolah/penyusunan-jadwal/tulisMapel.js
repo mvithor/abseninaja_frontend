@@ -44,27 +44,55 @@ export async function tambahMapel({ kode, nama, kelasIds, semuaKelas }, konfig) 
 /** Mapel sekarang beserta `versi`-nya dan versi tiap mapel kelas. */
 export const bacaMapel = async (id) => (await axiosInstance.get(`${JALUR}/${id}`)).data?.data;
 
+/** Mapel kelas pada hasil `bacaMapel`, menurut id-nya. */
+const petaKelas = (data) => new Map((data?.kelas_terdaftar ?? []).map((o) => [String(o.offering_id), o]));
+
+/** Server menyeragamkan huruf besar-kecil nama, jadi dibandingkan tanpa membedakannya. */
+const samaTeks = (a, b) => String(a ?? '').normalize('NFC').toLowerCase() === String(b ?? '').normalize('NFC').toLowerCase();
+
 /**
  * Ubah: server hanya menambah kelas lewat PUT; kelas yang dilepas dihapus satu per satu sesudahnya. PUT menulis ulang kode
- * mapel kelas (bagian dari versinya), jadi versi dibaca ulang dulu. Kelas yang sudah dipindah orang lain memakai versi lama
- * supaya ditolak server. Hasil `versi` = versi mapel sesudah PUT, untuk Simpan berikutnya di dialog yang sama.
+ * mapel kelas (bagian dari versinya), jadi versi segar hanya dipakai untuk mapel kelas yang tepat sebelum PUT masih sama
+ * dengan yang tampil di dialog. Yang sudah diubah atau dipindah orang lain tidak dihapus: PUT bisa menimpa perubahannya,
+ * sehingga versi lama cocok lagi dan server tidak menolak.
+ * Hasil `versi` = versi mapel sesudah PUT, untuk Simpan berikutnya di dialog yang sama. Bila versi itu gagal dibaca, hasilnya
+ * `tertunda`; kirim balik sebagai `mapel.tertunda` supaya Simpan berikutnya mengenali perubahannya sendiri.
  */
 export async function ubahMapel(mapel, { kode, nama, kelasIds }, dilepas, konfig) {
   const badan = { kode_mapel: kode.trim().toUpperCase(), nama_mapel: nama.trim().replace(/\s+/g, ' '), kelas_ids: kelasIds };
-  await axiosInstance.put(denganVersi(`${JALUR}/${mapel.id}`, mapel.versi), badan, konfig);
+  const { tertunda } = mapel;
+  // Gagal membaca di sini berarti belum ada yang ditulis.
+  const awal = dilepas.length || tertunda ? await bacaMapel(mapel.id) : null;
+  // Versi mapel sekarang hanya dipakai bila isinya persis yang dikirim dialog ini sebelumnya.
+  const sendiri = Boolean(tertunda) && samaTeks(awal?.kode_mapel, tertunda.kode) && samaTeks(awal?.nama_mapel, tertunda.nama);
+  const sebelum = petaKelas(awal);
+  const utuh = new Set(dilepas
+    .filter((k) => sebelum.get(String(k.id))?.versi === k.versi || (sendiri && tertunda.utuh.includes(String(k.id))))
+    .map((k) => String(k.id)));
+  await axiosInstance.put(denganVersi(`${JALUR}/${mapel.id}`, sendiri ? awal.versi : mapel.versi), badan, konfig);
   if (!dilepas.length) return { terhapus: 0, gagal: [] };
   let kini;
   try {
     kini = await bacaMapel(mapel.id);
   } catch {
-    return { terhapus: 0, gagal: dilepas.map((k) => `${k.nama_kelas}: Data terbaru belum dapat dimuat. Coba simpan lagi.`) };
+    return {
+      terhapus: 0,
+      gagal: dilepas.map((k) => `${k.nama_kelas}: Data terbaru belum dapat dimuat. Coba simpan lagi.`),
+      tertunda: { kode: badan.kode_mapel, nama: badan.nama_mapel, utuh: [...utuh] },
+    };
   }
-  const terbaru = new Map((kini?.kelas_terdaftar ?? []).map((o) => [String(o.offering_id), o]));
-  const segar = dilepas.map((k) => {
+  const terbaru = petaKelas(kini);
+  const segar = [];
+  const berubah = [];
+  dilepas.forEach((k) => {
     const o = terbaru.get(String(k.id));
-    return o && String(o.kelas_id) === String(k.kelas_id) ? { ...k, versi: o.versi } : k;
+    if (o && utuh.has(String(k.id)) && String(o.kelas_id) === String(k.kelas_id)) segar.push({ ...k, versi: o.versi });
+    else berubah.push(`${k.nama_kelas}: ${PESAN_DATA_BERUBAH}`);
   });
-  return { ...await lepasKelas(mapel.id, segar, konfig), versi: kini?.versi };
+  const hasil = await lepasKelas(mapel.id, segar, konfig);
+  return {
+    ...hasil, gagal: [...berubah, ...hasil.gagal], basi: hasil.basi || berubah.length > 0, versi: kini?.versi,
+  };
 }
 
 export const rincianMapel = (id) => ({

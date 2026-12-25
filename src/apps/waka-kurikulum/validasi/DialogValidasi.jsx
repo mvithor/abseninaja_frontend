@@ -25,12 +25,14 @@ import { kabarkanValidasiSelesai } from './kanalValidasi.js';
 import '../tampilan/waka.css';
 import './validasi.css';
 
-const Lembar = ({ dokumen, judul, onTanpaBerkas }) => {
+const Lembar = ({ dokumen, judul, onTanpaBerkas, onPratinjau }) => {
   const [mengunduh, setMengunduh] = useState(false);
   const [galat, setGalat] = useState('');
   const fileUrl = `${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/file`;
   const adaBerkas = Boolean(dokumen.id && dokumen.versi_terakhir);
   const tidakAda = useCallback(() => onTanpaBerkas(dokumen.id), [dokumen.id, onTanpaBerkas]);
+  const ada = useCallback(() => onPratinjau({ id: dokumen.id, status: 'ada' }), [dokumen.id, onPratinjau]);
+  const gagal = useCallback(() => onPratinjau({ id: dokumen.id, status: 'gagal' }), [dokumen.id, onPratinjau]);
 
   const unduh = async () => {
     setMengunduh(true);
@@ -57,7 +59,10 @@ const Lembar = ({ dokumen, judul, onTanpaBerkas }) => {
       {galat && <p className="wpv-g" role="alert">{galat}</p>}
       <div className="wpv-s">
         {adaBerkas ? (
-          <PdfViewer fileUrl={fileUrl} judul={judul} tampilan="page=1&view=FitH&navpanes=0" onTidakAda={tidakAda} />
+          <PdfViewer
+            fileUrl={fileUrl} judul={judul} tampilan="page=1&view=FitH&navpanes=0"
+            onTidakAda={tidakAda} onAda={ada} onGagal={gagal}
+          />
         ) : (
           <p className="wpv-k">Belum ada berkas untuk dipratinjau.</p>
         )}
@@ -68,6 +73,7 @@ const Lembar = ({ dokumen, judul, onTanpaBerkas }) => {
 
 Lembar.propTypes = {
   dokumen: PropTypes.object.isRequired, judul: PropTypes.string.isRequired, onTanpaBerkas: PropTypes.func.isRequired,
+  onPratinjau: PropTypes.func.isRequired,
 };
 
 const DialogValidasi = ({
@@ -81,6 +87,10 @@ const DialogValidasi = ({
   const [konflik, setKonflik] = useState('');
   // Id dokumen yang berkasnya dijawab 404 saat pratinjau dimuat.
   const [tanpaBerkas, setTanpaBerkas] = useState(null);
+  // Hasil pratinjau selain 404: { id, status: 'ada' | 'gagal' }; belum ada = masih dimuat.
+  const [pratinjau, setPratinjau] = useState(null);
+  // Naik tiap "Muat ulang pratinjau": penampil dipasang dari awal sehingga berkasnya diminta lagi.
+  const [percobaan, setPercobaan] = useState(0);
   const idValid = isIdAngka(guruId);
   const diRute = Boolean(urlKembali);
 
@@ -138,7 +148,9 @@ const DialogValidasi = ({
           onBatal={onTutup}
           onSibuk={setSibuk}
           onKonflik={setKonflik}
-          tanpaBerkas={tanpaBerkas === dokumen.id}
+          tanpaBerkas={tanpaBerkas === dokumen.id || !dokumen.versi_terakhir}
+          pratinjau={pratinjau?.id === dokumen.id ? pratinjau.status : 'memuat'}
+          onUlangPratinjau={() => { setPratinjau(null); setPercobaan((n) => n + 1); }}
         />
       );
     }
@@ -202,7 +214,10 @@ const DialogValidasi = ({
   } else {
     isi = (
       <div className="wval-b">
-        <Lembar key={dokumen.id} dokumen={dokumen} judul={judul} onTanpaBerkas={setTanpaBerkas} />
+        <Lembar
+          key={`${dokumen.id}:${percobaan}`} dokumen={dokumen} judul={judul}
+          onTanpaBerkas={setTanpaBerkas} onPratinjau={setPratinjau}
+        />
         <div className="wsd">{samping()}</div>
       </div>
     );
