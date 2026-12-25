@@ -132,6 +132,21 @@ export const sisaLimitHarian = (dompet, pemakaianHariIni = 0) => {
   return Math.max(0, limit - terpakai);
 };
 
+// ---------------- Katalog Menu Kasir ----------------
+
+/** Batas `limit` dan panjang `q` daftar menu di server (skema-rute.js). */
+export const HALAMAN_MENU_KASIR = Object.freeze({ LIMIT: 100, Q_MAX: 100 });
+
+export const halamanMenuBerikutnya = (terakhir) => {
+  const p = terakhir?.pagination;
+  return p && p.page < p.total_halaman ? p.page + 1 : undefined;
+};
+
+/** Menggabungkan halaman yang sudah dimuat; menu yang bergeser antarhalaman tidak tampil dua kali. */
+export const gabungHalamanMenu = (halaman) => [
+  ...new Map((halaman || []).flatMap((h) => h?.items || []).map((m) => [m.id, m])).values(),
+];
+
 // ---------------- Keranjang POS Kasir ----------------
 
 export const tambahItemKeranjang = (keranjang, menu) => {

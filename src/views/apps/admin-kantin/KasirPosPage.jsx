@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Autocomplete,
@@ -50,11 +50,14 @@ import {
 } from 'src/apps/admin-kantin/api';
 import {
   BATAS_KANTIN,
+  HALAMAN_MENU_KASIR,
   KATEGORI_MENU,
   KUNCI_KANTIN,
   bangunPayloadCheckout,
   buatKunciIdempotensi,
   formatRupiah,
+  gabungHalamanMenu,
+  halamanMenuBerikutnya,
   hitungRingkasanKeranjang,
   metaKategoriMenu,
   metaStatusDompet,
@@ -77,6 +80,7 @@ const KasirPosPage = () => {
 
   const [cariMenu, setCariMenu] = useState('');
   const [kategori, setKategori] = useState('');
+  const cariMenuDebounced = useDebouncedValue(cariMenu, 300);
   const [kodeQrInput, setKodeQrInput] = useState('');
   const [cariSiswaInput, setCariSiswaInput] = useState('');
   const cariSiswaDebounced = useDebouncedValue(cariSiswaInput, 300);
@@ -94,9 +98,19 @@ const KasirPosPage = () => {
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
 
-  const menuQuery = useQuery({
-    queryKey: [KUNCI_KANTIN.menu, userId, 'kasir-tersedia'],
-    queryFn: () => ambilDaftarMenu({ is_tersedia: true, limit: 100 }),
+  const kataMenu = cariMenuDebounced.trim().slice(0, HALAMAN_MENU_KASIR.Q_MAX);
+  const paramsMenu = {
+    is_tersedia: true,
+    limit: HALAMAN_MENU_KASIR.LIMIT,
+    ...(kataMenu ? { q: kataMenu } : {}),
+    ...(kategori ? { kategori } : {}),
+  };
+  const menuQuery = useInfiniteQuery({
+    queryKey: [KUNCI_KANTIN.menu, userId, 'kasir-tersedia', paramsMenu],
+    queryFn: ({ pageParam }) => ambilDaftarMenu({ ...paramsMenu, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: halamanMenuBerikutnya,
+    placeholderData: keepPreviousData,
     enabled: unitAktif,
   });
 
@@ -158,13 +172,8 @@ const KasirPosPage = () => {
     },
   });
 
-  const semuaMenu = menuQuery.data?.items || [];
-  const menuTersaring = semuaMenu.filter((m) => {
-    const cocokKat = !kategori || m.kategori === kategori;
-    const kata = cariMenu.trim().toLowerCase();
-    const cocokNama = !kata || String(m.nama_menu || '').toLowerCase().includes(kata);
-    return cocokKat && cocokNama;
-  });
+  const menuTampil = gabungHalamanMenu(menuQuery.data?.pages);
+  const totalMenu = menuQuery.data?.pages?.at(-1)?.pagination?.total ?? menuTampil.length;
 
   const ringkas = hitungRingkasanKeranjang(keranjang);
   const qtyPerMenu = new Map(keranjang.map((it) => [it.menu_id, it.jumlah]));
@@ -299,15 +308,15 @@ const KasirPosPage = () => {
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
                     <CircularProgress />
                   </Box>
-                ) : menuQuery.isError ? (
+                ) : menuQuery.isError && menuTampil.length === 0 ? (
                   <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
-                ) : menuTersaring.length === 0 ? (
+                ) : menuTampil.length === 0 ? (
                   <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 5 }}>
                     Tidak ada menu tersedia yang cocok.
                   </Typography>
                 ) : (
                   <Grid container spacing={1.5}>
-                    {menuTersaring.map((menu) => {
+                    {menuTampil.map((menu) => {
                       const qty = qtyPerMenu.get(menu.id) || 0;
                       return (
                         <Grid key={menu.id} size={{ xs: 12, sm: 6, md: 4 }}>
@@ -351,6 +360,19 @@ const KasirPosPage = () => {
                       );
                     })}
                   </Grid>
+                )}
+
+                {unitAktif && menuTampil.length > 0 && menuQuery.isError && (
+                  <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
+                )}
+                {unitAktif && menuQuery.hasNextPage && (
+                  <Button
+                    variant="outlined"
+                    disabled={menuQuery.isFetchingNextPage}
+                    onClick={() => menuQuery.fetchNextPage()}
+                  >
+                    Muat Menu Lainnya ({menuTampil.length} dari {totalMenu})
+                  </Button>
                 )}
               </Stack>
             </DashboardCard>
