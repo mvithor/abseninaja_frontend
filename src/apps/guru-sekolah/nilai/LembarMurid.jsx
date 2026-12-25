@@ -41,7 +41,24 @@ BarisNilai.propTypes = {
   onRincian: PropTypes.func.isRequired,
 };
 
-const LembarMurid = ({ kemRef, kolom, murid, nomor, jumlah, judulKelas, rata, isian, konteks, onDaftar, onGeser, onRincian }) => {
+/** Kategori yang belum punya kolom: pintasan ke menu tempat kolomnya dibuat. */
+const KartuKosong = ({ kategori, onBuka }) => {
+  const tugas = kategori === 'TUGAS_HARIAN';
+  const menu = `Buka menu ${tugas ? 'Tugas' : 'Penilaian'}`;
+  return (
+    <section className="kt nl-sek nl-sek-kosong">
+      <h2>{labelKategori(kategori)}</h2>
+      <p>{tugas ? 'Belum ada tugas harian yang terbit.' : 'Belum ada penilaian.'}</p>
+      <button type="button" className="btn-s" aria-label={`${menu} untuk ${labelKategori(kategori)}`} onClick={() => onBuka(kategori)}>{menu}</button>
+    </section>
+  );
+};
+
+KartuKosong.propTypes = { kategori: PropTypes.string.isRequired, onBuka: PropTypes.func.isRequired };
+
+const LembarMurid = ({
+  kemRef, kolom, murid, nomor, jumlah, judulKelas, rata, isian, konteks, onDaftar, onGeser, onRincian, kosong = [], onBuka,
+}) => {
   const kartu = URUTAN_KARTU.map((kategori) => ({
     kategori,
     butir: kolom.filter((k) => k.kategori === kategori)
@@ -50,7 +67,7 @@ const LembarMurid = ({ kemRef, kolom, murid, nomor, jumlah, judulKelas, rata, is
         return { kolom: k, sel, jenis: jenisSel(k, sel, konteks.semesterTerkunci) };
       })
       .filter((b) => b.jenis),
-  })).filter((k) => k.butir.length > 0);
+  })).filter((k) => k.butir.length > 0 || kosong.includes(k.kategori));
   return (
     <div className="nl-kanan">
       <button type="button" className="nl-kem" ref={kemRef} onClick={onDaftar}>
@@ -87,7 +104,7 @@ const LembarMurid = ({ kemRef, kolom, murid, nomor, jumlah, judulKelas, rata, is
         </div>
       </section>
       <div className="nl-seks" data-kn-grup="">
-        {kartu.map(({ kategori, butir }) => (
+        {kartu.map(({ kategori, butir }) => (butir.length === 0 ? <KartuKosong key={kategori} kategori={kategori} onBuka={onBuka} /> : (
           <section className="kt nl-sek" key={kategori}>
             <h2>{labelKategori(kategori)}</h2>
             <ul>
@@ -99,7 +116,7 @@ const LembarMurid = ({ kemRef, kolom, murid, nomor, jumlah, judulKelas, rata, is
               ))}
             </ul>
           </section>
-        ))}
+        )))}
       </div>
     </div>
   );
@@ -118,6 +135,8 @@ LembarMurid.propTypes = {
   onDaftar: PropTypes.func.isRequired,
   onGeser: PropTypes.func.isRequired,
   onRincian: PropTypes.func.isRequired,
+  kosong: PropTypes.arrayOf(PropTypes.string),
+  onBuka: PropTypes.func,
 };
 
 export default LembarMurid;

@@ -13,7 +13,7 @@ import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/ga
 import { Kosong, Memuat } from '../penilaian-bersama/HalamanPenilaian';
 import { pesanLayar } from '../penilaian/aturanSesi';
 import {
-  badanKolom, gabungRoster, jenisSel, KATEGORI_NILAI, KETERANGAN_TANPA_TAMBAHAN, ringkasMurid, SARINGAN, SEMUA_KATEGORI, sudahLewat,
+  badanKolom, gabungRoster, jenisSel, KATEGORI_NILAI, kategoriKosong, KETERANGAN_TANPA_TAMBAHAN, ringkasMurid, SARINGAN, SEMUA_KATEGORI, sudahLewat,
 } from './aturanMatriks';
 import DialogRincian from './DialogRincian';
 import DialogTempel from './DialogTempel';
@@ -230,6 +230,8 @@ const KelasNilai = ({ api, userId, offeringId, zona, pergiRef, pemilih = null, k
           kemRef={kemRef} kolom={kolom} murid={murid} nomor={nomor} jumlah={baris.length} judulKelas={judulKelas}
           rata={ringkas.get(murid.siswa_id).rata} isian={isian} konteks={konteks}
           onDaftar={keDaftar} onGeser={(langkah) => setMuridId(baris[nomor + langkah].siswa_id)} onRincian={setRincian}
+          kosong={kategoriKosong(kolom, terkunci)}
+          onBuka={(kategori) => isian.tahan.pergi(kategori === 'TUGAS_HARIAN' ? RUTE_TUGAS : `${RUTE_PENILAIAN}?tab=langsung&jenis=${kategori}`)}
         />
       </div>
       {kolomRincian && (

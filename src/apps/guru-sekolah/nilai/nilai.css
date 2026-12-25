@@ -42,6 +42,8 @@
 .kp .nl-kol b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
 .kp .nl-kol small{color:var(--t5);font-size:12px;font-weight:400}
 .kp .nl-kol em{display:inline-block;margin-left:8px;color:var(--alpa-t);font-style:normal;font-weight:700;white-space:nowrap}
+.kp .kt.nl-sek-kosong{align-items:flex-start;padding-bottom:20px}
+.kp .nl-sek-kosong p{margin:0;color:var(--t5);font-size:13px}
 .kp .nlx .inp.kn{width:68px}
 .kp .nl-bukan{flex:none;color:var(--t5);font-size:12px}
 .kp .nl-dua{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
@@ -93,6 +95,7 @@
   .kp .nl-stat{gap:8px}
   .kp .nl-stat>div{align-items:center;padding:12px 4px;text-align:center}
   .kp .kt.nl-sek{padding:16px 16px 4px}
+  .kp .kt.nl-sek-kosong{padding-bottom:16px}
   .kp .nl-sek li{gap:12px}
   .kp .nl-kol b{display:-webkit-box;white-space:normal;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }

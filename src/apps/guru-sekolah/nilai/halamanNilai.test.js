@@ -161,3 +161,49 @@ describe('kotak nilai lembar murid', () => {
     assert.equal(cariSemua(renderDangkal(m.lembar.default, props).render(), (e) => e.props['data-kn-grup'] !== undefined).length, 1);
   });
 });
+
+describe('pintasan buat penilaian pada kategori yang masih kosong', () => {
+  /** Kelas dengan kolom Praktik saja; kategori lain kosong. Mengembalikan lembar muridnya dan alamat yang dituju. */
+  const pasang = ({ terkunci = false } = {}) => {
+    const pindah = [];
+    const jawaban = (kategori) => ({
+      data: {
+        meta: {
+          write_target: kategori.startsWith('TUGAS') ? 'tugas_mapel' : 'penilaian_langsung',
+          sesi_list: kategori === 'PRAKTIK' ? [{ id: 'p', urutan: 1, maks: 100 }] : [],
+          semester_terkunci: terkunci,
+        },
+        data: [{ siswa_id: 'm1', nama: 'Murid', nilai_per_sesi: {}, bisa_diisi: { p: !terkunci } }],
+      },
+      dataUpdatedAt: 1, isError: false, refetch: () => {},
+    });
+    globalThis.__uji = { useQueries: (queries) => queries.map((q) => jawaban(q.queryKey[3])), navigate: (ke) => pindah.push(ke) };
+    const layar = renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', pergiRef: { current: null } });
+    const lembar = cariNama(layar.render(), 'LembarMurid');
+    const kartu = cariSemua(renderDangkal(lembar.type, lembar.props).render(), (_e, nama) => nama === 'KartuKosong')
+      .map((el) => renderDangkal(el.type, el.props).render());
+    const tombol = kartu.flatMap((pohon) => cariSemua(pohon, (e) => e.type === 'button'));
+    return { pindah, tombol, teks: kartu.map(teksPohon).join(' ') };
+  };
+
+  it('tiap kategori inti yang kosong punya tombol ke halaman pembuatannya; proyek dan susulan tidak', () => {
+    const s = pasang();
+    s.tombol.forEach((t) => t.props.onClick());
+    assert.deepEqual(s.pindah, [
+      '/dashboard/guru-sekolah/tugas',
+      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=TES_LISAN',
+      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=TES_TERTULIS',
+      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=PTS',
+      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=PAS',
+    ]);
+    assert.deepEqual(s.tombol.map((t) => t.props['aria-label']), [
+      'Buka menu Tugas untuk Tugas harian', 'Buka menu Penilaian untuk Tes lisan', 'Buka menu Penilaian untuk Tes tertulis',
+      'Buka menu Penilaian untuk Mid Semester', 'Buka menu Penilaian untuk Ujian Semester',
+    ]);
+    assert.doesNotMatch(s.teks, /Tugas proyek|Susulan/);
+  });
+
+  it('semester terkunci: tidak ada pintasan membuat', () => {
+    assert.equal(pasang({ terkunci: true }).tombol.length, 0);
+  });
+});

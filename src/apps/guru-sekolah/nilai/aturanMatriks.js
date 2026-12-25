@@ -139,6 +139,13 @@ export function ringkasMurid(kolom, selMurid, { hariIni, zona, semesterTerkunci 
   return { kosong, bawah, rata };
 }
 
+/**
+ * Kategori yang dikenal semua server dan belum punya kolom di kelas ini: kartunya membawa pintasan ke pembuatannya.
+ * Proyek dan susulan lahir dari menu Tugas, jadi tidak ikut. Semester terkunci: tidak ada yang dapat dibuat.
+ */
+export const kategoriKosong = (kolom, terkunci) => (terkunci ? [] : KATEGORI_NILAI.map(([kategori]) => kategori)
+  .filter((kategori) => !kolom.some((k) => k.kategori === kategori)));
+
 export const badanKolom = (writeTarget, kolomId, { entries, sebelumnya }) => ({
   write_target: writeTarget,
   [writeTarget === 'tugas_mapel' ? 'tugas_id' : 'penilaian_id']: kolomId,
