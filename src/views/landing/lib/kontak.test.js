@@ -22,15 +22,15 @@ describe('kontak resmi dan gerbang alamat (data/kontak.js)', () => {
     const prod = evaluasiKontak({ DEV: false });
     assert.equal(prod.KONTAK_RESMI, true);
     assert.equal(prod.KONTAK_TAMPIL, true);
-    assert.equal(prod.CONTACT.whatsappNumber, '6285789410532');
-    assert.equal(prod.CONTACT.whatsappDisplay, '0857-8941-0532');
+    assert.equal(prod.CONTACT.whatsappNumber, '6289506310124');
+    assert.equal(prod.CONTACT.whatsappDisplay, '0895-0631-0124');
     assert.equal(prod.CONTACT.email, 'halo@abseninaja.com');
     assert.equal(prod.mailLink, 'mailto:halo@abseninaja.com');
     assert.equal(
       prod.waLink('Halo demo'),
-      'https://wa.me/6285789410532?text=Halo%20demo',
+      'https://wa.me/6289506310124?text=Halo%20demo',
     );
-    assert.match(prod.waLink(), /^https:\/\/wa\.me\/6285789410532\?text=/);
+    assert.match(prod.waLink(), /^https:\/\/wa\.me\/6289506310124\?text=/);
   });
 
   it('alamat dummy dipisah dengan ALAMAT_RESMI false sehingga tidak tampil di produksi', () => {
