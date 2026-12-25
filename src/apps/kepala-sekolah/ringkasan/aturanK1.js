@@ -8,6 +8,9 @@ export const persenHadir = (hadir, wajib) => (
   Number.isFinite(hadir) && Number.isFinite(wajib) && wajib > 0 ? satuDesimal((hadir / wajib) * 100) : null
 );
 
+/** Persen satu titik tren: `persen_hadir` server bila dikirim (null tetap null); server lama dihitung di sini. */
+export const persenTitik = (titik) => (titik.persenServer !== undefined ? titik.persenServer : persenHadir(titik.hadir, titik.total));
+
 /** Jendela "sering tanpa keterangan": pada hitungan ada di `meta.rentang.beruntun`, pada daftar di `meta`. */
 export const jendelaHari = (metaHitungan, metaDaftar) => (
   metaHitungan?.rentang?.beruntun?.jendela_hari_sekolah ?? metaHitungan?.jendela_hari_sekolah ?? metaDaftar?.jendela_hari_sekolah ?? 5
@@ -27,8 +30,8 @@ export const selisihBolehTampil = (hariBerjalan) => STATUS_SELISIH_TAMPIL.includ
 /** `titik` dari `susunTren`. Titik hari ini memakai angka kartu agar keduanya sama. */
 export function garisMurid(titik, hariIni, persenHariIni) {
   const lalu = (titik ?? [])
-    .filter((t) => !t.libur && !t.tanpaData && t.tanggal < hariIni)
-    .map((t) => ({ tanggal: t.tanggal, persen: persenHadir(t.hadir, t.total) }))
+    .filter((t) => !t.libur && !t.tanpaData && !t.sementara && t.tanggal < hariIni)
+    .map((t) => ({ tanggal: t.tanggal, persen: persenTitik(t) }))
     .filter((t) => t.persen !== null);
   const sebelum = lalu.at(-1) ?? null;
   const ada = Number.isFinite(persenHariIni);
@@ -95,7 +98,14 @@ export const zonaKelas = (persen) => {
 
 const jumlahSemua = (nilai) => (nilai.every(Number.isFinite) ? nilai.reduce((a, b) => a + b, 0) : null);
 
-/** `baris` dari `susunPerKelas`. */
+/** Kelas yang masuk tetapi belum satu pun muridnya tercatat: angkanya sendiri belum diketahui. */
+const belumSatuPun = (k) => !k.libur && belumAdaCatatan(k.wajib, k.belum);
+
+/**
+ * `baris` dari `susunPerKelas`. Rata-rata tingkat memakai seluruh murid wajib (aturan server): kelas yang belum tercatat
+ * menyumbang pembagi dan 0 hadir, sedangkan barisnya tetap tanpa persen. Tingkat yang seluruhnya belum tercatat tidak punya
+ * rata-rata (tidak ada di `tingkat`); `tingkatTampil` tetap menyebutnya dengan persen null supaya layar menulis strip.
+ */
 export function susunKelas(baris) {
   const semua = (baris ?? []).map((k) => {
     const dariServer = Number.isFinite(k.persen) ? satuDesimal(k.persen) : persenHadir(k.hadir, k.wajib);
@@ -103,10 +113,13 @@ export function susunKelas(baris) {
     return { ...k, persen, zona: zonaKelas(persen), tidakHadir: jumlahSemua([k.sakit, k.izin, k.alpa]) };
   });
   const isi = semua.filter((k) => k.persen !== null);
-  const tingkat = [...new Map(isi.filter((k) => k.tingkat).map((k) => [k.tingkatId ?? k.tingkat, k.tingkat]))]
+  const berpembagi = semua.filter((k) => k.persen !== null || belumSatuPun(k));
+  const rataTingkat = [...new Map(berpembagi.filter((k) => k.tingkat).map((k) => [k.tingkatId ?? k.tingkat, k.tingkat]))]
     .map(([id, nama]) => {
-      const anggota = isi.filter((k) => (k.tingkatId ?? k.tingkat) === id);
-      return { id, nama, persen: persenHadir(jumlahSemua(anggota.map((k) => k.hadir)), jumlahSemua(anggota.map((k) => k.wajib))) };
+      const anggota = berpembagi.filter((k) => (k.tingkatId ?? k.tingkat) === id);
+      const belum = anggota.every(belumSatuPun);
+      const hadir = jumlahSemua(anggota.map((k) => (belumSatuPun(k) ? 0 : k.hadir)));
+      return { belum, nilai: { id, nama, persen: belum ? null : persenHadir(hadir, jumlahSemua(anggota.map((k) => k.wajib))) } };
     });
   const banyak = (zona) => isi.filter((k) => k.zona === zona).length;
   return {
@@ -116,7 +129,8 @@ export function susunKelas(baris) {
       baik: banyak('g'), dipantau: banyak('w'), rendah: banyak('r'), libur: semua.filter((k) => k.libur).length,
       tanpa: semua.filter((k) => !k.libur && k.persen === null).length,
     },
-    tingkat,
+    tingkat: rataTingkat.filter((t) => !t.belum).map((t) => t.nilai),
+    tingkatTampil: rataTingkat.filter((t) => t.belum || t.nilai.persen !== null).map((t) => t.nilai),
   };
 }
 

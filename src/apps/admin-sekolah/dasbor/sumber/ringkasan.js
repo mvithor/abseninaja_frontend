@@ -10,10 +10,15 @@ const BIDANG = Object.freeze({
   sesiTerisi: 'sesi_terisi', sesiBelumDiisi: 'sesi_belum_diisi',
 });
 
+const BIDANG_MURID = Object.freeze(['hadir', 'terlambat', 'sakit', 'izin', 'tanpaKeterangan', 'belumTercatat']);
+
 export function petakanHari(hari) {
   if (!hari || typeof hari !== 'object') return null;
   const hasil = { tanggal: hari.tanggal ?? null, hariSekolah: hari.hari_sekolah !== false, lengkap: hari.lengkap !== false };
   for (const [nama, asal] of Object.entries(BIDANG)) hasil[nama] = angkaAtauNull(hari[asal]);
+  if (hari.persen_hadir !== undefined) hasil.persenServer = angkaAtauNull(hari.persen_hadir);
+  // Tidak ada murid wajib (mis. hari sekolah tanpa satu pun pemindaian): nolnya berarti tidak ada data, bukan tidak ada yang absen.
+  if (hasil.muridWajib === 0) for (const nama of BIDANG_MURID) hasil[nama] = null;
   return hasil;
 }
 
@@ -66,10 +71,11 @@ export function hariSelesai(ringkasan, jamPulang, zonaSekolah) {
 /** SATU-SATUNYA penyebut persen hadir: murid yang wajib hadir pada hari itu (null pada hari tidak wajib). */
 export const penyebutHadir = (hari) => hari?.muridWajib ?? null;
 // Belum satu pun murid tercatat (sebelum absensi pertama): '-' dan bukan 0%. Tanpa `belum_tercatat` aturan ini tidak berlaku.
-export const persenHadir = (hari) => (
-  hari && hari.hadir !== null && penyebutHadir(hari) > 0 && hari.belumTercatat !== penyebutHadir(hari)
-    ? (hari.hadir / penyebutHadir(hari)) * 100 : null
-);
+// Angkanya `persen_hadir` server bila dikirim; server lama dihitung di sini.
+export const persenHadir = (hari) => {
+  if (!hari || hari.hadir === null || !(penyebutHadir(hari) > 0) || hari.belumTercatat === penyebutHadir(hari)) return null;
+  return hari.persenServer !== undefined ? hari.persenServer : (hari.hadir / penyebutHadir(hari)) * 100;
+};
 export const formatPersen = (nilai) => (nilai === null ? '-' : nilai.toFixed(1).replace('.', ','));
 
 /**

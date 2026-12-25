@@ -15,11 +15,15 @@ export const BATAS_BELUM = 5;
 export function muridHariIni(murid, hari) {
   const hasil = susunKehadiranHariIni(murid, hari);
   if (hasil.keadaan !== 'angka') return { keadaan: hasil.keadaan };
+  // Tidak satu pun murid wajib: nolnya berarti tidak ada data, bukan tidak ada yang absen.
+  if (angka(murid.murid_wajib) === 0) return { keadaan: 'tanpa_data' };
   const hadir = angka(murid.hadir_termasuk_terlambat);
   const wajib = angka(murid.murid_wajib);
+  // `persen_hadir` server bila dikirim (null tetap null); server lama dihitung di sini.
+  const persen = murid.persen_hadir !== undefined ? angka(murid.persen_hadir) : persenHadir(hadir, wajib);
   return {
     keadaan: 'angka', hadir, terlambat: angka(murid.terlambat), wajib, belum: angka(murid.belum_tercatat),
-    persen: belumAdaCatatan(wajib, murid.belum_tercatat) ? null : persenHadir(hadir, wajib),
+    persen: belumAdaCatatan(wajib, murid.belum_tercatat) ? null : persen,
   };
 }
 
@@ -85,19 +89,25 @@ export const labelHariPendek = (tanggal) => `${namaHari(tanggal).slice(0, 3)} ${
 // Satu saja yang null berarti jumlah tidak hadirnya tidak diketahui, bukan nol.
 const jumlahAbsen = (t) => (t.libur || t.tanpaData || [t.sakit, t.izin, t.alpa].some((n) => n === null) ? null : t.sakit + t.izin + t.alpa);
 
-/** Batang tren: jumlah tidak hadir per hari. Persen hanya bila server memberi total dan hadir pada setiap hari. */
+/**
+ * Batang tren: jumlah tidak hadir per hari. Persen rata-rata = jumlah hadir seluruh hari dibagi jumlah pembagi seluruh hari
+ * (bukan rata-rata persen harian), hanya bila server memberi total dan hadir pada setiap hari. Titik `sementara` tetap menjadi
+ * batang, tetapi tidak ikut rata-rata, terbanyak, dan tersedikit.
+ */
 export function susunBatang(tren) {
   const batang = (tren?.titik ?? []).map((t) => {
     const absen = jumlahAbsen(t);
     return { ...t, absen, tanpaData: !t.libur && absen === null };
   });
-  const isi = batang.filter((b) => b.absen !== null);
-  const rata = (ambil) => isi.reduce((jumlah, b) => jumlah + ambil(b), 0) / isi.length;
+  const berangka = batang.filter((b) => b.absen !== null);
+  const isi = berangka.filter((b) => !b.sementara);
+  const jumlahkan = (ambil) => isi.reduce((jumlah, b) => jumlah + ambil(b), 0);
   const berpersen = isi.length > 0 && isi.every((b) => b.total > 0 && b.hadir !== null);
   return {
     batang,
-    rataAbsen: isi.length ? Math.round(rata((b) => b.absen)) : null,
-    rataPersen: berpersen ? satuDesimal(rata((b) => (b.hadir / b.total) * 100)) : null,
+    hanyaSementara: isi.length === 0 && berangka.length > 0,
+    rataAbsen: isi.length ? Math.round(jumlahkan((b) => b.absen) / isi.length) : null,
+    rataPersen: berpersen ? satuDesimal((jumlahkan((b) => b.hadir) / jumlahkan((b) => b.total)) * 100) : null,
     terbanyak: isi.reduce((m, b) => (!m || b.absen > m.absen ? b : m), null),
     tersedikit: isi.reduce((m, b) => (!m || b.absen < m.absen ? b : m), null),
   };

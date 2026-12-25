@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Box, Button, Typography } from '@mui/material';
 import { IconArrowRight, IconLayoutGrid } from '@tabler/icons-react';
 import { adalahTanpaSemesterAktif } from '../../../../utils/semesterKosong.js';
-import { KELAS_DI_KARTU, delapanTeratas } from '../sumber/peta.js';
-import { kueriPeta, useHariSekolah } from '../kueri.js';
+import { KELAS_DI_KARTU, delapanTeratas, tandaiTanpaData } from '../sumber/peta.js';
+import { kueriPeta, kueriRingkasan, useHariSekolah } from '../kueri.js';
 import Kartu, { IsiKueri } from '../umum/Kartu.jsx';
 import Kosong from '../umum/Kosong.jsx';
 import useKeadaan from '../useKeadaan.js';
@@ -31,6 +31,8 @@ const ISI_REGANG = Object.freeze({
 const KelasPerluDicek = () => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriPeta(hariIni));
+  // Kunci yang sama dengan blok ringkasan: tidak ada permintaan tambahan.
+  const { data: ringkasan } = useQuery(kueriRingkasan(hariIni));
   const [semua, setSemua] = useState(false);
   const hariSama = !kueri.data?.tanggal || kueri.data.tanggal === hariIni;
   const keadaan = useKeadaan();
@@ -57,7 +59,8 @@ const KelasPerluDicek = () => {
     >
       <Box sx={ISI_REGANG}>
         <IsiKueri kueri={kueri} tinggi={300} hariIni={hariIni} tanpaSemester={keadaan.baru ? TANPA_KELAS : undefined}>
-          {({ hari, kelas }) => {
+          {({ hari, kelas: semuaKelas }) => {
+            const kelas = tandaiTanpaData(semuaKelas, ringkasan);
             const kosong = blokKosong({ hari, kelas });
             if (kosong) return kosong;
             const teratas = delapanTeratas(kelas);

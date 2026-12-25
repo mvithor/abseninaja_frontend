@@ -87,12 +87,14 @@ const PanelGuru = ({ baris, milikSaya }) => {
 PanelGuru.propTypes = { baris: PropTypes.array.isRequired, milikSaya: PropTypes.bool };
 
 const PanelKelas = ({
-  baris, terpilih, onLihat, lengkap,
+  baris, terpilih, onLihat, lengkap, pesanKosong,
 }) => {
   const [batas, setBatas] = useState(BATAS.kelas);
   return (
     <>
-      <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} lengkap={lengkap} />
+      {baris.length === 0 && pesanKosong
+        ? <Kosong teks={pesanKosong} />
+        : <TabelKelas baris={baris.slice(0, batas)} terpilih={terpilih} onLihat={onLihat} lengkap={lengkap} />}
       {baris.length > batas && <Selanjutnya teks={`Tampilkan semua ${baris.length} kelas`} onKlik={() => setBatas(baris.length)} />}
       <Catatan>{CATATAN_MURID}</Catatan>
     </>
@@ -100,6 +102,7 @@ const PanelKelas = ({
 };
 PanelKelas.propTypes = {
   baris: PropTypes.array.isRequired, terpilih: PropTypes.number, onLihat: PropTypes.func.isRequired, lengkap: PropTypes.bool,
+  pesanKosong: PropTypes.string,
 };
 
 const PanelMurid = ({
@@ -139,7 +142,7 @@ const PanelMurid = ({
         <KotakCari id="lk-qs" label="Cari nama murid" nilai={qs} onUbah={(v) => { setQs(v); setBatas(BATAS.murid); }} />
       </div>
       <Sumber sumber={murid}>
-        {cocok.length ? <TabelMurid baris={tampil} lengkap={lengkap} /> : <Kosong teks="Tidak ada murid yang cocok." />}
+        {cocok.length ? <TabelMurid baris={tampil} lengkap={lengkap} /> : <Kosong teks={(!kata && murid.pesanKosong) || 'Tidak ada murid yang cocok.'} />}
         {sisa > 0 && (
           <Selanjutnya
             teks={`Tampilkan ${Math.min(LANGKAH, sisa)} murid lagi, sisa ${angkaTampil(sisa)}`}
@@ -198,7 +201,9 @@ const RincianKalender = ({
           </>
         )}
         {tab === 'kelas' && (
-          <Sumber sumber={kelas}><PanelKelas baris={kelas.baris} terpilih={kelasId} onLihat={onLihatMurid} lengkap={kolomLengkap} /></Sumber>
+          <Sumber sumber={kelas}>
+            <PanelKelas baris={kelas.baris} terpilih={kelasId} onLihat={onLihatMurid} lengkap={kolomLengkap} pesanKosong={kelas.pesanKosong} />
+          </Sumber>
         )}
         {tab === 'murid' && (
           <PanelMurid

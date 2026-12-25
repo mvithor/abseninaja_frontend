@@ -50,11 +50,11 @@ const Cincin = ({ nama, persen }) => (
         />
       )}
     </svg>
-    <b>{`${persen.toLocaleString('id-ID')}%`}</b>
+    <b>{persen === null ? '-' : `${persen.toLocaleString('id-ID')}%`}</b>
     <span>{`Kelas ${nama}`}</span>
   </div>
 );
-Cincin.propTypes = { nama: PropTypes.string.isRequired, persen: PropTypes.number.isRequired };
+Cincin.propTypes = { nama: PropTypes.string.isRequired, persen: PropTypes.number };
 
 const KelasSamping = ({ kelas }) => (
   <div className="kx-sd">
@@ -73,10 +73,10 @@ const KelasSamping = ({ kelas }) => (
     </div>
     {kelas.donat.tanpa > 0 && <p className="kx-fo">{`${kelas.donat.tanpa} kelas belum punya data.`}</p>}
     {kelas.donat.libur > 0 && <p className="kx-fo">{`${kelas.donat.libur} kelas libur.`}</p>}
-    {kelas.tingkat.some((t) => t.persen !== null) && (
+    {kelas.tingkatTampil.length > 0 && (
       <>
         <h3>Rata-rata hadir per tingkat</h3>
-        <div className="kx-rg3">{kelas.tingkat.filter((t) => t.persen !== null).map((t) => <Cincin key={t.id} nama={t.nama} persen={t.persen} />)}</div>
+        <div className="kx-rg3">{kelas.tingkatTampil.map((t) => <Cincin key={t.id} nama={t.nama} persen={t.persen} />)}</div>
       </>
     )}
   </div>

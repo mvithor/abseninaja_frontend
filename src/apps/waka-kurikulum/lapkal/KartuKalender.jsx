@@ -7,7 +7,7 @@ import { rentangTanggal } from '../../kepala-sekolah/aturanLaporanKalender.js';
 import { NAMA_BULAN } from '../../agenda-akademik/aturanAgenda.js';
 import IkonWaka from '../tampilan/IkonWaka.jsx';
 import {
-  HARI_SINGKAT, LAPISAN, SKALA, TAMPILAN, labelKotak, susunPola, tagHari, tanggalHari,
+  HARI_SINGKAT, KET_MENUNGGU, LAPISAN, SKALA, TAMPILAN, labelKotak, susunPola, tagHari, tanggalHari,
 } from './aturanLapkal.js';
 import {
   Angka, AngkaMuat, Batang, Pilihan, Sumber, Tag,
@@ -130,7 +130,7 @@ const Legenda = ({ lapisan, hari }) => {
     <ul className="lk-lg">
       {SKALA[lapisan].map((teks, i) => <li key={teks}><i className={`b${i + 1}`} />{teks}</li>)}
       <li><i className="tidak" />Libur</li>
-      <li><i className="belum" />{hari.some((h) => h.ket === 'belum ada angka') ? 'Belum berjalan atau tanpa angka' : 'Belum berjalan'}</li>
+      <li><i className="belum" />{hari.some((h) => h.ket === 'belum ada angka' || h.ket === KET_MENUNGGU) ? 'Belum berjalan atau tanpa angka' : 'Belum berjalan'}</li>
       {tenggat}
     </ul>
   );
