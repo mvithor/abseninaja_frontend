@@ -2,6 +2,7 @@
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { LABEL_JENIS } from '../penilaian/aturanSesi.js';
 
 let m;
 before(async () => {
@@ -178,7 +179,8 @@ describe('pintasan buat penilaian pada kategori yang masih kosong', () => {
       dataUpdatedAt: 1, isError: false, refetch: () => {},
     });
     globalThis.__uji = { useQueries: (queries) => queries.map((q) => jawaban(q.queryKey[3])), navigate: (ke) => pindah.push(ke) };
-    const layar = renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1', pergiRef: { current: null } });
+    // Id berisi pemisah alamat: harus terenkode di `?kelas=`.
+    const layar = renderDangkal(m.kelas.default, { api: {}, userId: 1, offeringId: 'o1&x', pergiRef: { current: null } });
     const lembar = cariNama(layar.render(), 'LembarMurid');
     const kartu = cariSemua(renderDangkal(lembar.type, lembar.props).render(), (_e, nama) => nama === 'KartuKosong')
       .map((el) => renderDangkal(el.type, el.props).render());
@@ -191,14 +193,17 @@ describe('pintasan buat penilaian pada kategori yang masih kosong', () => {
     s.tombol.forEach((t) => t.props.onClick());
     assert.deepEqual(s.pindah, [
       '/dashboard/guru-sekolah/tugas',
-      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=TES_LISAN',
-      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=TES_TERTULIS',
-      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=PTS',
-      '/dashboard/guru-sekolah/penilaian?tab=langsung&jenis=PAS',
+      '/dashboard/guru-sekolah/penilaian/buat?jenis=TES_LISAN&kelas=o1%26x',
+      '/dashboard/guru-sekolah/penilaian/buat?jenis=TES_TERTULIS&kelas=o1%26x',
+      '/dashboard/guru-sekolah/penilaian/buat?jenis=PTS&kelas=o1%26x',
+      '/dashboard/guru-sekolah/penilaian/buat?jenis=PAS&kelas=o1%26x',
     ]);
+    // Halaman buat hanya mengenal jenis di LABEL_JENIS; jenis lain diganti Praktik tanpa pemberitahuan.
+    s.pindah.slice(1).forEach((ke) => assert.ok(Object.hasOwn(LABEL_JENIS, new URL(ke, 'http://x').searchParams.get('jenis')), ke));
+    assert.deepEqual(s.tombol.map(teksPohon), ['Buka menu Tugas', 'Buat penilaian', 'Buat penilaian', 'Buat penilaian', 'Buat penilaian']);
     assert.deepEqual(s.tombol.map((t) => t.props['aria-label']), [
-      'Buka menu Tugas untuk Tugas harian', 'Buka menu Penilaian untuk Tes lisan', 'Buka menu Penilaian untuk Tes tertulis',
-      'Buka menu Penilaian untuk Mid Semester', 'Buka menu Penilaian untuk Ujian Semester',
+      'Buka menu Tugas untuk Tugas harian', 'Buat penilaian untuk Tes lisan', 'Buat penilaian untuk Tes tertulis',
+      'Buat penilaian untuk Mid Semester', 'Buat penilaian untuk Ujian Semester',
     ]);
     assert.doesNotMatch(s.teks, /Tugas proyek|Susulan/);
   });

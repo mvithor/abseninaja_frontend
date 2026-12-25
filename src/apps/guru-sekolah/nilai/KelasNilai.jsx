@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQueries } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
-import { RUTE_PENILAIAN, RUTE_PENILAIAN_ISI, RUTE_TUGAS } from 'src/theme/admin/rute';
+import { RUTE_PENILAIAN, RUTE_PENILAIAN_BUAT, RUTE_PENILAIAN_ISI, RUTE_TUGAS } from 'src/theme/admin/rute';
 import { rekamSesi } from 'src/utils/cacheSesi';
 import { hariIniDiZona } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru from '../desain/IkonGuru';
@@ -231,7 +231,8 @@ const KelasNilai = ({ api, userId, offeringId, zona, pergiRef, pemilih = null, k
           rata={ringkas.get(murid.siswa_id).rata} isian={isian} konteks={konteks}
           onDaftar={keDaftar} onGeser={(langkah) => setMuridId(baris[nomor + langkah].siswa_id)} onRincian={setRincian}
           kosong={kategoriKosong(kolom, terkunci)}
-          onBuka={(kategori) => isian.tahan.pergi(kategori === 'TUGAS_HARIAN' ? RUTE_TUGAS : `${RUTE_PENILAIAN}?tab=langsung&jenis=${kategori}`)}
+          onBuka={(kategori) => isian.tahan.pergi(kategori === 'TUGAS_HARIAN'
+            ? RUTE_TUGAS : `${RUTE_PENILAIAN_BUAT}?jenis=${kategori}&kelas=${encodeURIComponent(offeringId)}`)}
         />
       </div>
       {kolomRincian && (

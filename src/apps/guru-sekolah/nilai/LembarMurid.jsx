@@ -41,10 +41,10 @@ BarisNilai.propTypes = {
   onRincian: PropTypes.func.isRequired,
 };
 
-/** Kategori yang belum punya kolom: pintasan ke menu tempat kolomnya dibuat. */
+/** Kategori yang belum punya kolom: pintasan ke tempat kolomnya dibuat (menu Tugas, atau halaman buat penilaian). */
 const KartuKosong = ({ kategori, onBuka }) => {
   const tugas = kategori === 'TUGAS_HARIAN';
-  const menu = `Buka menu ${tugas ? 'Tugas' : 'Penilaian'}`;
+  const menu = tugas ? 'Buka menu Tugas' : 'Buat penilaian';
   return (
     <section className="kt nl-sek nl-sek-kosong">
       <h2>{labelKategori(kategori)}</h2>
