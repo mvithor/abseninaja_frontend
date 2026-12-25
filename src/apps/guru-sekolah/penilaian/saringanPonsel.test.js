@@ -1,15 +1,15 @@
-// Lebar ponsel: saringan jenis penilaian membungkus ke baris baru, sehingga PTS dan PAS tidak tersembunyi di luar kanan.
+// Lebar ponsel: tab Penilaian dibagi tiga kolom dan membungkus, sehingga "Dari tugas" tidak tersembunyi di luar kanan.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const baca = (nama) => readFileSync(new URL(nama, import.meta.url), 'utf8');
 
-describe('saringan jenis penilaian di ponsel', () => {
-  it('dipasang pada saringan jenis dan membungkus pada lebar ponsel', () => {
-    assert.match(baca('./DaftarSesi.jsx'), /className="kx-seg gr-fl pn-jenis" role="group" aria-label="Jenis penilaian"/);
-    const ponsel = baca('./penilaianGuru.css').split('@media (max-width:720px){').slice(1).join('');
-    const aturan = ponsel.match(/\.kp \.gp-tool \.gr-fl\.pn-jenis\{([^}]*)\}/)?.[1] ?? '';
-    ['flex-wrap:wrap', 'height:auto', 'overflow-x:visible'].forEach((sifat) => assert.ok(aturan.includes(sifat), sifat));
+describe('tab penilaian di ponsel', () => {
+  it('dipasang di halaman daftar dan membungkus pada wadah sempit', () => {
+    assert.match(baca('../../../views/apps/guru-sekolah/PenilaianPage.jsx'), /className="kx-seg pn-tab" role="group"/);
+    const sempit = baca('./penilaianGuru.css').split('@container pnx (max-width:640px){')[1] ?? '';
+    const aturan = sempit.match(/\.kp \.pnx \.kx-seg\.pn-tab\{([^}]*)\}/)?.[1] ?? '';
+    ['display:grid', 'grid-template-columns:repeat(3,minmax(0,1fr))', 'height:auto', 'overflow:visible'].forEach((sifat) => assert.ok(aturan.includes(sifat), sifat));
   });
 });

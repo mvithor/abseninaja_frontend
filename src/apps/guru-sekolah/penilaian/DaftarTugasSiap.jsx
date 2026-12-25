@@ -1,105 +1,76 @@
-// Tab "Tugas siap dinilai": tugas terbit yang tenggatnya sudah lewat, urutan server (tenggat terlama dulu). Satu
-// permintaan per halaman daftar; hitungan pengumpulan ikut di jawaban, jadi tidak ada permintaan per tugas.
-import { useMemo, useState } from 'react';
+// Tab "Dari tugas": tugas terbit yang batas pengumpulannya sudah lewat, satu kartu per tugas per kelas (sesuai data
+// server). Yang perlu dinilai di depan, lalu batas terbaru. Hitungan pengumpulan ikut di jawaban daftar.
+import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { useNavigate } from 'react-router-dom';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
-import { RUTE_PENILAIAN_ISI } from 'src/theme/admin/rute';
-import { rekamSesi } from 'src/utils/cacheSesi';
-import TagGuru from '../desain/TagGuru';
 import IkonGuru from '../desain/IkonGuru';
-import { Kosong, Memuat } from '../penilaian-bersama/HalamanPenilaian';
-import { aksesHilang, uraiGalatNilai, ulangiMuat } from '../penilaian-bersama/galatPenilaian';
-import { BATAS_DAFTAR, LABEL_KATEGORI_TUGAS, pesanLayar, STATUS_TUGAS, tanggalTampil } from './aturanSesi';
-import useTunda from './useTunda';
+import { saringTugas, tanggalPendek, urutTugas } from './aturanDaftar';
+import { LABEL_KATEGORI_TUGAS, STATUS_TUGAS } from './aturanSesi';
+import { Batang, Kosongan, KotakCari, Tag } from './Bagian';
 
-const DaftarTugasSiap = ({ api, userId, zona }) => {
-  const navigate = useNavigate();
+const Kartu = ({ tugas, zona, onBuka }) => {
+  const kelas = tugas.jadwal?.kelas ?? '-';
+  const kumpul = tugas.metrics?.submissions_submitted ?? 0;
+  const dinilai = tugas.metrics?.submissions_graded ?? 0;
+  const kategori = LABEL_KATEGORI_TUGAS[tugas.kategori_tugas];
+  const status = tugas.grading_status === 'TANPA_PENGUMPULAN' ? 'Belum ada kiriman' : STATUS_TUGAS[tugas.grading_status];
+  // Hitungan "dinilai" server juga memuat murid yang tidak mengumpulkan: bisa melebihi yang mengumpulkan.
+  const angka = dinilai > kumpul ? `${dinilai} dinilai` : `${dinilai} dari ${kumpul}`;
+  return (
+    <article className="kt pn-c pn-tgs">
+      <div className="pn-c-h">
+        <span>{`Tugas${kategori ? ` ${kategori.length > 3 ? kategori.toLowerCase() : kategori}` : ''} · batas ${tanggalPendek(tugas.due_at, zona) || '-'}`}</span>
+        {status && <Tag teks={status} menonjol={tugas.grading_status === 'PERLU_DINILAI'} />}
+      </div>
+      <h3>{tugas.judul}</h3>
+      <p className="pn-c-b">{tugas.jadwal?.mata_pelajaran ?? '-'}</p>
+      <ul>
+        <li>
+          <button type="button" aria-label={`Nilai ${tugas.judul} ${kelas}, ${angka}`} onClick={() => onBuka(tugas.id)}>
+            <b>{kelas}</b>
+            <Batang nilai={dinilai} dari={kumpul} />
+            <span>{angka}</span>
+            <IkonGuru nama="cr" s={16} />
+          </button>
+        </li>
+      </ul>
+    </article>
+  );
+};
+Kartu.propTypes = { tugas: PropTypes.object.isRequired, zona: PropTypes.string, onBuka: PropTypes.func.isRequired };
+
+const DaftarTugasSiap = ({ daftar, total, zona, onBuka }) => {
   const [cari, setCari] = useState('');
   const [hanyaBelum, setHanyaBelum] = useState(false);
-  const q = useTunda(cari.trim());
-  const kueri = useInfiniteQuery({
-    queryKey: ['guru-penilaian-tugas', userId, q],
-    queryFn: ({ pageParam }) => api.tugasSiapDinilai({ page: pageParam, limit: BATAS_DAFTAR, ...(q ? { q } : {}) }, { sesiMasihSama: rekamSesi() }),
-    initialPageParam: 1,
-    getNextPageParam: (hal) => (hal?.meta && hal.meta.page * hal.meta.limit < hal.meta.total ? hal.meta.page + 1 : undefined),
-    gcTime: 0,
-    retry: ulangiMuat,
-  });
-  const galat = kueri.isError ? uraiGalatNilai(kueri.error) : null;
-  const semua = useMemo(() => (kueri.data?.pages ?? []).flatMap((h) => h?.data ?? []), [kueri.data]);
-  const baris = hanyaBelum ? semua.filter((t) => t.grading_status !== 'SELESAI') : semua;
 
-  let isi;
-  if (galat && (aksesHilang(kueri.error) || !kueri.data)) {
-    isi = galat.jenis === 'belum_ada'
-      ? <div className="gp-note mute" role="status"><p>{galat.pesan}</p></div>
-      : <GalatKp judul="Daftar tugas belum bisa dimuat" pesan={pesanLayar(galat)} onUlang={() => kueri.refetch()} />;
-  } else if (!kueri.data) {
-    isi = <Memuat />;
-  } else if (semua.length === 0) {
-    isi = q
-      ? <Kosong judul="Tugas tidak ditemukan" pesan="Ubah kata pencarian." />
-      : <Kosong judul="Tidak ada tugas yang perlu dinilai" pesan="Tugas muncul di sini sesudah tenggatnya lewat." />;
-  } else {
-    isi = (
-      <section className="kt gr-card">
-        {baris.length === 0 && <div className="kx-ok" role="status"><b>Semua sudah selesai</b><span>Tugas yang dimuat sudah dinilai semua.</span></div>}
-        <ul className="pn-baris">
-          {baris.map((t) => (
-            <li key={t.id}>
-              <div className="pn-info">
-                <b>{t.judul}</b>
-                <small>{[t.jadwal?.kelas, t.jadwal?.mata_pelajaran, LABEL_KATEGORI_TUGAS[t.kategori_tugas]].filter(Boolean).join(' · ')}</small>
-                <small>{`Tenggat ${tanggalTampil(t.due_at, zona) || '-'}`}</small>
-                <small>{`${t.metrics?.submissions_submitted ?? 0} mengumpulkan, ${t.metrics?.submissions_graded ?? 0} sudah dinilai`}</small>
-              </div>
-              <div className="pn-tindak">
-                {STATUS_TUGAS[t.grading_status] && <TagGuru teks={STATUS_TUGAS[t.grading_status]} nada={t.grading_status === 'PERLU_DINILAI' ? 'ms' : null} />}
-                <button
-                  type="button" className="bt" aria-label={`Isi nilai ${t.judul} ${t.jadwal?.kelas ?? ''}`}
-                  onClick={() => navigate(`${RUTE_PENILAIAN_ISI}?tugas=${encodeURIComponent(t.id)}`)}
-                >
-                  {t.grading_status === 'SELESAI' ? 'Lihat nilai' : 'Beri nilai'}
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {galat && <div className="kx-er" role="alert">{`Daftar belum bisa dimuat lagi. ${pesanLayar(galat)}`}</div>}
-        {kueri.hasNextPage && (
-          <div className="pn-lagi">
-            <button type="button" className="btn-s" disabled={kueri.isFetchingNextPage} onClick={() => kueri.fetchNextPage()}>
-              {kueri.isFetchingNextPage ? 'Memuat...' : 'Muat lebih banyak'}
-            </button>
-          </div>
-        )}
-      </section>
-    );
+  if (daftar.length === 0) {
+    return <Kosongan judul="Tidak ada tugas yang perlu dinilai" teks="Tugas muncul di sini sesudah batas pengumpulannya lewat." />;
   }
+  const tampil = urutTugas(saringTugas(daftar, { cari, hanyaBelum }));
 
   return (
     <>
-      <div className="gp-tool">
-        <label className="pg-q">
-          <span className="vh">Cari tugas</span>
-          <IkonGuru nama="search" s={18} />
-          <input type="search" placeholder="Cari judul tugas" value={cari} autoComplete="off" maxLength={100} onChange={(e) => setCari(e.target.value)} />
-        </label>
-        <div className="kx-seg gr-fl" role="group" aria-label="Status penilaian">
+      <p className="pn-ket">Tugas yang batas pengumpulannya sudah lewat. Angka per kelas: yang sudah dinilai dari yang mengumpulkan.</p>
+      <div className="pn-saring">
+        <KotakCari label="Cari judul tugas" value={cari} onUbah={setCari} />
+        <div className="kx-seg pn-seg" role="group" aria-label="Status penilaian">
           <button type="button" aria-pressed={!hanyaBelum} onClick={() => setHanyaBelum(false)}>Semua</button>
           <button type="button" aria-pressed={hanyaBelum} onClick={() => setHanyaBelum(true)}>Belum selesai</button>
         </div>
       </div>
-      {hanyaBelum && kueri.hasNextPage && (
-        <p className="pn-ket">{`Saringan ini hanya pada ${semua.length} tugas yang sudah dimuat. Muat lebih banyak untuk memeriksa sisanya.`}</p>
+      {total > daftar.length && <p className="pn-ket">{`Hanya ${daftar.length} dari ${total} tugas yang dimuat.`}</p>}
+      {tampil.length === 0 && <Kosongan judul="Tugas tidak ditemukan" teks="Ubah saringan atau kata pencarian." />}
+      {tampil.length > 0 && (
+        <div className="pn-kg">{tampil.map((t) => <Kartu key={t.id} tugas={t} zona={zona} onBuka={onBuka} />)}</div>
       )}
-      {isi}
     </>
   );
 };
 
-DaftarTugasSiap.propTypes = { api: PropTypes.object.isRequired, userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), zona: PropTypes.string };
+DaftarTugasSiap.propTypes = {
+  daftar: PropTypes.array.isRequired,
+  total: PropTypes.number.isRequired,
+  zona: PropTypes.string,
+  onBuka: PropTypes.func.isRequired,
+};
 
 export default DaftarTugasSiap;

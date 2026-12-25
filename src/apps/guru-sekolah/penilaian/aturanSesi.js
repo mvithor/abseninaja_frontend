@@ -8,23 +8,16 @@ export const JENIS_HARIAN = Object.freeze(['PRAKTIK', 'TES_LISAN', 'TES_TERTULIS
 export const LABEL_JENIS = Object.freeze({
   PRAKTIK: 'Praktik', TES_LISAN: 'Tes Lisan', TES_TERTULIS: 'Tes Tertulis', PTS: 'Mid Semester', PAS: 'Ujian Semester',
 });
-export const SARINGAN_JENIS = Object.freeze([
-  ['HARIAN', 'Semua harian'], ['PRAKTIK', 'Praktik'], ['TES_LISAN', 'Tes Lisan'], ['TES_TERTULIS', 'Tes Tertulis'],
-  ['PTS', 'PTS'], ['PAS', 'PAS'],
-]);
+/** Sebutan di layar menurut rancangan; `LABEL_JENIS` tetap dipakai untuk judul bawaan (sama dengan ponsel). */
+export const LABEL_TAMPIL = Object.freeze({ ...LABEL_JENIS, TES_LISAN: 'Tes lisan', TES_TERTULIS: 'Tes tertulis' });
 export const LABEL_KATEGORI_TUGAS = Object.freeze({ HARIAN: 'Harian', PTS: 'PTS', PAS: 'PAS', PROYEK: 'Proyek' });
-export const STATUS_SESI = Object.freeze({
-  BELUM_DIBUAT: 'Belum dibuat', BELUM_DINILAI: 'Belum dinilai', SEBAGIAN: 'Sebagian', SELESAI: 'Selesai',
-});
 export const STATUS_TUGAS = Object.freeze({
   BERLANGSUNG: 'Berlangsung', TANPA_PENGUMPULAN: 'Tanpa pengumpulan', PERLU_DINILAI: 'Perlu dinilai', SELESAI: 'Selesai',
 });
 export const MAKS_HURUF_JUDUL = 255;
-export const BATAS_DAFTAR = 20;
 
 /** PTS dan PAS hanya satu sesi per kelas dan mapel; daftarnya per kelas, bukan per sesi. */
 export const satuPerKelas = (jenis) => jenis === 'PTS' || jenis === 'PAS';
-export const bacaSaringanJenis = (nilai) => (SARINGAN_JENIS.some(([k]) => k === nilai) ? nilai : 'HARIAN');
 export const jenisDiminta = (saringan) => (saringan === 'HARIAN' ? JENIS_HARIAN.join(',') : saringan);
 
 /** Pesan galat untuk layar. Penolakan akses memakai kalimat sendiri karena pesan server menyapa pembaca. */
@@ -44,7 +37,7 @@ export function periksaSesi({ jenis, offeringId, judul, kkm, tanggal }, hariIni)
   const rapi = judul.trim();
   if (!rapi) galat.judul = 'Isi judul penilaian.';
   else if (rapi.length > MAKS_HURUF_JUDUL) galat.judul = `Judul paling panjang ${MAKS_HURUF_JUDUL} huruf.`;
-  if (!kkmSah(kkm.trim())) galat.kkm = 'Isi dengan bilangan bulat 0 sampai 100.';
+  if (!kkmSah(kkm.trim())) galat.kkm = 'Isi 0 sampai 100.';
   if (!satuPerKelas(jenis)) {
     if (!tanggal) galat.tanggal = 'Isi tanggal pelaksanaan.';
     else if (tanggal > hariIni) galat.tanggal = 'Tanggal paling lambat hari ini.';
@@ -71,10 +64,6 @@ export function ubahanSesi(lama, { judul, tanggal }) {
 }
 
 export const bisaHapus = (sesi) => Boolean(sesi.penilaian_id) && sesi.metrics?.sudah_dinilai === 0;
-
-export const teksKemajuan = (metrics) => (metrics
-  ? `${metrics.sudah_dinilai ?? 0} dari ${metrics.total_siswa ?? 0} murid dinilai`
-  : '');
 
 export const tanggalTampil = (nilai, zona) => {
   const ymd = tanggalDiSekolah(nilai, zona);
@@ -113,11 +102,13 @@ export const adaJawaban = (m) => Boolean(m.jawaban_text || m.jawaban_link || m.l
 /** Data lama bisa berisi apa saja: hanya http dan https yang boleh menjadi tautan (kontrak bagian 7). */
 export const tautanAman = (teks) => (adalahUrlWarisanAman(teks) ? teks.trim() : null);
 
-/** "Sudah mengumpulkan" berarti `submitted_at` terisi, bukan sekadar ada barisnya (kontrak 10.5). */
-export function statusKumpul(m, zona) {
-  if (!m.submitted_at) return 'Belum mengumpulkan';
-  const tanggal = tanggalTampil(m.submitted_at, zona);
-  return `Mengumpulkan ${tanggal}${m.is_late ? ' (terlambat)' : ''}`;
+/** "20 Januari, 19.23" menurut zona sekolah; kiriman terlambat diberi tanda. */
+export function waktuKumpul(m, zona) {
+  if (!m.submitted_at) return '';
+  const tanggal = tanggalTampil(m.submitted_at, zona).replace(/^[^,]*, /, '').replace(/ \d{4}$/, '');
+  const jam = new Intl.DateTimeFormat('id-ID', { timeZone: zona || 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .format(new Date(m.submitted_at)).replace(':', '.');
+  return `${tanggal}, ${jam}${m.is_late ? ' (terlambat)' : ''}`;
 }
 
 /** Galat isian dialog ubah; kosong bila boleh disimpan. Tanggal lama yang tidak disentuh tidak diperiksa ulang. */
