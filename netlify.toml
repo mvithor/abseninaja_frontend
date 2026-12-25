@@ -15,9 +15,12 @@
 # Header keamanan dasar untuk semua jalur. Sengaja tanpa Content-Security-Policy, Permissions-Policy, dan Cross-Origin-*
 # (belum diuji terhadap SDK, unggah, pratinjau, kamera, lokasi, dan mikrofon). Strict-Transport-Security sudah dikirim Netlify.
 # Satu sumber saja: jangan menambah public/_headers.
+# Khusus cabang demo: X-Robots-Tag menutup seluruh situs demo dari indeks mesin pencari. robots.txt sengaja tetap
+# mengizinkan semua, karena perayap harus bisa masuk untuk membaca noindex. Jangan dibawa ke dev atau main.
 [[headers]]
   for = "/*"
   [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "SAMEORIGIN"

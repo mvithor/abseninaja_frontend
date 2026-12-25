@@ -1,4 +1,4 @@
-// Konfigurasi Netlify: header keamanan dasar terpasang tepat tiga buah, tanpa CSP dan kebijakan yang belum diuji,
+// Konfigurasi Netlify (cabang demo): tiga header keamanan dasar dan noindex untuk seluruh situs, tanpa CSP dan kebijakan yang belum diuji,
 // sementara NODE_VERSION dan redirect SPA tetap utuh. Yang dibaca: netlify.toml sungguhan.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 
 const jalurToml = new URL('../netlify.toml', import.meta.url);
 
-const TIGA_HEADER = {
+const HEADER_UMUM = {
+  // Situs demo tidak boleh muncul di mesin pencari.
+  'X-Robots-Tag': 'noindex, nofollow',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'SAMEORIGIN',
@@ -72,7 +74,7 @@ const periksaHeader = (teks) => {
   const blok = semua.filter((b) => b.for === '/*');
   assert.equal(blok.length, 1, 'harus ada tepat satu blok [[headers]] untuk /*');
   const nilai = blok[0].values ?? {};
-  assert.deepEqual(nilai, TIGA_HEADER, 'isi header harus persis tiga yang disepakati');
+  assert.deepEqual(nilai, HEADER_UMUM, 'isi header harus persis empat yang disepakati');
   const verifikasi = semua.filter((b) => b.for === '/verifikasi/*');
   assert.equal(verifikasi.length, 1, 'harus ada tepat satu blok [[headers]] untuk /verifikasi/*');
   assert.deepEqual(verifikasi[0].values ?? {}, HEADER_VERIFIKASI, 'header halaman verifikasi harus persis tiga');
@@ -103,7 +105,7 @@ const periksaYangTetap = (teks) => {
 const teksAsli = readFileSync(jalurToml, 'utf8');
 
 describe('netlify.toml: header keamanan', () => {
-  it('tiga header ada dengan nilai tepat, tanpa CSP dan kebijakan lain', () => {
+  it('empat header ada dengan nilai tepat, tanpa CSP dan kebijakan lain', () => {
     periksaHeader(teksAsli);
   });
 
@@ -116,8 +118,16 @@ describe('netlify.toml: header keamanan', () => {
     assert.doesNotMatch(teksAsli, /NODE_OPTIONS/);
   });
 
+  it('noindex berlaku untuk semua jalur: tidak ada blok lain yang melonggarkannya dan robots.txt tidak memblokir', () => {
+    for (const blok of bacaToml(teksAsli).headers) {
+      const nilai = blok.values['X-Robots-Tag'];
+      if (nilai !== undefined) assert.equal(nilai, 'noindex, nofollow', blok.for);
+    }
+    assert.doesNotMatch(readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8'), /^Disallow:[ \t]*\S/m);
+  });
+
   describe('kontrol positif: uji gagal bila konfigurasi menyimpang', () => {
-    for (const nama of Object.keys(TIGA_HEADER)) {
+    for (const nama of Object.keys(HEADER_UMUM)) {
       it(`gagal bila ${nama} dihapus`, () => {
         const tanpa = teksAsli.replace(new RegExp(`^\\s*${nama}\\s*=.*$`, 'm'), '');
         assert.notEqual(tanpa, teksAsli);
