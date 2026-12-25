@@ -1,37 +1,57 @@
-// Daftar tugas guru pada semester aktif. Saringan di alamat halaman. Permintaan per halaman: list-jadwal (pilihan kelas)
-// dan satu halaman daftar (20 baris); jumlah permintaan tidak mengikuti jumlah baris.
-import { useMemo } from 'react';
+// Daftar tugas guru pada semester aktif, satu kartu per tugas. Permintaan: list-jadwal (pilihan kelas) dan semua halaman
+// daftar (50 baris per halaman, berurutan). Kelompok, cari, saringan, dan halaman dihitung di peramban; tidak ada
+// permintaan per kartu. Saringan disimpan di alamat halaman.
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import HalamanPenilaian, { Kepala, Kosong, Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
+import { useQuery } from '@tanstack/react-query';
+import { IconFileText, IconPlus, IconSearch } from '@tabler/icons-react';
+import HalamanPenilaian, { Memuat } from 'src/apps/guru-sekolah/penilaian-bersama/HalamanPenilaian';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
-import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
-import IkonGuru from 'src/apps/guru-sekolah/desain/IkonGuru';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
 import { buatApiPenilaian } from 'src/apps/guru-sekolah/penilaian-bersama/apiPenilaian';
 import { aksesHilang, ulangiMuat, uraiGalatNilai } from 'src/apps/guru-sekolah/penilaian-bersama/galatPenilaian';
+import { kelasDariJadwal } from 'src/apps/guru-sekolah/tugas/aturanTugas';
 import {
-  KATEGORI_TUGAS, kelasDariJadwal, labelDari, STATUS_TUGAS, tanggalDiZona,
-} from 'src/apps/guru-sekolah/tugas/aturanTugas';
+  barisUtama, gabungTugas, KELOMPOK, kelompokDari, urutkanTugas,
+} from 'src/apps/guru-sekolah/tugas/kelompokTugas';
+import useSemuaTugas from 'src/apps/guru-sekolah/tugas/useSemuaTugas';
+import DaftarTugas from 'src/apps/guru-sekolah/tugas/DaftarTugas';
+import KepalaTugas from 'src/apps/guru-sekolah/tugas/KepalaTugas';
 import 'src/apps/guru-sekolah/tugas/tugas.css';
-import { tanggalSingkat } from 'src/apps/guru-sekolah/dasbor/ringkasDasbor';
+import { hariIniDiZona } from 'src/apps/agenda-akademik/aturanAgenda';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
-import { AKAR_GURU, RUTE_TUGAS, RUTE_TUGAS_FORM, RUTE_TUGAS_RINCIAN } from 'src/theme/admin/rute';
+import {
+  RUTE_TUGAS, RUTE_TUGAS_FORM, RUTE_TUGAS_NILAI, RUTE_TUGAS_RINCIAN,
+} from 'src/theme/admin/rute';
 
 const PER_HALAMAN = 20;
+const STATUS_ARSIP = [['', 'Semua'], ['DRAFT', 'Draf'], ['ARCHIVED', 'Diarsipkan']];
+
+const Kosongan = ({ judul, teks, children = null }) => (
+  <section className="kt tg-kosong">
+    <span aria-hidden="true"><IconFileText size={26} stroke={1.8} /></span>
+    <b>{judul}</b>
+    <p>{teks}</p>
+    {children}
+  </section>
+);
 
 const TugasPage = () => {
   const userId = useSelector((state) => state.user.userId);
   const zona = useSchoolTimezone();
+  const hariIni = hariIniDiZona(zona);
   const navigate = useNavigate();
   const { state: kiriman } = useLocation();
   const [alamat, setAlamat] = useSearchParams();
   const api = useMemo(() => buatApiPenilaian(axiosInstance), []);
 
   const offering = alamat.get('offering') ?? '';
-  const status = STATUS_TUGAS[alamat.get('status')] ? alamat.get('status') : '';
-  const q = (alamat.get('q') ?? '').slice(0, 100);
+  const status = STATUS_ARSIP.some(([k]) => k === alamat.get('status')) ? alamat.get('status') : '';
+  const diminta = alamat.get('k');
+  const kelompok = KELOMPOK.some(([k]) => k === diminta) ? diminta : status ? 'draf' : 'perlu';
+  const [cari, setCari] = useState(() => (alamat.get('q') ?? '').slice(0, 100));
   const halaman = Math.max(1, Math.trunc(Number(alamat.get('hal'))) || 1);
 
   const ubahSaringan = (perubahan) => {
@@ -40,96 +60,112 @@ const TugasPage = () => {
     setAlamat(baru, { replace: true });
   };
 
-  const params = { page: halaman, limit: PER_HALAMAN, ...(status && { status }), ...(offering && { offering_id: offering }), ...(q && { q }) };
   const jadwal = useQuery({ queryKey: ['guru-tugas-jadwal', userId], queryFn: () => api.listJadwal(), retry: ulangiMuat });
-  const tugas = useQuery({
-    queryKey: ['guru-tugas', userId, params],
-    queryFn: () => api.daftarTugas(params),
-    retry: ulangiMuat,
-    placeholderData: keepPreviousData,
-  });
+  const tugas = useSemuaTugas(api, userId);
   const kelasList = useMemo(() => kelasDariJadwal(jadwal.data?.data?.groups), [jadwal.data]);
   const terkunci = Boolean(jadwal.data?.meta?.semester_aktif?.is_locked);
 
-  const baris = aksesHilang(tugas.error) ? null : tugas.data?.data;
-  const total = tugas.data?.meta?.total ?? 0;
-  const jumlahHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN));
-  const disaring = Boolean(offering || status || q);
+  const rows = aksesHilang(tugas.error) ? null : tugas.data;
+  const grup = useMemo(() => (rows ? gabungTugas(rows).map((g) => ({ ...g, kelompok: kelompokDari(g, hariIni, zona) })) : null), [rows, hariIni, zona]);
+
+  const kata = cari.trim().toLowerCase();
+  const cocok = urutkanTugas((grup ?? []).filter((g) => g.kelompok === kelompok
+    && (kelompok !== 'draf' || !status || g.status === status)
+    && (!kata || g.judul.toLowerCase().includes(kata))
+    && (!offering || g.baris.some((t) => t.offering_id === offering))));
+  const jumlahHalaman = Math.max(1, Math.ceil(cocok.length / PER_HALAMAN));
+  const hal = Math.min(halaman, jumlahHalaman);
+
+  const asal = { state: { dari: `${RUTE_TUGAS}?${alamat}` } };
+  const rincian = (g) => navigate(`${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(barisUtama(g).id)}`, asal);
+  // Tugas di kertas dinilai lewat daftar di rincian; yang berkas atau tautan dinilai satu per satu.
+  const nilai = (g) => (g.mode === 'TEXT'
+    ? navigate(`${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(barisUtama(g).id)}`, { state: { ...asal.state, fokusNilai: true } })
+    : navigate(`${RUTE_TUGAS_NILAI}?tugas=${encodeURIComponent(barisUtama(g).id)}`, asal));
+  // Draf beberapa kelas: tiap kelas diubah sendiri, dipilih di rincian.
+  const lanjut = (g) => (g.baris.length === 1 ? navigate(`${RUTE_TUGAS_FORM}?id=${encodeURIComponent(g.id)}`) : rincian(g));
+
+  const tombolBaru = !terkunci && (
+    <button type="button" className="btn-p" onClick={() => navigate(RUTE_TUGAS_FORM)}>
+      <IconPlus size={18} stroke={1.8} aria-hidden="true" />
+      Buat tugas
+    </button>
+  );
+
+  let isi;
+  if (!grup) {
+    isi = tugas.isError
+      ? <GalatKp judul="Daftar tugas belum bisa dimuat" pesan={uraiGalatNilai(tugas.error).pesan} onUlang={() => tugas.refetch()} />
+      : <Memuat tinggi={[44, 280]} />;
+  } else if (grup.length === 0) {
+    isi = <Kosongan judul="Belum ada tugas" teks="Tugas akan tampil di sini.">{tombolBaru}</Kosongan>;
+  } else {
+    const disaring = Boolean(kata || offering || (kelompok === 'draf' && status));
+    isi = (
+      <>
+        <div className="tg-saring">
+          <div className="kx-seg tg-segb" role="group" aria-label="Kelompok tugas">
+            {KELOMPOK.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={kelompok === k} onClick={() => ubahSaringan({ k, status: '' })}>
+                {label}
+                <em>{grup.filter((g) => g.kelompok === k).length}</em>
+              </button>
+            ))}
+          </div>
+          <label className="kq">
+            <IconSearch size={16} stroke={2} aria-hidden="true" />
+            <input
+              className="inp" type="search" maxLength={100} placeholder="Cari judul tugas" aria-label="Cari judul tugas" value={cari}
+              onChange={(e) => { setCari(e.target.value); ubahSaringan({ q: e.target.value }); }}
+            />
+          </label>
+          <div className="tg-dd">
+            <Dropdown
+              id="tg-saring-kelas" label="Kelas" cari teksCari="Cari kelas"
+              teks={kelasList.filter((k) => k.offeringId === offering).map((k) => `${k.mapel} ${k.kelas}`)[0] ?? 'Semua kelas'}
+              opsi={[{ nilai: '', teks: 'Semua kelas', dipilih: !offering }, ...kelasList.map((k) => ({ nilai: k.offeringId, teks: `${k.mapel} ${k.kelas}`, dipilih: k.offeringId === offering }))]}
+              onPilih={(v) => ubahSaringan({ offering: v })}
+            />
+          </div>
+        </div>
+        {kelompok === 'draf' && (
+          <div className="kx-seg tg-status" role="group" aria-label="Status">
+            {STATUS_ARSIP.map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={status === k} onClick={() => ubahSaringan({ k: 'draf', status: k })}>{label}</button>
+            ))}
+          </div>
+        )}
+        {tugas.isError && <div className="kx-er" role="alert">{`Daftar belum bisa dimuat ulang. ${uraiGalatNilai(tugas.error).pesan}`}</div>}
+        {cocok.length === 0 ? (
+          <Kosongan
+            judul={disaring ? 'Tidak ada tugas yang cocok' : kelompok === 'perlu' ? 'Semua sudah dinilai' : 'Belum ada tugas di kelompok ini'}
+            teks={disaring ? 'Ubah saringan atau kata pencarian.' : 'Pilih kelompok lain di atas.'}
+          />
+        ) : (
+          <DaftarTugas
+            grup={cocok.slice((hal - 1) * PER_HALAMAN, hal * PER_HALAMAN)} hariIni={hariIni} zona={zona} terkunci={terkunci}
+            onRincian={rincian} onNilai={nilai} onLanjut={lanjut}
+          />
+        )}
+        {cocok.length > PER_HALAMAN && (
+          <nav className="tg-halaman" aria-label="Halaman daftar">
+            <button type="button" className="btn-s" disabled={hal <= 1} onClick={() => ubahSaringan({ hal: hal === 2 ? '' : String(hal - 1) })}>Sebelumnya</button>
+            <span>{`Halaman ${hal} dari ${jumlahHalaman}`}</span>
+            <button type="button" className="btn-s" disabled={hal >= jumlahHalaman} onClick={() => ubahSaringan({ hal: String(hal + 1) })}>Berikutnya</button>
+          </nav>
+        )}
+      </>
+    );
+  }
 
   return (
     <HalamanPenilaian judul="Tugas" keterangan="Tugas untuk murid pada semester aktif">
-      <Kepala
-        judul="Tugas"
-        sub={terkunci ? ['Semester terkunci: tugas hanya dapat dilihat.'] : []}
-        aksi={(
-          <>
-            <button type="button" className="btn-s" onClick={() => navigate(AKAR_GURU)}>Kembali</button>
-            {!terkunci && <button type="button" className="btn-p" onClick={() => navigate(RUTE_TUGAS_FORM)}>Buat tugas</button>}
-          </>
-        )}
-      />
-      {kiriman?.pesan && <div className="gp-note strong" role="status"><p>{kiriman.pesan}</p></div>}
-
-      <form className="tg-saring" role="search" onSubmit={(e) => { e.preventDefault(); ubahSaringan({ q: e.currentTarget.elements.q.value.trim() }); }}>
-        <select className="sel" aria-label="Kelas" value={offering} onChange={(e) => ubahSaringan({ offering: e.target.value })}>
-          <option value="">Semua kelas</option>
-          {kelasList.map((k) => <option key={k.offeringId} value={k.offeringId}>{`${k.mapel} ${k.kelas}`}</option>)}
-        </select>
-        <select className="sel" aria-label="Status" value={status} onChange={(e) => ubahSaringan({ status: e.target.value })}>
-          <option value="">Semua status</option>
-          {Object.entries(STATUS_TUGAS).map(([k, s]) => <option key={k} value={k}>{s.teks}</option>)}
-        </select>
-        <label className="kq">
-          <IkonGuru nama="search" s={16} w={2} />
-          <input key={q} name="q" className="inp" type="search" maxLength={100} placeholder="Cari judul" aria-label="Cari judul" defaultValue={q} />
-        </label>
-        <button type="submit" className="btn-s">Cari</button>
-      </form>
-
-      {tugas.isError && <GalatKp judul="Daftar tugas belum bisa dimuat" pesan={uraiGalatNilai(tugas.error).pesan} onUlang={() => tugas.refetch()} />}
-      {tugas.isLoading && <Memuat />}
-      {baris && baris.length === 0 && (
-        <Kosong
-          judul={disaring ? 'Tidak ada tugas yang cocok' : 'Belum ada tugas'}
-          pesan={disaring ? 'Ubah saringan atau kata pencarian.' : 'Tugas yang dibuat akan tampil di sini.'}
-        />
-      )}
-      {baris && baris.length > 0 && (
-        <section className="kt gr-card" aria-busy={tugas.isFetching || undefined}>
-          <ul className="gr-tl">
-            {baris.map((t) => {
-              const s = STATUS_TUGAS[t.status] ?? { teks: t.status, nada: null };
-              return (
-                <li key={t.id}>
-                  <span className="nm">
-                    <b>{t.judul}</b>
-                    <small>{[`${t.jadwal?.mata_pelajaran ?? ''} ${t.jadwal?.kelas ?? ''}`.trim(), labelDari(KATEGORI_TUGAS, t.kategori_tugas), t.is_targeted ? 'Murid tertentu' : ''].filter(Boolean).join(' · ')}</small>
-                    <small>
-                      {[
-                        t.due_at ? `Batas ${tanggalSingkat(tanggalDiZona(t.due_at, zona))}` : 'Tanpa batas',
-                        t.status === 'DRAFT' ? '' : `${t.metrics?.submissions_submitted ?? 0} mengumpulkan, ${t.metrics?.submissions_graded ?? 0} dinilai`,
-                      ].filter(Boolean).join(' · ')}
-                    </small>
-                  </span>
-                  <span className="rt">
-                    <TagGuru nada={s.nada} teks={s.teks} />
-                    <button type="button" className="bt" aria-label={`Buka ${t.judul}`} onClick={() => navigate(`${RUTE_TUGAS_RINCIAN}?id=${encodeURIComponent(t.id)}`, { state: { dari: `${RUTE_TUGAS}?${alamat}` } })}>
-                      Buka
-                    </button>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-      {baris && total > PER_HALAMAN && (
-        <nav className="tg-halaman" aria-label="Halaman daftar">
-          <button type="button" className="btn-s" disabled={halaman <= 1} onClick={() => ubahSaringan({ hal: halaman === 2 ? '' : String(halaman - 1) })}>Sebelumnya</button>
-          <span>{`Halaman ${halaman} dari ${jumlahHalaman}`}</span>
-          <button type="button" className="btn-s" disabled={halaman >= jumlahHalaman} onClick={() => ubahSaringan({ hal: String(halaman + 1) })}>Berikutnya</button>
-        </nav>
-      )}
+      <div className="tgx">
+        <KepalaTugas judul="Tugas" sub="Tugas untuk murid pada semester aktif" aksi={tombolBaru || null} />
+        {kiriman?.pesan && <div className="gp-note strong" role="status"><p>{kiriman.pesan}</p></div>}
+        {terkunci && <div className="gp-note mute" role="status"><p>Semester sudah dikunci: tugas hanya dapat dilihat.</p></div>}
+        {isi}
+      </div>
     </HalamanPenilaian>
   );
 };
