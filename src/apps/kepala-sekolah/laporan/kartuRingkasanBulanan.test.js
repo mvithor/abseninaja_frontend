@@ -135,3 +135,41 @@ describe('tile Gerbang pada kartu ringkasan', () => {
     assert.ok(html.includes('Persen hadir sudah termasuk yang terlambat.'));
   });
 });
+
+describe('hari ini menunggu jam pulang (meta.hariIniMenunggu)', () => {
+  const TUNGGU = 'Belum ada hari yang dihitung pada bulan ini; hari ini dihitung sesudah jam pulang.';
+  const LAMA = 'Belum ada pemindaian di gerbang.';
+  // Tanggal 1 sebelum jam pulang: pemindaian bisa sudah ada tetapi belum dihitung.
+  const KOSONG = { hadir: 0, kesempatan: 0, persen: null };
+
+  it('tanpa angka saat menunggu: keterangan menunggu, bukan "belum ada pemindaian"', () => {
+    const html = tampil(KOSONG, { hariIniMenunggu: true });
+    assert.ok(html.includes(TUNGGU), html);
+    assert.ok(!html.includes(LAMA));
+    assert.ok(!html.includes('<i class="lb-u">%</i></b><small>Belum'));
+  });
+
+  it('server lama tanpa kunci, false, atau bukan boolean: kalimat lama', () => {
+    [{}, { hariIniMenunggu: false }, { hariIniMenunggu: 'true' }, { hariIniMenunggu: 1 }].forEach((meta) => {
+      const html = tampil(KOSONG, meta);
+      assert.ok(html.includes(LAMA) && !html.includes(TUNGGU), JSON.stringify(meta));
+    });
+  });
+
+  it('angka hari sebelumnya ada saat menunggu: tile tetap seperti biasa', () => {
+    assert.equal(tampil(PISAH, { hariIniMenunggu: true }), tampil(PISAH));
+  });
+
+  it('catatan pembacaan HARI_INI_MENUNGGU dari server ikut tampil', () => {
+    const kalimat = 'Presensi gerbang hari ini (1 Desember 2026) belum termasuk; angkanya masuk sesudah jam pulang.';
+    const badan = { ...jawaban(KOSONG, { hariIniMenunggu: true }), catatan: [{ kode: 'HARI_INI_MENUNGGU', kalimat }] };
+    assert.ok(m.tampilkan(susunRingkasan(badan)).includes(kalimat));
+  });
+
+  it('ringkasan hanya memuat tanda itu bila true; bentuk server lama tidak berubah', () => {
+    assert.equal(susunRingkasan(jawaban({}, { hariIniMenunggu: true })).hariIniMenunggu, true);
+    [{}, { hariIniMenunggu: false }, { hariIniMenunggu: 'true' }].forEach((meta) => {
+      assert.ok(!('hariIniMenunggu' in susunRingkasan(jawaban({}, meta))), JSON.stringify(meta));
+    });
+  });
+});

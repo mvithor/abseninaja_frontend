@@ -195,6 +195,8 @@ export function susunRingkasan(badan) {
     dataSedikit: meta.dataSedikit === true,
     namaBerkas: namaBerkasAman(meta.namaBerkas),
     bulanSebelumnya: teksAda(meta.bulanSebelumnya),
+    // Jam pulang hari ini belum lewat, jadi presensi gerbang hari ini belum masuk angka (server lama tanpa kunci ini).
+    ...(meta.hariIniMenunggu === true ? { hariIniMenunggu: true } : {}),
     gerbang: {
       persen: angka(gerbang.persen),
       hadir: angka(gerbang.hadir),
