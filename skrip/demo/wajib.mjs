@@ -6,6 +6,7 @@ import {
 import { URL_ARSIP_PERANGKAT, jalurBerkasArsipPerangkat } from '../../src/apps/guru-sekolah/arsip/arsipPerangkat.js';
 import { URL_ARSIP_REKAP, jalurUnduhRekap } from '../../src/apps/guru-sekolah/arsip/arsipRekap.js';
 import { bolehGanti, bolehTunjuk, susunBarisPiket } from '../../src/apps/guru-sekolah/piket/aturanPiket.js';
+import { TAJUK_PILIH_ANAK } from '../../src/components/wali-mobile/mobileConfig.js';
 import { HARI_INI } from './varian.mjs';
 
 const ADMIN = '/api/v1/admin-sekolah';
@@ -81,6 +82,8 @@ function wajibWaka(jawaban) {
 const GURU = '/api/v1/guru';
 const MOBILE = '/api/v1/mobile/wali-siswa';
 const MAKS_TUGAS = 120;
+/** Nama tajuk huruf kecil, seperti tajuk yang dikirim peramban dan dibaca `fiturDari`. */
+export const TAJUK_ANAK = Object.freeze({ 'x-client-features': TAJUK_PILIH_ANAK['X-Client-Features'] });
 
 const di = (jawaban, pola) => jawaban.filter((j) => berhasil(j) && pola.test(j.jalur));
 
@@ -142,12 +145,26 @@ function wajibPerangkatGuru(jawaban) {
 }
 
 /** Orang tua: rincian tiap prestasi, tugas, dan izin yang tampil di daftar. */
+/**
+ * Daftar tugas yang dijawab untuk anak lain: tanpa tajuk pilih anak server mengabaikan `siswa_id`, dan layar menolak
+ * jawaban itu. Perekam memintanya lagi dengan `TAJUK_ANAK`.
+ */
+export function ruteWajibPilihAnak(jawaban) {
+  return di(jawaban, /^\/api\/v1\/mobile\/wali-siswa\/tugas-mapel-anak$/)
+    .filter((j) => {
+      const anak = new URLSearchParams(j.query).get('siswa_id');
+      return !j.fitur && anak && j.data?.siswa_id && j.data.siswa_id !== anak;
+    })
+    .map((j) => `${j.jalur}?${j.query}`);
+}
+
 function wajibWali(jawaban) {
   const id = (pola) => [...new Set(di(jawaban, pola).flatMap((j) => larik(j.data?.data)).map((x) => x?.id).filter(ada))];
   const prestasi = id(/^\/api\/v1\/mobile\/wali-siswa\/prestasi-anak(\/(akademik|non-akademik))?$/);
-  // Rincian tugas diminta per anak: tanpa `siswa_id` server menolak tugas milik anak kedua.
+  // Rincian tugas diminta per anak: tanpa `siswa_id` server menolak tugas milik anak kedua. Pemilik daftar diambil dari
+  // jawabannya: tanpa fitur pilih anak, server menjawab tugas anak pertama walau anak lain yang diminta.
   const tugas = [...new Set(di(jawaban, /^\/api\/v1\/mobile\/wali-siswa\/tugas-mapel-anak$/).flatMap((j) => {
-    const anak = new URLSearchParams(j.query).get('siswa_id');
+    const anak = j.data?.siswa_id ?? new URLSearchParams(j.query).get('siswa_id');
     return larik(j.data?.data).filter((x) => ada(x?.id))
       .map((x) => `${MOBILE}/tugas-mapel-anak/${kode(x.id)}${anak ? `?siswa_id=${kode(anak)}` : ''}`);
   }))].slice(0, MAKS_TUGAS);

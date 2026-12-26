@@ -17,7 +17,7 @@ import { periksaHasil, teksLaporanPeriksa } from './periksa.mjs';
 import { isiJwt } from './saring.mjs';
 import { susulan, tajukUntuk } from './susulan.mjs';
 import { BERKAS_TETAP, HARI_INI, buatVarian, daftarTanggal, tautanBerkas } from './varian.mjs';
-import { ruteWajib } from './wajib.mjs';
+import { ruteWajib, TAJUK_ANAK, ruteWajibPilihAnak } from './wajib.mjs';
 
 const AKAR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT_API = 5135;
@@ -159,6 +159,13 @@ export async function lengkapiWajib({ context, gudang, peran, otorisasi, log, ja
       await ambilLangsung(alat, u.toString(), { authorization: otorisasi, ...tajukUntuk(jaringan.tajuk, u.toString()) });
       if (!gudang.punya('GET', u.pathname, u.search)) gagal.push(rute);
     }
+  }
+  for (const rute of ruteWajibPilihAnak(gudang.daftarJawaban())) {
+    dicoba.add(rute);
+    const u = new URL(`${API}${rute}`);
+    const tajuk = { authorization: otorisasi, ...tajukUntuk(jaringan.tajuk, u.toString()), ...TAJUK_ANAK };
+    await ambilLangsung(alat, u.toString(), tajuk, { hanyaBerhasil: true });
+    if (!gudang.punya('GET', u.pathname, u.search, fiturDari(TAJUK_ANAK))) gagal.push(rute);
   }
   if (dicoba.size) log(`  rute wajib: ${dicoba.size}, tanpa jawaban berhasil: ${gagal.length}`);
   return gagal;

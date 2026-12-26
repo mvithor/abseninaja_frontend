@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { Gudang } from './format.mjs';
 import { lengkapiWajib } from './rekam.mjs';
-import { ruteWajib } from './wajib.mjs';
+import { ruteWajib, ruteWajibPilihAnak } from './wajib.mjs';
 
 const j = (jalur, data, query = '', status = 200) => ({ metode: 'GET', jalur, query, status, data });
 const ADMIN = '/api/v1/admin-sekolah';
@@ -162,4 +162,41 @@ test('wali: rincian tugas diminta beserta anaknya', () => {
     j(`${M}/tugas-mapel-anak`, { data: [{ id: 't2' }] }, 'siswa_id=a2'),
   ]);
   assert.deepEqual(rute, [`${M}/tugas-mapel-anak/t1?siswa_id=a1`, `${M}/tugas-mapel-anak/t2?siswa_id=a2`]);
+});
+
+test('wali: daftar yang menjawab anak lain tidak dipasangkan dengan anak yang diminta, dan tidak memakan jatah', () => {
+  const M = '/api/v1/mobile/wali-siswa';
+  const tugas = (awalan) => Array.from({ length: 70 }, (_, i) => ({ id: `${awalan}${i}` }));
+  // Tanpa fitur pilih anak, permintaan untuk a2 dijawab server dengan tugas a1 dan `siswa_id: a1`.
+  const rute = ruteWajib('wali', [
+    j(`${M}/tugas-mapel-anak`, { siswa_id: 'a1', data: tugas('p') }, 'limit=50&siswa_id=a2'),
+    j(`${M}/tugas-mapel-anak`, { siswa_id: 'a2', data: tugas('s').slice(0, 50) }, 'limit=50&siswa_id=a2'),
+    j(`${M}/tugas-mapel-anak`, { siswa_id: 'a1', data: tugas('p') }, 'limit=50&siswa_id=a1'),
+  ]);
+  assert.equal(rute.length, 120);
+  assert.equal(rute.filter((r) => r.startsWith(`${M}/tugas-mapel-anak/p`) && r.endsWith('?siswa_id=a1')).length, 70);
+  assert.equal(rute.filter((r) => r.startsWith(`${M}/tugas-mapel-anak/s`) && r.endsWith('?siswa_id=a2')).length, 50);
+});
+
+test('wali: daftar yang dijawab untuk anak lain diminta lagi dengan tajuk pilih anak', async () => {
+  const M = '/api/v1/mobile/wali-siswa';
+  const salah = j(`${M}/tugas-mapel-anak`, { siswa_id: 'a1', data: [] }, 'mata_pelajaran_id=1&siswa_id=a2');
+  const benar = j(`${M}/tugas-mapel-anak`, { siswa_id: 'a1', data: [] }, 'mata_pelajaran_id=1&siswa_id=a1');
+  assert.deepEqual(ruteWajibPilihAnak([salah, benar]), [`${M}/tugas-mapel-anak?mata_pelajaran_id=1&siswa_id=a2`]);
+
+  const diminta = [];
+  const context = { request: { get: async (alamat, { headers }) => {
+    const anak = new URL(alamat).searchParams.get('siswa_id');
+    const fitur = headers['x-client-features'];
+    if (alamat.includes('/tugas-mapel-anak?')) diminta.push([anak, fitur ?? '']);
+    const isi = JSON.stringify({ siswa_id: fitur ? anak : 'a1', data: [] });
+    return { status: () => 200, headers: () => ({ 'content-type': 'application/json' }), body: async () => Buffer.from(isi) };
+  } } };
+  const gudang = new Gudang();
+  const alamat = `http://localhost:5135${M}/tugas-mapel-anak?mata_pelajaran_id=1&siswa_id=a2`;
+  gudang.catat({ url: alamat, status: 200, tipe: 'application/json', isi: Buffer.from('{"siswa_id":"a1","data":[]}') });
+  const gagal = await lengkapiWajib({ context, gudang, peran: 'wali', otorisasi: 'Bearer t', log: () => {} });
+  assert.deepEqual(gagal, []);
+  assert.deepEqual(diminta, [['a2', 'wali-pilih-anak-v1']]);
+  assert.equal(gudang.punya('GET', `${M}/tugas-mapel-anak`, '?mata_pelajaran_id=1&siswa_id=a2', 'wali-pilih-anak-v1'), true);
 });
