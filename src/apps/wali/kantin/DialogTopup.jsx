@@ -3,7 +3,7 @@
 // menggandakan tagihan.
 import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { IconCheck, IconCopy, IconRefresh, IconWallet } from '@tabler/icons-react';
+import { IconCheck, IconCopy, IconDownload, IconRefresh, IconWallet } from '@tabler/icons-react';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanKartu from 'src/apps/wali/masukan/PilihanKartu';
 import { formatRupiah, formatWaktu } from 'src/apps/admin-kantin/kantin';
@@ -209,21 +209,28 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
             </div>
           )}
 
-          {menunggu && rincian.jenis === 'qris_url' && (
+          {menunggu && (rincian.jenis === 'qris_gambar' || rincian.jenis === 'qris_url') && (
             <div className="knkode knqris">
-              <span className="mt-l">Pindai QRIS untuk membayar</span>
+              <span className="mt-l">Pindai QRIS atau simpan gambar untuk membayar</span>
               <img src={rincian.url} alt="Kode QRIS pembayaran isi saldo" className="knqris-img" />
+              {rincian.dapatDiunduh ? (
+                <a className="btn-s knqris-unduh" href={rincian.url} download={rincian.namaBerkas}>
+                  <IconDownload size={16} stroke={1.9} aria-hidden="true" />
+                  <span>Simpan gambar QRIS</span>
+                </a>
+              ) : (
+                <a className="btn-s knqris-unduh" href={rincian.url} target="_blank" rel="noopener noreferrer">
+                  <IconDownload size={16} stroke={1.9} aria-hidden="true" />
+                  <span>Buka gambar QRIS</span>
+                </a>
+              )}
             </div>
           )}
 
           {menunggu && rincian.jenis === 'qris_kode' && (
-            <div className="knkode">
-              <span className="mt-l">Kode QRIS</span>
-              <code className="knkode-qris">{rincian.kode}</code>
-              <button type="button" className="btn-s knperiksa" onClick={() => salin('qris', rincian.teksSalin)}>
-                {disalin === 'qris' ? <IconCheck size={15} stroke={2} aria-hidden="true" /> : <IconCopy size={15} stroke={1.8} aria-hidden="true" />}
-                <span>{disalin === 'qris' ? 'Tersalin' : 'Salin kode QRIS'}</span>
-              </button>
+            <div className="knkode knqris">
+              <span className="mt-l">Gambar QRIS sedang disiapkan</span>
+              <p className="catatan">Tekan Periksa status untuk memuat ulang gambar QRIS.</p>
             </div>
           )}
 

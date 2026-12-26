@@ -49,6 +49,7 @@
 .bw .knkode-qris{display:block;padding:10px;border-radius:6px;background:var(--kp);border:1px dashed var(--gr);font:400 12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all;max-height:110px;overflow-y:auto;color:var(--t9)}
 .bw .knqris{align-items:center;text-align:center}
 .bw .knqris-img{width:220px;height:220px;object-fit:contain;border-radius:8px;background:#fff;padding:8px;border:1px solid var(--gr)}
+.bw .knqris-unduh{text-decoration:none}
 
 @media (max-width:720px){
 .bw .kndompet{grid-template-columns:minmax(0,1fr);gap:20px}

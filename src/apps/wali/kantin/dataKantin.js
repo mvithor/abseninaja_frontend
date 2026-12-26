@@ -260,16 +260,36 @@ export const badanTagihanTopup = ({ nominal, metode, kanal, idempotencyKey }) =>
   idempotency_key: idempotencyKey,
 });
 
-/** Memecah `kode_bayar` dari server menjadi tampilan VA biasa, Mandiri biller, atau QRIS. */
+const namaBerkasQris = (tagihan) => {
+  const kodeBersih = String(tagihan?.kode_tagihan || 'edupay').replace(/[^a-zA-Z0-9_-]/g, '');
+  return `qris-${kodeBersih || 'edupay'}.png`;
+};
+
+/** Memecah `kode_bayar` / `qr_image_url` dari server menjadi tampilan VA biasa, Mandiri biller, atau gambar QRIS. */
 export const rincianKodeBayar = (tagihan) => {
   const kode = String(tagihan?.kode_bayar ?? '').trim();
-  if (!kode) return { jenis: 'kosong', teksSalin: '' };
-  if (tagihan.metode === 'QRIS' || tagihan.kanal === 'QRIS') {
-    if (ORIGIN_QR_TERPERCAYA.some((prefix) => kode.startsWith(prefix))) {
-      return { jenis: 'qris_url', url: kode, teksSalin: kode };
+  const qrGambar = String(tagihan?.qr_image_url ?? '').trim();
+  if (tagihan?.metode === 'QRIS' || tagihan?.kanal === 'QRIS') {
+    if (qrGambar.startsWith('data:image/png;base64,')) {
+      return {
+        jenis: 'qris_gambar',
+        url: qrGambar,
+        dapatDiunduh: true,
+        namaBerkas: namaBerkasQris(tagihan),
+      };
     }
-    return { jenis: 'qris_kode', kode, teksSalin: kode };
+    if (kode && ORIGIN_QR_TERPERCAYA.some((prefix) => kode.startsWith(prefix))) {
+      return {
+        jenis: 'qris_url',
+        url: kode,
+        dapatDiunduh: false,
+        namaBerkas: namaBerkasQris(tagihan),
+      };
+    }
+    if (!kode) return { jenis: 'kosong', teksSalin: '' };
+    return { jenis: 'qris_kode', kode };
   }
+  if (!kode) return { jenis: 'kosong', teksSalin: '' };
   if (tagihan.kanal === 'VA_MANDIRI' && kode.includes(':')) {
     const [kodePerusahaan, kodeBayar] = kode.split(':');
     return {

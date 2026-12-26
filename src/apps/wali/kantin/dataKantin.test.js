@@ -200,13 +200,33 @@ describe('top-up Payment Gateway (VA & QRIS)', () => {
     assert.deepEqual(rincianKodeBayar({ metode: 'VA', kanal: 'VA_MANDIRI', kode_bayar: '70012:99001122' }), {
       jenis: 'mandiri', kodePerusahaan: '70012', kodeBayar: '99001122', teksSalin: '99001122',
     });
+    assert.deepEqual(
+      rincianKodeBayar({
+        metode: 'QRIS',
+        kanal: 'QRIS',
+        kode_tagihan: 'TPG-2026-001',
+        kode_bayar: '00020101021226340014ID.EDUPAY',
+        qr_image_url: 'data:image/png;base64,iVBORw0KGgo=',
+      }),
+      {
+        jenis: 'qris_gambar',
+        url: 'data:image/png;base64,iVBORw0KGgo=',
+        dapatDiunduh: true,
+        namaBerkas: 'qris-TPG-2026-001.png',
+      }
+    );
     assert.equal(
       rincianKodeBayar({ metode: 'QRIS', kanal: 'QRIS', kode_bayar: 'https://api.sandbox.midtrans.com/v2/qris/x/qr-code' }).jenis,
       'qris_url'
     );
-    // Tautan situs luar yang bukan origin Midtrans tidak pernah dirender sebagai <img>
+    // Tautan situs luar yang bukan origin Midtrans maupun data PNG tidak pernah dirender sebagai <img>
     assert.equal(
-      rincianKodeBayar({ metode: 'QRIS', kanal: 'QRIS', kode_bayar: 'https://evil.example/qr.png' }).jenis,
+      rincianKodeBayar({
+        metode: 'QRIS',
+        kanal: 'QRIS',
+        kode_bayar: 'https://evil.example/qr.png',
+        qr_image_url: 'https://evil.example/qr.png',
+      }).jenis,
       'qris_kode'
     );
     assert.equal(labelKanalPg('VA', 'VA_MANDIRI'), 'VA Mandiri');
