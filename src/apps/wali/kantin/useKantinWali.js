@@ -160,6 +160,17 @@ export const useAnakLayakRefund = () => {
   });
 };
 
+/** Daftar dana top-up PG berstatus PERLU_REFUND / DIKEMBALIKAN milik akun wali (termasuk anak lulus/pindah). */
+export const useTagihanPerluRefundWali = () => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'topup-perlu-refund', userId],
+    queryFn: async () => (await axiosInstance.get(`${KANTIN_WALI_API}/topup/perlu-refund`)).data?.data,
+    enabled: wali,
+  });
+};
+
 /** Mengajukan pengembalian saldo murid lulus/pindah oleh Wali Utama. */
 export const useAjukanRefund = () => {
   const klien = useQueryClient();

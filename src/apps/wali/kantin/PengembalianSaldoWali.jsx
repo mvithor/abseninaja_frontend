@@ -12,7 +12,7 @@ import {
   hasilAjukanRefund,
   infoStatusRefund,
 } from './dataKantin';
-import { useAjukanRefund, useAnakLayakRefund } from './useKantinWali';
+import { useAjukanRefund, useAnakLayakRefund, useTagihanPerluRefundWali } from './useKantinWali';
 import 'src/apps/wali/data-anak/da.css';
 import './kantin.css';
 
@@ -24,6 +24,7 @@ const LABEL_STATUS_MURID = {
 const PengembalianSaldoWali = () => {
   const formId = useId();
   const q = useAnakLayakRefund();
+  const qPerluRefund = useTagihanPerluRefundWali();
   const ajukan = useAjukanRefund();
   const mengirim = useRef(false);
   const kunciIdem = useRef(buatIdempotencyKeyTopup());
@@ -38,7 +39,9 @@ const PengembalianSaldoWali = () => {
 
   const data = q.data;
   const items = data?.items || [];
-  if (q.isPending || q.isError || items.length === 0) return null;
+  const itemsTopupPerluRefund = qPerluRefund.data?.items || [];
+  if (q.isPending || (q.isError && itemsTopupPerluRefund.length === 0)) return null;
+  if (items.length === 0 && itemsTopupPerluRefund.length === 0) return null;
 
   const biayaTransfer = data?.biaya_transfer ?? 2500;
   const namaWali = data?.nama_wali || '';
@@ -99,48 +102,102 @@ const PengembalianSaldoWali = () => {
 
   return (
     <>
-      <section className="kt" aria-label="Pengembalian saldo murid lulus atau pindah">
-        <div className="kt-h">
-          <h2>Pengembalian saldo murid lulus / pindah</h2>
-        </div>
-        <p className="catatan">
-          Pengembalian saldo hanya dapat diajukan wali utama sesudah sekolah menandai murid lulus atau pindah. Admin sekolah menerima notifikasi setiap pengajuan.
-        </p>
-        <ul>
-          {items.map((anak) => {
-            const terakhir = anak.pengembalian_terakhir;
-            const stRefund = terakhir ? infoStatusRefund(terakhir.status) : null;
-            return (
-              <li key={anak.siswa_id} className="row" style={{ cursor: 'default' }}>
-                <span className="ico" aria-hidden="true"><IconBuildingBank size={18} stroke={1.8} /></span>
-                <span className="tx">
-                  <span className="tt">{anak.nama}</span>
-                  <span className="mt">
-                    <span>{LABEL_STATUS_MURID[anak.status] || anak.status}</span>
-                    <span>{anak.nama_sekolah}</span>
-                    {anak.nis && <span>{`NISN ${anak.nis}`}</span>}
-                  </span>
-                  {stRefund && (
-                    <span className={`tg ${stRefund.kelas}`.trim()} style={{ marginTop: 4, display: 'inline-block' }}>
-                      {stRefund.label}
+      {items.length > 0 && (
+        <section className="kt" aria-label="Pengembalian saldo murid lulus atau pindah">
+          <div className="kt-h">
+            <h2>Pengembalian saldo murid lulus / pindah</h2>
+          </div>
+          <p className="catatan">
+            Pengembalian saldo hanya dapat diajukan wali utama sesudah sekolah menandai murid lulus atau pindah. Admin sekolah menerima notifikasi setiap pengajuan.
+          </p>
+          <ul>
+            {items.map((anak) => {
+              const terakhir = anak.pengembalian_terakhir;
+              const stRefund = terakhir ? infoStatusRefund(terakhir.status) : null;
+              return (
+                <li key={anak.siswa_id} className="row knrfd-row" style={{ cursor: 'default' }}>
+                  <span className="knrfd-head" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 0', minWidth: 0 }}>
+                    <span className="ico" aria-hidden="true"><IconBuildingBank size={18} stroke={1.8} /></span>
+                    <span className="tx">
+                      <span className="tt">{anak.nama}</span>
+                      <span className="mt">
+                        <span>{LABEL_STATUS_MURID[anak.status] || anak.status}</span>
+                        <span>{anak.nama_sekolah}</span>
+                        {anak.nis && <span>{`NISN ${anak.nis}`}</span>}
+                      </span>
+                      {stRefund && (
+                        <span className={`tg ${stRefund.kelas}`.trim()} style={{ marginTop: 4, display: 'inline-block' }}>
+                          {stRefund.label}
+                        </span>
+                      )}
+                      {terakhir?.ditahan_chargeback && (
+                        <span className="catatan" style={{ display: 'block', marginTop: 4 }}>
+                          Pengajuan ditahan sementara karena terdapat koreksi/chargeback top-up pada dompet.
+                        </span>
+                      )}
                     </span>
-                  )}
+                  </span>
+                  <span className="knjml knrfd-aksi">
+                    <b>{formatRupiah(anak.saldo)}</b>
+                    {anak.bisa_ajukan ? (
+                      <button type="button" className="btn-p" onClick={() => bukaDialog(anak)}>
+                        Ajukan pengembalian
+                      </button>
+                    ) : anak.perlu_penutupan_tunai ? (
+                      <small>
+                        {`Saldo ≤ biaya transfer (${formatRupiah(biayaTransfer)}): pengembalian dilakukan tunai oleh sekolah dan dicatat Super Admin.`}
+                      </small>
+                    ) : !anak.is_wali_utama ? (
+                      <small>Khusus wali utama</small>
+                    ) : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {itemsTopupPerluRefund.length > 0 && (
+        <section className="kt" aria-label="Status dana top-up yang perlu dikembalikan">
+          <div className="kt-h">
+            <h2>Status pengembalian dana top-up</h2>
+          </div>
+          <p className="catatan">
+            Pembayaran top-up yang masuk sesudah murid lulus/pindah atau dompet dinonaktifkan ditangani oleh Super Admin untuk dikembalikan ke pembayar.
+          </p>
+          <ul>
+            {itemsTopupPerluRefund.map((t) => (
+              <li key={t.id} className="row knrfd-row" style={{ cursor: 'default' }}>
+                <span className="knrfd-head" style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: '1 1 0', minWidth: 0 }}>
+                  <span className="ico" aria-hidden="true"><IconInfoCircle size={18} stroke={1.8} /></span>
+                  <span className="tx">
+                    <span className="tt">{`${t.kode_tagihan}${t.nama_siswa ? ` · ${t.nama_siswa}` : ''}`}</span>
+                    <span className="mt">
+                      <span>{`${t.metode} (${t.kanal})`}</span>
+                      {t.nama_sekolah && <span>{t.nama_sekolah}</span>}
+                    </span>
+                    <span
+                      className={`tg ${t.status === 'DIKEMBALIKAN' ? 'hadir' : 'kntag-tunggu'}`}
+                      style={{ marginTop: 4, display: 'inline-block' }}
+                    >
+                      {t.status === 'DIKEMBALIKAN' ? 'Dana Dikembalikan' : 'Menunggu Pengembalian Super Admin'}
+                    </span>
+                    {t.bukti_pengembalian && (
+                      <span className="catatan" style={{ display: 'block', marginTop: 4 }}>
+                        {`Bukti pengembalian: ${t.bukti_pengembalian}`}
+                      </span>
+                    )}
+                  </span>
                 </span>
-                <span className="knjml">
-                  <b>{formatRupiah(anak.saldo)}</b>
-                  {anak.bisa_ajukan ? (
-                    <button type="button" className="btn-p" onClick={() => bukaDialog(anak)}>
-                      Ajukan pengembalian
-                    </button>
-                  ) : !anak.is_wali_utama ? (
-                    <small>Khusus wali utama</small>
-                  ) : null}
+                <span className="knjml knrfd-aksi">
+                  <b>{formatRupiah(t.nominal)}</b>
                 </span>
               </li>
-            );
-          })}
-        </ul>
-      </section>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {target && (
         <DialogWali

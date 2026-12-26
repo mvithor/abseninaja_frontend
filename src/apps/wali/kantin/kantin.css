@@ -53,6 +53,8 @@
 .bw .knqris{align-items:center;text-align:center}
 .bw .knqris-img{width:220px;height:220px;object-fit:contain;border-radius:8px;background:#fff;padding:8px;border:1px solid var(--gr)}
 .bw .knqris-unduh{text-decoration:none}
+.bw .row.knrfd-row .knjml.knrfd-aksi{max-width:280px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.bw .row.knrfd-row .knjml.knrfd-aksi small{white-space:normal}
 
 @media (max-width:720px){
 .bw .kndompet{grid-template-columns:minmax(0,1fr);gap:20px}
@@ -64,6 +66,11 @@
 .bw .kntgl input,.bw .kntgl select{width:100%;font-size:16px}
 .bw .kntgl label.knkantin{flex-basis:100%}
 .bw .row .knjml small{display:none}
+.bw .row.knrfd-row{flex-direction:column;align-items:stretch;gap:10px}
+.bw .row.knrfd-row .knrfd-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.bw .row.knrfd-row .knjml.knrfd-aksi{max-width:none;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;padding-top:8px;border-top:1px solid var(--gr)}
+.bw .row.knrfd-row .knjml.knrfd-aksi small{display:block;white-space:normal}
+.bw .row.knrfd-row .knjml.knrfd-aksi .btn-p{width:100%}
 .bw .knbank{grid-template-columns:repeat(2,minmax(0,1fr))}
 .bw .knkode-baris{flex-direction:column;align-items:stretch}
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -31,8 +32,14 @@ import ParentCard from 'src/components/shared/ParentCard';
 import {
   ambilPencairanSuperAdmin,
   ambilPengembalianSuperAdmin,
+  ambilSaldoKecilSuperAdmin,
+  ambilTagihanPerluRefundSuperAdmin,
+  catatPenutupanTunaiSuperAdmin,
   putuskanPencairanSuperAdmin,
   putuskanPengembalianSuperAdmin,
+  selesaikanManualPencairanSuperAdmin,
+  selesaikanManualRefundSuperAdmin,
+  selesaikanTagihanPerluRefundSuperAdmin,
 } from 'src/apps/super-admin/kantin/api';
 import {
   formatRupiah,
@@ -42,6 +49,24 @@ import {
   pesanGalatKantin,
 } from 'src/apps/admin-kantin/kantin';
 
+/** Baris galat tabel dengan tombol Coba Lagi agar kegagalan API tidak pernah tampil sebagai "tidak ada antrean" (Web #2). */
+const BarisGalatTabel = ({ colSpan, error, fallback, onCobaLagi }) => (
+  <TableRow>
+    <TableCell colSpan={colSpan} sx={{ py: 3 }}>
+      <Alert
+        severity="error"
+        action={(
+          <Button color="inherit" size="small" onClick={onCobaLagi}>
+            Coba lagi
+          </Button>
+        )}
+      >
+        {pesanGalatKantin(error, fallback)}
+      </Alert>
+    </TableCell>
+  </TableRow>
+);
+
 const PersetujuanKantinPage = () => {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
@@ -49,10 +74,25 @@ const PersetujuanKantinPage = () => {
   const [tab, setTab] = useState(0);
   const [statusPencairan, setStatusPencairan] = useState('MENUNGGU_SUPER_ADMIN');
   const [statusRefund, setStatusRefund] = useState('MENUNGGU_SUPER_ADMIN');
+  const [statusPerluRefund, setStatusPerluRefund] = useState('PERLU_REFUND');
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
   const [dialogTolak, setDialogTolak] = useState(null);
   const [alasanTolak, setAlasanTolak] = useState('');
+
+  const [dialogManual, setDialogManual] = useState(null);
+  const [keputusanManual, setKeputusanManual] = useState('SELESAI');
+  const [buktiManual, setBuktiManual] = useState('');
+  const [catatanManual, setCatatanManual] = useState('');
+
+  const [dialogPerluRefund, setDialogPerluRefund] = useState(null);
+  const [buktiPerluRefund, setBuktiPerluRefund] = useState('');
+  const [catatanPerluRefund, setCatatanPerluRefund] = useState('');
+
+  const [dialogTunaiKecil, setDialogTunaiKecil] = useState(null);
+  const [buktiTunaiKecil, setBuktiTunaiKecil] = useState('');
+  const [catatanTunaiKecil, setCatatanTunaiKecil] = useState('');
 
   const pencairanQuery = useQuery({
     queryKey: ['sa-kantin-pencairan', userId, statusPencairan],
@@ -64,9 +104,21 @@ const PersetujuanKantinPage = () => {
     queryFn: () => ambilPengembalianSuperAdmin({ page: 1, limit: 50, ...(statusRefund ? { status: statusRefund } : {}) }),
   });
 
+  const perluRefundQuery = useQuery({
+    queryKey: ['sa-kantin-perlu-refund', userId, statusPerluRefund],
+    queryFn: () => ambilTagihanPerluRefundSuperAdmin({ page: 1, limit: 50, ...(statusPerluRefund ? { status: statusPerluRefund } : {}) }),
+  });
+
+  const saldoKecilQuery = useQuery({
+    queryKey: ['sa-kantin-saldo-kecil', userId],
+    queryFn: () => ambilSaldoKecilSuperAdmin({}),
+  });
+
   const segarkan = () => {
     queryClient.invalidateQueries({ queryKey: ['sa-kantin-pencairan', userId] });
     queryClient.invalidateQueries({ queryKey: ['sa-kantin-refund', userId] });
+    queryClient.invalidateQueries({ queryKey: ['sa-kantin-perlu-refund', userId] });
+    queryClient.invalidateQueries({ queryKey: ['sa-kantin-saldo-kecil', userId] });
   };
 
   const keputusanPencairanMutation = useMutation({
@@ -93,26 +145,96 @@ const PersetujuanKantinPage = () => {
     onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal memproses keputusan pengembalian saldo.')),
   });
 
-  const sibuk = keputusanPencairanMutation.isPending || keputusanRefundMutation.isPending;
+  const manualPencairanMutation = useMutation({
+    mutationFn: selesaikanManualPencairanSuperAdmin,
+    onSuccess: (res) => {
+      segarkan();
+      setDialogManual(null);
+      setBuktiManual('');
+      setCatatanManual('');
+      setErrorMsg('');
+      setSuccessMsg(res?.msg || 'Penyelesaian manual pencairan berhasil dicatat.');
+    },
+    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pencairan.')),
+  });
+
+  const manualRefundMutation = useMutation({
+    mutationFn: selesaikanManualRefundSuperAdmin,
+    onSuccess: (res) => {
+      segarkan();
+      setDialogManual(null);
+      setBuktiManual('');
+      setCatatanManual('');
+      setErrorMsg('');
+      setSuccessMsg(res?.msg || 'Penyelesaian manual pengembalian saldo berhasil dicatat.');
+    },
+    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pengembalian saldo.')),
+  });
+
+  const selesaikanPerluRefundMutation = useMutation({
+    mutationFn: selesaikanTagihanPerluRefundSuperAdmin,
+    onSuccess: (res) => {
+      segarkan();
+      setDialogPerluRefund(null);
+      setBuktiPerluRefund('');
+      setCatatanPerluRefund('');
+      setErrorMsg('');
+      setSuccessMsg(res?.msg || 'Pengembalian dana top-up berhasil dicatat selesai.');
+    },
+    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal menyelesaikan antrean PERLU_REFUND.')),
+  });
+
+  const catatTunaiKecilMutation = useMutation({
+    mutationFn: catatPenutupanTunaiSuperAdmin,
+    onSuccess: (res) => {
+      segarkan();
+      setDialogTunaiKecil(null);
+      setBuktiTunaiKecil('');
+      setCatatanTunaiKecil('');
+      setErrorMsg('');
+      setSuccessMsg(res?.msg || 'Penutupan tunai saldo kecil berhasil dicatat.');
+    },
+    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penutupan tunai saldo kecil.')),
+  });
+
+  const sibuk =
+    keputusanPencairanMutation.isPending ||
+    keputusanRefundMutation.isPending ||
+    manualPencairanMutation.isPending ||
+    manualRefundMutation.isPending ||
+    selesaikanPerluRefundMutation.isPending ||
+    catatTunaiKecilMutation.isPending;
+
   const daftarPencairan = pencairanQuery.data?.items || [];
   const daftarRefund = refundQuery.data?.items || [];
+  const daftarPerluRefund = perluRefundQuery.data?.items || [];
+  const daftarSaldoKecil = saldoKecilQuery.data?.items || [];
+  const biayaTransferKecil = saldoKecilQuery.data?.biaya_transfer ?? 2500;
 
   return (
-    <PageContainer title="Persetujuan Kantin EduPay" description="Persetujuan Super Admin untuk pencairan > Rp5 juta/hari dan pengembalian saldo murid beda nama rekening">
+    <PageContainer title="Persetujuan Kantin EduPay" description="Persetujuan dan rekonsiliasi keuangan kantin Super Admin">
       <Stack spacing={3}>
         <Alerts error={errorMsg} success={successMsg} />
 
-        <ParentCard title="Antrean Persetujuan Keuangan Kantin (EduPay)">
-          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <ParentCard title="Antrean Persetujuan & Penanganan Keuangan Kantin (EduPay)">
+          <Tabs
+            value={tab}
+            onChange={(_, v) => setTab(v)}
+            variant="scrollable"
+            scrollButtons="auto"
+            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+          >
             <Tab label="Pencairan Kantin (> Rp5 Juta/Hari)" />
             <Tab label="Pengembalian Saldo Murid" />
+            <Tab label="Dana Top-Up Perlu Refund" />
+            <Tab label="Penutupan Tunai Saldo Kecil" />
           </Tabs>
 
           {tab === 0 && (
             <Stack spacing={2}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                 <Typography variant="body2" color="text.secondary">
-                  Penarikan pedagang melebihi Rp5.000.000/hari memerlukan persetujuan Super Admin sebelum dikirim ke Payment Gateway.
+                  Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi DIPROSES yang macet dapat diselesaikan manual berbukti.
                 </Typography>
                 <CustomSelect size="small" displayEmpty value={statusPencairan} onChange={(e) => setStatusPencairan(e.target.value)} sx={{ minWidth: 210 }}>
                   <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
@@ -139,6 +261,13 @@ const PersetujuanKantinPage = () => {
                     <TableBody>
                       {pencairanQuery.isLoading ? (
                         <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><CircularProgress size={26} /></TableCell></TableRow>
+                      ) : pencairanQuery.isError ? (
+                        <BarisGalatTabel
+                          colSpan={6}
+                          error={pencairanQuery.error}
+                          fallback="Gagal memuat antrean pencairan kantin."
+                          onCobaLagi={() => pencairanQuery.refetch()}
+                        />
                       ) : daftarPencairan.length === 0 ? (
                         <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><Typography color="text.secondary">Tidak ada antrean pencairan.</Typography></TableCell></TableRow>
                       ) : (
@@ -162,7 +291,12 @@ const PersetujuanKantinPage = () => {
                                 <Typography variant="body2" fontWeight={700}>{formatRupiah(item.nominal)}</Typography>
                                 <Typography variant="caption" color="text.secondary">Bersih {formatRupiah(item.nominal_diterima)}</Typography>
                               </TableCell>
-                              <TableCell align="center"><Chip size="small" label={st.label} color={st.color} /></TableCell>
+                              <TableCell align="center">
+                                <Stack spacing={0.5} alignItems="center">
+                                  <Chip size="small" label={st.label} color={st.color} />
+                                  {item.tahap_pg && <Typography variant="caption" color="text.secondary">{item.tahap_pg}</Typography>}
+                                </Stack>
+                              </TableCell>
                               <TableCell align="center">
                                 {item.status === 'MENUNGGU_SUPER_ADMIN' ? (
                                   <Stack direction="row" spacing={1} justifyContent="center">
@@ -185,8 +319,22 @@ const PersetujuanKantinPage = () => {
                                       Tolak
                                     </Button>
                                   </Stack>
+                                ) : item.status === 'DIPROSES' ? (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    disabled={sibuk}
+                                    onClick={() => {
+                                      setDialogManual({ jenis: 'pencairan', id: item.id, kode: item.kode_pencairan });
+                                      setKeputusanManual('SELESAI');
+                                      setBuktiManual('');
+                                      setCatatanManual('');
+                                    }}
+                                  >
+                                    Selesaikan Manual
+                                  </Button>
                                 ) : (
-                                  <Typography variant="caption" color="text.secondary">{item.referensi_eksternal || item.alasan_tolak || 'Final'}</Typography>
+                                  <Typography variant="caption" color="text.secondary">{item.bukti_manual || item.referensi_eksternal || item.alasan_tolak || 'Final'}</Typography>
                                 )}
                               </TableCell>
                             </TableRow>
@@ -204,7 +352,7 @@ const PersetujuanKantinPage = () => {
             <Stack spacing={2}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                 <Typography variant="body2" color="text.secondary">
-                  Seluruh pengajuan pengembalian saldo murid lulus/pindah diverifikasi Super Admin sebelum transfer keluar dikirim ke Payment Gateway.
+                  Seluruh pengajuan pengembalian saldo murid lulus/pindah diverifikasi Super Admin sebelum transfer dikirim. Pengajuan yang ditahan chargeback hanya dapat ditolak untuk rekonsiliasi.
                 </Typography>
                 <CustomSelect size="small" displayEmpty value={statusRefund} onChange={(e) => setStatusRefund(e.target.value)} sx={{ minWidth: 210 }}>
                   <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
@@ -232,6 +380,13 @@ const PersetujuanKantinPage = () => {
                     <TableBody>
                       {refundQuery.isLoading ? (
                         <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><CircularProgress size={26} /></TableCell></TableRow>
+                      ) : refundQuery.isError ? (
+                        <BarisGalatTabel
+                          colSpan={6}
+                          error={refundQuery.error}
+                          fallback="Gagal memuat antrean pengembalian saldo murid."
+                          onCobaLagi={() => refundQuery.refetch()}
+                        />
                       ) : daftarRefund.length === 0 ? (
                         <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><Typography color="text.secondary">Tidak ada antrean pengembalian saldo.</Typography></TableCell></TableRow>
                       ) : (
@@ -250,12 +405,22 @@ const PersetujuanKantinPage = () => {
                               <TableCell>
                                 <Typography variant="body2">Akun Wali: <b>{item.nama_pemohon_snapshot}</b></Typography>
                                 <Typography variant="body2">Rekening ({item.nama_bank} {item.nomor_rekening}): <b>{item.nama_pemilik_rekening}</b></Typography>
+                                {item.ditahan_chargeback && (
+                                  <Typography variant="caption" color="error.main" display="block">
+                                    {item.alasan_tahan_chargeback || 'Ditahan karena chargeback top-up pada dompet.'}
+                                  </Typography>
+                                )}
                               </TableCell>
                               <TableCell align="right">
                                 <Typography variant="body2" fontWeight={700}>{formatRupiah(item.nominal)}</Typography>
                                 <Typography variant="caption" color="text.secondary">Bersih {formatRupiah(item.nominal_diterima)}</Typography>
                               </TableCell>
-                              <TableCell align="center"><Chip size="small" label={st.label} color={st.color} /></TableCell>
+                              <TableCell align="center">
+                                <Stack spacing={0.5} alignItems="center">
+                                  <Chip size="small" label={st.label} color={st.color} />
+                                  {item.ditahan_chargeback && <Chip size="small" label="Ditahan Chargeback" color="error" variant="outlined" />}
+                                </Stack>
+                              </TableCell>
                               <TableCell align="center">
                                 {item.status === 'MENUNGGU_SUPER_ADMIN' ? (
                                   <Stack direction="row" spacing={1} justifyContent="center">
@@ -263,7 +428,7 @@ const PersetujuanKantinPage = () => {
                                       size="small"
                                       variant="contained"
                                       color="success"
-                                      disabled={sibuk}
+                                      disabled={sibuk || Boolean(item.ditahan_chargeback)}
                                       onClick={() => keputusanRefundMutation.mutate({ id: item.id, payload: { keputusan: 'SETUJUI' } })}
                                     >
                                       Setujui & Cairkan
@@ -278,13 +443,181 @@ const PersetujuanKantinPage = () => {
                                       Tolak
                                     </Button>
                                   </Stack>
+                                ) : item.status === 'DIPROSES' ? (
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    disabled={sibuk}
+                                    onClick={() => {
+                                      setDialogManual({ jenis: 'refund', id: item.id, kode: item.kode_pengembalian });
+                                      setKeputusanManual('SELESAI');
+                                      setBuktiManual('');
+                                      setCatatanManual('');
+                                    }}
+                                  >
+                                    Selesaikan Manual
+                                  </Button>
                                 ) : (
-                                  <Typography variant="caption" color="text.secondary">{item.referensi_eksternal || item.alasan_tolak || 'Final'}</Typography>
+                                  <Typography variant="caption" color="text.secondary">{item.bukti_manual || item.referensi_eksternal || item.alasan_tolak || 'Final'}</Typography>
                                 )}
                               </TableCell>
                             </TableRow>
                           );
                         })
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Paper>
+            </Stack>
+          )}
+
+          {tab === 2 && (
+            <Stack spacing={2}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+                <Typography variant="body2" color="text.secondary">
+                  Antrean pembayaran top-up VA/QRIS yang diterima sesudah murid lulus/pindah atau dompet dinonaktifkan. Catat bukti pengembalian sesudah dana dikembalikan ke pembayar.
+                </Typography>
+                <CustomSelect size="small" displayEmpty value={statusPerluRefund} onChange={(e) => setStatusPerluRefund(e.target.value)} sx={{ minWidth: 210 }}>
+                  <MenuItem value="PERLU_REFUND">Menunggu Pengembalian</MenuItem>
+                  <MenuItem value="DIKEMBALIKAN">Sudah Dikembalikan</MenuItem>
+                </CustomSelect>
+              </Box>
+
+              <Paper variant="outlined">
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Waktu / Kode Tagihan</TableCell>
+                        <TableCell>Sekolah & Murid</TableCell>
+                        <TableCell>Wali Pembayar & Alasan</TableCell>
+                        <TableCell align="right">Nominal</TableCell>
+                        <TableCell align="center">Status</TableCell>
+                        <TableCell align="center">Aksi</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {perluRefundQuery.isLoading ? (
+                        <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><CircularProgress size={26} /></TableCell></TableRow>
+                      ) : perluRefundQuery.isError ? (
+                        <BarisGalatTabel
+                          colSpan={6}
+                          error={perluRefundQuery.error}
+                          fallback="Gagal memuat antrean dana top-up PERLU_REFUND."
+                          onCobaLagi={() => perluRefundQuery.refetch()}
+                        />
+                      ) : daftarPerluRefund.length === 0 ? (
+                        <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4 }}><Typography color="text.secondary">Tidak ada dana top-up dalam antrean ini.</Typography></TableCell></TableRow>
+                      ) : (
+                        daftarPerluRefund.map((item) => (
+                          <TableRow key={item.id} hover>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>{item.kode_tagihan}</Typography>
+                              <Typography variant="caption" color="text.secondary">{formatWaktu(item.dibayar_pada || item.dibuat_pada, 'Asia/Jakarta')}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>{item.nama_sekolah || `Sekolah #${item.sekolah_id}`}</Typography>
+                              <Typography variant="caption" color="text.secondary">{item.nama_siswa || '-'} ({item.status_siswa || '-'})</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2">{item.nama_wali || '-'}</Typography>
+                              <Typography variant="caption" color="text.secondary">{item.alasan_gagal || '-'}</Typography>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" fontWeight={700}>{formatRupiah(item.nominal)}</Typography>
+                            </TableCell>
+                            <TableCell align="center">
+                              <Chip
+                                size="small"
+                                label={item.status === 'DIKEMBALIKAN' ? 'Dikembalikan' : 'Perlu Refund'}
+                                color={item.status === 'DIKEMBALIKAN' ? 'success' : 'warning'}
+                              />
+                            </TableCell>
+                            <TableCell align="center">
+                              {item.status === 'PERLU_REFUND' ? (
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  disabled={sibuk}
+                                  onClick={() => {
+                                    setDialogPerluRefund(item);
+                                    setBuktiPerluRefund('');
+                                    setCatatanPerluRefund('');
+                                  }}
+                                >
+                                  Catat Dikembalikan
+                                </Button>
+                              ) : (
+                                <Typography variant="caption" color="text.secondary">{item.bukti_pengembalian || 'Selesai'}</Typography>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Paper>
+            </Stack>
+          )}
+
+          {tab === 3 && (
+            <Stack spacing={2}>
+              <Typography variant="body2" color="text.secondary">
+                Murid lulus/pindah dengan sisa saldo sama dengan atau di bawah biaya transfer ({formatRupiah(biayaTransferKecil)}) dibayarkan tunai oleh sekolah dan penutupannya dicatat oleh Super Admin.
+              </Typography>
+
+              <Paper variant="outlined">
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>Sekolah</TableCell>
+                        <TableCell>Murid & Status</TableCell>
+                        <TableCell align="right">Sisa Saldo</TableCell>
+                        <TableCell align="center">Aksi</TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {saldoKecilQuery.isLoading ? (
+                        <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4 }}><CircularProgress size={26} /></TableCell></TableRow>
+                      ) : saldoKecilQuery.isError ? (
+                        <BarisGalatTabel
+                          colSpan={4}
+                          error={saldoKecilQuery.error}
+                          fallback="Gagal memuat daftar saldo kecil murid lulus/pindah."
+                          onCobaLagi={() => saldoKecilQuery.refetch()}
+                        />
+                      ) : daftarSaldoKecil.length === 0 ? (
+                        <TableRow><TableCell colSpan={4} align="center" sx={{ py: 4 }}><Typography color="text.secondary">Tidak ada murid lulus/pindah dengan saldo kecil yang menunggu penutupan tunai.</Typography></TableCell></TableRow>
+                      ) : (
+                        daftarSaldoKecil.map((item) => (
+                          <TableRow key={item.siswa_id} hover>
+                            <TableCell>{item.nama_sekolah || `Sekolah #${item.sekolah_id}`}</TableCell>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>{item.nama_siswa}</Typography>
+                              <Typography variant="caption" color="text.secondary">{`${item.status}${item.nis ? ` · NIS ${item.nis}` : ''}`}</Typography>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" fontWeight={700}>{formatRupiah(item.saldo)}</Typography>
+                            </TableCell>
+                            <TableCell align="center">
+                              <Button
+                                size="small"
+                                variant="contained"
+                                disabled={sibuk}
+                                onClick={() => {
+                                  setDialogTunaiKecil(item);
+                                  setBuktiTunaiKecil('');
+                                  setCatatanTunaiKecil('');
+                                }}
+                              >
+                                Catat Penutupan Tunai
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
                       )}
                     </TableBody>
                   </Table>
@@ -299,23 +632,25 @@ const PersetujuanKantinPage = () => {
         <DialogTitle>Tolak Pengajuan</DialogTitle>
         <DialogContent>
           <TextField
+            autoFocus
+            margin="dense"
             label="Alasan Penolakan"
+            fullWidth
+            multiline
+            rows={3}
             value={alasanTolak}
             onChange={(e) => setAlasanTolak(e.target.value)}
-            multiline
-            minRows={3}
-            fullWidth
-            sx={{ mt: 1 }}
-            placeholder="Minimal 5 karakter"
+            helperText="Minimal 5 karakter. Saldo otomatis dikembalikan ke dompet/kantin."
           />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogTolak(null)} disabled={sibuk}>Batal</Button>
           <Button
-            variant="contained"
             color="error"
+            variant="contained"
             disabled={sibuk || alasanTolak.trim().length < 5}
             onClick={() => {
+              if (!dialogTolak) return;
               const payload = { keputusan: 'TOLAK', alasan_tolak: alasanTolak.trim() };
               if (dialogTolak.jenis === 'pencairan') {
                 keputusanPencairanMutation.mutate({ id: dialogTolak.id, payload });
@@ -324,7 +659,148 @@ const PersetujuanKantinPage = () => {
               }
             }}
           >
-            Konfirmasi Tolak
+            Tolak & Pulihkan Saldo
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(dialogManual)} onClose={() => !sibuk && setDialogManual(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Penyelesaian Manual Berbukti ({dialogManual?.kode})</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <CustomSelect size="small" value={keputusanManual} onChange={(e) => setKeputusanManual(e.target.value)}>
+              <MenuItem value="SELESAI">Tandai SELESAI (Dana sudah terkirim di dashboard PG)</MenuItem>
+              <MenuItem value="GAGAL">Tandai GAGAL (Dana tidak terkirim, pulihkan saldo)</MenuItem>
+            </CustomSelect>
+            <TextField
+              label="Nomor Referensi / Bukti Penyedia"
+              fullWidth
+              value={buktiManual}
+              onChange={(e) => setBuktiManual(e.target.value)}
+              helperText="Wajib diisi (minimal 3 karakter, mis. reference_no IRIS / nomor mutasi bank)."
+            />
+            <TextField
+              label="Catatan (opsional)"
+              fullWidth
+              multiline
+              rows={2}
+              value={catatanManual}
+              onChange={(e) => setCatatanManual(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogManual(null)} disabled={sibuk}>Batal</Button>
+          <Button
+            variant="contained"
+            disabled={sibuk || buktiManual.trim().length < 3}
+            onClick={() => {
+              if (!dialogManual) return;
+              const payload = {
+                keputusan: keputusanManual,
+                bukti_manual: buktiManual.trim(),
+                ...(catatanManual.trim() ? { catatan: catatanManual.trim() } : {}),
+              };
+              if (dialogManual.jenis === 'pencairan') {
+                manualPencairanMutation.mutate({ id: dialogManual.id, payload });
+              } else {
+                manualRefundMutation.mutate({ id: dialogManual.id, payload });
+              }
+            }}
+          >
+            Simpan Keputusan Manual
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(dialogPerluRefund)} onClose={() => !sibuk && setDialogPerluRefund(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Catat Pengembalian Dana Top-Up</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Typography variant="body2">
+              {dialogPerluRefund ? `${dialogPerluRefund.kode_tagihan} · ${formatRupiah(dialogPerluRefund.nominal)}` : ''}
+            </Typography>
+            <TextField
+              autoFocus
+              label="Bukti / Referensi Pengembalian"
+              fullWidth
+              value={buktiPerluRefund}
+              onChange={(e) => setBuktiPerluRefund(e.target.value)}
+              helperText="Wajib diisi (minimal 3 karakter, mis. nomor bukti transfer/refund PG)."
+            />
+            <TextField
+              label="Catatan Penyelesaian (opsional)"
+              fullWidth
+              multiline
+              rows={2}
+              value={catatanPerluRefund}
+              onChange={(e) => setCatatanPerluRefund(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogPerluRefund(null)} disabled={sibuk}>Batal</Button>
+          <Button
+            variant="contained"
+            color="success"
+            disabled={sibuk || buktiPerluRefund.trim().length < 3}
+            onClick={() => {
+              if (!dialogPerluRefund) return;
+              selesaikanPerluRefundMutation.mutate({
+                id: dialogPerluRefund.id,
+                payload: {
+                  bukti_pengembalian: buktiPerluRefund.trim(),
+                  ...(catatanPerluRefund.trim() ? { catatan_penyelesaian: catatanPerluRefund.trim() } : {}),
+                },
+              });
+            }}
+          >
+            Tandai Dikembalikan
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(dialogTunaiKecil)} onClose={() => !sibuk && setDialogTunaiKecil(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Catat Penutupan Tunai Saldo Kecil</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            <Typography variant="body2">
+              {dialogTunaiKecil ? `${dialogTunaiKecil.nama_siswa} · ${formatRupiah(dialogTunaiKecil.saldo)}` : ''}
+            </Typography>
+            <TextField
+              autoFocus
+              label="Nomor Kwitansi / Bukti Penyerahan Tunai"
+              fullWidth
+              value={buktiTunaiKecil}
+              onChange={(e) => setBuktiTunaiKecil(e.target.value)}
+              helperText="Wajib diisi (minimal 3 karakter). Saldo murid akan ditutup menjadi Rp0."
+            />
+            <TextField
+              label="Catatan (opsional)"
+              fullWidth
+              multiline
+              rows={2}
+              value={catatanTunaiKecil}
+              onChange={(e) => setCatatanTunaiKecil(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDialogTunaiKecil(null)} disabled={sibuk}>Batal</Button>
+          <Button
+            variant="contained"
+            color="success"
+            disabled={sibuk || buktiTunaiKecil.trim().length < 3}
+            onClick={() => {
+              if (!dialogTunaiKecil) return;
+              catatTunaiKecilMutation.mutate({
+                siswa_id: dialogTunaiKecil.siswa_id,
+                bukti_penyerahan: buktiTunaiKecil.trim(),
+                ...(catatanTunaiKecil.trim() ? { catatan: catatanTunaiKecil.trim() } : {}),
+              });
+            }}
+          >
+            Catat & Tutup Saldo
           </Button>
         </DialogActions>
       </Dialog>
