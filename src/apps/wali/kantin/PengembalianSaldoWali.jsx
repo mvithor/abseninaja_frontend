@@ -1,0 +1,242 @@
+// Pengembalian saldo murid lulus / pindah (khusus wali utama). Tampil otomatis bila akun wali memiliki anak berstatus
+// alumni atau mutasi keluar yang masih memiliki saldo atau riwayat pengembalian.
+import { useId, useRef, useState } from 'react';
+import { Snackbar } from '@mui/material';
+import { IconBuildingBank, IconInfoCircle } from '@tabler/icons-react';
+import DialogWali from 'src/apps/wali/prestasi/DialogWali';
+import { formatRupiah } from 'src/apps/admin-kantin/kantin';
+import {
+  buatIdempotencyKeyTopup,
+  cocokNamaWali,
+  galatIsianRefund,
+  hasilAjukanRefund,
+  infoStatusRefund,
+} from './dataKantin';
+import { useAjukanRefund, useAnakLayakRefund } from './useKantinWali';
+import 'src/apps/wali/data-anak/da.css';
+import './kantin.css';
+
+const LABEL_STATUS_MURID = {
+  alumni: 'Lulus',
+  mutasi_keluar: 'Pindah / Keluar',
+};
+
+const PengembalianSaldoWali = () => {
+  const formId = useId();
+  const q = useAnakLayakRefund();
+  const ajukan = useAjukanRefund();
+  const mengirim = useRef(false);
+  const kunciIdem = useRef(buatIdempotencyKeyTopup());
+
+  const [target, setTarget] = useState(null);
+  const [kodeBank, setKodeBank] = useState('BCA');
+  const [nomorRekening, setNomorRekening] = useState('');
+  const [namaPemilik, setNamaPemilik] = useState('');
+  const [catatan, setCatatan] = useState('');
+  const [galat, setGalat] = useState('');
+  const [notifikasi, setNotifikasi] = useState('');
+
+  const data = q.data;
+  const items = data?.items || [];
+  if (q.isPending || q.isError || items.length === 0) return null;
+
+  const biayaTransfer = data?.biaya_transfer ?? 2500;
+  const namaWali = data?.nama_wali || '';
+  const daftarBank = data?.daftar_bank || [
+    { kode: 'BCA', nama: 'Bank Central Asia (BCA)' },
+    { kode: 'BNI', nama: 'Bank Negara Indonesia (BNI)' },
+    { kode: 'BRI', nama: 'Bank Rakyat Indonesia (BRI)' },
+    { kode: 'MANDIRI', nama: 'Bank Mandiri' },
+    { kode: 'BSI', nama: 'Bank Syariah Indonesia (BSI)' },
+    { kode: 'PERMATA', nama: 'Bank Permata' },
+  ];
+
+  const bukaDialog = (anak) => {
+    setTarget(anak);
+    setKodeBank('BCA');
+    setNomorRekening('');
+    setNamaPemilik(namaWali);
+    setCatatan('');
+    setGalat('');
+    kunciIdem.current = buatIdempotencyKeyTopup();
+  };
+
+  const tutupDialog = () => {
+    if (!ajukan.isPending) setTarget(null);
+  };
+
+  const namaCocok = target ? cocokNamaWali(namaPemilik, namaWali) : false;
+
+  const kirim = (e) => {
+    e.preventDefault();
+    if (!target || mengirim.current || ajukan.isPending) return;
+    const salah = galatIsianRefund({ kodeBank, nomorRekening, namaPemilik });
+    setGalat(salah);
+    if (salah) return;
+    mengirim.current = true;
+    ajukan.mutate(
+      {
+        siswaId: target.siswa_id,
+        badan: {
+          kode_bank: kodeBank,
+          nomor_rekening: nomorRekening.replace(/[\s-]+/g, '').trim(),
+          nama_pemilik_rekening: namaPemilik.trim(),
+          idempotency_key: kunciIdem.current,
+          ...(catatan.trim() ? { catatan: catatan.trim() } : {}),
+        },
+      },
+      {
+        onSuccess: (res) => {
+          setTarget(null);
+          kunciIdem.current = buatIdempotencyKeyTopup();
+          setNotifikasi(res?.msg || 'Pengajuan pengembalian saldo berhasil dikirim.');
+        },
+        onError: (err) => setGalat(hasilAjukanRefund(err)),
+        onSettled: () => { mengirim.current = false; },
+      }
+    );
+  };
+
+  return (
+    <>
+      <section className="kt" aria-label="Pengembalian saldo murid lulus atau pindah">
+        <div className="kt-h">
+          <h2>Pengembalian saldo murid lulus / pindah</h2>
+        </div>
+        <p className="catatan">
+          Pengembalian saldo hanya dapat diajukan wali utama sesudah sekolah menandai murid lulus atau pindah. Admin sekolah menerima notifikasi setiap pengajuan.
+        </p>
+        <ul>
+          {items.map((anak) => {
+            const terakhir = anak.pengembalian_terakhir;
+            const stRefund = terakhir ? infoStatusRefund(terakhir.status) : null;
+            return (
+              <li key={anak.siswa_id} className="row" style={{ cursor: 'default' }}>
+                <span className="ico" aria-hidden="true"><IconBuildingBank size={18} stroke={1.8} /></span>
+                <span className="tx">
+                  <span className="tt">{anak.nama}</span>
+                  <span className="mt">
+                    <span>{LABEL_STATUS_MURID[anak.status] || anak.status}</span>
+                    <span>{anak.nama_sekolah}</span>
+                    {anak.nis && <span>{`NISN ${anak.nis}`}</span>}
+                  </span>
+                  {stRefund && (
+                    <span className={`tg ${stRefund.kelas}`.trim()} style={{ marginTop: 4, display: 'inline-block' }}>
+                      {stRefund.label}
+                    </span>
+                  )}
+                </span>
+                <span className="knjml">
+                  <b>{formatRupiah(anak.saldo)}</b>
+                  {anak.bisa_ajukan ? (
+                    <button type="button" className="btn-p" onClick={() => bukaDialog(anak)}>
+                      Ajukan pengembalian
+                    </button>
+                  ) : !anak.is_wali_utama ? (
+                    <small>Khusus wali utama</small>
+                  ) : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {target && (
+        <DialogWali
+          buka
+          onTutup={tutupDialog}
+          ikon={IconBuildingBank}
+          judul="Ajukan pengembalian saldo"
+          sub={[target.nama, formatRupiah(target.saldo)]}
+          kaki={(
+            <>
+              <button type="button" className="btn-t" onClick={tutupDialog} disabled={ajukan.isPending}>Batal</button>
+              <button type="submit" form={formId} className="btn-p" disabled={ajukan.isPending}>
+                {ajukan.isPending ? 'Memproses...' : 'Kirim pengajuan'}
+              </button>
+            </>
+          )}
+        >
+          <form id={formId} className="da knform" noValidate onSubmit={kirim}>
+            {galat && <p className="kngalat" role="alert">{galat}</p>}
+
+            <div className="knkode">
+              <span className="mt-l">Rincian pengembalian</span>
+              <span>{`Saldo dikembalikan: ${formatRupiah(target.saldo)}`}</span>
+              <span>{`Biaya transfer: ${formatRupiah(biayaTransfer)}`}</span>
+              <b>{`Dana diterima: ${formatRupiah(Math.max(0, target.saldo - biayaTransfer))}`}</b>
+            </div>
+
+            <label className="knnominal">
+              <span>Bank tujuan</span>
+              <select
+                className="inp"
+                value={kodeBank}
+                onChange={(e) => { setKodeBank(e.target.value); kunciIdem.current = buatIdempotencyKeyTopup(); }}
+              >
+                {daftarBank.map((b) => (
+                  <option key={b.kode} value={b.kode}>{b.nama}</option>
+                ))}
+              </select>
+            </label>
+
+            <label className="knnominal">
+              <span>Nomor rekening</span>
+              <input
+                className="inp"
+                inputMode="numeric"
+                value={nomorRekening}
+                onChange={(e) => { setNomorRekening(e.target.value); setGalat(''); kunciIdem.current = buatIdempotencyKeyTopup(); }}
+                placeholder="Contoh: 1234567890"
+              />
+            </label>
+
+            <label className="knnominal">
+              <span>Nama pemilik rekening</span>
+              <input
+                className="inp"
+                value={namaPemilik}
+                onChange={(e) => { setNamaPemilik(e.target.value); setGalat(''); kunciIdem.current = buatIdempotencyKeyTopup(); }}
+                placeholder="Sesuai buku tabungan"
+              />
+            </label>
+
+            {namaPemilik.trim().length >= 3 && (
+              <div className="note" role="status">
+                <span className="ico"><IconInfoCircle size={20} stroke={1.8} aria-hidden="true" /></span>
+                <div className="tx">
+                  <b>{namaCocok ? 'Nama cocok dengan akun wali' : 'Nama berbeda dengan akun wali'}</b>
+                  <span>
+                    {namaCocok
+                      ? 'Pengembalian akan diproses otomatis melalui penyedia pembayaran.'
+                      : 'Karena nama pemilik rekening berbeda dengan nama akun wali, pengajuan akan diverifikasi Super Admin terlebih dahulu.'}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <label className="knnominal">
+              <span>Catatan (opsional)</span>
+              <input
+                className="inp"
+                value={catatan}
+                onChange={(e) => setCatatan(e.target.value)}
+              />
+            </label>
+          </form>
+        </DialogWali>
+      )}
+
+      <Snackbar
+        open={Boolean(notifikasi)}
+        autoHideDuration={4500}
+        onClose={() => setNotifikasi('')}
+        message={notifikasi}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
+    </>
+  );
+};
+
+export default PengembalianSaldoWali;

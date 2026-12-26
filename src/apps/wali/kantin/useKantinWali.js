@@ -148,3 +148,32 @@ export const useSinkronTagihanTopup = (siswaId) => {
     },
   }));
 };
+
+/** Daftar anak berstatus lulus/pindah yang masih memiliki saldo atau riwayat pengembalian. */
+export const useAnakLayakRefund = () => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'refund-anak', userId],
+    queryFn: async () => (await axiosInstance.get(`${KANTIN_WALI_API}/pengembalian/anak`)).data?.data,
+    enabled: wali,
+  });
+};
+
+/** Mengajukan pengembalian saldo murid lulus/pindah oleh Wali Utama. */
+export const useAjukanRefund = () => {
+  const klien = useQueryClient();
+  const muatUlang = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'refund-anak'] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet'] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'ajukan-refund'],
+    mutationFn: async ({ siswaId, badan }) => {
+      const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, badan, { headers })).data;
+    },
+    onSuccess: muatUlang,
+    onError: muatUlang,
+  }));
+};

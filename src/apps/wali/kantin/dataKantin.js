@@ -105,7 +105,12 @@ export const parameterRiwayat = ({ jenis, kantin, dari, sampai, page }, zona) =>
 
 // ---------------- Transaksi ----------------
 
-const JUDUL_JENIS = { BELANJA: 'Belanja', TOPUP: 'Isi saldo', REVERSAL: 'Pembatalan belanja' };
+const JUDUL_JENIS = {
+  BELANJA: 'Belanja',
+  TOPUP: 'Isi saldo',
+  REVERSAL: 'Pembatalan belanja',
+  REFUND: 'Pengembalian saldo',
+};
 
 export const judulTransaksi = (trx) => JUDUL_JENIS[trx?.jenis_transaksi] || 'Transaksi';
 
@@ -357,4 +362,59 @@ export const hasilSinkronTagihan = (err) => {
   if (status === 503) return 'Penyedia pembayaran sedang sibuk. Coba periksa status lagi sebentar.';
   if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
   return 'Status tagihan gagal diperiksa. Coba lagi sebentar.';
+};
+
+// ---------------- Pengembalian saldo murid lulus / pindah ----------------
+
+export const STATUS_REFUND_WALI = Object.freeze({
+  MENUNGGU_SUPER_ADMIN: { label: 'Menunggu persetujuan Super Admin', kelas: 'kntag-tunggu' },
+  DIPROSES: { label: 'Sedang diproses', kelas: 'kntag-tunggu' },
+  SELESAI: { label: 'Selesai dicairkan', kelas: 'hadir' },
+  DITOLAK: { label: 'Ditolak', kelas: 'alpa' },
+  GAGAL: { label: 'Gagal transfer', kelas: 'alpa' },
+});
+
+export const infoStatusRefund = (status) =>
+  STATUS_REFUND_WALI[status] || { label: status || 'Tidak dikenal', kelas: '' };
+
+const normalisasiNamaWali = (teks) =>
+  String(teks || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+export const cocokNamaWali = (namaRekening, namaWali) => {
+  const a = normalisasiNamaWali(namaRekening);
+  const b = normalisasiNamaWali(namaWali);
+  return Boolean(a) && Boolean(b) && a === b;
+};
+
+export const galatIsianRefund = ({ kodeBank, nomorRekening, namaPemilik }) => {
+  if (!String(kodeBank || '').trim()) return 'Pilih bank tujuan pengembalian.';
+  const nomor = String(nomorRekening || '').replace(/[\s-]+/g, '').trim();
+  if (!/^\d{6,30}$/.test(nomor)) return 'Nomor rekening harus berisi 6 sampai 30 digit angka.';
+  if (String(namaPemilik || '').trim().length < 3) return 'Isi nama pemilik rekening minimal 3 karakter.';
+  return '';
+};
+
+export const hasilAjukanRefund = (err) => {
+  const status = err?.response?.status;
+  const data = err?.response?.data;
+  if (status === 403 && data?.kode === 'BUKAN_WALI_UTAMA') {
+    return 'Pengembalian saldo murid hanya dapat diajukan oleh wali utama.';
+  }
+  if (status === 422 && data?.kode === 'MURID_MASIH_AKTIF') {
+    return 'Pengembalian saldo baru dapat diajukan setelah sekolah menandai murid lulus atau pindah.';
+  }
+  if (status === 422 && data?.kode === 'SALDO_KOSONG') {
+    return data?.msg || 'Saldo murid tidak mencukupi untuk dikembalikan.';
+  }
+  if (status === 409 && data?.kode === 'PENGEMBALIAN_SUDAH_DIAJUKAN') {
+    return 'Pengajuan pengembalian saldo untuk murid ini sedang diproses.';
+  }
+  if (status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+  if (status === 503) return 'Layanan pembayaran sedang sibuk. Coba lagi sebentar.';
+  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
+  return data?.msg || 'Pengajuan pengembalian saldo gagal dikirim.';
 };
