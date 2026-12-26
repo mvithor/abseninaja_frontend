@@ -35,7 +35,7 @@ import {
 import PageContainer from 'src/components/container/PageContainer';
 import logoDark from 'src/assets/images/logos/dark-logo.svg';
 
-// GANTI dengan kontak resmi Absenin Aja sebelum tayang.
+// GANTI dengan kontak resmi Abseninaja sebelum tayang.
 const CONTACT = {
   whatsappNumber: '6281234567890', // format internasional tanpa tanda +
   whatsappDisplay: '0812-3456-7890',
@@ -43,7 +43,7 @@ const CONTACT = {
 };
 
 const WA_LINK = `https://wa.me/${CONTACT.whatsappNumber}?text=${encodeURIComponent(
-  'Halo Absenin Aja, saya ingin tahu lebih lanjut tentang platform sekolah Anda.',
+  'Halo Abseninaja, saya ingin tahu lebih lanjut tentang platform sekolah Anda.',
 )}`;
 
 const navLinks = [
@@ -119,7 +119,7 @@ export default function Landing() {
 
   return (
     <PageContainer
-      title="Absenin Aja | Tata Kelola & Absensi Sekolah"
+      title="Abseninaja | Tata Kelola & Absensi Sekolah"
       description="Solusi terintegrasi untuk absensi digital dan manajemen akademik sekolah."
     >
       <Box sx={{ bgcolor: 'background.paper', color: 'text.primary' }}>
@@ -143,7 +143,7 @@ export default function Landing() {
               sx={{ height: 72 }}
             >
               <Box component={RouterLink} to="/" sx={{ display: 'flex' }}>
-                <img src={logoDark} alt="Absenin Aja" style={{ height: 30 }} />
+                <img src={logoDark} alt="Abseninaja" style={{ height: 30 }} />
               </Box>
 
               {/* Nav links (desktop) */}
@@ -219,7 +219,7 @@ export default function Landing() {
           PaperProps={{ sx: { width: 280, p: 2 } }}
         >
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 1 }}>
-            <img src={logoDark} alt="Absenin Aja" style={{ height: 26 }} />
+            <img src={logoDark} alt="Abseninaja" style={{ height: 26 }} />
             <IconButton onClick={closeMobile} aria-label="Tutup menu">
               <IconX />
             </IconButton>
@@ -299,7 +299,7 @@ export default function Landing() {
               >
                 Absensi & tata kelola sekolah, cukup{' '}
                 <Box component="span" sx={{ color: primary }}>
-                  Absenin Aja
+                  Abseninaja
                 </Box>
               </Typography>
               <Typography
@@ -601,7 +601,7 @@ export default function Landing() {
               Siap merapikan tata kelola sekolah Anda?
             </Typography>
             <Typography sx={{ opacity: 0.9, maxWidth: 560, mx: 'auto', mb: 4 }}>
-              Masuk ke akun Absenin Aja Anda dan mulai kelola absensi serta administrasi sekolah hari ini.
+              Masuk ke akun Abseninaja Anda dan mulai kelola absensi serta administrasi sekolah hari ini.
             </Typography>
             <Button
               component={RouterLink}
@@ -617,7 +617,7 @@ export default function Landing() {
                 '&:hover': { bgcolor: alpha('#ffffff', 0.9) },
               }}
             >
-              Masuk ke Absenin Aja
+              Masuk ke Abseninaja
             </Button>
           </Box>
         </Container>
@@ -627,7 +627,7 @@ export default function Landing() {
           <Container maxWidth="lg" sx={{ py: { xs: 6, md: 8 } }}>
             <Grid container spacing={4}>
               <Grid size={{ xs: 12, md: 4 }}>
-                <img src={logoDark} alt="Absenin Aja" style={{ height: 28 }} />
+                <img src={logoDark} alt="Abseninaja" style={{ height: 28 }} />
                 <Typography sx={{ color: 'text.secondary', fontSize: 14, mt: 2, maxWidth: 300, lineHeight: 1.7 }}>
                   Solusi terintegrasi untuk absensi digital dan manajemen akademik sekolah.
                 </Typography>
@@ -686,7 +686,7 @@ export default function Landing() {
 
             <Divider sx={{ my: 4 }} />
             <Typography sx={{ color: 'text.secondary', fontSize: 13, textAlign: 'center' }}>
-              © {new Date().getFullYear()} Absenin Aja. Seluruh hak cipta dilindungi.
+              © {new Date().getFullYear()} Abseninaja. Seluruh hak cipta dilindungi.
             </Typography>
           </Container>
         </Box>

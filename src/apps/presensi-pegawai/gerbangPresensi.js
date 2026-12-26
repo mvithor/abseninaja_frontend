@@ -6,7 +6,7 @@ export const PORTAL_PRESENSI = 'presensi-pegawai';
 export const JALUR_PORTAL_PRESENSI = '/dashboard/presensi-pegawai';
 
 export const PENJELASAN_FITUR_MATI = 'Fitur ini belum dinyalakan untuk sekolah, jadi halaman tidak dibuka. '
-  + 'Hubungi pengelola Absenin Aja bila presensi pegawai perlu dipakai.';
+  + 'Hubungi pengelola Abseninaja bila presensi pegawai perlu dipakai.';
 
 export const PENJELASAN_SESI_TERBATAS = 'Sesi presensi tidak dapat memuat ulang status fitur karena konteksnya terbatas. '
   + 'Masuk kembali untuk memperbarui status fitur dan persona.';

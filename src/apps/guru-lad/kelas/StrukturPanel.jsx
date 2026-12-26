@@ -107,7 +107,7 @@ function ParameterKelas({ kelas, readOnly, onBerubah }) {
           {bidangAmbang('ambang_pengayaan', 'Perlu pengayaan mulai dari', 'Di atas ini: pengayaan')}
         </Box>
         <Box sx={gridKolom}>
-          <KolomIsian id="bobot-nilai" label="Bobot nilai akhir (%)" value={f.nilai} onChange={ubah('nilai')} disabled={readOnly} ikon={<IconPercentage size={22} />} bantuan="Bobot nilai akhir + SAS = 100" inputMode="decimal" />
+          <KolomIsian id="bobot-nilai" label="Bobot nilai akhir (%)" value={f.nilai} onChange={ubah('nilai')} disabled={readOnly} ikon={<IconPercentage size={22} />} bantuan="Bobot nilai akhir + SAS = 100. Nilai rapor belum dihitung." inputMode="decimal" />
           <KolomIsian id="bobot-sas" label="Bobot SAS (%)" value={f.sas} onChange={ubah('sas')} disabled={readOnly} ikon={<IconPercentage size={22} />} inputMode="decimal" />
         </Box>
       </Box>

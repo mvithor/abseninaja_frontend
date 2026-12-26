@@ -102,7 +102,7 @@ const GrafikBatang = ({ batang, dipilih: tanggalPilih, onPilih }) => {
             onKeyDown={onPilih ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPilih(b.tanggal); } } : undefined}
             aria-label={b.absen === null
               ? `${labelHariPendek(b.tanggal)}: ${b.libur ? 'libur' : 'belum ada data'}`
-              : `${labelHariPendek(b.tanggal)}: sakit ${b.sakit ?? 0}, izin ${b.izin ?? 0}, tanpa keterangan ${b.alpa ?? 0}`}
+              : `${labelHariPendek(b.tanggal)}${b.sementara ? ' (sementara)' : ''}: sakit ${b.sakit ?? 0}, izin ${b.izin ?? 0}, tanpa keterangan ${b.alpa ?? 0}`}
             onMouseEnter={() => setAktif(i)}
             onFocus={() => setAktif(i)}
             onBlur={() => setAktif(null)}
@@ -111,7 +111,7 @@ const GrafikBatang = ({ batang, dipilih: tanggalPilih, onPilih }) => {
       </div>
       {dipilih && (
         <div className="kx-tip" style={{ left: Math.max(44, Math.min((aktif + 0.5) * kolom + 52, lebar - 190)), top: 6 }}>
-          <b>{dipilih.label}</b>
+          <b>{`${dipilih.label}${dipilih.sementara && dipilih.absen !== null ? ' (sementara)' : ''}`}</b>
           {dipilih.absen === null ? <div><span>{dipilih.libur ? 'Libur' : 'Belum ada data'}</span></div> : (
             <>
               <div><span>Sakit</span>{dipilih.sakit ?? 0}</div>

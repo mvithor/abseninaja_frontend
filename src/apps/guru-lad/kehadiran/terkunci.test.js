@@ -7,6 +7,7 @@ import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../
 let m;
 before(async () => {
   globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+  globalThis.document = { addEventListener: () => {}, removeEventListener: () => {} }; // penahan navigasi halaman kelas
   m = await muatModulUji(
     {
       panel: 'src/apps/guru-lad/kehadiran/KehadiranPanel.jsx',
@@ -249,6 +250,18 @@ describe('Kelas yang terkunci di tengah pengisian', () => {
     await assert.rejects(p.semua('PertemuanFormDialog')[0].props.onSimpan({ tanggal: '2027-01-05', lingkup_materi_id: null }));
     await aksi(/Urutkan/).onClick();
     assert.equal(p.catatan.berubah, 2);
+  });
+});
+
+describe('Dialog pertemuan dan Hapus yang bersaudara', () => {
+  it('kuncinya tidak pernah kembar, sejak tampil dan sesudah keduanya dibuka', () => {
+    const p = panel({ terkunci: false });
+    const kunci = () => cariSemua(p.pohon(), (_e, n) => n === 'PertemuanFormDialog' || n === 'HapusDialog').map((e) => e.key);
+    const beda = () => { const k = kunci(); assert.equal(k.length, 2); assert.notEqual(k[0], k[1]); };
+    beda();
+    p.menu(1).item.find((a) => a.kunci === 'ubah').onPilih();
+    p.menu(1).item.find((a) => a.kunci === 'hapus').onPilih();
+    beda();
   });
 });
 

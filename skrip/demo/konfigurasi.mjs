@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 
 /** Urutan rekam yang diminta pemilik; peran lain menyusul menurut urutan di berkas. */
 export const PRIORITAS = ['kepala-sekolah', 'admin-sekolah', 'guru', 'waka-kurikulum', 'guru-bk', 'guru-piket', 'wali', 'admin-ppdb', 'kantin'];
-export const CABANG_APLIKASI = 'mvithor/web-demo';
+export const CABANG_APLIKASI = 'mvithor/web-demo-v2';
 
 const bukaRumah = (p) => (p?.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p);
 

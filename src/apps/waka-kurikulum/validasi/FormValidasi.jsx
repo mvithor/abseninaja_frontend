@@ -1,55 +1,52 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, Button, Chip, Divider, FormControlLabel, Radio, RadioGroup, Typography } from '@mui/material';
-import { IconCircleCheck, IconMessageReport } from '@tabler/icons-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
-import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
-import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import { formatTanggalWaktu, isKonflik, pesanGalat, STATUS_PERANGKAT, WAKA_API } from 'src/components/perangkat-ajar/perangkatAjarConfig';
 import { KUNCI_SETELAH_VALIDASI } from './kanalValidasi';
 
 const MIN_CATATAN = 10;
 const MAX_CATATAN = 1000;
 
-const Info = ({ label, children }) => (
-  <Box sx={{ display: 'flex', gap: 1, mb: 0.75 }}>
-    <Typography variant="body2" color="text.secondary" sx={{ minWidth: 90 }}>{label}</Typography>
-    <Typography variant="body2" component="div" sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{children}</Typography>
-  </Box>
-);
-
-Info.propTypes = { label: PropTypes.string.isRequired, children: PropTypes.node };
-
 export const InfoDokumen = ({ dokumen, timezone }) => (
-  <>
-    <Info label="Versi">v{dokumen.versi_terakhir || 1}</Info>
-    <Info label="Diunggah">
-      {formatTanggalWaktu(dokumen.diunggah_pada, timezone)}{' '}
-      {dokumen.terlambat && <Chip label="Terlambat" color="error" variant="outlined" size="small" sx={{ ml: 0.5 }} />}
-    </Info>
-    <Info label="Tenggat">{dokumen.deadline ? formatTanggalWaktu(dokumen.deadline, timezone) : 'Belum diatur'}</Info>
-    <Info label="File">{dokumen.file?.nama || '-'}</Info>
-  </>
+  <dl className="wif">
+    <dt>Versi</dt>
+    <dd>{dokumen.versi_terakhir ? `v${dokumen.versi_terakhir}` : '-'}</dd>
+    <dt>Diunggah</dt>
+    <dd>{formatTanggalWaktu(dokumen.diunggah_pada, timezone)}</dd>
+    <dt>Tenggat</dt>
+    <dd>{dokumen.deadline ? formatTanggalWaktu(dokumen.deadline, timezone) : 'Belum diatur'}</dd>
+    <dt>Berkas</dt>
+    <dd>{dokumen.file?.nama || '-'}</dd>
+  </dl>
 );
 
 InfoDokumen.propTypes = { dokumen: PropTypes.object.isRequired, timezone: PropTypes.string };
 
 // Form keputusan validasi (setujui / minta revisi) untuk satu dokumen berstatus menunggu_validasi.
-const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal }) => {
+const FormValidasi = ({
+  dokumen, timezone, onSuccess, onBatal, onSibuk, onKonflik, tanpaBerkas = false, pratinjau = 'ada', onUlangPratinjau,
+}) => {
   const queryClient = useQueryClient();
   const [keputusan, setKeputusan] = useState('');
   const [catatan, setCatatan] = useState('');
   const [konfirmasiSetuju, setKonfirmasiSetuju] = useState(false);
   const [error, setError] = useState('');
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu permintaan.
+  const mengirimRef = useRef(false);
 
   const isRevisi = keputusan === STATUS_PERANGKAT.PERLU_REVISI;
   const isSetujui = keputusan === STATUS_PERANGKAT.DISETUJUI;
   const panjangCatatan = catatan.trim().length;
   const catatanKurang = isRevisi && panjangCatatan < MIN_CATATAN;
+  // Setujui menunggu pratinjau memastikan berkasnya ada; minta revisi tidak bergantung pada berkas.
+  const bisaSetujui = !tanpaBerkas && pratinjau === 'ada';
+  const konfirmasi = konfirmasiSetuju && bisaSetujui;
 
   const mutation = useMutation({
     mutationKey: ['validasiPerangkatAjar'],
+    // Tanpa jaringan permintaan gagal dengan pesan, tidak ditunda lalu terkirim sendiri nanti.
+    networkMode: 'always',
     mutationFn: async () => {
       const res = await axiosInstance.post(`${WAKA_API}/perangkat-ajar/dokumen/${dokumen.id}/validasi`, {
         keputusan,
@@ -62,16 +59,25 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal }) => {
       onSuccess(
         data?.msg ||
           (isSetujui ? `${dokumen.jenis?.label} disetujui` : `Permintaan revisi ${dokumen.jenis?.label} dikirim ke guru`),
+        keputusan,
       );
     },
     onError: (err) => {
       setKonfirmasiSetuju(false);
+      const pesan = pesanGalat(err, 'Terjadi kesalahan saat menyimpan validasi');
       // 409: dokumen sudah divalidasi Waka lain atau semester diarsipkan; segarkan data.
       if (isKonflik(err)) {
         queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-detail'] });
         queryClient.invalidateQueries({ queryKey: ['waka-perangkat-guru-list'] });
+        queryClient.invalidateQueries({ queryKey: ['waka-perangkat-ringkasan'] });
+        // Sesudah disegarkan form bisa hilang; pesannya dititipkan ke pop up supaya tetap terbaca.
+        onKonflik?.(pesan);
       }
-      setError(pesanGalat(err, 'Terjadi kesalahan saat menyimpan validasi'));
+      setError(pesan);
+    },
+    onSettled: () => {
+      mengirimRef.current = false;
+      onSibuk?.(false);
     },
   });
 
@@ -90,90 +96,90 @@ const FormValidasi = ({ dokumen, timezone, onSuccess, onBatal }) => {
       setError(`Catatan revisi wajib diisi minimal ${MIN_CATATAN} karakter`);
       return;
     }
+    if (isSetujui && !bisaSetujui) return;
     // Persetujuan mengunci dokumen, jadi minta konfirmasi sekali lagi.
     if (isSetujui && !konfirmasiSetuju) {
       setKonfirmasiSetuju(true);
       return;
     }
+    if (mengirimRef.current) return;
+    mengirimRef.current = true;
     setError('');
+    onSibuk?.(true);
     mutation.mutate();
   };
 
+  let labelKirim = 'Setujui dokumen';
+  if (mutation.isPending) labelKirim = 'Menyimpan...';
+  else if (isRevisi) labelKirim = 'Kirim permintaan revisi';
+  else if (konfirmasi) labelKirim = 'Ya, setujui';
+
   return (
-    <Box>
+    <>
       <InfoDokumen dokumen={dokumen} timezone={timezone} />
 
       {dokumen.versi_terakhir > 1 && (
-        <Alert severity="info" sx={{ mt: 1.5 }}>
+        <p className="tg-pra">
           Ini unggahan ulang setelah revisi. Lihat catatan sebelumnya di Riwayat Versi pada halaman detail guru.
-        </Alert>
+        </p>
       )}
 
-      <Divider sx={{ my: 2 }} />
+      <fieldset className="wkp-f">
+        <legend>Keputusan</legend>
+        {[[STATUS_PERANGKAT.DISETUJUI, 'Setujui'], [STATUS_PERANGKAT.PERLU_REVISI, 'Minta revisi']].map(([nilai, label]) => (
+          <label className="wpil" key={nilai}>
+            <input type="radio" name="w-kep" value={nilai} checked={keputusan === nilai} onChange={handleKeputusan} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
 
-      <CustomFormLabel sx={{ mt: 0 }}>Keputusan</CustomFormLabel>
-      <RadioGroup value={keputusan} onChange={handleKeputusan}>
-        <FormControlLabel
-          value={STATUS_PERANGKAT.DISETUJUI}
-          control={<Radio color="success" />}
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconCircleCheck size={18} /> Setujui
-            </Box>
-          }
+      <div className="wct">
+        <label htmlFor="w-cat">{isRevisi ? 'Catatan (wajib diisi)' : 'Catatan (opsional)'}</label>
+        <textarea
+          className="txa"
+          id="w-cat"
+          rows={5}
+          maxLength={MAX_CATATAN}
+          value={catatan}
+          onChange={(e) => setCatatan(e.target.value)}
+          placeholder={isRevisi ? 'Tulis bagian yang perlu diperbaiki' : 'Catatan tambahan untuk guru'}
+          aria-invalid={Boolean(error) && catatanKurang}
+          aria-describedby="w-hit w-err"
         />
-        <FormControlLabel
-          value={STATUS_PERANGKAT.PERLU_REVISI}
-          control={<Radio color="error" />}
-          label={
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <IconMessageReport size={18} /> Minta Revisi
-            </Box>
-          }
-        />
-      </RadioGroup>
+        <small id="w-hit">
+          {panjangCatatan}/{MAX_CATATAN}
+          {isRevisi && ` · minimal ${MIN_CATATAN} karakter`}
+        </small>
+        <p className="werr" id="w-err" role="alert">{error}</p>
+      </div>
 
-      <CustomFormLabel htmlFor="catatan">{isRevisi ? 'Feedback untuk guru (wajib)' : 'Catatan (opsional)'}</CustomFormLabel>
-      <CustomOutlinedInput
-        id="catatan"
-        value={catatan}
-        onChange={(e) => setCatatan(e.target.value)}
-        placeholder={isRevisi ? 'Jelaskan bagian yang perlu diperbaiki, mis. TP belum diturunkan dari CP...' : 'Catatan tambahan untuk guru'}
-        multiline
-        minRows={5}
-        fullWidth
-        error={Boolean(error) && catatanKurang}
-        inputProps={{ maxLength: MAX_CATATAN }}
-      />
-      <Typography variant="caption" color={catatanKurang ? 'error' : 'text.secondary'}>
-        {panjangCatatan}/{MAX_CATATAN}
-        {isRevisi && ` · minimal ${MIN_CATATAN} karakter`}
-      </Typography>
-
-      {isRevisi && (
-        <Alert severity="info" sx={{ mt: 2 }}>
-          Guru akan bisa mengunggah ulang dokumen ini setelah feedback dikirim.
-        </Alert>
+      {isRevisi && <p className="tg-pra">Guru akan bisa mengunggah ulang dokumen ini setelah catatan dikirim.</p>}
+      {tanpaBerkas && <p className="tg-pra" role="status">Berkas dokumen ini tidak ditemukan, jadi tidak bisa disetujui.</p>}
+      {!tanpaBerkas && pratinjau === 'memuat' && isSetujui && (
+        <p className="tg-pra" role="status">Berkas masih dimuat. Setujui aktif sesudah pratinjaunya tampil.</p>
       )}
-      {konfirmasiSetuju && (
-        <Alert severity="warning" sx={{ mt: 2 }}>
-          Dokumen akan terkunci dan guru tidak bisa mengunggah ulang. Klik <strong>Ya, Setujui</strong> untuk melanjutkan.
-        </Alert>
+      {!tanpaBerkas && pratinjau === 'gagal' && (
+        <>
+          <p className="tg-pra awas" role="status">Pratinjau berkas gagal dimuat, jadi dokumen belum bisa disetujui.</p>
+          <button type="button" className="dabt lunak wk-tutup" onClick={onUlangPratinjau}>Muat ulang pratinjau</button>
+        </>
       )}
-      {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
+      {konfirmasi && (
+        <p className="tg-awas" role="status">
+          <span>
+            Dokumen akan terkunci dan guru tidak bisa mengunggah ulang. Klik <strong>Ya, setujui</strong> untuk melanjutkan.
+          </span>
+        </p>
+      )}
 
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 3, flexWrap: 'wrap' }}>
-        <Button onClick={onBatal} disabled={mutation.isPending}>Batal</Button>
-        <Button
-          variant="contained"
-          color={isRevisi ? 'error' : 'success'}
-          onClick={handleSimpan}
-          disabled={!keputusan || mutation.isPending}
-        >
-          {mutation.isPending ? 'Menyimpan...' : isRevisi ? 'Kirim Permintaan Revisi' : konfirmasiSetuju ? 'Ya, Setujui' : 'Setujui Dokumen'}
-        </Button>
-      </Box>
-    </Box>
+      <div className="wsd-f">
+        <button type="button" className="dabt lunak wk-tutup" onClick={onBatal} disabled={mutation.isPending}>Batal</button>
+        <button type="button" className="dabt utama" onClick={handleSimpan} disabled={!keputusan || mutation.isPending || (!isRevisi && !bisaSetujui)}>
+          {labelKirim}
+        </button>
+      </div>
+    </>
   );
 };
 
@@ -182,6 +188,12 @@ FormValidasi.propTypes = {
   timezone: PropTypes.string,
   onSuccess: PropTypes.func.isRequired,
   onBatal: PropTypes.func.isRequired,
+  onSibuk: PropTypes.func,
+  onKonflik: PropTypes.func,
+  tanpaBerkas: PropTypes.bool,
+  // Keadaan pratinjau berkas: 'memuat', 'ada', atau 'gagal' (sebab selain berkas tidak ada).
+  pratinjau: PropTypes.oneOf(['memuat', 'ada', 'gagal']),
+  onUlangPratinjau: PropTypes.func,
 };
 
 export default FormValidasi;

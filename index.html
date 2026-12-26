@@ -4,7 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#000000" />
-    <meta name="description" content="Absensi QR, jadwal sekolah, serta data murid dan pegawai. Kabar kehadiran dikirim ke aplikasi wali." />
+    <!-- data-react-helmet: helmet mengganti tag ini dengan deskripsi halaman, jadi tidak ada dua deskripsi.
+         Jangan beri atribut itu pada tag og: dan twitter: di bawah, karena helmet akan membuangnya. -->
+    <meta name="description" content="Absensi QR, jadwal sekolah, serta data murid dan pegawai. Kabar kehadiran dikirim ke aplikasi wali." data-react-helmet="true" />
+
+    <!-- Pratinjau tautan (WhatsApp, Facebook) tidak menjalankan JavaScript, jadi hanya tag di berkas ini yang terbaca.
+         Sengaja tanpa canonical dan og:url: berkas ini dipakai semua alamat. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Abseninaja" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:title" content="Abseninaja | Tata Kelola &amp; Absensi Sekolah" />
+    <meta property="og:description" content="Absensi QR, jadwal sekolah, serta data murid dan pegawai. Kabar kehadiran dikirim ke aplikasi wali." />
+    <meta property="og:image" content="https://abseninaja.com/og-abseninaja.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Abseninaja. Dari gerbang sampai ruang kelas, data murid dan pegawai dipakai bersama." />
+    <meta name="twitter:card" content="summary_large_image" />
 
     <!-- Favicon -->
     <link rel="icon" href="/favicon.ico" />
@@ -22,7 +37,7 @@
     />
 
     <!-- Title -->
-    <title>Abseninaja</title>
+    <title>Abseninaja | Tata Kelola &amp; Absensi Sekolah</title>
   </head>
   <body>
     <noscript></noscript>

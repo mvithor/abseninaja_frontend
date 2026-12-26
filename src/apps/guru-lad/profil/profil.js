@@ -4,7 +4,7 @@
 // Penanda dan buktinya tetap dari server; satu-satunya hitungan di sini adalah rata-rata polos dari nilai yang
 // tampil, bukan penanda dan bukan kesimpulan tentang siswa.
 
-import { rentangNilai } from '../rentang.js';
+import { ambangTp, batasTuntas, rentangNilai } from '../rentang.js';
 import { labelTp, judulLm } from '../label.js';
 import { kunciRemedial, namaTpLengkap, remedialTerbaru } from '../remedial/remedial.js';
 import { tidakDikumpulkan, labelProyek, JENIS_PROYEK } from '../proyek/proyek.js';
@@ -34,17 +34,20 @@ export function capaianPerLm(siswaId, lm, ctx, ambang, ditandai = new Set()) {
       const nilai = ctx.nilai.has(kunci) ? ctx.nilai.get(kunci) : null;
       const daftarRem = ctx.remedial.get(kunci) ?? [];
       const terbaru = remedialTerbaru(daftarRem);
+      const batas = centi(batasTuntas(t, ambang.kktp));
       // Remedial TERBARU yang mencapai KKTP menuntaskan TP (sama dengan aturan server), nilai aslinya tidak berubah.
-      const lewatRemedial = nilai !== null && centi(nilai) < centi(ambang.kktp)
-        && terbaru !== null && centi(terbaru.nilai_remedial) >= centi(ambang.kktp);
+      const lewatRemedial = nilai !== null && centi(nilai) < batas
+        && terbaru !== null && centi(terbaru.nilai_remedial) >= batas;
       return {
         tpId: t.id,
         kunci: `${m.urutan}.${t.urutan}`,
         label: labelTp(t),
         rumusan: t.rumusan ?? null,
         nilai,
-        rentang: rentangNilai(nilai, ambang),
-        tuntas: nilai === null ? null : (centi(nilai) >= centi(ambang.kktp) || lewatRemedial),
+        rentang: rentangNilai(nilai, ambangTp(ambang, t)),
+        // Hanya ada bila TP punya KKTP sendiri; layar menampilkannya sebagai batas TP itu.
+        ...(t.kktp == null ? {} : { kktp: t.kktp }),
+        tuntas: nilai === null ? null : (centi(nilai) >= batas || lewatRemedial),
         tuntasLewatRemedial: lewatRemedial,
         remedial: daftarRem.map((r) => ({ id: r.id, urutan: r.urutan, nilai: Number(r.nilai_remedial), tanggal: r.tanggal ?? null })),
         remedialTerbaru: terbaru ? Number(terbaru.nilai_remedial) : null,

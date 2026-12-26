@@ -1,70 +1,44 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  MenuItem,
-  Typography,
-  CircularProgress
-} from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { validate as isUUID } from "uuid";
-import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import SearchButton from "src/components/button-group/SearchButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import JadwalMapelTable from "src/apps/admin-sekolah/jadwal-mapel/List/JadwalMapelTable";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import Alerts from "src/components/alerts/Alerts";
+import { KolomCari, Segmen } from "src/components/ui/Alat";
+import Ikon from "src/components/ui/Ikon";
+import { BARIS_AWAL } from "src/components/ui/barisPerHalaman.js";
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from "src/components/ui/Keadaan";
+import JadwalMapelTable from "src/apps/admin-sekolah/jadwal-mapel/List/JadwalMapelTable";
 import axiosInstance from "src/utils/axiosInstance";
-import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
-import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import { ambilKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
+import Dropdown from "src/apps/admin-sekolah/dasbor/umum/Dropdown";
+import { DialogJadwal, HalamanPenyusunan, KakiDialog, TombolUtama } from "src/apps/admin-sekolah/penyusunan-jadwal/Bagian";
+import KisiJadwal, { Terisi } from "src/apps/admin-sekolah/penyusunan-jadwal/KisiJadwal";
+import DialogIsiJam from "src/apps/admin-sekolah/penyusunan-jadwal/DialogIsiJam";
+import DialogGuru from "src/apps/admin-sekolah/penyusunan-jadwal/DialogGuru";
+import { susunHari, waktuTitik } from "src/apps/admin-sekolah/penyusunan-jadwal/susun";
+import useSusunan from "src/apps/admin-sekolah/penyusunan-jadwal/useSusunan";
 
-const fetchKelasList = async () => {
-  try {
-    return await ambilKelasDropdown(axiosInstance);
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error kelas:", e);
-    return [];
-  }
-};
+const URUTAN = [
+  { nilai: 'hari-asc', teks: 'Urut hari Senin dulu' },
+  { nilai: 'hari-desc', teks: 'Urut hari terakhir dulu' },
+  { nilai: 'waktu-asc', teks: 'Urut jam awal dulu' },
+  { nilai: 'waktu-desc', teks: 'Urut jam akhir dulu' },
+  { nilai: 'kelas-asc', teks: 'Urut kelas A-Z' },
+  { nilai: 'kelas-desc', teks: 'Urut kelas Z-A' },
+  { nilai: 'mapel-asc', teks: 'Urut mapel A-Z' },
+  { nilai: 'mapel-desc', teks: 'Urut mapel Z-A' },
+  { nilai: 'guru-asc', teks: 'Urut guru A-Z' },
+  { nilai: 'guru-desc', teks: 'Urut guru Z-A' },
+  { nilai: 'kategori-asc', teks: 'Urut kategori A-Z' },
+  { nilai: 'kategori-desc', teks: 'Urut kategori Z-A' },
+];
 
-const fetchHariList = async () => {
-  try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/hari");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error hari:", e);
-    return [];
-  }
-};
-
-const fetchMapelList = async () => {
-  try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/mapel");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error mapel:", e);
-    return [];
-  }
-};
-
-const fetchGuruList = async () => {
-  try {
-    const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/guru");
-    return Array.isArray(res.data?.data) ? res.data.data : [];
-  } catch (e) {
-    if (process.env.NODE_ENV !== "production") console.error("Error guru:", e);
-    return [];
-  }
-};
+const PERLU_KISI = ['offering', 'guruMapel', 'jadwal', 'waktu', 'hari', 'kelas'];
 
 const fetchJadwalMapelPaged = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -96,67 +70,72 @@ const fetchJadwalMapelPaged = async ({ queryKey }) => {
 
 const JadwalMapelList = () => {
   const [page, setPage] = useState(0);          // zero-based UI
-  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [rowsPerPage, setRowsPerPage] = useState(BARIS_AWAL);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [tampilan, setTampilan] = useState('kisi');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // { hari, jam, isi } = isi jam; { offeringId } = pilih guru
+  const [dialog, setDialog] = useState(null);
+  // Baris Daftar yang menunggu persetujuan hapus.
+  const [akanDihapus, setAkanDihapus] = useState(null);
 
-  const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState({
     q: "",
-    kelas_id: "",
+    kelas_id: null,         // null = belum dipilih di sini, ikut tautan
     hari_id: "",
-    offering_id: "",        // ← pakai offering_id (dropdown mapel = offering)
+    offering_id: "",        // dropdown mapel = offering
     guru_id: "",
     sort_by: "hari",        // hari | waktu | kelas | mapel | guru | kategori
     sort_order: "asc",
   });
-  const [draft, setDraft] = useState(filters);
-
-  const [kelasOptions, setKelasOptions] = useState([]);
-  const [hariOptions, setHariOptions] = useState([]);
-  const [mapelOptions, setMapelOptions] = useState([]);
-  const [guruOptions, setGuruOptions] = useState([]);
+  const atur = (baru) => { setFilters((p) => ({ ...p, ...baru })); setPage(0); };
 
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
 
-  // ==========================
-  // Promise.all: fetch dropdowns paralel
-  // ==========================
-  useEffect(() => {
-    (async () => {
-      try {
-        const [k, h, m, g] = await Promise.all([
-          fetchKelasList(),
-          fetchHariList(),
-          fetchMapelList(),  // → bentuk { id, label }
-          fetchGuruList(),
-        ]);
-        setKelasOptions(k);
-        setHariOptions(h);
-        setMapelOptions(m);
-        setGuruOptions(g);
-      } catch (e) {
-        if (process.env.NODE_ENV !== "production") console.error("Dropdown load failed:", e);
-      }
-    })();
-  }, []);
-
   const effectiveLimit = rowsPerPage === -1 ? "all" : rowsPerPage;
+  const daftarBuka = tampilan === 'daftar';
+  const d = useSusunan(PERLU_KISI);
+  const daftarKelas = d.kelas.data ?? [];
+  // `?kelas_id=` (mis. dari tombol Lihat jadwal di halaman Kelas): kisi menampilkan kelas itu dan saringan daftar
+  // mengikutinya, juga sesudah kelas di kisi diganti (alamat ikut berubah). Nilai yang tidak ada di daftar kelas diabaikan.
+  const [dariTautan] = useState(() => searchParams.get('kelas_id') !== null);
+  const kelasAlamat = dariTautan ? searchParams.get('kelas_id') : null;
+  const kelasSaring = filters.kelas_id ?? (daftarKelas.some((k) => String(k.id) === kelasAlamat) ? kelasAlamat : '');
+  const saringan = { ...filters, kelas_id: kelasSaring };
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
+  const { data, isLoading, isError, error: queryError, refetch } = useQuery({
     queryKey: [
       "jadwal-mapel-paged",
       {
         page: page + 1,              // server expects 1-based
         limit: effectiveLimit,
-        filters,
+        filters: saringan,
       },
     ],
     queryFn: fetchJadwalMapelPaged,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
+    enabled: daftarBuka,
   });
+  // Daftar kelas dimuat sejak halaman dibuka lewat pembuat opsi bersama (simpanan yang sama dengan kisi).
+  useEffect(() => { queryClient.prefetchQuery?.(opsiKelasDropdown(axiosInstance)); }, [queryClient]);
+  const guru = useQuery({
+    queryKey: ['guruOptions', 'susun'],
+    queryFn: async () => {
+      const res = await axiosInstance.get("/api/v1/admin-sekolah/dropdown/guru");
+      return Array.isArray(res.data?.data) ? res.data.data : [];
+    },
+    enabled: daftarBuka,
+  });
+
+  // Pilihan yang sudah hilang dari opsinya kembali ke "Semua", supaya label dan isi daftar sama.
+  const hilang = [['kelas_id', d.kelas.data], ['hari_id', d.hari.data], ['offering_id', d.offering.data], ['guru_id', guru.data]]
+    .filter(([kunci, opsi]) => filters[kunci] && Array.isArray(opsi) && !opsi.some((x) => String(x.id) === String(filters[kunci])));
+  if (hilang.length) atur(Object.fromEntries(hilang.map(([kunci]) => [kunci, ''])));
 
   const rows = data?.rows ?? [];
   const meta = data?.meta ?? { page: 1, limit: effectiveLimit, total: 0, total_pages: 0 };
@@ -164,22 +143,34 @@ const JadwalMapelList = () => {
 
   // delete
   const deleteMutation = useMutation({
+    // Tanpa jaringan permintaan gagal dengan pesan; bila ditunda, konfirmasi yang terkunci tidak bisa ditutup.
+    networkMode: 'always',
     mutationFn: async (id) => {
-      const res = await axiosInstance.delete(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
+      // `versi` dari potret baris saat konfirmasi dibuka: baris yang berubah sesudahnya ditolak server.
+      const versi = (akanDihapus ?? rows.find((r) => r.id === id))?.versi;
+      const res = await axiosInstance.delete(denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, versi), konfigSemester);
       return res.data;
     },
     onSuccess: (resp) => {
-      queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
       setSuccess(resp?.msg || "Jadwal Mapel berhasil dihapus");
       setTimeout(() => setSuccess(""), 2500);
+      // Ditunggu: konfirmasi baru tertutup sesudah baris yang dihapus hilang dari daftar.
+      return queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
     },
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const errorDetails = err?.response?.data?.errors || [];
       const errorMsg = err?.response?.data?.msg || "Terjadi kesalahan saat menghapus data jadwal mapel";
       setError(errorDetails.length ? errorDetails.join(", ") : errorMsg);
       setTimeout(() => setError(""), 3000);
     },
+    onSettled: () => setAkanDihapus(null),
   });
 
   const handleDelete = (id) => {
@@ -187,14 +178,7 @@ const JadwalMapelList = () => {
       setError("Jadwal mata pelajaran tidak ditemukan");
       return;
     }
-    deleteMutation.mutate(id);
-  };
-
-  // search
-  const handleSearchChange = (e) => {
-    const val = e.target.value;
-    setFilters((p) => ({ ...p, q: val }));
-    setPage(0);
+    setAkanDihapus(rows.find((r) => r.id === id) ?? { id });
   };
 
   // pagination handlers
@@ -206,207 +190,172 @@ const JadwalMapelList = () => {
   };
 
   // navigations
-  const handleAdd = () => navigate("/dashboard/admin-sekolah/jadwal-mapel/tambah-jadwal");
+  const handleAdd = () => navigate(layar.alamat('jadwal-mapel/tambah-jadwal'));
   const handleEdit = (id) => {
     if (!id || !isUUID(id)) return;
-    navigate(`/dashboard/admin-sekolah/jadwal-mapel/edit/${id}`);
+    navigate(layar.alamat(`jadwal-mapel/edit/${id}`));
   };
 
-  // Filter dialog
-  const openFilter = () => {
-    setDraft(filters);
-    setFilterOpen(true);
-  };
-  const closeFilter = () => setFilterOpen(false);
-  const clearFilter = () => {
-    setDraft({
-      q: filters.q,
-      kelas_id: "",
-      hari_id: "",
-      offering_id: "",
-      guru_id: "",
-      sort_by: "hari",
-      sort_order: "asc",
-    });
-  };
-  const applyFilter = () => {
-    setFilters(draft);
-    setPage(0);
-    setFilterOpen(false);
-  };
+  const hari = d.waktu.data && d.hari.data ? susunHari(d.waktu.data, d.hari.data) : null;
+  const semua = PERLU_KISI.map((n) => d[n]);
+  const gagalKisi = semua.find((x) => x.galat);
+  const semesterKosong = semua.some((x) => adalahTanpaSemesterAktif(x.galat));
+  const diminta = searchParams.get('kelas_id');
+  const urutanKelas = daftarKelas.findIndex((k) => String(k.id) === diminta);
+  const posisi = urutanKelas < 0 ? 0 : urutanKelas;
+  const kelas = daftarKelas[posisi]?.nama_kelas ?? '';
+  const pilihKelas = (id) => setSearchParams({ kelas_id: String(id) }, { replace: true });
+  const siap = Boolean(hari && d.jadwal.data && d.offering.data && d.guruMapel.data && d.kelas.data);
+
+  const pilihan = (nilai, semuaTeks, butir) => [
+    { nilai: 'semua', teks: semuaTeks, dipilih: !nilai },
+    ...butir.map((x) => ({ ...x, dipilih: x.nilai === String(nilai) })),
+  ];
+  const saring = (id, label, kunci, opsi) => (
+    <div className="js-sar">
+      <Dropdown abaikanPilihUlang
+        id={id} label={label} teks={opsi.find((o) => o.dipilih)?.teks ?? opsi[0].teks} opsi={opsi}
+        onPilih={(v) => atur({ [kunci]: v === 'semua' ? '' : v })} tinggiOpsi={44}
+      />
+    </div>
+  );
+  const urut = `${filters.sort_by}-${filters.sort_order}`;
+
+  let kisi;
+  if (semesterKosong) kisi = <SemesterKosong peran={layar.waka ? 'guru' : 'admin'} />;
+  else if (gagalKisi) {
+    kisi = <KeadaanGagal judul="Jadwal pelajaran belum dapat dimuat" onUlang={() => semua.filter((x) => x.galat).forEach((x) => x.ulang())} />;
+  } else if (!siap) kisi = <KeadaanMuat teks="Memuat jadwal pelajaran" />;
+  else if (!daftarKelas.length) kisi = <KeadaanKosong ikon="users" judul="Belum ada kelas" teks="Jadwal disusun per kelas." />;
+  else if (!hari.length) {
+    kisi = (
+      <KeadaanKosong ikon="jam" judul="Belum ada jam pelajaran" teks="Atur jam pelajaran dulu, lalu isi jadwal tiap kelas.">
+        <button type="button" className="dabt utama" onClick={() => navigate(layar.alamat('waktu'))}>Atur jam pelajaran</button>
+      </KeadaanKosong>
+    );
+  } else {
+    kisi = (
+      <KisiJadwal
+        kelas={kelas}
+        hari={hari}
+        jadwal={d.jadwal.data}
+        offering={d.offering.data}
+        guruMapel={d.guruMapel.data}
+        onPilih={(h, jam, isi) => setDialog({ hari: h, jam, isi })}
+        onPilihGuru={(offeringId) => setDialog({ offeringId })}
+        onGanda={() => { atur({ kelas_id: String(daftarKelas[posisi].id) }); setTampilan('daftar'); }}
+      />
+    );
+  }
 
   return (
-    <PageContainer title="Jadwal Mapel" description="Jadwal Mapel">
-      <ParentCard title="Jadwal Mata Pelajaran">
-        <Alerts error={error} success={success} />
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 2,
-            width: "100%",
-            mb: 3,
-
-          }}
-        >
-          <SearchButton
-            value={filters.q}
-            onChange={handleSearchChange}
-            placeholder="Cari Kelas / Mapel (Offering) / Guru / Kategori / Kode Offering"
+    <HalamanPenyusunan judul="Jadwal Pelajaran" keterangan="Isi jam tiap kelas dengan mata pelajaran" langkah="jadwal-mapel">
+      <Alerts error={error} success={success} />
+      <section className="kt js-kt2">
+        <div className="js-alat">
+          {daftarBuka ? (
+            <>
+              <KolomCari nilai={filters.q} onUbah={(q) => atur({ q })} petunjuk="Cari kelas, mapel, guru, atau kategori" label="Cari kelas, mapel, guru, atau kategori" />
+              {saring('saring-kelas-jadwal', 'Saring kelas', 'kelas_id', pilihan(kelasSaring, 'Semua kelas', daftarKelas.map((k) => ({ nilai: String(k.id), teks: `Kelas ${k.nama_kelas}` }))))}
+              {saring('saring-hari-jadwal', 'Saring hari', 'hari_id', pilihan(filters.hari_id, 'Semua hari', (d.hari.data ?? []).map((h) => ({ nilai: String(h.id), teks: h.nama_hari }))))}
+              {saring('saring-mapel-jadwal', 'Saring mata pelajaran', 'offering_id', pilihan(filters.offering_id, 'Semua mapel', (d.offering.data ?? []).map((o) => ({ nilai: String(o.id), teks: o.label || `${o.nama_mapel} ${o.nama_kelas}` }))))}
+              {saring('saring-guru-jadwal', 'Saring guru', 'guru_id', pilihan(filters.guru_id, 'Semua guru', (Array.isArray(guru.data) ? guru.data : []).map((g) => ({ nilai: String(g.id), teks: g.name || g.nama || g.nama_guru }))))}
+              <div className="js-sar">
+                <Dropdown abaikanPilihUlang
+                  id="urut-jadwal" label="Urutan" teks={URUTAN.find((u) => u.nilai === urut).teks}
+                  opsi={URUTAN.map((u) => ({ ...u, dipilih: u.nilai === urut }))}
+                  onPilih={(v) => { const [sort_by, sort_order] = v.split('-'); atur({ sort_by, sort_order }); }}
+                  tinggiOpsi={44}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="js-pt">Ketuk satu jam untuk mengisi atau mengubahnya.</p>
+          )}
+          <Segmen
+            label="Tampilan"
+            opsi={[{ nilai: 'kisi', label: 'Per kelas' }, { nilai: 'daftar', label: 'Daftar' }]}
+            nilai={tampilan}
+            onPilih={setTampilan}
           />
-          <Box sx={{ display: "flex", gap: 1 }}>
-            <AddButton icon={<IconPlus size={20} color="white" />} onClick={handleAdd}>
-              Tambah Jadwal
-            </AddButton>
-            <FilterButton onClick={openFilter} />
-          </Box>
-        </Box>
+          <TombolUtama onClick={handleAdd}>Tambah jadwal</TombolUtama>
+        </div>
 
-        <JadwalMapelTable
-          jadwalMapel={rows}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={totalCount}
-          handleChangePage={handleChangePage}
-          handleChangeRowsPerPage={handleChangeRowsPerPage}
-          handleEdit={handleEdit}
-          handleDelete={handleDelete}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+        {daftarBuka ? (
+          <JadwalMapelTable
+            jadwalMapel={rows}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            totalCount={totalCount}
+            handleChangePage={handleChangePage}
+            handleChangeRowsPerPage={handleChangeRowsPerPage}
+            handleEdit={handleEdit}
+            handleDelete={handleDelete}
+            isLoading={isLoading}
+            isError={isError}
+            errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+            onUlang={refetch}
+          />
+        ) : (
+          <>
+            {siap && daftarKelas.length > 0 && hari.length > 0 && (
+              <div className="js-bar">
+                <div className="js-pk">
+                  <button type="button" className="js-ab" aria-label="Kelas sebelumnya" disabled={posisi === 0} onClick={() => pilihKelas(daftarKelas[posisi - 1].id)}>
+                    <Ikon nama="sblm" w={1.8} />
+                  </button>
+                  <Dropdown abaikanPilihUlang
+                    id="kelas-jadwal" label="Kelas" teks={`Kelas ${kelas}`} cari={daftarKelas.length > 12}
+                    opsi={daftarKelas.map((k) => ({ nilai: String(k.id), teks: `Kelas ${k.nama_kelas}`, dipilih: k.nama_kelas === kelas }))}
+                    onPilih={pilihKelas} tinggiOpsi={44}
+                  />
+                  <button type="button" className="js-ab" aria-label="Kelas berikutnya" disabled={posisi >= daftarKelas.length - 1} onClick={() => pilihKelas(daftarKelas[posisi + 1].id)}>
+                    <Ikon nama="kanan" w={1.8} />
+                  </button>
+                </div>
+                <Terisi kelas={kelas} hari={hari} jadwal={d.jadwal.data} />
+              </div>
+            )}
+            {kisi}
+          </>
+        )}
+      </section>
+
+      {dialog?.jam && (
+        <DialogIsiJam
+          kelas={kelas}
+          hari={dialog.hari}
+          jam={dialog.jam}
+          isi={dialog.isi}
+          jadwal={d.jadwal.data}
+          offering={d.offering.data}
+          guruMapel={d.guruMapel.data}
+          onTutup={() => setDialog(null)}
         />
-      </ParentCard>
-
-      {/* Filter Dialog */}
-      <Dialog open={filterOpen} onClose={closeFilter} fullWidth maxWidth="sm">
-        <DialogTitle>Filter Jadwal Mapel</DialogTitle>
-        <DialogContent>
-          <CustomFormLabel htmlFor="kelas_id" sx={{ mt: 1.85 }}>Kelas</CustomFormLabel>
-          <CustomSelect
-            id="kelas_id"
-            name="kelas_id"
-            value={draft.kelas_id}
-            onChange={(e) => setDraft((p) => ({ ...p, kelas_id: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Kelas" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Kelas</MenuItem>
-            {kelasOptions.map((k) => (
-              <MenuItem key={k.id} value={k.id}>{k.nama_kelas}</MenuItem>
-            ))}
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="hari_id" sx={{ mt: 1.85 }}>Hari</CustomFormLabel>
-          <CustomSelect
-            id="hari_id"
-            name="hari_id"
-            value={draft.hari_id}
-            onChange={(e) => setDraft((p) => ({ ...p, hari_id: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Hari" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Hari</MenuItem>
-            {hariOptions.map((h) => (
-              <MenuItem key={h.id} value={h.id}>{h.nama_hari}</MenuItem>
-            ))}
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="offering_id" sx={{ mt: 1.85 }}>Mata Pelajaran (Offering)</CustomFormLabel>
-          <CustomSelect
-            id="offering_id"
-            name="offering_id"
-            value={draft.offering_id}
-            onChange={(e) => setDraft((p) => ({ ...p, offering_id: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Mapel/Offering" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Mapel</MenuItem>
-            {mapelOptions.map((m) => (
-              <MenuItem key={m.id} value={m.id}>{m.label}</MenuItem>
-            ))}
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="guru_id" sx={{ mt: 1.85 }}>Guru</CustomFormLabel>
-          <CustomSelect
-            id="guru_id"
-            name="guru_id"
-            value={draft.guru_id}
-            onChange={(e) => setDraft((p) => ({ ...p, guru_id: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Guru" }}
-            MenuProps={{
-              anchorOrigin: { vertical: "bottom", horizontal: "left" },
-              transformOrigin: { vertical: "top", horizontal: "left" },
-              PaperProps: { style: { maxHeight: 300, overflowY: "auto" } },
-            }}
-          >
-            <MenuItem value="">Semua Guru</MenuItem>
-            {guruOptions.map((g) => (
-              <MenuItem key={g.id} value={g.id}>{g.name || g.nama || g.nama_guru}</MenuItem>
-            ))}
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="sort_by" sx={{ mt: 1.85 }}>Urutkan Berdasarkan</CustomFormLabel>
-          <CustomSelect
-            id="sort_by"
-            name="sort_by"
-            value={draft.sort_by}
-            onChange={(e) => setDraft((p) => ({ ...p, sort_by: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Kolom Urutan" }}
-          >
-            <MenuItem value="hari">Hari</MenuItem>
-            <MenuItem value="waktu">Waktu</MenuItem>
-            <MenuItem value="kelas">Kelas</MenuItem>
-            <MenuItem value="mapel">Mapel</MenuItem>
-            <MenuItem value="guru">Guru</MenuItem>
-            <MenuItem value="kategori">Kategori</MenuItem>
-          </CustomSelect>
-
-          <CustomFormLabel htmlFor="sort_order" sx={{ mt: 1.85 }}>Arah Urutan</CustomFormLabel>
-          <CustomSelect
-            id="sort_order"
-            name="sort_order"
-            value={draft.sort_order}
-            onChange={(e) => setDraft((p) => ({ ...p, sort_order: e.target.value }))}
-            fullWidth
-            displayEmpty
-            inputProps={{ "aria-label": "Pilih Arah Urutan" }}
-          >
-            <MenuItem value="asc">Naik (A→Z/Terlama)</MenuItem>
-            <MenuItem value="desc">Turun (Z→A/Terbaru)</MenuItem>
-          </CustomSelect>
-
-          <Box sx={{ mt: 3, mb: -2, display: "flex", gap: 1 }}>
-            <Button onClick={closeFilter}>Batal</Button>
-            <Button onClick={clearFilter} color="secondary" variant="outlined">Reset</Button>
-            <Button onClick={applyFilter} variant="contained">Terapkan</Button>
-          </Box>
-        </DialogContent>
-        <DialogActions />
-      </Dialog>
-    </PageContainer>
+      )}
+      {dialog?.offeringId && <DialogGuru offeringAwal={dialog.offeringId} onTutup={() => setDialog(null)} />}
+      {akanDihapus && (
+        <DialogJadwal
+          onTutup={() => setAkanDihapus(null)}
+          sibuk={deleteMutation.isPending}
+          judul="Hapus jadwal ini?"
+          sub="Jam ini menjadi kosong"
+          kaki={(
+            <KakiDialog
+              onBatal={() => setAkanDihapus(null)}
+              onSimpan={() => deleteMutation.mutate(akanDihapus.id)}
+              teks="Hapus"
+              bahaya
+              sibuk={deleteMutation.isPending}
+            />
+          )}
+        >
+          <p className="js-pt">
+            {`${akanDihapus.mata_pelajaran || 'Mata pelajaran'} di kelas ${akanDihapus.kelas || '-'}, ${akanDihapus.hari || '-'} ${waktuTitik(akanDihapus.waktu)}, dihapus dari jadwal. Tindakan ini tidak bisa dibatalkan.`}
+          </p>
+        </DialogJadwal>
+      )}
+    </HalamanPenyusunan>
   );
 };
 

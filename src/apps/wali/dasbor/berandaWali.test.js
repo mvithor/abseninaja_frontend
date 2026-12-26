@@ -3,6 +3,7 @@
 // mengikuti jumlah baris.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { cariSemua, muatModulUji, renderDangkal } from '../../../utils/ujiKomponen.js';
 import { jejakMenu } from '../../../layouts/admin-sekolah/jejakMenu.js';
 
@@ -138,6 +139,7 @@ describe('pilih anak', () => {
     const minta = panggilan('/tugas-mapel-anak');
     assert.ok(minta.length > 0);
     assert.ok(minta.every((p) => p.params.siswa_id === undefined));
+    assert.ok(minta.every((p) => !p.headers?.['X-Client-Features']));
   });
 
   it('jawaban milik anak lain tidak ditempelkan', () => {
@@ -212,7 +214,9 @@ describe('ringkasan server /api/v1/wali/beranda', () => {
 
 describe('panel lonceng', () => {
   const bukaPanel = () => {
-    const { render } = renderDangkal(m.lonceng.default);
+    // Tombol dan panel ada di komponen bersama Lonceng.
+    const [inti] = cariSemua(renderDangkal(m.lonceng.default).render(), (el) => el.type?.name === 'Lonceng');
+    const { render } = renderDangkal(inti.type, inti.props);
     cariSemua(render(), (el) => typeof el.props['aria-haspopup'] === 'string')[0].props.onClick({ currentTarget: {} });
     const [panel] = cariSemua(render(), (el) => el.type?.name === 'PanelNotif');
     const pohon = renderDangkal(panel.type, panel.props).render();
@@ -296,6 +300,16 @@ describe('menu samping', () => {
     assert.deepEqual(aktif('/dashboard/wali/izin/ajukan'), ['wali-izin']);
     assert.deepEqual(aktif('/dashboard/wali/isian'), []);
   });
+
+  it('Jadwal punya submenu Pelajaran dan Ekskul, tersorot menurut tab', () => {
+    const butir = m.lencana.useMenuWali();
+    const aktif = (pathname, search = '') => jejakMenu(butir, m.lencana.jalurMenuWali({ pathname, search })).simpul.map((x) => x.id);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal'), ['wali-jadwal', 'wali-jadwal-pelajaran']);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal', '?tab=pelajaran&anak=r'), ['wali-jadwal', 'wali-jadwal-pelajaran']);
+    assert.deepEqual(aktif('/dashboard/wali/jadwal', '?anak=r&tab=ekskul'), ['wali-jadwal', 'wali-jadwal-ekskul']);
+    assert.deepEqual(aktif('/dashboard/wali/ekskul', '?tab=ekskul'), ['wali-ekskul']);
+    assert.equal(butir.find((b) => b.id === 'wali-guru').title, 'Guru & Staf');
+  });
 });
 
 describe('ringkasan sesudah mutasi', () => {
@@ -342,6 +356,13 @@ describe('keadaan antara di beranda', () => {
     assert.match(teks, /Ini pelajaran terakhir hari ini\./);
   });
 
+  it('"Jadwal lengkap" di kartu anak membuka jadwal anak itu', () => {
+    siapkan({});
+    const pohon = renderDangkal(m.kartuAnak.default, { anak: { id: 's2', nama: 'Raka', panggil: 'Raka' } }).render();
+    const tautan = cariSemua(pohon, (el) => el.props.className === 'lnk');
+    assert.equal(tautan[0].props.to, '/dashboard/wali/jadwal?anak=s2');
+  });
+
   it('izin dan data anak yang masih diambil berbunyi "Memuat", bukan "Belum bisa dihitung"', () => {
     const cache = isiCache();
     delete cache['wali-mobile/beranda/izin'];
@@ -359,4 +380,11 @@ describe('keadaan antara di beranda', () => {
     assert.doesNotMatch(teks, /Tidak ada tugas/);
     assert.match(teks, /Belum ada anak yang terhubung dengan akun ini\./);
   });
+});
+
+it('kartu anak di ponsel: nama boleh berbaris dan lencana status turun ke baris sendiri; layar lebar tidak berubah', () => {
+  const css = readFileSync(new URL('./beranda.css', import.meta.url), 'utf8');
+  assert.match(css, /@media \(max-width:520px\)\{\n\.bw \.kid-h\{flex-wrap:wrap;row-gap:8px\}\n\.bw \.kid-h \.nm\{flex-basis:calc\(100% - 56px\)\}/);
+  assert.match(css, /@media \(max-width:720px\)\{[^@]*\.bw \.kid-h b\{white-space:normal;overflow-wrap:anywhere\}/);
+  assert.match(css, /^\.bw \.kid-h\{display:flex;align-items:center;gap:16px\}$/m);
 });

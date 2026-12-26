@@ -14,7 +14,11 @@ before(async () => {
     jeda: 'src/apps/guru-sekolah/piket/jedaPiket.js',
     agenda: 'src/apps/agenda-akademik/aturanAgenda.js',
     aturan: 'src/apps/guru-sekolah/piket/aturanPiket.js',
-  }, { tiruan: { 'utils/axiosInstance(\\.js)?$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });' } });
+    api: 'src/apps/guru-sekolah/piket/apiPiket.js',
+  }, { tiruan: {
+    'utils/axiosInstance(\\.js)?$': 'module.exports = new Proxy({}, { get: (_, k) => (...a) => globalThis.__klien[k](...a) });',
+    'dasbor/umum/layar(\\.js)?$': 'export const useSekarang = (berdetak) => { globalThis.__uji.detak?.push(berdetak); return new Date(); };',
+  } });
 });
 
 const ZONA = 'Asia/Jakarta';
@@ -102,6 +106,28 @@ describe('dasbor piket', () => {
     assert.equal(daftar.length, 1);
     const teks = teksPohon(cariSemua(pohon, (e) => e.type === 'ul' && e.props.className === 'gr-tl'));
     assert.match(teks, /Guru Satu2 sesi/);
+    assert.equal(cariNama(pohon, 'KartuGuru') && cariSemua(pohon, (_e, n) => n === 'KartuGuru').at(-1).props.judul, 'Guru izin atau sakit');
+  });
+
+  it('kartu guru izin: teks kosong, dan jenis "Izin" bila server tidak menyebutnya', () => {
+    assert.match(teksPohon(gambar(isiDasbor({ guru_berhalangan: [] })).pohon), /Tidak ada guru izin atau sakit yang tercatat hari ini\./);
+    const jenis = (jenis_izin) => cariSemua(
+      gambar(isiDasbor({ guru_berhalangan: [{ pegawai_id: 1, nama: 'Guru Satu', sebab: 'IZIN', jenis_izin, jumlah_sesi: 2 }] })).pohon,
+      (_e, n) => n === 'TagGuru',
+    ).map((e) => e.props.teks);
+    assert.deepEqual(jenis('Sakit'), ['Sakit']);
+    assert.deepEqual(jenis(undefined), ['Izin']);
+  });
+
+  it('tag baris: izin guru asal dan "Belum diisi" tampil sendiri-sendiri', () => {
+    const tag = (lain) => {
+      globalThis.__uji = { state };
+      let pohon;
+      renderDangkal(() => { pohon = m.dasbor.BarisSesi({ b: baris(lain), terkunci: false, onAksi: () => {} }); return null; });
+      return cariSemua(pohon, (_e, n) => n === 'TagGuru').map((e) => e.props.teks);
+    };
+    assert.deepEqual(tag({ kebutuhan: 'IZIN', izin: 'Sakit' }), ['Sakit']);
+    assert.deepEqual(tag({ izin: 'Tanpa izin (mendadak)' }), ['Tanpa izin (mendadak)', 'Belum diisi']);
   });
 
   it('keadaan kosong menurut meta.alasan_kosong', () => {
@@ -142,12 +168,12 @@ beforeEach(() => {
   globalThis.__klien = { post: layani('post'), put: layani('put'), delete: layani('delete'), get: layani('get') };
 });
 
-const dialog = (komponen, props, { hariKlien, kandidatGalat = null } = {}) => {
+const dialog = (komponen, props, { hariKlien, kandidatGalat = null, guruAsal = null } = {}) => {
   const catat = { muat: 0, tutup: 0, kandidat: 0 };
   globalThis.__uji = {
     state,
     useQuery: () => ({
-      data: kandidatGalat ? undefined : KANDIDAT, error: kandidatGalat, isPending: false, isError: Boolean(kandidatGalat), isSuccess: !kandidatGalat,
+      data: kandidatGalat ? undefined : { daftar: KANDIDAT, guruAsal }, error: kandidatGalat, isPending: false, isError: Boolean(kandidatGalat), isSuccess: !kandidatGalat,
       refetch: () => { catat.kandidat += 1; },
     }),
   };
@@ -182,25 +208,56 @@ describe('tunjuk, ganti, batalkan', () => {
     assert.deepEqual(kirim, []);
   });
 
-  it('BERHALANGAN mengirim alasan, tanpa tanggal; jam yang dilewati diberitahukan', async () => {
+  it('mengirim alasan, tanpa tanggal dan jenis alasan; jam yang dilewati diberitahukan', async () => {
     jawab.post = { kelompok_id: 'g1', dilewati_terisi: ['j1'] };
     const d = tunjuk();
     d.pilih(0);
     d.tulis('Rapat dinas');
     await d.tekan('Tugaskan');
     assert.deepEqual(kirim, [['post', 'penggantian', {
-      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan_jenis: 'BERHALANGAN', alasan: 'Rapat dinas',
+      jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 2, alasan: 'Rapat dinas',
     }]]);
     assert.deepEqual(d.catat, { muat: 1, tutup: 1, kandidat: 0 });
     assert.match(d.tindakan().hasil.pesan, /Guru Dua ditugaskan/);
     assert.match(d.tindakan().hasil.catatan, /Jam ke 1 .*sudah diisi/);
   });
 
+  it('guru_asal dari kandidat mengalahkan kebutuhan baris', async () => {
+    const wajib = tunjuk(baris({ kebutuhan: 'IZIN' }), { guruAsal: { pegawai_id: 1, berizin: false, jenis_izin: null } });
+    wajib.pilih(0);
+    await wajib.tekan('Tugaskan');
+    assert.match(wajib.alert(), /Alasan wajib diisi/);
+    assert.match(teksPohon(wajib.pohon()), /Alasan \(wajib, 5 sampai 300 karakter\)/);
+    assert.deepEqual(kirim, []);
+    const bebas = tunjuk(baris(), { guruAsal: { pegawai_id: 1, berizin: true, jenis_izin: 'Sakit' } });
+    assert.match(teksPohon(bebas.pohon()), /Alasan \(boleh kosong, guru sakit\)/);
+    bebas.pilih(1);
+    await bebas.tekan('Tugaskan');
+    assert.deepEqual(kirim.map((k) => k[2]), [{ jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4 }]);
+  });
+
+  it('kandidat: data tetap larik, guru_asal dibaca dari sebelahnya; server lama tanpa guru_asal', async () => {
+    const klien = (badan) => ({ get: async () => ({ data: badan }) });
+    const guruAsal = { pegawai_id: 1, berizin: true, jenis_izin: 'Izin' };
+    assert.deepEqual(await m.api.ambilKandidat(klien({ data: KANDIDAT, guru_asal: guruAsal }), ['j1']), { daftar: KANDIDAT, guruAsal });
+    assert.deepEqual(await m.api.ambilKandidat(klien({ data: KANDIDAT }), ['j1']), { daftar: KANDIDAT, guruAsal: null });
+    assert.deepEqual(await m.api.ambilKandidat(klien({}), ['j1']), { daftar: [], guruAsal: null });
+  });
+
   it('IZIN boleh tanpa alasan', async () => {
     const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
     d.pilih(1);
     await d.tekan('Tugaskan');
-    assert.deepEqual(kirim[0][2], { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4, alasan_jenis: 'IZIN' });
+    assert.deepEqual(kirim[0][2], { jadwal_pelajaran_ids: ['j1', 'j2'], pengganti_pegawai_id: 4 });
+  });
+
+  it('IZIN dengan alasan terlalu pendek tidak dikirim', async () => {
+    const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
+    d.pilih(0);
+    d.tulis('abc');
+    await d.tekan('Tugaskan');
+    assert.match(d.alert(), /paling sedikit 5 karakter, atau dikosongkan/);
+    assert.deepEqual(kirim, []);
   });
 
   it('pengganti bentrok: dialog tetap, pesan server, kandidat dibaca ulang', async () => {
@@ -209,6 +266,15 @@ describe('tunjuk, ganti, batalkan', () => {
     d.pilih(0);
     await d.tekan('Tugaskan');
     assert.match(d.alert(), /bertumpang pada jam ini/);
+    assert.deepEqual(d.catat, { muat: 0, tutup: 0, kandidat: 1 });
+  });
+
+  it('ALASAN_WAJIB: dialog tetap dan kandidat (beserta guru_asal) dibaca ulang', async () => {
+    jawab.post = galat(400, { kode: 'ALASAN_WAJIB', message: 'Alasan wajib diisi' });
+    const d = tunjuk(baris({ kebutuhan: 'IZIN' }));
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    assert.match(d.alert(), /Alasan wajib diisi/);
     assert.deepEqual(d.catat, { muat: 0, tutup: 0, kandidat: 1 });
   });
 
@@ -300,17 +366,18 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
   const antre = [...berikut];
   const opsi = {};
   const hitung = { dasbor: 0, status: 0 };
+  const saatMuat = { fn: () => {} };
   globalThis.__uji = {
     state,
     useQuery: (o) => {
       const jenis = o.queryKey[2];
       opsi[jenis] = o;
       const dasar = { isPending: false, isError: false, isFetching: false, isSuccess: true };
-      if (jenis === 'kandidat') return { ...dasar, data: KANDIDAT, refetch: () => {} };
+      if (jenis === 'kandidat') return { ...dasar, data: { daftar: KANDIDAT, guruAsal: null }, refetch: () => {} };
       if (jenis === 'status') return { ...dasar, data: status, refetch: async () => { hitung.status += 1; } };
       return {
-        ...dasar, data: isiKini, isError: Boolean(galatKini), error: galatKini, errorUpdatedAt: galatKini ? 1 : 0,
-        refetch: async () => { hitung.dasbor += 1; if (antre.length) isiKini = { ...antre.shift(), hariKlien: hariIni() }; },
+        ...dasar, data: isiKini, isError: Boolean(galatKini), error: galatKini, errorUpdatedAt: galatKini ? 1 : 0, dataUpdatedAt: Date.now(),
+        refetch: async () => { hitung.dasbor += 1; if (antre.length) isiKini = { ...antre.shift(), hariKlien: hariIni() }; saatMuat.fn(); },
       };
     },
   };
@@ -337,7 +404,7 @@ const utuh = ({ dasbor, berikut = [], status = { sedang_piket: true, rekan: [] }
   const isiAlert = () => cariSemua(isiDialog, (e) => e.props.role === 'alert').map(teksPohon).join(' ');
   const susunBaris = (d) => m.aturan.susunBarisPiket(d);
   return {
-    opsi, hitung, buka, gambar, barisKe, tombol, isiAlert,
+    opsi, hitung, saatMuat, buka, gambar, barisKe, tombol, isiAlert,
     pohon: () => pohon,
     halamanAlert: () => cariSemua(pohon, (e) => e.props.role === 'alert').map(teksPohon).join(' '),
     muatUlang: () => cariSemua(pohon, (e) => e.type === 'button' && e.props.className === 'btn-s')[0],
@@ -436,5 +503,125 @@ describe('jeda server dari halaman sampai dialog', () => {
     const tertutup = utuh({ dasbor: duaSesi(), status: { sedang_piket: false, alasan_tutup: 'LIBUR' } });
     tertutup.muatUlang().props.onClick();
     assert.deepEqual(tertutup.hitung, { dasbor: 0, status: 1 });
+  });
+});
+
+describe('pesan terlihat tanpa menggulir sendiri', () => {
+  const petakGalat = (pohon) => cariSemua(pohon, (e) => e.props.role === 'alert')[0];
+  const catatGulir = () => { const daftar = []; return { daftar, simpul: { scrollIntoView: (o) => daftar.push(o) } }; };
+
+  it('dialog: galat validasi digulirkan ke dalam pandangan, juga saat ditekan ulang', async () => {
+    const d = dialog(m.dialog.DialogPilih, { jenis: 'tunjuk', baris: baris(), userId: 7 });
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    const gulir = catatGulir();
+    petakGalat(d.pohon()).props.ref.current = gulir.simpul;
+    await d.tekan('Tugaskan');
+    assert.deepEqual(gulir.daftar, [{ block: 'nearest' }]);
+    d.tulis('a');
+    assert.equal(gulir.daftar.length, 1, 'mengetik tidak menggulir');
+  });
+
+  it('dialog: galat server pada elemen yang sama ikut digulirkan, juga di dialog batalkan', async () => {
+    jawab.post = galat(409, { kode: 'PENGGANTI_BENTROK', message: 'Guru pengganti berhalangan' });
+    const d = dialog(m.dialog.DialogPilih, { jenis: 'tunjuk', baris: baris({ kebutuhan: 'IZIN' }), userId: 7 });
+    d.pilih(0);
+    await d.tekan('Tugaskan');
+    const gulir = catatGulir();
+    petakGalat(d.pohon()).props.ref.current = gulir.simpul;
+    await d.tekan('Tugaskan');
+    assert.equal(gulir.daftar.length, 1);
+
+    jawab.delete = galat(400, { kode: 'ISIAN_TIDAK_SAH', message: 'Alasan tidak sah' });
+    const b = dialog(m.dialog.DialogBatal, { baris: baris({ penggantian }) });
+    await b.tekan('Batalkan penggantian');
+    const gulirBatal = catatGulir();
+    petakGalat(b.pohon()).props.ref.current = gulirBatal.simpul;
+    await b.tekan('Batalkan penggantian');
+    assert.deepEqual(gulirBatal.daftar, [{ block: 'nearest' }]);
+  });
+
+  it('halaman: hasil digulirkan sesudah dialog tertutup, sekali saja, termasuk "Belum dapat dipastikan"', async () => {
+    const h = utuh({ dasbor: duaSesi() });
+    const gulir = catatGulir();
+    const petakHalaman = () => cariSemua(h.pohon(), (e) => e.props.role === 'status' || e.props.role === 'alert')[0];
+    h.buka('tunjuk', 0);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    petakHalaman().props.ref.current = gulir.simpul;
+
+    jawab.post = new Error('putus');
+    h.saatMuat.fn = () => h.gambar();
+    h.buka('tunjuk', 1);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    assert.match(h.halamanAlert(), /Belum dapat dipastikan/);
+    assert.deepEqual(gulir.daftar, [{ block: 'center' }]);
+
+    h.buka('tunjuk', 1);
+    h.tutup();
+    assert.equal(gulir.daftar.length, 1, 'menutup dialog lain tidak menggulir lagi ke pesan lama');
+  });
+
+  it('halaman: selagi dialog masih terbuka belum digulirkan', async () => {
+    const h = utuh({ dasbor: duaSesi() });
+    const gulir = catatGulir();
+    h.buka('tunjuk', 0);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    cariSemua(h.pohon(), (e) => e.props.role === 'status')[0].props.ref.current = gulir.simpul;
+    let selagiTerbuka = null;
+    h.saatMuat.fn = () => { h.gambar(); selagiTerbuka = gulir.daftar.length; };
+    h.buka('tunjuk', 1);
+    h.pilih(0);
+    await h.tekan('Tugaskan');
+    assert.equal(selagiTerbuka, 0);
+    assert.equal(gulir.daftar.length, 1);
+  });
+});
+
+describe('jam yang batasnya sudah lewat', () => {
+  it('halaman meneruskan batas ke dasbor memakai jam server, dan tombol Pilih pengganti hilang', (t) => {
+    // 19.30 WIB menurut server, walau jam perangkat lain.
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-16T01:00:00Z') });
+    const h = utuh({ dasbor: isiDasbor({ zona: ZONA, meta: { alasan_kosong: null, server_time: '2026-12-16T12:30:00Z' } }) });
+    const sekarang = cariNama(h.pohon(), 'DasborPiket').props.sekarang;
+    assert.equal(sekarang.toISOString(), '2026-12-16T12:30:00.000Z');
+    globalThis.__uji = { state };
+    let pohon;
+    renderDangkal(() => {
+      pohon = m.dasbor.default({ dasbor: { ...isiDasbor({ zona: ZONA }) }, terkunci: false, onAksi: () => {}, sekarang });
+      return null;
+    });
+    assert.equal(cariNama(pohon, 'BarisSesi').props.lewat, true);
+  });
+
+  it('baris yang lewat tidak menawarkan Pilih pengganti maupun Ganti; Batalkan tetap', () => {
+    const tombol = (b, lewat) => {
+      globalThis.__uji = { state };
+      let pohon;
+      renderDangkal(() => { pohon = m.dasbor.BarisSesi({ b, terkunci: false, onAksi: () => {}, lewat }); return null; });
+      return cariSemua(pohon, (e) => e.type === 'button').map(teksPohon);
+    };
+    assert.deepEqual(tombol(baris(), true), []);
+    assert.deepEqual(tombol(baris(), false), ['Pilih pengganti']);
+    assert.deepEqual(tombol(baris({ penggantian }), true), ['Batalkan']);
+    assert.deepEqual(tombol(baris({ penggantian }), false), ['Ganti', 'Batalkan']);
+  });
+});
+
+describe('halaman berdetak supaya tombol berbatas waktu hilang sendiri', () => {
+  it('berlangganan jam hanya bila dasbor tampil', () => {
+    const langganan = (status, dasbor) => {
+      const detak = [];
+      globalThis.__uji = {
+        state, detak,
+        useQuery: (o) => ({ isPending: false, isError: false, isFetching: false, refetch: async () => {}, ...(o.queryKey[2] === 'status' ? status : dasbor) }),
+      };
+      renderDangkal(() => { m.halaman.default(); return null; });
+      return detak;
+    };
+    assert.deepEqual(langganan({ data: { sedang_piket: true, rekan: [] } }, { data: isiDasbor() }), [true]);
+    assert.deepEqual(langganan({ data: { sedang_piket: false, alasan_tutup: 'LIBUR', rekan: [] } }, {}), [false]);
   });
 });

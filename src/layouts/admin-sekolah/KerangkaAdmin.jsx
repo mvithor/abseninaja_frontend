@@ -2,9 +2,10 @@
 // di /dashboard/admin-sekolah, dan (lewat `portal`) untuk kepala sekolah di portalnya (layouts/kepala-sekolah); portal
 // lain tidak melewati berkas ini.
 //
-// `portal` kosong = admin sekolah. Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
+// `portal` kosong = admin sekolah (PORTAL_ADMIN: hanya loncengnya). Portal lain memberi nilai tetap (bukan objek yang dibuat saat render):
 //   useMenu, useHitungan, useSumber   hook pengganti sumber data admin
 //   akar, labelAkun(user), labelMenu, teksCari, hanyaMenu   teks, tautan beranda, dan lingkup pencarian
+//   jalurMenu(location)   alamat yang dicocokkan menu samping (bawaan: pathname), bila butirnya dibedakan lewat ?kueri
 //   isiDesain(jalur)   halaman yang isinya memakai tema admin
 //   kertasPenuh        true: semua halaman berlatar kertas dengan jarak desain, juga yang isinya belum didesain ulang
 //   tanpaJejak         true: tanpa jejak halaman di atas judul
@@ -27,6 +28,7 @@ import { tanpaGerak } from './gayaBersama.js';
 import SidebarAdmin from './SidebarAdmin.jsx';
 import BilahAtasAdmin from './BilahAtasAdmin.jsx';
 import useMenuAdmin from './useMenuAdmin.js';
+import LoncengAdmin from '../../apps/admin-sekolah/notifikasi/LoncengAdmin.jsx';
 import JejakHalaman from './JejakHalaman.jsx';
 import { toggleMobileSidebar } from '../../store/customizer/CustomizerSlice.js';
 
@@ -50,7 +52,10 @@ const gayaIsiDesain = (boxed) => (theme) => ({
   ...tanpaGerak,
 });
 
-const KerangkaAdmin = ({ halaman, portal = {} }) => {
+// Bawaan hanya untuk admin sekolah: portal lain selalu memberi `portal` sendiri, jadi lonceng admin tidak ikut.
+const PORTAL_ADMIN = Object.freeze({ Lonceng: LoncengAdmin });
+
+const KerangkaAdmin = ({ halaman, portal = PORTAL_ADMIN }) => {
   const {
     useMenu = useMenuAdmin, isiDesain = pakaiIsiDesain, kertasPenuh = false, tanpaJejak = false, Bilah = BilahAtasAdmin, jarakDesain,
   } = portal;
@@ -74,7 +79,8 @@ const KerangkaAdmin = ({ halaman, portal = {} }) => {
   const desain = isiDesain(pathname);
   const kertas = desain || kertasPenuh;
   const boxed = customizer.isLayout === 'boxed';
-  let gayaWadah = { maxWidth: boxed ? 'lg' : '100%!important', marginTop: '5px' };
+  // Halaman yang belum berdesain selebar halaman desain (xl), supaya bingkai tidak berubah lebar saat pindah halaman.
+  let gayaWadah = { maxWidth: boxed ? 'xl' : '100%!important', marginTop: '5px' };
   if (desain) gayaWadah = jarakDesain ? [gayaIsiDesain(boxed), jarakDesain] : gayaIsiDesain(boxed);
   else if (kertasPenuh) gayaWadah = gayaJarak(boxed);
   const dispatch = useDispatch();
@@ -105,7 +111,7 @@ const KerangkaAdmin = ({ halaman, portal = {} }) => {
         </ThemeProvider>
         {/* Halaman yang belum berdesain menerima tema luar apa adanya: tampilannya tidak berubah. */}
         <ThemeProvider theme={desain ? tema : temaLuar}>
-          <Container component="main" sx={gayaWadah}>
+          <Container component="main" maxWidth="xl" sx={gayaWadah}>
             <Box sx={kertas ? undefined : { minHeight: 'calc(100vh - 200px)', mt: 3 }}>
               {!tanpaJejak && (
                 <ThemeProvider theme={tema}>

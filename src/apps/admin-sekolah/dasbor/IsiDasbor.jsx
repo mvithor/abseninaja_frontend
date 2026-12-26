@@ -21,6 +21,15 @@ import useKeadaan, { usePenyiapan } from './useKeadaan.js';
 
 const JARAK = { gap: '28px', [PONSEL]: { gap: '18px' } };
 const kolom = { display: 'flex', flexDirection: 'column', minWidth: 0, ...JARAK };
+// Dua kolom: baris pertama diregang setinggi kolom kiri, sehingga kartu terakhir di kolom kanan baris itu ikut
+// memanjang. Satu kolom: urutan dan tinggi mengikuti isi.
+const DUA_KOLOM = {
+  gridTemplateColumns: 'minmax(0, 1fr) clamp(316px, 34.5%, 372px)',
+  gridTemplateAreas: '"kiri atas" ". bawah"',
+  '& > :nth-of-type(1)': { gridArea: 'kiri', alignSelf: 'start' },
+  '& > :nth-of-type(2)': { gridArea: 'atas' },
+  '& > :nth-of-type(3)': { gridArea: 'bawah' },
+};
 
 const IsiDasbor = () => {
   const penyiapan = usePenyiapan();
@@ -43,8 +52,8 @@ const IsiDasbor = () => {
         <Ringkasan />
         <Box
           sx={{
-            display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', alignItems: 'start', ...JARAK,
-            [`@media ${MEDIA.sidebarTetap}`]: { gridTemplateColumns: 'minmax(0, 1fr) clamp(316px, 34.5%, 372px)' },
+            display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', ...JARAK,
+            [`@media ${MEDIA.sidebarTetap}`]: DUA_KOLOM,
           }}
         >
           <Box sx={kolom}>
@@ -54,6 +63,8 @@ const IsiDasbor = () => {
           <Box sx={kolom}>
             <RincianKehadiran />
             <KelasPerluDicek />
+          </Box>
+          <Box sx={kolom}>
             <KartuPengumuman />
           </Box>
         </Box>

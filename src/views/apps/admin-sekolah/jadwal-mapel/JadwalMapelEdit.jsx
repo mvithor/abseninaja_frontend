@@ -8,6 +8,8 @@ import Alerts from "src/components/alerts/Alerts";
 import JadwalMapelEditForm from "src/apps/admin-sekolah/jadwal-mapel/Edit/JadwalMapelEditForm";
 import { buildUpdateErrorMessage } from "src/apps/admin-sekolah/jadwal-mapel/Edit/pesanGalatEdit";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchJadwalById = async (id) => {
   const res = await axiosInstance.get(`/api/v1/admin-sekolah/jadwal-mapel/${id}`);
@@ -17,6 +19,8 @@ const fetchJadwalById = async (id) => {
 const JadwalMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
 
   const [error, setError] = useState("");
@@ -70,8 +74,9 @@ const JadwalMapelEdit = () => {
       setError("");
       setSuccess("");
       const res = await axiosInstance.put(
-        `/api/v1/admin-sekolah/jadwal-mapel/${id}`,
-        body
+        denganVersi(`/api/v1/admin-sekolah/jadwal-mapel/${id}`, data?.versi),
+        body,
+        konfigSemester
       );
       return res.data;
     },
@@ -80,9 +85,15 @@ const JadwalMapelEdit = () => {
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel", id] });
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 3000);
+      setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 3000);
     },
     onError: (err) => {
+      if (dataBerubah(err)) {
+        queryClient.invalidateQueries({ queryKey: ["jadwal-mapel", id] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const { msg, detail } = buildUpdateErrorMessage(err);
       // Gabungkan msg + detail menjadi satu string untuk Alerts
       const fullMsg =

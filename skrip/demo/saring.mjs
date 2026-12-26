@@ -11,6 +11,8 @@ export const POLA_BCRYPT = /\$2[abxy]\$\d{2}\$[./A-Za-z0-9]{10,}/g;
 export const POLA_HASH_LAIN = /\$(?:argon2(?:id|i|d)|scrypt)\$[^\s"'<>]+/g;
 export const POLA_KUNCI_PRIVAT = /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----)?/g;
 export const POLA_TANDA_URL = /([?&](?:token|tanda|sig|signature|key|x-amz-[a-z-]+)=)([^&#\s"'<>]+)/gi;
+/** `user:sandi@` pada alamat. */
+export const POLA_USERINFO = /\b((?:https?|wss?|ftp):\/\/)[^/\s"'<>?#\\]+@/gi;
 /** Tanggal atau stempel waktu UTUH; teks lain yang kebetulan diawali tanggal tidak termasuk. */
 export const POLA_TANGGAL_ISO = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?)?$/;
 
@@ -33,6 +35,7 @@ export function saringTeks(teks, { rahasia = [] } = {}) {
     .replace(POLA_BCRYPT, DIHAPUS)
     .replace(POLA_HASH_LAIN, DIHAPUS)
     .replace(POLA_KUNCI_PRIVAT, DIHAPUS)
+    .replace(POLA_USERINFO, '$1')
     .replace(POLA_TANDA_URL, (cocok, awal, nilai) => (nilai === TOKEN_DIHAPUS || nilai === DIHAPUS ? cocok : `${awal}${DIHAPUS}`));
 }
 

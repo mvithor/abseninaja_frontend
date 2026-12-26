@@ -39,6 +39,7 @@ const KepalaKinerja = ({
     nilai: o.kunci,
     teks: o.kunci === 'khusus' && periode === 'khusus' ? `${tanggalTampil(rentang.dari)} sampai ${tanggalTampil(rentang.sampai)}` : o.teks,
     dipilih: o.kunci === periode,
+    bisaDiulang: o.kunci === 'khusus',
   }));
   const unduh = () => picuUnduhBlob(
     new Blob([String.fromCharCode(0xFEFF), csvPeringkat(isi, tampil?.urutan)], { type: 'text/csv;charset=utf-8' }),
@@ -47,7 +48,7 @@ const KepalaKinerja = ({
 
   return (
     <div className="kx-acts">
-      <div className="ph-per"><Dropdown id="kg-periode" label="Periode" teks={(opsi.find((o) => o.dipilih) ?? opsi[0]).teks} opsi={opsi} onPilih={pilih} /></div>
+      <div className="ph-per"><Dropdown id="kg-periode" label="Periode" teks={(opsi.find((o) => o.dipilih) ?? opsi[0]).teks} opsi={opsi} onPilih={pilih} abaikanPilihUlang /></div>
       <button type="button" className="btn" disabled={!isi?.baris.length} onClick={unduh}><Ikon nama="dl" s={18} />{tampil ? 'Unduh' : 'Unduh peringkat'}</button>
       <Dialog open={dialog} onClose={() => setDialog(false)} maxWidth="sm" fullWidth aria-labelledby="kg-rentang">
         <Box sx={{ p: '24px' }}>

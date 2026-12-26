@@ -1,28 +1,27 @@
 import PropTypes from 'prop-types';
-import { TextField } from '@mui/material';
 
-// Kolom teks untuk layar sentuh: huruf 16px (mencegah zoom otomatis di iOS), tinggi nyaman, tanpa koreksi otomatis
-// untuk nama tempat.
-const KolomTeks = ({ nilai, onChange, placeholder, label, galat, maks = 100, multiline = false, aksen }) => (
-  <TextField
-    fullWidth
-    value={nilai ?? ''}
-    onChange={(e) => onChange(e.target.value)}
-    placeholder={placeholder}
-    error={Boolean(galat)}
-    multiline={multiline}
-    minRows={multiline ? 2 : undefined}
-    slotProps={{
-      htmlInput: { 'aria-label': label, maxLength: maks, autoCapitalize: 'words', autoCorrect: 'off', style: { fontSize: 16, padding: '15px 14px' } },
-    }}
-    sx={{
-      '& .MuiOutlinedInput-root': { borderRadius: '14px', ...(multiline && { p: 0 }) },
-      '& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: aksen, borderWidth: 2 },
-    }}
-  />
-);
+// Kolom teks: huruf 16px di ponsel (mencegah zoom otomatis iOS), tanpa koreksi otomatis untuk nama tempat.
+const KolomTeks = ({ id, nilai, onChange, placeholder, label, galat, maks = 100, multiline = false }) => {
+  const Kolom = multiline ? 'textarea' : 'input';
+  return (
+    <Kolom
+      id={id}
+      className={multiline ? 'txa' : 'inp'}
+      type={multiline ? undefined : 'text'}
+      value={nilai ?? ''}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      maxLength={maks}
+      aria-label={label}
+      aria-invalid={galat ? true : undefined}
+      autoCapitalize="words"
+      autoCorrect="off"
+    />
+  );
+};
 
 KolomTeks.propTypes = {
+  id: PropTypes.string,
   nilai: PropTypes.string,
   onChange: PropTypes.func.isRequired,
   placeholder: PropTypes.string,
@@ -30,7 +29,6 @@ KolomTeks.propTypes = {
   galat: PropTypes.string,
   maks: PropTypes.number,
   multiline: PropTypes.bool,
-  aksen: PropTypes.string,
 };
 
 export default KolomTeks;

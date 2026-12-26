@@ -18,6 +18,9 @@ export const bentukSesi = PropTypes.shape({
   bisaDiingatkan: PropTypes.bool,
   bolehLagiPada: PropTypes.string,
   pengingatAntre: PropTypes.shape({ pada: PropTypes.string }),
+  penggantian: PropTypes.shape({
+    lengkap: PropTypes.bool.isRequired, pengganti: PropTypes.arrayOf(PropTypes.shape({ nama: PropTypes.string.isRequired })).isRequired,
+  }),
 });
 
 export const bentukMeta = PropTypes.shape({
@@ -30,6 +33,7 @@ export const bentukMeta = PropTypes.shape({
   keteranganLibur: PropTypes.string,
   sumber: PropTypes.string,
   diperbaruiPada: PropTypes.string,
+  menungguPengganti: PropTypes.number,
   jeda: PropTypes.arrayOf(PropTypes.shape({ nama: PropTypes.string, jamMulai: PropTypes.string, jamSelesai: PropTypes.string })),
 });
 

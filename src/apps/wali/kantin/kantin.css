@@ -1,0 +1,46 @@
+/* Kantin orang tua. Menumpang gaya dasar apps/wali/dasbor/beranda.css (kartu, baris, tombol) dan variabel rancangan. */
+.bw .kndompet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px;align-items:start}
+.bw .knsaldo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.bw .knsaldo .big3{overflow-wrap:anywhere}
+.bw .knhari{display:flex;flex-direction:column;gap:8px;min-width:0;padding-left:32px;border-left:1px solid var(--gr)}
+.bw .knhari .pg{height:8px;margin-top:6px;border-radius:4px}
+.bw .knsisa{font-weight:600}
+.bw .knkaki{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px;color:var(--t5)}
+.bw .knkaki .catatan{flex:1 1 180px;min-width:0}
+
+.bw .knkosong .kt-f{justify-content:center;text-align:center}
+
+.bw .knalat{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.bw .knfil{flex-wrap:wrap}
+.bw .kntgl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;min-width:0}
+.bw .kntgl label,.bw .knnominal{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:13px;color:var(--t5)}
+.bw .kntgl input,.bw .kntgl select{width:160px;min-width:0;min-height:44px;padding:0 10px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif}
+.bw .kntgl select{width:200px;box-sizing:border-box}
+.bw .kntgl input:focus,.bw .kntgl select:focus{outline:0;border-color:var(--m500)}
+.bw .knhal{margin-top:16px}
+
+.bw .knjml{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+.bw .knjml b{display:block;font-weight:600;white-space:nowrap}
+.bw .knjml b.masuk{color:var(--hadir-t)}
+.bw .knjml small{display:block;font-size:13px;color:var(--t5);white-space:nowrap}
+
+.bw .knitem{justify-content:space-between}
+.bw .knitem>div{min-width:0;overflow-wrap:anywhere}
+.bw .knitem>b{flex:0 0 auto;font-variant-numeric:tabular-nums}
+
+.bw .knform{gap:14px}
+.bw .knperiksa{align-self:flex-start}.bw .knnominal input{font-variant-numeric:tabular-nums}
+.bw .knpesan{padding:12px 14px;border-radius:var(--r-btn);background:var(--m50);color:var(--t9)}
+.bw .kngalat{margin:0 0 8px;color:var(--alpa-t);font-size:13px}
+
+@media (max-width:720px){
+.bw .kndompet{grid-template-columns:minmax(0,1fr);gap:20px}
+.bw .knhari{padding:20px 0 0;border-left:0;border-top:1px solid var(--gr)}
+.bw .knkaki .btn-s{width:100%}
+.bw .prfil.knfil{grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.bw .kntgl{width:100%}
+.bw .kntgl label{flex:1 1 130px}
+.bw .kntgl input,.bw .kntgl select{width:100%;font-size:16px}
+.bw .kntgl label.knkantin{flex-basis:100%}
+.bw .row .knjml small{display:none}
+}

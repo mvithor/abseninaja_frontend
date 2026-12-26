@@ -6,6 +6,7 @@ import {
 import { URL_ARSIP_PERANGKAT, jalurBerkasArsipPerangkat } from '../../src/apps/guru-sekolah/arsip/arsipPerangkat.js';
 import { URL_ARSIP_REKAP, jalurUnduhRekap } from '../../src/apps/guru-sekolah/arsip/arsipRekap.js';
 import { bolehGanti, bolehTunjuk, susunBarisPiket } from '../../src/apps/guru-sekolah/piket/aturanPiket.js';
+import { HARI_INI } from './varian.mjs';
 
 const ADMIN = '/api/v1/admin-sekolah';
 const ABSENSI = '/api/v1/guru/absensi-mapel';
@@ -27,7 +28,13 @@ function wajibAdmin(jawaban) {
     const menunggu = jawaban.filter((j) => j.jalur === daftar).flatMap((j) => larik(j.data?.data))
       .filter((izin) => izin?.status === 'Menunggu' && ada(izin.id));
     return [daftar, ...menunggu.map((izin) => `${daftar}/${kode(izin.id)}`)];
-  });
+  }).concat(`${ADMIN}/laporan/realisasi-mengajar`);
+}
+
+/** Tab Tugas dan Informasi di halaman notifikasi guru: penjelajah hanya membuka tab bawaan. */
+function wajibNotifikasi(jawaban) {
+  if (!jawaban.some((j) => j.jalur === '/api/v1/guru/notifikasi')) return [];
+  return ['TASK', 'INFO'].map((tab) => `/api/v1/guru/notifikasi?tab=${tab}&page=1&limit=20`);
 }
 
 /** Tiap jam hari ini: daftar murid, isian tersimpan, dan pilihan jurnal; ditambah status, riwayat, dan rincian jurnal. */
@@ -73,7 +80,7 @@ function wajibWaka(jawaban) {
 
 const GURU = '/api/v1/guru';
 const MOBILE = '/api/v1/mobile/wali-siswa';
-const MAKS_TUGAS = 60;
+const MAKS_TUGAS = 120;
 
 const di = (jawaban, pola) => jawaban.filter((j) => berhasil(j) && pola.test(j.jalur));
 
@@ -138,10 +145,15 @@ function wajibPerangkatGuru(jawaban) {
 function wajibWali(jawaban) {
   const id = (pola) => [...new Set(di(jawaban, pola).flatMap((j) => larik(j.data?.data)).map((x) => x?.id).filter(ada))];
   const prestasi = id(/^\/api\/v1\/mobile\/wali-siswa\/prestasi-anak(\/(akademik|non-akademik))?$/);
-  const tugas = id(/^\/api\/v1\/mobile\/wali-siswa\/tugas-mapel-anak$/).slice(0, MAKS_TUGAS);
+  // Rincian tugas diminta per anak: tanpa `siswa_id` server menolak tugas milik anak kedua.
+  const tugas = [...new Set(di(jawaban, /^\/api\/v1\/mobile\/wali-siswa\/tugas-mapel-anak$/).flatMap((j) => {
+    const anak = new URLSearchParams(j.query).get('siswa_id');
+    return larik(j.data?.data).filter((x) => ada(x?.id))
+      .map((x) => `${MOBILE}/tugas-mapel-anak/${kode(x.id)}${anak ? `?siswa_id=${kode(anak)}` : ''}`);
+  }))].slice(0, MAKS_TUGAS);
   return [
     ...prestasi.map((x) => `${MOBILE}/prestasi-anak/${kode(x)}`),
-    ...tugas.map((x) => `${MOBILE}/tugas-mapel-anak/${kode(x)}`),
+    ...tugas,
     ...di(jawaban, /^\/api\/v1\/wali\/anak\/[^/]+\/perizinan$/)
       .flatMap((j) => larik(j.data?.data).filter((x) => ada(x?.id)).map((x) => `${j.jalur}/${kode(x.id)}`)),
   ];
@@ -153,7 +165,71 @@ function wajibPpdb(jawaban) {
     .filter((x) => ada(x?.id)).map((x) => `${ADMIN}/ppdb-berkas/${kode(x.id)}`);
 }
 
+const BK = '/api/v1/guru-bk';
+/** Sama dengan `ALASAN_PERHATIAN` di src/apps/guru-bk/perhatian/aturanPerhatian.js (kartu saringan daftar). */
+const ALASAN_BK = ['', 'TANPA_KETERANGAN', 'TERLAMBAT', 'TUGAS', 'NILAI'];
+const KEPSEK = '/api/v1/kepala-sekolah';
+
+/** Jurnal Harian: tiap gabungan saringan status, penulis, dan lingkup pada rentang bawaan (30 hari). */
+function saringanJurnal() {
+  const mulai = new Date(Date.parse(HARI_INI) - 29 * 864e5).toISOString().slice(0, 10);
+  return ['saya', 'semua'].flatMap((lingkup) => ['', 'saya'].flatMap((penulis) => (
+    ['', 'selesai', 'tindak_lanjut', 'dirujuk'].flatMap((status) => (status && status !== 'dirujuk' ? [50] : [1, 50]).map((limit) => (
+      `${BK}/jurnal?${new URLSearchParams({
+        tanggal_mulai: mulai, tanggal_selesai: HARI_INI, lingkup, ...(penulis && { penulis }), ...(status && { status }), page: 1, limit,
+      })}`)))
+  )));
+}
+
+/** Dialog "Unduh Profil": kedua centangnya. */
+const unduhProfil = (id) => [true, false].flatMap((riwayat) => [false, true].map((rahasia) => (
+  `${BK}/pemetaan/siswa/${kode(id)}/export?include_riwayat=${riwayat}&include_rahasia=${rahasia}`)));
+
+/**
+ * Guru BK: daftar Murid Perlu Perhatian dengan saringan kelas dan alasan, lalu alasan, profil, dan riwayat tiap murid di
+ * daftar (dibuka dari baris mana pun), rincian tiap catatan di riwayat, serta sesi yang menunggu hasil.
+ */
+function wajibBk(jawaban) {
+  const murid = [...new Set(di(jawaban, new RegExp(`^${BK}/perlu-perhatian$`))
+    .flatMap((j) => larik(j.data?.data?.murid)).map((m) => m?.siswa_id).filter(ada))];
+  const kelasSaya = di(jawaban, new RegExp(`^${BK}/konteks$`)).flatMap((j) => larik(j.data?.data?.kelas));
+  const kelasSemua = di(jawaban, new RegExp(`^${BK}/referensi/kelas$`)).flatMap((j) => larik(j.data?.data));
+  const saringan = [['saya', kelasSaya], ['semua', kelasSemua]].flatMap(([lingkup, kelas]) => (
+    ['', ...kelas.map((k) => k?.id).filter(ada)].flatMap((id) => ALASAN_BK.map((alasan) => `${BK}/perlu-perhatian?${
+      new URLSearchParams({ lingkup, ...(id && { kelas_id: id }), ...(alasan && { alasan }), page: 1, limit: 20 })}`))
+  ));
+  const catatan = [...new Set(di(jawaban, new RegExp(`^${BK}/riwayat/[^/]+$`))
+    .flatMap((j) => larik(j.data?.data?.penanganan)).map((c) => c?.id).filter(ada))];
+  return [
+    `${BK}/konteks`,
+    `${BK}/perlu-perhatian?lingkup=saya&page=1&limit=20`,
+    `${BK}/jadwal?lingkup=saya&status=terjadwal&tanggal_selesai=${HARI_INI}`,
+    ...murid.flatMap((id) => [
+      `${BK}/perlu-perhatian/${kode(id)}`, `${BK}/pemetaan/siswa/${kode(id)}`, `${BK}/riwayat/${kode(id)}`,
+    ]),
+    ...saringan,
+    ...catatan.map((id) => `${BK}/jurnal/${kode(id)}`),
+    ...saringanJurnal(),
+    ...murid.flatMap(unduhProfil),
+  ];
+}
+
+/** Kepala sekolah (baca saja): alasan dan riwayat tindak lanjut tiap murid di daftar perlu perhatian. */
+function wajibKepsek(jawaban) {
+  return di(jawaban, new RegExp(`^${KEPSEK}/murid/perlu-perhatian$`)).flatMap((j) => {
+    const p = new URLSearchParams(j.query);
+    const rentang = p.get('dari') && p.get('sampai')
+      ? `?${new URLSearchParams({ dari: p.get('dari'), sampai: p.get('sampai') })}` : '';
+    return larik(j.data?.data).filter((m) => ada(m?.siswa_id)).flatMap((m) => [
+      `${KEPSEK}/murid/perlu-perhatian/${kode(m.siswa_id)}/rincian${rentang}`,
+      `${KEPSEK}/murid/${kode(m.siswa_id)}/tindak-lanjut?limit=10&halaman=1`,
+    ]);
+  });
+}
+
 const PERAN = {
+  'guru-bk': wajibBk,
+  'kepala-sekolah': wajibKepsek,
   'admin-sekolah': wajibAdmin,
   'admin-ppdb': wajibAdmin,
   guru: wajibGuru,
@@ -168,6 +244,6 @@ export function ruteWajib(peran, jawaban) {
   const mengajar = peran !== 'guru' && peran !== 'guru-piket' && daftar.some((j) => j.jalur === JADWAL);
   return [...new Set([
     ...(PERAN[peran]?.(daftar) ?? []), ...(mengajar ? wajibGuru(daftar) : []),
-    ...wajibPiket(daftar), ...wajibArsip(daftar), ...wajibPerangkatGuru(daftar), ...wajibWali(daftar), ...wajibPpdb(daftar),
+    ...wajibNotifikasi(daftar), ...wajibPiket(daftar), ...wajibArsip(daftar), ...wajibPerangkatGuru(daftar), ...wajibWali(daftar), ...wajibPpdb(daftar),
   ])];
 }

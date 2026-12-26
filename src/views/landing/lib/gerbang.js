@@ -4,6 +4,10 @@
 // chunk entry. Inilah satu-satunya sumber bendera (tidak ada salinan di
 // theme/tokens.js flags).
 //
+// Setiap kali menyalakan bendera apa pun di produksi (berlaku untuk semua
+// daftar langkah di bawah): tambahkan alamat halamannya ke public/sitemap.xml
+// dan nama benderanya ke BENDERA_DI_PRODUKSI di lib/sitemap.test.js.
+//
 // Aturan: halaman /analitik-pembelajaran TIDAK boleh tampil di produksi sebelum
 // LAD dirilis ke `main`.
 //  - Bendera mati (bawaan di produksi): rute tidak didaftarkan (404), kode
@@ -89,7 +93,7 @@ export const PERUSAHAAN_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LA
 //  1. Artikel nyata menggantikan dummy di data/blog.js (judul, ringkasan, isi,
 //     tanggal, menit baca, kategori, daftar isi). Jumlah artikel dan hitungan
 //     kategori sudah diturunkan dari data, tidak ada angka yang perlu diganti.
-//  2. Nama penulis ("Tim Absenin Aja") dan inisial avatar ("SR") adalah dummy;
+//  2. Nama penulis ("Tim Abseninaja") dan inisial avatar ("SR") adalah dummy;
 //     ganti dengan penulis sebenarnya atau hapus avatar.
 //  3. Pertanyaan, pilihan jawaban, rumus skor (jumlah nilai dibagi dua kali
 //     jumlah soal), ambang tingkat (35 dan 70), dan tiga teks saran di
@@ -111,9 +115,9 @@ export const PERUSAHAAN_DIRILIS = import.meta.env.DEV || import.meta.env.VITE_LA
 //     dikirim masih benar saat bendera dinyalakan (kode kalkulator tidak punya
 //     akses jaringan atau penyimpanan; jangan menambahkannya tanpa memperbarui
 //     klaim itu). Pertimbangkan tautan ke Kebijakan Privasi di dekat kartu.
-// 10. SEO belum ada: entri sitemap dan robots untuk /blog dan /blog/*, Open Graph,
-//     dan `noindex` selama konten masih dummy (Open Graph menyentuh index.html,
-//     dibicarakan di F8). Halaman belum noindex.
+// 10. SEO: /blog, /blog/*, dan /kalkulator belum ada di sitemap (lihat catatan di
+//     atas berkas ini). Halaman belum `noindex`. Pratinjau tautan memakai tag
+//     Open Graph umum di index.html, bukan per artikel.
 //
 // Cara menyalakan: setelah daftar di atas beres, setel
 // VITE_LANDING_ALAT_AKTIF=true di lingkungan build (Netlify). Di DEV bendera

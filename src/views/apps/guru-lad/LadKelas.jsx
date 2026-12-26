@@ -1,12 +1,19 @@
-import { Fragment, useState, useRef } from 'react';
+import { Fragment, useCallback, useState, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import {
-  Alert, Box, Button, CircularProgress, Tab, Tabs, Typography,
+  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Tab, Tabs,
+  Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { IconArrowLeft } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
+import useTahanPergi from 'src/apps/guru-sekolah/isi-absensi/useTahanPergi';
+import DialogTinggalkan from 'src/apps/guru-sekolah/penilaian-bersama/DialogTinggalkan';
+// Gaya tombol DialogTinggalkan; halaman LAD tidak memakai HalamanKepsek yang biasanya memuatnya.
+import 'src/apps/kepala-sekolah/desain/dasar.css';
+import 'src/apps/kepala-sekolah/desain/dasar2.css';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
 import SiswaPanel from 'src/apps/guru-lad/kelas/SiswaPanel';
 import StrukturPanel from 'src/apps/guru-lad/kelas/StrukturPanel';
@@ -29,10 +36,17 @@ import {
 } from 'src/apps/guru-lad/api';
 import { ringkasAmbang } from 'src/apps/guru-lad/rentang';
 import { bolehKelolaMuridKelas } from 'src/apps/guru-lad/izin';
+import { aksesDitolak } from 'src/apps/guru-lad/galat';
 import PanelSinkron, { TombolSinkron } from 'src/apps/guru-lad/sinkron/PanelSinkron';
 import useSinkronAbsenin from 'src/apps/guru-lad/sinkron/useSinkronAbsenin';
 import SambunganKelas from 'src/apps/guru-lad/sambungan/SambunganKelas';
 import PerangkatAjarKelas from 'src/apps/guru-lad/perangkat/PerangkatAjarKelas';
+import PanelNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/PanelNilaiAplikasi';
+import useNilaiAplikasi from 'src/apps/guru-lad/nilai-aplikasi/useNilaiAplikasi';
+import { kelasLepas } from 'src/apps/guru-lad/nilai-aplikasi/aturan';
+import { muatUlangKelas } from 'src/apps/guru-lad/nilai-aplikasi/api';
+import RdmPanel from 'src/apps/guru-lad/rdm/RdmPanel';
+import { tampilRdm } from 'src/apps/guru-lad/rdm/aturan';
 
 const DASAR = '/dashboard/guru-lad';
 
@@ -74,6 +88,7 @@ export default function LadKelas() {
   const navigate = useNavigate();
   const lokasi = useLocation();
   const qc = useQueryClient();
+  const userId = useSelector((state) => state.user?.userId);
   const akses = useAksesLad();
   const w = warnaRingkasan(useTheme());
   const [tabPilihan, setTabPilihan] = useState(null);
@@ -84,6 +99,13 @@ export default function LadKelas() {
   // Tab awal ditentukan sekali, dari keadaan kelas saat pertama dibuka. Bila dihitung ulang setiap data
   // berubah, menambah siswa pada kelas kosong melempar guru ke tab lain sebelum ia sempat melihat hasilnya.
   const tabAwalRef = useRef(null);
+  // Jumlah isian tabel Nilai TP yang belum disimpan; panel nilai aplikasi dimatikan selama lebih dari 0.
+  const [gridKotor, setGridKotor] = useState(0);
+  // Isian tab Rapor (RDM) yang belum disimpan, dan tab tujuan yang menunggu persetujuan untuk membuangnya.
+  const [rdmKotor, setRdmKotor] = useState(0);
+  const [tundaPindah, setTundaPindah] = useState(null);
+  // Meninggalkan halaman (menu samping, tombol kembali, tutup tab, menu akun) selama isian itu ada ditanyakan dulu.
+  const tahan = useTahanPergi(rdmKotor > 0, DASAR);
   // Berpindah kelas lewat tautan tidak membongkar halaman ini, jadi pilihan di atas diatur ulang di sini, sedangkan
   // panel dan dialog di bawah diberi `key={kelasId}`: tidak ada isian, pesan, atau pilihan kelas lama yang terbawa.
   const [kelasDibuka, setKelasDibuka] = useState(kelasId);
@@ -92,6 +114,9 @@ export default function LadKelas() {
     setTabPilihan(null);
     setSorotTp(null);
     setRemedialAwal(null);
+    setGridKotor(0);
+    setRdmKotor(0);
+    setTundaPindah(null);
     tabAwalRef.current = null;
   }
 
@@ -118,11 +143,19 @@ export default function LadKelas() {
   // Awalan daftar kelas sudah mencakup masukan, ringkasan, dan evaluasi. Satu panggilan, supaya tiap bacaan dikirim
   // tepat sekali: panggilan kedua atas kueri yang sama membatalkan yang berjalan lalu mengirim ulang.
   const muatUlang = () => { qc.invalidateQueries({ queryKey: kunciLad.daftarKelas }); };
+  const segarkanAkses = useCallback(() => { qc.invalidateQueries({ queryKey: kunciLad.akses }); }, [qc]);
+
+  // Sel terkunci hanya dibaca saat tab yang memakainya terbuka. Tab dihitung sama seperti di bawah.
+  const tabKini = tabPilihan ?? tabAwalRef.current ?? lokasi.state?.tab;
+  const aplikasi = useNilaiAplikasi({
+    kelasId, kelas: data?.kelas, kemampuan: akses.kemampuan, aktif: akses.boleh && (tabKini === 'nilai' || tabKini === 'proyek'),
+  });
 
   if (akses.memuat || (akses.boleh && isLoading)) {
     return <Box sx={{ p: 4, textAlign: 'center' }}><CircularProgress size={28} /></Box>;
   }
-  if (!akses.boleh) {
+  // `ditolak` ikut diperiksa: probe yang kemudian dijawab 403 masih menyimpan jawaban lama di cache.
+  if (!akses.boleh || akses.ditolak) {
     return (
       <PageContainer title="Analitik Pembelajaran" description="Dashboard analitik pembelajaran guru">
         <Alert severity="info">{akses.pesan ?? 'Fitur Analitik Pembelajaran belum tersedia untuk akun ini.'}</Alert>
@@ -130,8 +163,9 @@ export default function LadKelas() {
     );
   }
   // Layar galat penuh HANYA bila tidak ada data sama sekali. Bila muat ulang gagal tetapi data sebelumnya masih ada
-  // (mis. koneksi putus tepat setelah simpan), tab dan isian yang belum tersimpan tidak boleh hilang.
-  if (error && !data) {
+  // (mis. koneksi putus tepat setelah simpan), tab dan isian yang belum tersimpan tidak boleh hilang. Penolakan akses
+  // atau kelas yang tidak ada lagi berbeda: data murid lama tidak boleh tetap tampil.
+  if (error && (!data || aksesDitolak(error))) {
     const tidakAda = error.response?.status === 404;
     return (
       <PageContainer title="Kelas | Analitik Pembelajaran" description="Detail kelas">
@@ -156,11 +190,19 @@ export default function LadKelas() {
     else if (lm.length === 0 && !readOnly) tabAwalRef.current = 'struktur';
     else tabAwalRef.current = 'ringkasan';
   }
-  const tab = tabPilihan ?? tabAwalRef.current;
+  // Tab Rapor hanya ada pada kelas yang memakai RDM.
+  const tabDiminta = tabPilihan ?? tabAwalRef.current;
+  const tab = tabDiminta === 'rdm' && !tampilRdm(kelas) ? 'ringkasan' : tabDiminta;
 
-  const pindah = (tujuan, opsi = {}) => {
+  const bukaTab = (tujuan, opsi = {}) => {
+    setTundaPindah(null);
     setTabPilihan(tujuan);
     setSorotTp(opsi.sorot ?? null);
+  };
+  // Hanya meninggalkan tab Rapor (RDM) yang ditahan; tab lain berpindah seperti biasa.
+  const pindah = (tujuan, opsi = {}) => {
+    if (tab === 'rdm' && tujuan !== 'rdm' && rdmKotor > 0) setTundaPindah({ tujuan, opsi });
+    else bukaTab(tujuan, opsi);
   };
   const bukaProfil = (siswaId) => navigate(`${DASAR}/kelas/${kelasId}/siswa/${siswaId}`, { state: { dari: 'ringkasan' } });
   const aturanVersi = ringkasan.data?.aturan_versi ?? akses.aturanVersi;
@@ -181,7 +223,7 @@ export default function LadKelas() {
             variant="contained"
             color="secondary"
             startIcon={<IconArrowLeft size={20} />}
-            onClick={() => navigate(DASAR)}
+            onClick={() => tahan.pergi(DASAR)}
             sx={{ minHeight: 40, px: 3, borderRadius: '7px', textTransform: 'none', fontSize: 14, fontWeight: 500, boxShadow: 'none', color: 'secondary.contrastText' }}
           >
             Semua kelas
@@ -190,6 +232,8 @@ export default function LadKelas() {
 
         <KartuHalaman
           tingkat="h1"
+          // Card bawaan memakai overflow hidden, sehingga bilah simpan tidak menempel. `clip` memotong sama, tanpa itu.
+          sx={{ overflow: 'clip' }}
           judul={`${kelas.nama_kelas} · ${kelas.mapel}`}
           aksi={readOnly ? (
             <Box
@@ -211,7 +255,7 @@ export default function LadKelas() {
           <PanelSinkron
             sinkron={sinkron}
             kelasKini={kelas.id}
-            onBukaKelas={(id) => navigate(`${DASAR}/kelas/${id}`)}
+            onBukaKelas={(id) => tahan.pergi(`${DASAR}/kelas/${id}`)}
           />
           {!readOnly && kelas.sumber === 'ABSENIN' && (
             <SambunganKelas
@@ -259,6 +303,7 @@ export default function LadKelas() {
             <Tab value="perhatian" label={<LabelPerhatian n={lencanaPerhatian(ringkasan.data)} />} />
             <Tab value="struktur" label={`Struktur (${lm.length})`} />
             <Tab value="siswa" label={`Murid (${siswa.length})`} />
+            {tampilRdm(kelas) && <Tab value="rdm" label={kelasLepas(kelas) ? 'Nilai SAS' : 'Rapor (RDM)'} />}
           </Tabs>
 
           {/* Satu pasangan per kelas: tombolnya di tab Struktur dan pada kelas kosong, pesan hasilnya bertahan antar tab. */}
@@ -285,6 +330,20 @@ export default function LadKelas() {
                 kelolaMurid={kelolaMurid || readOnly}
               />
             )}
+            {tab === 'nilai' && aplikasi.tersedia && (
+              <PanelNilaiAplikasi
+                key={userId}
+                kelasId={kelasId}
+                aplikasi={aplikasi}
+                lm={lm}
+                proyek={proyek}
+                readOnly={readOnly}
+                lepas={kelasLepas(kelas)}
+                kotor={gridKotor > 0}
+                onBerubah={() => muatUlangKelas(qc, kelasId)}
+                onAksesBerubah={() => qc.invalidateQueries({ queryKey: kunciLad.akses })}
+              />
+            )}
             {tab === 'nilai' && (
               <NilaiTpGrid
                 kelasId={kelasId}
@@ -297,6 +356,9 @@ export default function LadKelas() {
                 onTersimpan={muatUlang}
                 sorot={sorotTp}
                 onHapusSorot={() => setSorotTp(null)}
+                terkunci={aplikasi.terkunciTp}
+                memeriksaKunci={aplikasi.memuat}
+                onKotor={setGridKotor}
               />
             )}
             {tab === 'proyek' && (
@@ -308,6 +370,10 @@ export default function LadKelas() {
                 readOnly={readOnly}
                 kelolaMurid={kelolaMurid || readOnly}
                 onBerubah={muatUlang}
+                terkunci={aplikasi.terkunciProyek}
+                memeriksaKunci={aplikasi.memuat}
+                galatKunci={aplikasi.galat}
+                onMuatKunci={aplikasi.muatUlang}
               />
             )}
             {tab === 'remedial' && (
@@ -348,8 +414,31 @@ export default function LadKelas() {
             )}
             {tab === 'struktur' && <StrukturPanel kelas={kelas} lm={lm} readOnly={readOnly} onBerubah={muatUlang} />}
             {tab === 'siswa' && <SiswaPanel kelasId={kelasId} siswa={siswa} readOnly={readOnly} kelolaMurid={kelolaMurid} onBerubah={muatUlang} />}
+            {tab === 'rdm' && (
+              <RdmPanel
+                key={userId}
+                kelasId={kelasId}
+                kelas={kelas}
+                kemampuan={akses.kemampuan}
+                onAksesBerubah={segarkanAkses}
+                onKotor={setRdmKotor}
+              />
+            )}
           </Fragment>
         </KartuHalaman>
+
+        <Dialog open={tundaPindah !== null} onClose={() => setTundaPindah(null)} maxWidth="xs" fullWidth>
+          <DialogTitle>Isian belum disimpan</DialogTitle>
+          <DialogContent>
+            <DialogContentText>Nilai SAS atau pengaturan rapor belum disimpan. Pindah tab akan membuang isian itu.</DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setTundaPindah(null)}>Tetap di sini</Button>
+            <Button variant="contained" color="error" onClick={() => bukaTab(tundaPindah.tujuan, tundaPindah.opsi)}>Buang dan pindah</Button>
+          </DialogActions>
+        </Dialog>
+
+        <DialogTinggalkan tahan={tahan} keterangan="Isian yang belum disimpan akan hilang." />
 
         {!readOnly && (
           <RemedialDialog

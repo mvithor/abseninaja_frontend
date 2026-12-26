@@ -8,7 +8,7 @@ import { presensiMasuk, presensiPulang } from './alurPresensi.js';
 import { aksiPresensi, teksTombolPresensi } from '../guru-sekolah/dasbor/presensiDasbor.js';
 import { buatKlienKueri } from '../../utils/klienKueri.js';
 import { opsiRekap } from './kueriPresensi.js';
-import { cariNama, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 
 const PESAN_MATI = 'Fitur Presensi Pegawai belum diaktifkan untuk sekolah ini.';
 const galatHttp = (status, data) => Object.assign(new Error('http'), { response: { status, data, headers: {} } });
@@ -24,7 +24,7 @@ before(async () => {
   m = await muatModulUji(
     {
       admin: 'src/views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai.jsx',
-      hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
+      kartu: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       dasbor: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
       gerbang: 'src/apps/presensi-pegawai/GerbangFiturPresensi.jsx',
     },
@@ -171,13 +171,13 @@ describe('presensi di Dashboard guru saat sakelar mati', () => {
   });
 });
 
-describe('Presensi Hari Ini (staf) ditolak 403 fitur mati di tengah sesi', () => {
+describe('kartu Presensi hari ini (halaman Presensi) ditolak 403 fitur mati di tengah sesi', () => {
   it('tidak menampilkan teks galat di bawah panel', async () => {
-    const s = pasang(() => m.hariIni.default(), {
+    const s = pasang(() => m.kartu.default({ presensi: m.dasbor.default('Asia/Jakarta') }), {
       user: {}, jawabKueri: () => ({ isPending: false, isError: false, data: { ...HARI, lokasi_sekolah_diatur: false } }), galatPost: galatMati(),
     });
-    const tombol = () => cariNama(s.pohon(), 'Button');
-    await tombol().props.onClick();
+    await cariSemua(s.pohon(), (el) => el.type === 'button')[0].props.onClick();
+    assert.equal(s.permintaan.filter(([metode]) => metode === 'post').length, 1, 'kontrol positif: terkirim');
     assert.ok(!teksPohon(s.pohon()).includes(PESAN_MATI));
     s.layar.bongkar();
   });
@@ -270,7 +270,10 @@ describe('konteks gagal sementara rute presensi menjawab 403: tidak berputar', (
     const lepasCache = qc.getQueryCache().subscribe(() => queueMicrotask(selaraskan));
     const lepasGerbang = pengamatGerbang.subscribe(() => {});
     const lepasLayout = pengamatLayout.subscribe(() => {});
-    await jeda(250);
+    // Ditunggu sampai keadaannya tercapai dan tidak ada kueri berjalan, bukan dalam jendela tetap: mesin yang sibuk lambat.
+    const batas = Date.now() + 10_000;
+    while ((hitung.konteks < 2 || hitung.halaman < 1 || qc.isFetching() > 0) && Date.now() < batas) await jeda(10);
+    await jeda(250); // Masih diamati sesudahnya: permintaan yang berputar akan menambah hitungan.
     selesai = true;
     lepasCache();
     lepasHalaman?.();

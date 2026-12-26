@@ -6,6 +6,8 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import GuruMapelEditForm from "src/apps/admin-sekolah/guru-mapel/Edit/GuruMapelEditForm";
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
+import { PESAN_DATA_BERUBAH, dataBerubah, denganVersi } from 'src/apps/admin-sekolah/versiData';
 
 const fetchGuruMapelById = async (id) => {
   try {
@@ -22,6 +24,8 @@ const fetchGuruMapelById = async (id) => {
 const GuruMapelEdit = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const layar = useLayar('guru-mapel');
+  const konfigSemester = useKonfigSemester();
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [guruMapelData, setGuruMapelData] = useState({
@@ -47,16 +51,22 @@ const GuruMapelEdit = () => {
 
   const mutation = useMutation({
     mutationFn: async (guruMapel) => {
-      return await axiosInstance.put(`/api/v1/admin-sekolah/guru-mapel/${id}`, guruMapel);
+      return await axiosInstance.put(denganVersi(`/api/v1/admin-sekolah/guru-mapel/${id}`, data?.versi), guruMapel, konfigSemester);
     },
     onSuccess: (response) => {
       setSuccess(response.data.msg);
       queryClient.invalidateQueries({ queryKey: ["guru-mapel-paged"] });
       setTimeout(() => {
-        navigate("/dashboard/admin-sekolah/guru-mapel");
+        navigate(layar.alamat('guru-mapel'));
       }, 3000);
     },
     onError: (error) => {
+      if (dataBerubah(error)) {
+        queryClient.invalidateQueries({ queryKey: ["guruMapelById", id] });
+        setError(PESAN_DATA_BERUBAH);
+        setTimeout(() => setError(""), 6000);
+        return;
+      }
       const errorDetails = error.response?.data?.errors || [];
       const errorMsg =
         error.response?.data?.msg || "Terjadi kesalahan saat memperbarui data guru mapel";

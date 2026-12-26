@@ -9,6 +9,9 @@ import { ID_PERTANYAAN, ID_TEMUAN } from './idBagian';
 import TagLaporan from './TagLaporan';
 
 const IKON_SELISIH = Object.freeze({ up: 'up', dn: 'dn', eq: 'eq' });
+const TANPA_PINDAI = 'Belum ada pemindaian di gerbang.';
+// Sama dengan PDF: pemindaian hari ini bisa sudah ada tetapi belum dihitung, jadi jangan disebut belum ada.
+const MENUNGGU = 'Belum ada hari yang dihitung pada bulan ini; hari ini dihitung sesudah jam pulang.';
 
 const Selisih = ({ selisih, labelLalu }) => {
   const t = selisihTampil(selisih, labelLalu);
@@ -48,6 +51,7 @@ const KartuRingkasanBulanan = ({ ringkasan, onPergi }) => {
   const { gerbang, mapel } = ringkasan;
   const labelLalu = ringkasan.bulanSebelumnya ? labelBulanPanjang(ringkasan.bulanSebelumnya) : null;
   const tanpaPindai = gerbang.persen === null;
+  const alasanTanpaAngka = ringkasan.hariIniMenunggu ? MENUNGGU : TANPA_PINDAI;
   // Server baru memisahkan Hadir (tepat waktu) dan Terlambat; server lama atau angka tak konsisten memakai tata letak lama.
   const pisah = pemisahanHadir(gerbang);
   const bantuGerbang = pisah
@@ -69,9 +73,7 @@ const KartuRingkasanBulanan = ({ ringkasan, onPergi }) => {
             label="Kehadiran di gerbang"
             nilai={persenTampil(gerbang.persen)}
             satuan={tanpaPindai ? undefined : '%'}
-            bantu={tanpaPindai
-              ? 'Belum ada pemindaian di gerbang.'
-              : bantuGerbang}
+            bantu={tanpaPindai ? alasanTanpaAngka : bantuGerbang}
             selisih={<Selisih selisih={ringkasan.selisih.gerbang} labelLalu={labelLalu} />}
           />
           {pisah && !tanpaPindai && (
@@ -122,7 +124,7 @@ KartuRingkasanBulanan.propTypes = {
   ringkasan: PropTypes.shape({
     label: PropTypes.string, bulanSebelumnya: PropTypes.string, sementara: PropTypes.bool, gerbang: PropTypes.object,
     mapel: PropTypes.object, selisih: PropTypes.object, jumlahTemuan: PropTypes.number, jumlahPerhatian: PropTypes.number,
-    jumlahPertanyaan: PropTypes.number, catatan: PropTypes.array,
+    jumlahPertanyaan: PropTypes.number, catatan: PropTypes.array, hariIniMenunggu: PropTypes.bool,
   }).isRequired,
   onPergi: PropTypes.func.isRequired,
 };

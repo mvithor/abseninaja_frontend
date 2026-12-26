@@ -135,7 +135,7 @@ describe('Kalender', () => {
     });
     assert.equal(satu('2027-01-01').props['aria-label'], 'Jumat, 1 Januari 2027, hari libur');
     assert.equal(satu('2027-01-02').props['aria-label'], 'Sabtu, 2 Januari 2027');
-    assert.match(teksPohon(pohon()), /Tanggal libur berwarna pudar\./);
+    assert.match(teksPohon(pohon()), /Tanggal libur berwarna merah\./);
     assert.doesNotMatch(teksPohon(pohon()), /Akhir pekan/);
   });
 
@@ -180,18 +180,16 @@ describe('LapisanKalender', () => {
     return renderDangkal(m.lapisan.default, { anchorEl: {}, onClose: () => {}, children: 'isi' }).render();
   };
 
-  it('popover di desktop, lembar dari bawah di ponsel; keduanya dialog bernama', () => {
-    globalThis.window = { innerHeight: 900 };
-    const desktop = gambar({ ponsel: false });
-    delete globalThis.window;
-    assert.equal(desktop.type.name, 'Popover');
-    assert.equal(desktop.props.open, true);
-    assert.equal(desktop.props.slotProps.paper.role, 'dialog');
-    assert.equal(desktop.props.slotProps.paper['aria-label'], 'Pilih tanggal dari kalender');
-
-    const ponsel = gambar({ ponsel: true });
-    assert.equal(ponsel.type.name, 'Drawer');
-    assert.equal(ponsel.props.anchor, 'bottom');
-    assert.equal(ponsel.props.slotProps.paper.role, 'dialog');
+  it('panel 272 px menempel pada tombol, sama di desktop dan ponsel; dialog bernama', () => {
+    for (const ponsel of [false, true]) {
+      globalThis.window = { innerHeight: 900 };
+      const lapisan = gambar({ ponsel });
+      delete globalThis.window;
+      assert.equal(lapisan.type.name, 'Popover');
+      assert.equal(lapisan.props.open, true);
+      assert.equal(lapisan.props.slotProps.paper.role, 'dialog');
+      assert.equal(lapisan.props.slotProps.paper['aria-label'], 'Pilih tanggal dari kalender');
+      assert.equal(lapisan.props.slotProps.paper.sx({ admin: { warna: {} }, typography: {} }).width, 272);
+    }
   });
 });

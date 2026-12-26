@@ -1,4 +1,4 @@
-// Sambungan Notifikasi portal guru: lonceng di bilah atas, halaman daftar, tandai dibaca, baca semua, dan tautan.
+// Sambungan Notifikasi pegawai: lonceng dan panelnya di bilah atas, halaman daftar, tandai dibaca, baca semua, dan tautan.
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -6,7 +6,9 @@ import {
   focusManager, MutationObserver, onlineManager, QueryClient, QueryObserver,
 } from '@tanstack/react-query';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { pakaiIsiDesainGuru } from '../../../theme/admin/rute.js';
+import {
+  pakaiIsiDesainBk, pakaiIsiDesainGuru, pakaiIsiDesainKepsek, pakaiIsiDesainWaka,
+} from '../../../theme/admin/rute.js';
 
 const API = '/api/v1/guru/notifikasi';
 const GURU = '/dashboard/guru-sekolah';
@@ -27,6 +29,8 @@ before(async () => {
     kait: 'src/apps/guru-sekolah/notifikasi/useNotifikasiGuru.js',
     portal: 'src/layouts/guru-sekolah/portalGuru.js',
     bilah: 'src/layouts/admin-sekolah/BilahAtasAdmin.jsx',
+    bilahBk: 'src/layouts/guru-bk/BilahAtasBk.jsx',
+    portalBk: 'src/layouts/guru-bk/portalKerangkaBk.js',
     sesi: 'src/utils/cacheSesi.js',
   }, {
     tiruan: {
@@ -84,6 +88,24 @@ const dunia = (lain = {}) => {
   return catatan;
 };
 
+const tombolLonceng = (akar) => {
+  const luar = renderDangkal(m.lonceng.default, { akar }).render();
+  const inti = cariNama(luar, 'Lonceng');
+  return renderDangkal(inti.type, inti.props);
+};
+const gambarTombol = (akar) => tombolLonceng(akar).render();
+/** Menekan lonceng lalu menggambar isi panelnya; `kaki` menggambar tab dan tombol bawahnya. */
+const bukaLonceng = (akar = GURU) => {
+  const d = tombolLonceng(akar);
+  cariSemua(d.render(), (e) => e.props['aria-haspopup'] === 'dialog')[0].props.onClick({ currentTarget: {} });
+  const isi = cariNama(d.render(), 'PanelNotifikasi');
+  const panel = renderDangkal(isi.type, isi.props);
+  const kaki = () => {
+    const el = cariNama(panel.render(), 'PanelLonceng');
+    return renderDangkal(el.type, el.props).render();
+  };
+  return { tombol: () => d.render(), isi: () => panel.render(), kaki };
+};
 const butirPohon = (pohon) => cariSemua(pohon, (_e, n) => n === 'ButirNotifikasi');
 const gambarButir = (elemen) => {
   let pohon;
@@ -105,20 +127,19 @@ describe('lonceng', () => {
     assert.equal(o.refetchInterval({ state: { error: { response: { status: 404 } } } }), false);
   });
 
-  it('menampilkan jumlah server dan menautkan ke halaman portalnya', () => {
+  it('menampilkan jumlah server dan panelnya menautkan ke halaman portalnya', () => {
     dunia({ useQuery: () => ({ data: 3 }) });
-    for (const akar of [GURU, ARSIP]) {
-      const pohon = renderDangkal(m.lonceng.default, { akar }).render();
-      const tombol = cariNama(pohon, 'IconButton');
-      assert.equal(tombol.props.to, `${akar}/notifikasi`);
-      assert.equal(tombol.props['aria-label'], 'Notifikasi, 3 belum dibaca');
-      assert.equal(cariNama(pohon, 'Badge').props.badgeContent, 3);
+    for (const akar of [GURU, ARSIP, '/dashboard/kepala-sekolah', '/dashboard/guru-bk', '/dashboard/waka-kurikulum']) {
+      const l = bukaLonceng(akar);
+      assert.equal(cariNama(l.tombol(), 'IconButton').props['aria-label'], 'Notifikasi, 3 belum dibaca');
+      assert.equal(cariNama(l.tombol(), 'Badge').props.badgeContent, 3);
+      assert.equal(cariNama(l.kaki(), 'Link').props.to, `${akar}/notifikasi`);
     }
   });
 
   it('belum ada angka: tanpa lencana karangan', () => {
     dunia();
-    const pohon = renderDangkal(m.lonceng.default, { akar: GURU }).render();
+    const pohon = gambarTombol(GURU);
     assert.equal(cariNama(pohon, 'IconButton').props['aria-label'], 'Notifikasi');
     assert.equal(cariNama(pohon, 'Badge').props.badgeContent, 0);
   });
@@ -127,6 +148,14 @@ describe('lonceng', () => {
     const c = dunia({ state: { user: akun(['guru_mapel'], { accessToken: jwt({ aksesPresensiWeb: 'SAJA' }) }) } });
     assert.equal(renderDangkal(m.lonceng.default, { akar: GURU }).render(), null);
     assert.equal(c.kueri[0].enabled, false);
+  });
+
+  it('bilah atas Guru BK memasangnya, termasuk untuk sesi presensi', () => {
+    for (const portal of [m.portalBk.PORTAL_KERANGKA_BK, m.portalBk.PORTAL_BK_PRESENSI]) {
+      dunia();
+      const pohon = renderDangkal(m.bilahBk.default, { desktop: true, ponsel: false, menuItems: [], portal }).render();
+      assert.equal(cariNama(pohon, 'LoncengNotifikasi').props.akar, '/dashboard/guru-bk');
+    }
   });
 
   it('bilah atas portal guru memasangnya; bilah tanpa portal (admin) tidak', () => {
@@ -227,11 +256,139 @@ describe('halaman', () => {
 
 describe('rute', () => {
   const router = readFileSync(new URL('../../../routes/Router.jsx', import.meta.url), 'utf8');
+  // Potongan Router dari satu portal sampai portal berikutnya.
+  const blokPortal = (awalan) => {
+    const mulai = router.indexOf(awalan);
+    assert.ok(mulai > 0, awalan);
+    const akhir = router.indexOf("path: 'dashboard/", mulai + awalan.length);
+    return router.slice(mulai, akhir < 0 ? undefined : akhir);
+  };
 
   it('halaman terdaftar di portal guru dan Arsip, berisi desain', () => {
-    assert.equal(router.match(/path: 'notifikasi', element: <GuruNotifikasi \/>/g).length, 2);
+    for (const awalan of ["path: 'dashboard/guru-sekolah',", "path: 'dashboard/guru-arsip',"]) {
+      assert.match(blokPortal(awalan), /path: 'notifikasi', element: <GuruNotifikasi \/>/, awalan);
+    }
     assert.equal(pakaiIsiDesainGuru(`${GURU}/notifikasi`), true);
     assert.equal(pakaiIsiDesainGuru(`${ARSIP}/notifikasi`), true);
+  });
+});
+
+describe('rute portal pegawai lain', () => {
+  const router = readFileSync(new URL('../../../routes/Router.jsx', import.meta.url), 'utf8');
+
+  it('kepala sekolah, Waka, dan Guru BK memakai halaman yang sama, berisi desain', () => {
+    for (const portal of ['kepala-sekolah', 'waka-kurikulum', 'guru-bk']) {
+      const mulai = router.indexOf(`path: 'dashboard/${portal}',`);
+      const blok = router.slice(mulai, router.indexOf("path: 'dashboard/", mulai + 20));
+      assert.match(blok, /path: 'notifikasi', element: <GuruNotifikasi \/>/, portal);
+    }
+    assert.equal(pakaiIsiDesainKepsek('/dashboard/kepala-sekolah/notifikasi'), true);
+    assert.equal(pakaiIsiDesainWaka('/dashboard/waka-kurikulum/notifikasi'), true);
+    assert.equal(pakaiIsiDesainBk('/dashboard/guru-bk/notifikasi'), true);
+  });
+
+  it('halaman menyebut pembaca menurut portalnya', () => {
+    for (const [jalur, pembaca] of [
+      [GURU, 'guru'], [ARSIP, 'guru'], ['/dashboard/kepala-sekolah', 'kepala sekolah'],
+      ['/dashboard/waka-kurikulum', 'Waka Kurikulum'], ['/dashboard/guru-bk', 'Guru BK'],
+    ]) {
+      dunia({
+        location: { pathname: `${jalur}/notifikasi` },
+        useInfiniteQuery: () => ({ data: { pages: [{ butir: [], page: 1, limit: 20, total: 0, belumDibaca: 0 }] }, isError: false }),
+      });
+      assert.match(teksPohon(renderDangkal(m.halaman.default).render()), new RegExp(`dari sekolah untuk ${pembaca}\\.`), jalur);
+    }
+  });
+});
+
+describe('panel lonceng', () => {
+  const hasil = (butir = BUTIR) => ({ data: { butir, page: 1, limit: 20, total: butir.length, belumDibaca: 1 }, isPending: false, isError: false });
+  // `catatan.kueri` memuat kueri jumlah dan panel; panel dijawab `panel`, lonceng dijawab `jumlah`.
+  const pasang = ({ panel = hasil(), jumlah = 1, ...lain } = {}) => {
+    const pindah = [];
+    const c = dunia({ navigate: (j) => pindah.push(j), ...lain });
+    globalThis.__uji.useQuery = (o) => { c.kueri.push(o); return o.queryKey[1] === 'panel' ? panel : { data: jumlah }; };
+    return { c, pindah };
+  };
+  const baris = (pohon) => cariSemua(pohon, (_e, n) => n === 'BarisLonceng');
+
+  it('daftar baru diminta saat panel dibuka: satu GET; tab Belum dibaca memakai unread=1', async () => {
+    const { c } = pasang();
+    gambarTombol(GURU);
+    assert.deepEqual([...new Set(c.kueri.map((o) => o.queryKey[1]))], ['jumlah']);
+    const l = bukaLonceng();
+    l.isi();
+    const panel = () => c.kueri.filter((o) => o.queryKey[1] === 'panel').at(-1);
+    await panel().queryFn({});
+    assert.deepEqual(c.get.at(-1), [API, { unread: undefined, limit: 20 }]);
+    assert.deepEqual(c.cache.at(-1), [['guru-notifikasi', 'jumlah', 7, 's-1'], 1]);
+    cariSemua(l.kaki(), (e) => e.props.role === 'tab' && teksPohon(e) === 'Belum dibaca 1')[0].props.onClick();
+    l.isi();
+    await panel().queryFn({});
+    assert.deepEqual(c.get.at(-1), [API, { unread: 1, limit: 20 }]);
+  });
+
+  it('baris bertujuan: ditandai dibaca, panel tertutup, lalu berpindah', async () => {
+    const { c, pindah } = pasang();
+    const l = bukaLonceng();
+    const [satu] = baris(l.isi());
+    assert.deepEqual([satu.props.judul, satu.props.baru], ['Kunci unggah dibuka', true]);
+    satu.props.onClick();
+    await c.selesai();
+    assert.deepEqual(c.patch, [`${API}/1881/read`]);
+    assert.deepEqual(pindah, [`${GURU}/perangkat-ajar?dokumen=ea9a`]);
+    assert.equal(cariNama(l.tombol(), 'PanelNotifikasi'), null);
+  });
+
+  it('baris tanpa tujuan: hanya ditandai dibaca, tidak berpindah dan panel tetap terbuka', async () => {
+    const tanpa = { ...BUTIR[1], read_at: null };
+    const { c, pindah } = pasang({ panel: hasil([tanpa]) });
+    const l = bukaLonceng();
+    baris(l.isi())[0].props.onClick();
+    await c.selesai();
+    assert.deepEqual(c.patch, [`${API}/1882/read`]);
+    assert.deepEqual(pindah, []);
+    assert.ok(cariNama(l.tombol(), 'PanelNotifikasi'));
+  });
+
+  it('pesan Waka membuka halaman Waka tanpa nama guru di alamat', async () => {
+    const butir = {
+      id: '9', title: 'Rini mengunggah ATP', template_key: 'PERANGKAT_AJAR_DIUNGGAH', read_at: '2026-12-16T00:00:00Z',
+      created_at: '2026-12-16T00:00:00Z', tujuan: { guru_id: 41, semester_ajaran_id: 's-1' },
+    };
+    const { pindah } = pasang({ panel: hasil([butir]), state: { user: akun(['waka_kurikulum']) } });
+    baris(bukaLonceng('/dashboard/waka-kurikulum').isi())[0].props.onClick();
+    assert.deepEqual(pindah, ['/dashboard/waka-kurikulum/perangkat-ajar/guru/41?semester=s-1']);
+  });
+
+  it('kaki: dua tombol bila ada yang belum dibaca; tandai semua mengirim satu POST', async () => {
+    const { c } = pasang();
+    const kaki = bukaLonceng().kaki();
+    assert.equal(teksPohon(cariNama(kaki, 'Link')), 'Lihat semua');
+    cariSemua(kaki, (e) => e.props.className === 'nop-b')[0].props.onClick();
+    await c.selesai();
+    assert.deepEqual(c.post, [`${API}/read-all`]);
+  });
+
+  it('kaki: semua sudah dibaca tinggal satu tombol', () => {
+    pasang({ jumlah: 0 });
+    const kaki = bukaLonceng().kaki();
+    assert.equal(teksPohon(cariNama(kaki, 'Link')), 'Lihat semua notifikasi');
+    assert.equal(cariSemua(kaki, (e) => e.props.className === 'nop-b').length, 0);
+  });
+
+  it('kosong, memuat, dan gagal', () => {
+    pasang({ panel: hasil([]) });
+    assert.equal(cariNama(bukaLonceng().isi(), 'KosongLonceng').props.belumSaja, false);
+    pasang({ panel: { isPending: true, isError: false } });
+    assert.match(teksPohon(bukaLonceng().isi()), /Memuat notifikasi\./);
+    const gagal = (status) => {
+      pasang({ panel: { isPending: false, isError: true, error: { response: { status, headers: {} } }, refetch: () => {} } });
+      return bukaLonceng().isi();
+    };
+    assert.equal(cariSemua(gagal(500), (e) => e.props.className === 'nop-ulang').length, 1);
+    assert.equal(cariSemua(gagal(403), (e) => e.props.className === 'nop-ulang').length, 0);
+    assert.match(teksPohon(gagal(403)), /tidak dapat membuka notifikasi/);
   });
 });
 
@@ -358,8 +515,7 @@ describe('lonceng sesudah ditolak', () => {
   it('403 atau 404 menghapus angka lama dari lencana', () => {
     for (const status of [403, 404]) {
       dunia({ useQuery: () => ({ data: 3, error: { response: { status } } }) });
-      const pohon = renderDangkal(m.lonceng.default, { akar: GURU }).render();
-      assert.equal(cariNama(pohon, 'Badge').props.badgeContent, 0, String(status));
+      assert.equal(cariNama(gambarTombol(GURU), 'Badge').props.badgeContent, 0, String(status));
     }
   });
 });

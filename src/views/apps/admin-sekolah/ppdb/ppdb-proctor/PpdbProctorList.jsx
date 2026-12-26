@@ -46,7 +46,7 @@ const PpdbProctorList = () => {
   const initialSessionId = urlParams.get("ppdb_test_session_id") || "";
   const initialRoomId = urlParams.get("ppdb_test_session_room_id") || "";
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters] = useState({
     ppdb_test_session_id: initialSessionId,

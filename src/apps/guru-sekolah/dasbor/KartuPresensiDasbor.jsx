@@ -8,6 +8,7 @@ import { labelBulan } from 'src/apps/agenda-akademik/aturanAgenda';
 import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
+import { tanpaAngkaBulan } from '../presensi/aturanPresensiGuru';
 import {
   aksiPresensi, bulanDariTanggal, kalenderPresensi, nilaiPresensi, tagPresensi, tagTanpaPulang, teksTombolPresensi, titikJam,
 } from './presensiDasbor';
@@ -53,7 +54,7 @@ const Kalender = ({ riwayat, hariIni, zona, onRiwayat }) => {
     );
   }
   const k = kalenderPresensi(bulan, riwayat.data?.daftar, hariIni, zona, riwayat.data?.presensi_mulai);
-  const tanpaAngka = Boolean(k.keterangan) && k.ringkas.hari === 0;
+  const tanpaAngka = tanpaAngkaBulan(k);
   return (
     <>
       <div className="mh">

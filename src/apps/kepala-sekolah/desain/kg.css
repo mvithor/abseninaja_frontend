@@ -86,6 +86,11 @@
   .kp .kg-t-doc .sb{display:none}
   .kp .kg-dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Tablet tegak: kolom kepatuhan guru mengecil supaya Status tidak terpotong (tabelnya tidak bisa digulir); nama boleh turun baris. */
+@media (max-width:900px){
+  .kp .kg-t-day{--c:minmax(0,2fr) 64px minmax(80px,1fr) minmax(80px,1fr) 150px}
+  .kp .kg-t-day .who b{white-space:normal;overflow:visible;overflow-wrap:break-word}
+}
 @media (max-width:720px){
   .kp .kg-two,.kp .kg-n6{grid-template-columns:1fr}
   .kp .kg-h,.kp .kg-r{padding:0 14px}

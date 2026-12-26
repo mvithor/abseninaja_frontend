@@ -160,7 +160,7 @@ test('analisisGalatImporBlanko: menjaga rincian galat LAD, hasilTidakPasti simpa
       data: { msg: 'Data tidak sah', galat: [{ kolom: 'siswa[0].nis', pesan: 'duplikat' }] },
     },
   };
-  assert.match(analisisGalatImporBlanko(err422).pesan, /Baris 1, NIS: duplikat/);
+  assert.match(analisisGalatImporBlanko(err422).pesan, /Baris 1, NISN: duplikat/);
 });
 
 test('analisisGalatImporBlanko: pratinjau yang dijawab 503 meneruskan pesan server tanpa klaim hasil belum pasti', () => {

@@ -20,7 +20,7 @@
 import { IconChartLine, IconFileCheck, IconLock, IconSparkles, IconUserPlus } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Akun Guru Mandiri | Absenin Aja',
+  title: 'Akun Guru Mandiri | Abseninaja',
   description: 'Guru bisa memakainya sendiri, dari nilai yang sudah ada.',
 };
 
@@ -115,7 +115,7 @@ export const AKUN = {
     judul: 'Formulir permintaan akun',
     teksKirim: 'Kirim Permintaan',
     // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
-    pesanWa: 'Halo Absenin Aja, saya ingin meminta akun guru mandiri.',
+    pesanWa: 'Halo Abseninaja, saya ingin meminta akun guru mandiri.',
     // Teks keadaan terkirim tidak ada di desain Guru Mandiri: memakai judul bersama
     // formulir dan kalimat proses dari desain (sama dengan sub bagian ini).
     terkirim: {
@@ -161,7 +161,7 @@ export const FAQ = {
     },
     {
       q: 'Bisakah nanti dihubungkan ke sekolah?',
-      a: 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Absenin Aja.',
+      a: 'Masih direncanakan dan belum tersedia. Rencananya, akun guru mandiri dapat dihubungkan ke sekolah yang berlangganan Abseninaja.',
       verifikasi: true, // masih rencana, keputusan pemilik 28 Nov 2026
     },
   ],

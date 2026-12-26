@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Tooltip, Typography } from '@mui/material';
-import { IconChartBar, IconCircleCheck, IconClock, IconFileText, IconHelpCircle, IconStethoscope } from '@tabler/icons-react';
+import {
+  IconChartBar, IconCircleCheck, IconCircleDashed, IconClock, IconFileText, IconHelpCircle, IconStethoscope,
+} from '@tabler/icons-react';
 import { formatAngka } from '../sumber/muat.js';
 import { persenSegmen } from '../sumber/statistik.js';
 import { kueriKehadiran, useHariSekolah } from '../kueri.js';
@@ -10,11 +12,16 @@ import Kartu, { IsiKueri } from '../umum/Kartu.jsx';
 import Kosong from '../umum/Kosong.jsx';
 import useKeadaan from '../useKeadaan.js';
 
-const IKON = { hadir: IconCircleCheck, sakit: IconStethoscope, izin: IconFileText, alpa: IconHelpCircle, terlambat: IconClock };
+const IKON = {
+  hadir: IconCircleCheck, sakit: IconStethoscope, izin: IconFileText, alpa: IconHelpCircle, terlambat: IconClock, belum: IconCircleDashed,
+};
+// Belum tercatat bukan status: memakai warna netral yang sudah ada.
+const warnaSegmen = (t, kunci) => t.admin.status[kunci] ?? t.admin.warna.garisKontrol;
 
-const teksTooltip = (jumlah, total) => `${formatAngka(jumlah)} murid, ${persenSegmen(jumlah, total)}`;
+const teksTooltip = (jumlah, total, dariServer) => `${formatAngka(jumlah)} murid, ${persenSegmen(jumlah, total, dariServer)}`;
 
-const Isi = ({ segmen, terlambat, total }) => {
+const Isi = ({ segmen, terlambat, total, persenHadir }) => {
+  const tooltip = (b) => teksTooltip(b.jumlah, total, b.kunci === 'hadir' ? persenHadir : undefined);
   const [sorot, setSorot] = useState(null);
   // Terlambat sudah termasuk yang hadir: menyorotnya meninggalkan segmen hadir tetap terang.
   const terang = (kunci) => !sorot || sorot === kunci || (sorot === 'terlambat' && kunci === 'hadir');
@@ -31,11 +38,11 @@ const Isi = ({ segmen, terlambat, total }) => {
       {/* Batang hanya gambaran; angkanya dibaca dari legenda. */}
       <Box aria-hidden sx={(t) => ({ display: 'flex', gap: '3px', height: 12, borderRadius: '6px', bgcolor: total ? 'transparent' : t.admin.warna.kabut, mb: 1.5 })}>
         {segmen.filter((s) => s.jumlah > 0).map((s) => (
-          <Tooltip key={s.kunci} title={teksTooltip(s.jumlah, total)} placement="top" describeChild>
+          <Tooltip key={s.kunci} title={tooltip(s)} placement="top" describeChild>
             <Box
               {...sentuh(s.kunci)}
               sx={(t) => ({
-                flex: `${s.jumlah} 1 0`, minWidth: 6, borderRadius: '4px', bgcolor: t.admin.status[s.kunci],
+                flex: `${s.jumlah} 1 0`, minWidth: 6, borderRadius: '4px', bgcolor: warnaSegmen(t, s.kunci),
                 opacity: terang(s.kunci) ? 1 : 0.3, transition: 'opacity 140ms ease',
               })}
             />
@@ -46,7 +53,7 @@ const Isi = ({ segmen, terlambat, total }) => {
         {baris.map((b) => {
           const Ikon = IKON[b.kunci];
           return (
-            <Tooltip key={b.kunci} title={teksTooltip(b.jumlah, total)} placement="left" describeChild>
+            <Tooltip key={b.kunci} title={tooltip(b)} placement="left" describeChild>
               <Box
                 component="li"
                 tabIndex={0}
@@ -57,7 +64,7 @@ const Isi = ({ segmen, terlambat, total }) => {
                   '&:focus-visible': { outline: `2px solid ${t.admin.warna.fokus}`, outlineOffset: 1 },
                 })}
               >
-                <Box component="span" aria-hidden sx={(t) => ({ color: t.admin.status[b.kunci], display: 'inline-flex' })}>
+                <Box component="span" aria-hidden sx={(t) => ({ color: warnaSegmen(t, b.kunci), display: 'inline-flex' })}>
                   <Ikon size={16} stroke={1.8} />
                 </Box>
                 <Typography variant="body2" component="span" sx={{ flex: 1 }}>{b.label}</Typography>
@@ -84,11 +91,19 @@ const RincianKehadiran = () => {
   const hariIni = useHariSekolah();
   const kueri = useQuery(kueriKehadiran(hariIni));
   const keadaan = useKeadaan();
+  const { data: kini } = kueri;
+  const sementara = kini?.sementara && kini.total > 0 && !keadaan.baru && !keadaan.awal && (!kini.tanggal || kini.tanggal === hariIni);
   return (
-    <Kartu judul="Rincian kehadiran murid hari ini" idJudul="judul-rincian" kecil>
+    <Kartu
+      judul="Rincian kehadiran murid hari ini"
+      idJudul="judul-rincian"
+      kecil
+      aksi={sementara ? <Typography variant="body2" color="text.secondary">Sementara</Typography> : null}
+    >
       <IsiKueri kueri={kueri} tinggi={200} hariIni={hariIni} tanpaSemester={keadaan.baru ? BELUM_ADA : undefined}>
         {(data) => {
-          if (data.total > 0) return <Isi {...data} />;
+          // Sekolah yang menunggu absensi pertama tetap pada keadaan kosongnya walau semua muridnya sudah "belum tercatat".
+          if (data.total > 0 && !(data.sementara !== undefined && (keadaan.baru || keadaan.awal))) return <Isi {...data} />;
           return keadaan.libur ? LIBUR : BELUM_ADA;
         }}
       </IsiKueri>

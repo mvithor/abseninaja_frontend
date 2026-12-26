@@ -10,8 +10,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Box, Button, Typography } from '@mui/material';
 import { IconPlus } from '@tabler/icons-react';
-import PageContainer from 'src/components/container/PageContainer';
-import ParentCard from 'src/components/shared/ParentCard';
 import Alerts from 'src/components/alerts/Alerts';
 import AddButton from 'src/components/button-group/AddButton';
 import SearchButton from 'src/components/button-group/SearchButton';
@@ -32,7 +30,7 @@ import {
   formatTanggal, geserBulan, hariIniDiZona, judulAgendaTampil, labelBulan, liburNasionalDariKalender, menyentuhLampau,
   rentangBulan, susunHasil, teksPeringatanPola, urutkanTanggal,
 } from 'src/apps/agenda-akademik/aturanAgenda';
-import { URL_HARI, namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
+import { namaKunciAgenda } from 'src/apps/agenda-akademik/rute';
 import AgendaTable from 'src/apps/admin-sekolah/agenda-akademik/List/AgendaTable';
 import DialogAlasanLampau from 'src/apps/admin-sekolah/agenda-akademik/DialogAlasanLampau';
 import DialogAgenda from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgenda';
@@ -54,14 +52,22 @@ import {
   cadanganFokusBaris, fokusTerlepas, pemicuYangDicatat, penandaBaris, pulihkanFokus,
 } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/fokus';
 import { bacaTampilan, simpanTampilan, terimaTampilan } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/tampilan';
+import { useLayar } from 'src/portals/konteksLayar';
+import { HalamanPenyusunan } from 'src/apps/admin-sekolah/penyusunan-jadwal/Bagian';
+import DialogAgendaTerkunci from 'src/apps/admin-sekolah/agenda-akademik/Kalender/DialogAgendaTerkunci';
+import { PESAN_TAMBAH_LAMPAU, PESAN_UBAH_LAMPAU } from 'src/apps/admin-sekolah/agenda-akademik/Kalender/pesanLampau';
 
 export const DaftarAgenda = ({ userId }) => {
   const navigate = useNavigate();
+  const layar = useLayar('agenda-akademik');
   // Hasil yang dititipkan lewat state rute dibaca sekali (nilai awal di bawah) lalu dibuang dari riwayat.
   const lokasi = useLocation();
   const titipan = lokasi.state;
   const hariIni = hariIniDiZona(useSchoolTimezone());
   const bulanIni = hariIni.slice(0, 7);
+  // Portal Waka tidak boleh menambah, mengubah, atau menghapus apa pun yang menyentuh tanggal lampau.
+  const bolehLampau = layar.boleh('ubah-lampau');
+  const terkunciLampau = (agenda) => !bolehLampau && menyentuhLampau(hariIni, agenda);
   const [tampilan, setTampilan] = useState(() => bacaTampilan());
   const [bulan, setBulan] = useState(titipan?.bulan ?? bulanIni);
   const [cari, setCari] = useState('');
@@ -156,7 +162,7 @@ export const DaftarAgenda = ({ userId }) => {
           if (!jawab.isError && jawab.data) setSasaranHilang({ sasaran: jawab.data });
         });
       }
-      if (info.mintaKonfirmasiLampau && !permintaan.alasan) {
+      if (info.mintaKonfirmasiLampau && !permintaan.alasan && bolehLampau) {
         setMenungguAlasan(permintaan);
         return;
       }
@@ -208,7 +214,8 @@ export const DaftarAgenda = ({ userId }) => {
     catatPemicu();
     setHasil(null);
     setGalat('');
-    if (menyentuhLampau(hariIni, agenda)) setMenungguAlasan({ aksi: 'hapus', id: agenda.id });
+    if (terkunciLampau(agenda)) setGalat(PESAN_UBAH_LAMPAU);
+    else if (menyentuhLampau(hariIni, agenda)) setMenungguAlasan({ aksi: 'hapus', id: agenda.id });
     else setAkanDihapus(agenda);
   };
 
@@ -252,6 +259,11 @@ export const DaftarAgenda = ({ userId }) => {
     setHasil(null);
     setGalat('');
     setSasaranHilang(null);
+    if (terkunciLampau(agenda ?? awal)) {
+      if (agenda) setDialog({ jenis: 'terkunci', agenda });
+      else setGalat(PESAN_TAMBAH_LAMPAU);
+      return;
+    }
     setDialog({ jenis: 'agenda', agenda, awal });
   };
   const bukaTambah = (awal) => bukaDialogAgenda(null, awal);
@@ -282,7 +294,8 @@ export const DaftarAgenda = ({ userId }) => {
   // tampil; di Tabel bulan yang tampil).
   const tambahDariTombol = () => {
     const sedangTampil = tampilanTahun ? `${tahun}-` : bulan;
-    const awal = hariIni.startsWith(sedangTampil) ? hariIni : `${tampilanTahun ? `${tahun}-01` : bulan}-01`;
+    const tampil = hariIni.startsWith(sedangTampil) ? hariIni : `${tampilanTahun ? `${tahun}-01` : bulan}-01`;
+    const awal = !bolehLampau && tampil < hariIni ? hariIni : tampil;
     bukaTambah({ tanggal_mulai: awal, tanggal_selesai: awal });
   };
 
@@ -294,8 +307,9 @@ export const DaftarAgenda = ({ userId }) => {
 
   const simpanDariDialog = (permintaan) => {
     setGalat('');
-    if (menyentuhLampau(hariIni, dialog?.agenda, permintaan.badan)) setMenungguAlasan(permintaan);
-    else kirim(permintaan);
+    if (!menyentuhLampau(hariIni, dialog?.agenda, permintaan.badan)) kirim(permintaan);
+    else if (bolehLampau) setMenungguAlasan(permintaan);
+    else setGalat(PESAN_TAMBAH_LAMPAU);
   };
 
   const kata = cari.trim().toLowerCase();
@@ -357,8 +371,8 @@ export const DaftarAgenda = ({ userId }) => {
   }, [daftar.dataUpdatedAt, kalender.dataUpdatedAt, daftar.data, daftar.isFetching, kalender.isFetching]);
 
   return (
-    <PageContainer title="Agenda Akademik" description="Agenda Akademik">
-      <ParentCard title="Agenda Akademik">
+    <HalamanPenyusunan judul="Agenda Akademik" keterangan="Libur, ujian, dan kegiatan sekolah">
+      <section className="kt js-kt2">
         {/* Galat simpan dari dialog ditampilkan di dalam dialog, bukan di balik lapisan gelapnya. */}
         <Alerts error={dialog ? '' : galat} />
         <PanelHasilTidakPasti
@@ -385,7 +399,7 @@ export const DaftarAgenda = ({ userId }) => {
             severity="warning"
             icon={<IkonStatus nama="IconAlertTriangle" warna="warning" ukuran={20} />}
             sx={{ mb: 2 }}
-            action={<Button color="inherit" size="small" component={Link} to={URL_HARI}>Buka Menu Hari</Button>}
+            action={layar.ada('hari') && <Button color="inherit" size="small" component={Link} to={layar.alamat('hari')}>Buka Menu Hari</Button>}
           >
             {peringatanPola}
           </Alert>
@@ -402,7 +416,7 @@ export const DaftarAgenda = ({ userId }) => {
           </Alert>
         ) : null}
 
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+        <div className="js-alat js-agd">
           <SearchButton
             value={cari}
             onChange={(e) => { setCari(e.target.value); setPage(0); }}
@@ -415,7 +429,7 @@ export const DaftarAgenda = ({ userId }) => {
           >
             Tambah Agenda
           </AddButton>
-        </Box>
+        </div>
 
         {sasaranKueri.isError ? (
           <Alert
@@ -534,11 +548,12 @@ export const DaftarAgenda = ({ userId }) => {
               pesanKosong={kata ? 'Tidak ada agenda yang cocok' : `Belum ada agenda pada ${namaBulan}`}
               nonaktif={kunci.terkunci || mengirim}
               sasaran={sasaran}
+              bisaUbah={(butir) => !terkunciLampau(butir)}
             />
             </Box>
           </>
         )}
-      </ParentCard>
+      </section>
 
       {dialog?.jenis === 'agenda' ? (
         <DialogAgenda
@@ -559,6 +574,14 @@ export const DaftarAgenda = ({ userId }) => {
         />
       ) : null}
 
+      {dialog?.jenis === 'terkunci' ? (
+        <DialogAgendaTerkunci
+          agenda={dialog.agenda}
+          sasaran={sasaran}
+          onTutup={() => { setDialog(null); kembaliKePemicu(); }}
+        />
+      ) : null}
+
       {dialog?.jenis === 'detail' ? (
         <DialogDetailKalender
           batang={dialog.batang}
@@ -572,8 +595,10 @@ export const DaftarAgenda = ({ userId }) => {
         <DialogHariTahun
           ymd={dialog.ymd}
           butir={dialog.butir}
-          petunjuk="Pilih agenda untuk dilihat atau diubah, atau tambah agenda baru pada hari ini."
-          labelTambah="Tambah agenda"
+          petunjuk={terkunciLampau({ tanggal_mulai: dialog.ymd })
+            ? 'Pilih agenda untuk dilihat.'
+            : 'Pilih agenda untuk dilihat atau diubah, atau tambah agenda baru pada hari ini.'}
+          labelTambah={terkunciLampau({ tanggal_mulai: dialog.ymd }) ? undefined : 'Tambah agenda'}
           nonaktif={kunci.terkunci || mengirim}
           onPilih={(butir) => bukaBatang(butir.ref.resource)}
           onTambah={() => bukaTambah({ tanggal_mulai: dialog.ymd, tanggal_selesai: dialog.ymd })}
@@ -602,7 +627,7 @@ export const DaftarAgenda = ({ userId }) => {
           onTutup={() => { setMenungguAlasan(null); if (!dialog) kembaliKePemicu(); }}
         />
       ) : null}
-    </PageContainer>
+    </HalamanPenyusunan>
   );
 };
 

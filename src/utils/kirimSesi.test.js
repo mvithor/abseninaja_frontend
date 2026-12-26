@@ -24,7 +24,7 @@ before(async () => {
   m = await muatModulUji({
     lad: 'src/views/apps/guru-lad/LadProfil.jsx',
     admin: 'src/views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai.jsx',
-    hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
+    hariIni: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
     alur: 'src/apps/presensi-pegawai/alurPresensi.js',
     apiPresensi: 'src/apps/presensi-pegawai/apiPresensiPegawai.js',
     cache: 'src/utils/cacheSesi.js',
@@ -242,20 +242,15 @@ describe('mutasi LAD profil dan opsi jagaMutasiSesi', () => {
   });
 });
 
-describe('Presensi Hari Ini: kerja antara lokasi dan POST', () => {
+describe('presensi pegawai (usePresensiDasbor): kerja antara lokasi dan POST', () => {
   const awal = {
     tanggal: '2026-12-12', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', jam_masuk: '07:00:00', jam_pulang: '15:00:00', masuk_at: null, pulang_at: null, tanda: [],
   };
   const hasil = { ...awal, keadaan: 'SUDAH_MASUK', masuk_at: '2026-12-12T00:05:00Z' };
-  const klikUtama = (layar) => {
-    const cari = (nilai, ke = []) => {
-      if (Array.isArray(nilai)) { nilai.forEach((x) => cari(x, ke)); return ke; }
-      if (!nilai || typeof nilai !== 'object') return ke;
-      if (nilai.props?.fullWidth && nilai.props?.size === 'large') ke.push(nilai);
-      Object.values(nilai.props ?? {}).forEach((x) => cari(x, ke));
-      return ke;
-    };
-    return cari(layar.render())[0].props.onClick;
+  const pasang = () => {
+    let presensi;
+    const layar = renderDangkal(() => { presensi = m.hariIni.default('Asia/Jakarta'); return null; }, {});
+    return { layar, ambil: () => { layar.render(); return presensi; } };
   };
   let lepasLokasi;
   beforeEach(() => {
@@ -268,8 +263,8 @@ describe('Presensi Hari Ini: kerja antara lokasi dan POST', () => {
   afterEach(() => { delete globalThis.navigator; });
 
   it('sekolah berganti selagi izin lokasi menunggu: POST Masuk tidak dikirim atas nama sesi baru, dan tidak ada pesan', async () => {
-    const layar = renderDangkal(m.hariIni.default, {});
-    const proses = klikUtama(layar)();
+    const { layar, ambil } = pasang();
+    const proses = ambil().tekan('MASUK');
     await jeda(5);
     assert.ok(lepasLokasi, 'lokasi diminta');
     ubahSekolah(2);
@@ -277,13 +272,13 @@ describe('Presensi Hari Ini: kerja antara lokasi dan POST', () => {
     lepasLokasi();
     await proses;
     assert.deepEqual(kiriman, [], '0 POST');
-    assert.doesNotMatch(JSON.stringify(layar.render()), /Masuk tercatat/);
+    assert.equal(ambil().hasil, null);
     layar.bongkar();
   });
 
   it('kontrol: tanpa perubahan, lokasi kembali lalu POST Masuk terkirim satu kali', async () => {
-    const layar = renderDangkal(m.hariIni.default, {});
-    const proses = klikUtama(layar)();
+    const { layar, ambil } = pasang();
+    const proses = ambil().tekan('MASUK');
     await jeda(5);
     lepasLokasi();
     await proses;

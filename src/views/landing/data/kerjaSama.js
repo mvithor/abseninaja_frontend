@@ -21,7 +21,7 @@ import { IconBriefcase, IconLock, IconMail, IconSchool, IconUsers } from '@table
 // Teks meta tidak ada di desain: judul memakai pola halaman lain, deskripsi =
 // subjudul hero desain.
 export const META = {
-  title: 'Kerja Sama | Absenin Aja',
+  title: 'Kerja Sama | Abseninaja',
   description: 'Pilih bentuk kerja sama yang paling sesuai dengan kebutuhan Anda.',
 };
 
@@ -81,7 +81,7 @@ export const FORMULIR = {
     judul: 'Formulir kerja sama',
     teksKirim: 'Kirim Pengajuan',
     // Pesan awal tautan WhatsApp saat formulir tidak aktif. Tidak ada di desain.
-    pesanWa: 'Halo Absenin Aja, saya ingin mengajukan kerja sama.',
+    pesanWa: 'Halo Abseninaja, saya ingin mengajukan kerja sama.',
     // Teks keadaan terkirim tidak ada di desain: memakai kalimat proses dari desain
     // (sama dengan sub bagian ini), seperti Akun Guru Mandiri.
     terkirim: {

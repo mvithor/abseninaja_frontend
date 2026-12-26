@@ -3,12 +3,11 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
-import { Box } from '@mui/material';
 import axiosInstance from '../../../utils/axiosInstance.js';
 import { formatTanggal } from '../../agenda-akademik/aturanAgenda.js';
 import { gantiPengganti } from './api.js';
-import { denganTitik, rentangJam } from './aturan.js';
-import DialogKirim from './DialogKirim.jsx';
+import { kelasBesertaJam, kelasPenggantian, mapelPenggantian, rentangJam } from './aturan.js';
+import { DialogPengganti } from './bagianDialog.jsx';
 import PilihKandidat from './PilihKandidat.jsx';
 import muatUlangPenggantian from './muatUlangPenggantian.js';
 import useKandidat from './useKandidat.js';
@@ -32,23 +31,26 @@ const DialogGantiPengganti = ({ sasaran, onTutup, onBerhasil }) => {
   };
 
   return (
-    <DialogKirim
+    <DialogPengganti
       judul="Ganti pengganti"
-      keterangan={denganTitik(`${sasaran.kelas || '-'} · ${sasaran.mata_pelajaran || '-'}, ${formatTanggal(sasaran.tanggal)}, ${rentangJam(sasaran)}. Pengganti sekarang: ${sasaran.pengganti?.nama || '-'}`)}
+      sub={formatTanggal(sasaran.tanggal)}
       tombol="Simpan pengganti"
       kirim={kirim}
       tunggu={kandidat.memeriksa}
       onKirim={simpan}
       onTutup={onTutup}
     >
-      <Box inert={kirim.mengirim}>
-        <PilihKandidat
-          kandidat={kandidat}
-          onPilih={(id) => { kirim.hapusGalat(); kandidat.pilih(id); }}
-          galat={sudahCoba && !kandidat.terpilih ? 'Pilih guru pengganti.' : ''}
-        />
-      </Box>
-    </DialogKirim>
+      <div className="gg-subjek">
+        <b>{kelasPenggantian(sasaran)}, {mapelPenggantian(sasaran)}</b>
+        <small>{`${kelasBesertaJam(sasaran) ?? rentangJam(sasaran)}. Pengganti sekarang ${sasaran.pengganti?.nama || '-'}`}</small>
+      </div>
+      <PilihKandidat
+        kandidat={kandidat}
+        tanggal={sasaran.tanggal}
+        onPilih={(id) => { kirim.hapusGalat(); kandidat.pilih(id); }}
+        galat={sudahCoba && !kandidat.terpilih ? 'Pilih guru pengganti.' : ''}
+      />
+    </DialogPengganti>
   );
 };
 

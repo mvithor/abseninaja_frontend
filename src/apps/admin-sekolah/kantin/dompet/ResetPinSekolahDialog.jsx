@@ -52,7 +52,7 @@ const ResetPinSekolahDialog = ({ buka, siswa, sibuk = false, errorServer = '', o
               {siswa?.nama || '-'}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              NIS: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
+              NISN: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
             </Typography>
           </Paper>
 
@@ -97,7 +97,7 @@ const ResetPinSekolahDialog = ({ buka, siswa, sibuk = false, errorServer = '', o
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Reset PIN Sekarang</SubmitButton>
         </DialogActions>
       </Box>

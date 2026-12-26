@@ -136,7 +136,7 @@ export default function DevFondasi() {
 
   return (
     <PageContainer
-      title="Fondasi landing (dev) | Absenin Aja"
+      title="Fondasi landing (dev) | Abseninaja"
       description="Halaman uji visual komponen fondasi landing. Hanya tersedia di mode pengembangan."
     >
       <Seksi varian="hero">

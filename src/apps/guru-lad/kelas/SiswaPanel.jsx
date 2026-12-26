@@ -67,7 +67,7 @@ export default function SiswaPanel({
           <Box sx={{ borderRadius: 0 }}>
             <Typography component="h3" sx={{ fontSize: '1.125rem', fontWeight: 600, lineHeight: 1.5, color: w.ink }}>Tambah murid</Typography>
             <Typography sx={{ fontSize: 14, lineHeight: 1.5, color: w.sekunder, mt: 0.5, maxWidth: '80ch' }}>
-              Tempel dari Excel: satu murid per baris, nama lalu NIS dipisah tab (NIS boleh kosong). NIS tidak boleh sama dengan murid lain di kelas ini.
+              Tempel dari Excel: satu murid per baris, nama lalu NISN dipisah tab (NISN boleh kosong). NISN tidak boleh sama dengan murid lain di kelas ini.
             </Typography>
           </Box>
           <KolomIsian
@@ -77,7 +77,7 @@ export default function SiswaPanel({
             onChange={(e) => setTeks(e.target.value)}
             multiline
             rows={4}
-            placeholder={'Ahmad Fauzi\t12345\nSiti Aminah\t12346'}
+            placeholder={'Ahmad Fauzi\t0012345678\nSiti Aminah\t0012345679'}
           />
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
             <Button
@@ -109,11 +109,11 @@ export default function SiswaPanel({
           {pilah.bentrok.length > 0 && (
             <Alert severity="error">
               <Typography variant="body2" fontWeight={700}>
-                NIS berikut sudah dipakai murid lain dengan nama berbeda. Perbaiki NIS-nya atau hapus barisnya, lalu coba lagi.
+                NISN berikut sudah dipakai murid lain dengan nama berbeda. Perbaiki NISN-nya atau hapus barisnya, lalu coba lagi.
               </Typography>
               {pilah.bentrok.slice(0, 5).map((b) => (
                 <Typography variant="body2" key={b.baris}>
-                  {`Baris ${b.baris}: ${b.nama} memakai NIS ${b.nis}, yang sudah dipakai ${b.dipakaiOleh}${b.asal === 'daftar' ? '' : ' pada baris tempelan sebelumnya'}.`}
+                  {`Baris ${b.baris}: ${b.nama} memakai NISN ${b.nis}, yang sudah dipakai ${b.dipakaiOleh}${b.asal === 'daftar' ? '' : ' pada baris tempelan sebelumnya'}.`}
                 </Typography>
               ))}
               {pilah.bentrok.length > 5 && (
@@ -139,7 +139,7 @@ export default function SiswaPanel({
                   <TableRow>
                     <TableCell sx={{ width: { xs: 48, sm: 72 } }}>No</TableCell>
                     <TableCell>Nama</TableCell>
-                    <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>NIS</TableCell>
+                    <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>NISN</TableCell>
                     {bisaTulis && <TableCell align="center" sx={{ width: { xs: 96, sm: 112 }, whiteSpace: 'nowrap' }}>Aksi</TableCell>}
                   </TableRow>
                 </TableHead>
@@ -150,10 +150,10 @@ export default function SiswaPanel({
                       <TableCell sx={{ fontWeight: 600 }}>
                         {s.nama}
                         <TandaKeluar tanggal={s.keluar_pada} />
-                        {/* Di ponsel kolom NIS disembunyikan; NIS tampil di bawah nama. */}
+                        {/* Di ponsel kolom NISN disembunyikan; nomornya tampil di bawah nama. */}
                         {s.nis && (
                           <Typography component="span" sx={{ display: { xs: 'block', sm: 'none' }, fontSize: '0.9375rem', fontWeight: 400, color: w.sekunder }}>
-                            {`NIS ${s.nis}`}
+                            {`NISN ${s.nis}`}
                           </Typography>
                         )}
                       </TableCell>
@@ -186,7 +186,7 @@ export default function SiswaPanel({
       <FormDialog
         buka={Boolean(ubah)}
         judul="Ubah murid"
-        bidang={[{ kunci: 'nama', label: 'Nama', wajib: true }, { kunci: 'nis', label: 'NIS' }]}
+        bidang={[{ kunci: 'nama', label: 'Nama', wajib: true }, { kunci: 'nis', label: 'NISN' }]}
         awal={ubah ? { nama: ubah.nama, nis: ubah.nis ?? '' } : undefined}
         onTutup={() => setUbah(null)}
         onSimpan={async (n) => {

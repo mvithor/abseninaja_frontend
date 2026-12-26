@@ -1,120 +1,193 @@
-// Riwayat pengajuan izin semua status untuk satu anak. Bila rute server belum ada (404), tampilan `cadangan` (catatan
-// perangkat dan riwayat izin disetujui) dipakai apa adanya. Daftar tidak memanggil rincian.
+// Baris pengajuan, daftar per bulan, dan tampilan lama. Daftar server memuat semua status untuk satu anak dan tidak
+// memanggil rincian. Bila rute server belum ada (404), tampilan lama (catatan perangkat dan riwayat izin disetujui)
+// dipakai.
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, ButtonBase, IconButton, Skeleton, Tooltip, Typography } from '@mui/material';
-import { IconChevronRight, IconMailOff, IconX } from '@tabler/icons-react';
-import { formatWaktu } from 'src/components/wali-mobile/mobileConfig';
+import { Link } from 'react-router-dom';
+import { IconCheck, IconChevronRight, IconClock, IconFileText, IconMailOff, IconMedicalCross, IconX } from '@tabler/icons-react';
+import { formatTanggal, formatWaktu, nadaKehadiran } from 'src/components/wali-mobile/mobileConfig';
 import { useSesiMobile } from 'src/components/wali-mobile/sesiMobile';
+import { useRiwayatIzin } from 'src/components/wali-mobile/useMobileWali';
 import { bacaIzinLokal, hapusIzinLokal } from 'src/apps/wali/pantau/izinLokal';
-import { ChipStatus, KartuWali, Kosong, PilihAnak } from 'src/apps/wali/pantau/komponen';
-import useAnakPantau from 'src/apps/wali/pantau/useAnakPantau';
+import { ChipStatus, KeadaanPantau } from 'src/apps/wali/pantau/komponen';
 import { URL_WALI } from 'src/apps/wali/navWali';
-import { gabungIzin, nadaStatusIzin, rentangIzin } from './dataIzin';
-import { useDaftarIzin } from './useIzinServer';
+import { izinBulan, jumlahHari, namaBulan, rentangPendek } from './dataKalender';
 
-const JUDUL = 'Riwayat pengajuan';
-const BARIS = { display: 'flex', alignItems: 'center', gap: 1.25, p: 1.25, borderRadius: '12px', bgcolor: 'action.hover' };
+const TAG = { Menunggu: ['telat', IconClock], Disetujui: ['hadir', IconCheck], Ditolak: ['alpa', IconX] };
 
-const IsiBaris = ({ z, timeZone }) => (
-  <>
-    <Box sx={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-      <Typography sx={{ fontWeight: 700, fontSize: 15 }}>
-        {z.jenis}
-        {z.kategori ? ` · ${z.kategori}` : ''}
-        {z.lokal && z.namaAnak ? ` · ${z.namaAnak}` : ''}
-      </Typography>
-      <Typography sx={{ fontSize: 13.5, color: 'text.secondary' }}>
-        {rentangIzin(z.mulai, z.selesai)}
-        {z.diajukanAt ? ` · ${z.lokal ? 'dikirim dari perangkat ini' : 'diajukan'} ${formatWaktu(z.diajukanAt, timeZone)}` : ''}
-      </Typography>
-      {z.status === 'Ditolak' && <Typography sx={{ fontSize: 13.5, fontWeight: 600 }}>Lihat alasan penolakan</Typography>}
-    </Box>
-    <ChipStatus nada={nadaStatusIzin(z.status)}>{z.status}</ChipStatus>
-  </>
-);
-IsiBaris.propTypes = { z: PropTypes.object.isRequired, timeZone: PropTypes.string };
-
-export const KartuPengajuan = ({ server, siswaId }) => {
-  const { userId, timeZone } = useSesiMobile();
-  const [lokal, setLokal] = useState(() => bacaIzinLokal(userId));
-  const daftar = gabungIzin(server, lokal, siswaId);
+export const TagStatusIzin = ({ status }) => {
+  const [kelas, Ikon] = TAG[status] || ['', IconClock];
   return (
-    <KartuWali judul={JUDUL} subjudul="Menunggu, disetujui, dan ditolak." tunda={80}>
-      {daftar.length === 0 ? (
-        <Kosong ikon={IconMailOff}>Belum ada pengajuan izin atau sakit.</Kosong>
-      ) : (
-        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 1 }}>
-          {daftar.map((z) => (
-            <Box component="li" key={z.id}>
-              {z.lokal ? (
-                <Box sx={BARIS}>
-                  <IsiBaris z={z} timeZone={timeZone} />
-                  <Tooltip title="Sembunyikan dari daftar ini">
-                    <IconButton aria-label="Sembunyikan pengajuan" size="small" onClick={() => { hapusIzinLokal(userId, z.id); setLokal(bacaIzinLokal(userId)); }}>
-                      <IconX size={18} />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              ) : (
-                <ButtonBase
-                  component={RouterLink}
-                  to={`${URL_WALI}/izin/${encodeURIComponent(siswaId)}/${encodeURIComponent(z.id)}`}
-                  sx={{ ...BARIS, width: '100%', '&:hover': { bgcolor: 'action.selected' }, '&.Mui-focusVisible': { outline: '3px solid', outlineColor: 'primary.main' } }}
-                >
-                  <IsiBaris z={z} timeZone={timeZone} />
-                  <IconChevronRight size={18} aria-hidden />
-                </ButtonBase>
-              )}
-            </Box>
-          ))}
-        </Box>
-      )}
-    </KartuWali>
+    <span className={`tg ${kelas}`}>
+      <Ikon size={14} stroke={2} aria-hidden="true" />
+      {status}
+    </span>
   );
 };
-KartuPengajuan.propTypes = { server: PropTypes.array.isRequired, siswaId: PropTypes.string.isRequired };
+TagStatusIzin.propTypes = { status: PropTypes.string };
 
-const RiwayatPengajuan = ({ cadangan }) => {
-  const { q: qAnak, daftar, anak, pilih } = useAnakPantau();
-  const q = useDaftarIzin(anak?.id);
-  const { userId } = useSesiMobile();
-  const status = q.isError ? q.error?.response?.status : null;
+const TagJenis = ({ jenis }) => {
+  const sakit = /sakit/i.test(jenis);
+  const Ikon = sakit ? IconMedicalCross : IconFileText;
+  return (
+    <span className={`tg ${sakit ? 'sakit' : 'izin'}`}>
+      <Ikon size={14} stroke={2} aria-hidden="true" />
+      {jenis}
+    </span>
+  );
+};
+TagJenis.propTypes = { jenis: PropTypes.string.isRequired };
 
-  if (!anak && !qAnak.isPending) return cadangan;
-  // Pemilih tetap ada apa pun jawaban untuk anak terpilih, supaya anak lain tetap bisa dibuka.
-  const pemilih = daftar.length > 1 ? <PilihAnak daftar={daftar} terpilih={anak.id} onPilih={pilih} /> : null;
-  if (status === 404) return <>{pemilih}{cadangan}</>;
-
-  let isi;
-  if (q.data && status !== 403) {
-    // Kunci memuat akun: catatan perangkat yang sudah dibaca tidak terbawa ke akun lain.
-    isi = <KartuPengajuan key={`${userId ?? ''}-${anak.id}`} server={q.data} siswaId={anak.id} />;
-  } else if (q.isError) {
-    isi = (
-      <>
-        <Alert severity="error" sx={{ borderRadius: '12px' }} action={<Button color="inherit" onClick={() => q.refetch()}>Coba lagi</Button>}>
-          Status pengajuan dari sekolah gagal dimuat.
-        </Alert>
-        {cadangan}
-      </>
-    );
-  } else {
-    isi = (
-      <KartuWali judul={JUDUL}>
-        <Skeleton variant="rounded" height={240} aria-label="Memuat riwayat pengajuan" />
-      </KartuWali>
-    );
-  }
-
+const IsiBaris = ({ z, timeZone, baru }) => {
+  const hari = jumlahHari(z.mulai, z.selesai);
+  const keterangan = [
+    z.kategori,
+    z.lokal && z.namaAnak,
+    z.diajukanAt && `${z.lokal ? 'dikirim dari perangkat ini' : 'diajukan'} ${formatWaktu(z.diajukanAt, timeZone)}`,
+  ].filter(Boolean).join(' · ');
   return (
     <>
-      {pemilih}
-      {isi}
+      <span className="tx">
+        <span className="tt">
+          {rentangPendek(z.mulai, z.selesai)}
+          {hari > 1 && <small>{` ${hari} hari`}</small>}
+          {baru && <span className="izbaru">Baru</span>}
+        </span>
+        {keterangan && <span className="mt">{keterangan}</span>}
+        {z.status === 'Ditolak' && <span className="mt tolak">Lihat alasan penolakan</span>}
+      </span>
+      <span className="tgs">
+        <TagJenis jenis={z.jenis} />
+        <TagStatusIzin status={z.status} />
+      </span>
     </>
   );
 };
-RiwayatPengajuan.propTypes = { cadangan: PropTypes.node };
+IsiBaris.propTypes = { z: PropTypes.object.isRequired, timeZone: PropTypes.string, baru: PropTypes.bool };
 
-export default RiwayatPengajuan;
+/** Baris server menautkan ke rincian; catatan perangkat (belum ada di server) hanya bisa disembunyikan. */
+export const DaftarIzin = ({ daftar, siswaId, timeZone, idBaru, onSembunyikan }) => (
+  <ul className="izl">
+    {daftar.map((z) => (
+      <li key={z.id}>
+        {z.lokal ? (
+          <>
+            <div className="izrow">
+              <IsiBaris z={z} timeZone={timeZone} baru={String(z.id) === String(idBaru)} />
+            </div>
+            <button type="button" className="ib" aria-label="Sembunyikan pengajuan" title="Sembunyikan dari daftar ini" onClick={() => onSembunyikan(z.id)}>
+              <IconX size={18} stroke={1.8} aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <Link className="izrow" to={`${URL_WALI}/izin/${encodeURIComponent(siswaId)}/${encodeURIComponent(z.id)}`} state={{ tanggal: z.mulai }}>
+            <IsiBaris z={z} timeZone={timeZone} baru={String(z.id) === String(idBaru)} />
+            <span className="pn" aria-hidden="true"><IconChevronRight size={18} stroke={1.8} /></span>
+          </Link>
+        )}
+      </li>
+    ))}
+  </ul>
+);
+DaftarIzin.propTypes = { daftar: PropTypes.array.isRequired, siswaId: PropTypes.string.isRequired, timeZone: PropTypes.string, idBaru: PropTypes.oneOfType([PropTypes.string, PropTypes.number]), onSembunyikan: PropTypes.func.isRequired };
+
+export const KosongIzin = ({ judul, children }) => (
+  <div className="kosong">
+    <span className="ki"><IconMailOff size={22} stroke={1.8} aria-hidden="true" /></span>
+    <b>{judul}</b>
+    <span>{children}</span>
+  </div>
+);
+KosongIzin.propTypes = { judul: PropTypes.string.isRequired, children: PropTypes.node };
+
+/** Pengajuan bulan yang sedang dibuka di kalender; seluruh semester bisa ditampilkan. */
+export const KartuPengajuan = ({ daftar, bulan, ...baris }) => {
+  const [semua, setSemua] = useState(false);
+  const bulanan = izinBulan(daftar, bulan);
+  const tampil = semua ? daftar : bulanan;
+  return (
+    <section className="kt izrw" aria-labelledby="h-izm">
+      <div className="kt-h">
+        <h2 id="h-izm">{semua ? 'Pengajuan semester ini' : `Pengajuan bulan ${namaBulan(bulan)}`}</h2>
+        {daftar.length > bulanan.length && (
+          <button type="button" className="lnk" aria-pressed={semua} onClick={() => setSemua((v) => !v)}>
+            {semua ? 'Bulan ini saja' : `Semua semester ini (${daftar.length})`}
+          </button>
+        )}
+      </div>
+      {tampil.length ? (
+        <DaftarIzin daftar={tampil} {...baris} />
+      ) : (
+        <KosongIzin judul="Tidak ada pengajuan">Belum ada izin atau sakit pada bulan ini.</KosongIzin>
+      )}
+    </section>
+  );
+};
+KartuPengajuan.propTypes = { daftar: PropTypes.array.isRequired, bulan: PropTypes.string.isRequired };
+
+export const Terkirim = () => {
+  const { timeZone, userId } = useSesiMobile();
+  const [daftar, setDaftar] = useState(() => bacaIzinLokal(userId));
+  if (!daftar.length) return null;
+  return (
+    <section className="kt" aria-labelledby="h-izt">
+      <div className="kt-h">
+        <div>
+          <h2 id="h-izt">Menunggu persetujuan</h2>
+          <div className="ket">Dikirim dari perangkat ini. Setelah disetujui sekolah, izin muncul di riwayat.</div>
+        </div>
+      </div>
+      <ul className="izl">
+        {daftar.map((z) => (
+          <li key={z.id}>
+            <div className="izrow">
+              <span className="tx">
+                <span className="tt">{`${z.jenis || 'Izin'} · ${z.nama_anak || 'Anak'}`}</span>
+                <span className="mt">
+                  {formatTanggal(z.tanggal_mulai)}
+                  {z.tanggal_selesai && z.tanggal_selesai !== z.tanggal_mulai ? ` – ${formatTanggal(z.tanggal_selesai)}` : ''}
+                  {` · dikirim ${formatWaktu(z.dikirim_pada, timeZone)}`}
+                </span>
+              </span>
+              <span className="tgs"><TagStatusIzin status="Menunggu" /></span>
+            </div>
+            <button type="button" className="ib" aria-label="Sembunyikan pengajuan" title="Sembunyikan dari daftar ini" onClick={() => { hapusIzinLokal(userId, z.id); setDaftar(bacaIzinLokal(userId)); }}>
+              <IconX size={18} stroke={1.8} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};
+
+export const Riwayat = () => {
+  const q = useRiwayatIzin();
+  return (
+    <section className="kt" aria-labelledby="h-izr">
+      <div className="kt-h">
+        <div>
+          <h2 id="h-izr">Riwayat izin disetujui</h2>
+          <div className="ket">Semester ini, tanggal terlama dulu</div>
+        </div>
+      </div>
+      <KeadaanPantau query={q} kosong={(d) => !d?.data?.length} pesanKosong="Belum ada izin atau sakit yang disetujui semester ini." ikonKosong={IconMailOff} tinggi={240}>
+        {(d) => (
+          <ul className="izl">
+            {d.data.map((r, i) => (
+              <li key={`${r.tanggal}-${i}`}>
+                <div className="izrow">
+                  <span className="tx">
+                    <span className="tt">{formatTanggal(r.tanggal, { hari: true })}</span>
+                    {r.kategori_izin && <span className="mt">{r.kategori_izin}</span>}
+                  </span>
+                  <span className="tgs"><ChipStatus nada={nadaKehadiran(r.jenis_izin)}>{r.jenis_izin}</ChipStatus></span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </KeadaanPantau>
+    </section>
+  );
+};

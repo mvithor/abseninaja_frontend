@@ -79,9 +79,9 @@ describe('teks pemilih Indonesia', () => {
 
 describe('paginasi Indonesia di tema', () => {
   it('label fungsi murni', () => {
-    assert.equal(LABEL_BARIS_PER_HALAMAN, 'Baris per halaman:');
-    assert.equal(labelBarisTampil({ from: 1, to: 5, count: 25 }), '1–5 dari 25');
-    assert.equal(labelBarisTampil({ from: 6, to: 10, count: -1 }), '6–10 dari lebih dari 10');
+    assert.equal(LABEL_BARIS_PER_HALAMAN, 'Baris per halaman');
+    assert.equal(labelBarisTampil({ from: 1, to: 5, count: 25 }), '1-5 dari 25');
+    assert.equal(labelBarisTampil({ from: 6, to: 10, count: -1 }), '6-10 dari lebih dari 10');
   });
 
   it('tema memasang defaultProps MuiTablePagination di mode terang dan gelap', () => {
@@ -89,8 +89,8 @@ describe('paginasi Indonesia di tema', () => {
       const tema = susunTema({ mode, namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
       const bawaan = tema.components.MuiTablePagination?.defaultProps;
       assert.ok(bawaan, `defaultProps MuiTablePagination ada (${mode})`);
-      assert.equal(bawaan.labelRowsPerPage, 'Baris per halaman:');
-      assert.equal(bawaan.labelDisplayedRows({ from: 1, to: 5, count: 25 }), '1–5 dari 25');
+      assert.equal(bawaan.labelRowsPerPage, 'Baris per halaman');
+      assert.equal(bawaan.labelDisplayedRows({ from: 1, to: 5, count: 25 }), '1-5 dari 25');
     }
   });
 
@@ -150,14 +150,22 @@ describe('sisa paginasi Indonesia: opsi "Semua" dan aria-label', () => {
         jumlah += 1;
         assert.equal(cocok[1], '-1', nama);
       }
+      // Kaki daftar bersama menawarkan "Semua" (-1) dari satu daftar pilihan; tiap pemasangannya satu pemilih.
+      jumlah += [...baca(nama).matchAll(/<BarisPerHalaman\b/g)].length;
     }
-    assert.ok(jumlah >= 70, `opsi "Semua" ditemukan ${jumlah}`);
+    // Batas 68, bukan 70: daftar Hari, Kategori Waktu, Tahun Ajaran, dan Semester tampil tanpa pembagian halaman sesuai
+    // rancangan (server mengembalikan semua barisnya).
+    assert.ok(jumlah >= 68, `opsi "Semua" ditemukan ${jumlah}`);
   });
 
-  it('TablePaginationActions memakai aria-label Indonesia', () => {
-    const isi = baca('components/table-pagination-actions/TablePaginationActions.jsx');
+  it('TablePaginationActions memakai aria-label Indonesia, dan menjadi bawaan tema', () => {
+    const isi = baca('theme/aksiPaginasi.js');
     for (const label of ['halaman pertama', 'halaman sebelumnya', 'halaman berikutnya', 'halaman terakhir']) {
-      assert.match(isi, new RegExp(`aria-label="${label}"`));
+      assert.match(isi, new RegExp(`tombol\\('${label}',`));
     }
+    assert.match(isi, /'aria-label': label/);
+    assert.match(baca('components/table-pagination-actions/TablePaginationActions.jsx'), /from '\.\.\/\.\.\/theme\/aksiPaginasi\.js'/);
+    const tema = susunTema({ mode: 'light', namaTema: 'BLUE_THEME', borderRadius: 7, direction: 'ltr' });
+    assert.equal(tema.components.MuiTablePagination.defaultProps.ActionsComponent.name, 'TablePaginationActions');
   });
 });

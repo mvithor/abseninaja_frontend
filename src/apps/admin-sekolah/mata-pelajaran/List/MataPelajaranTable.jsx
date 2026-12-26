@@ -1,179 +1,72 @@
 import PropTypes from 'prop-types';
-import {
-  Typography,
-  TableHead,
-  Table,
-  TableBody,
-  Tooltip,
-  TableCell,
-  TablePagination,
-  TableRow,
-  TableFooter,
-  IconButton,
-  TableContainer,
-  Box,
-  Paper,
-  CircularProgress
-} from '@mui/material';
-import { IconEdit, IconEye } from '@tabler/icons-react';
-import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../../../../components/ui/Keadaan.jsx';
+import { AksiIkon, IKON_MATA, IKON_PENSIL } from '../../penyusunan-jadwal/Bagian.jsx';
+
+/** "Guru terisi": `isi` = `{ kelas, terisi }`; null = belum diketahui. */
+const GuruTerisi = ({ isi }) => {
+  if (!isi) return <span className="js-st">-</span>;
+  if (!isi.kelas) return <span className="js-st">Belum dipakai</span>;
+  const kurang = isi.kelas - isi.terisi;
+  return kurang > 0
+    ? <span className="js-st kurang">{`${kurang} kelas belum`}</span>
+    : <span className="js-st">Semua kelas</span>;
+};
+GuruTerisi.propTypes = { isi: PropTypes.shape({ kelas: PropTypes.number, terisi: PropTypes.number }) };
 
 const MataPelajaranTable = ({
-    mapel,
-    page,
-    rowsPerPage,
-    handleChangePage,
-    handleChangeRowsPerPage,
-    handleEdit,
-    handleDetail,
-    isLoading,
-    isError,
-    errorMessage
+  mapel, guruTerisi, adaData, onRinci, onUbah, onHapus, isLoading, isError, errorMessage, onUlang,
 }) => {
-    
-    return (
-        <Paper variant='outlined'>
-            <TableContainer>
-                <Table>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography>
-                            </TableCell>
-                            <TableCell align='center'>
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kode Mata Pelajaran</Typography>
-                            </TableCell>
-                            <TableCell align='center'>
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Mata Pelajaran</Typography>
-                            </TableCell>
-                            <TableCell align='center'>
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Jumlah Kelas</Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-                            </TableCell>
-                        </TableRow>
-                    </TableHead>
-                        <TableBody>
-                            {isLoading ? (
-                            <TableRow>
-                            <TableCell colSpan={5}>
-                                <Box 
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    minHeight: '100px' 
-                                }}
-                                >
-                                <CircularProgress />
-                                </Box>
-                            </TableCell>
-                            </TableRow>
-                        ) : isError ? (
-                            <TableRow>
-                            <TableCell colSpan={5}>
-                                <Box
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    minHeight: '100px'
-                                }}
-                                >
-                                <Typography color="error" variant="h6">
-                                    {errorMessage}
-                                </Typography>
-                                </Box>
-                            </TableCell>
-                            </TableRow>
-                        ) : mapel.length === 0 ? (  
-                            <TableRow>
-                            <TableCell colSpan={5}>
-                            <Box
-                                sx={{
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    alignItems: 'center',
-                                    height: '100%', 
-                                    minHeight: '100px', 
-                                    textAlign: 'center' 
-                                }}
-                                >
-                                <Typography variant="h6">
-                                    Tidak ada mata pelajaran yang tersedia
-                                </Typography>
-                                </Box>
-                            </TableCell>
-                            </TableRow>
-                        ) : (
-                            (rowsPerPage > 0
-                            ? mapel.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                            : mapel
-                            ).map((mataPelajaran, index) => (
-                            <TableRow key={mataPelajaran.id}>
-                                <TableCell>
-                                    <Typography sx={{ fontSize: '1rem' }}>{page * rowsPerPage + index + 1}</Typography>
-                                </TableCell>
-                                <TableCell align='center'>
-                                    <Typography sx={{ fontSize: '1rem' }}>{mataPelajaran.kode_mapel}</Typography>
-                                </TableCell>
-                                <TableCell align='center'>
-                                    <Typography sx={{ fontSize: '1rem' }}>{mataPelajaran.nama_mapel}</Typography>
-                                </TableCell>
-                                <TableCell align='center'>
-                                    <Typography sx={{ fontSize: '1rem' }}>{mataPelajaran.jumlah_kelas}</Typography>
-                                </TableCell>
-                                <TableCell>
-                                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
-                                    <Tooltip title="Lihat Detail" placement="bottom">
-                                    <IconButton onClick={() => handleDetail(mataPelajaran.id)}>
-                                        <IconEye width={18} />
-                                    </IconButton>
-                                    </Tooltip>
-                                    <Tooltip title="Edit" placement="bottom">
-                                    <IconButton onClick={() => handleEdit(mataPelajaran.id)}>
-                                        <IconEdit width={18} />
-                                    </IconButton>
-                                    </Tooltip>
-                                </Box>
-                                </TableCell>
-                            </TableRow>
-                            ))
-                        )}
-                        </TableBody>
-                        <TableFooter>
-                            <TableRow>
-                                <TablePagination
-                                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                                colSpan={5}
-                                count={mapel.length}
-                                rowsPerPage={rowsPerPage}
-                                page={page}
-                                onPageChange={handleChangePage}
-                                onRowsPerPageChange={handleChangeRowsPerPage}
-                                ActionsComponent={TablePaginationActions}
-                            />
-                            </TableRow>
-                        </TableFooter>
-                </Table>
-            </TableContainer>
-        </Paper>
-    );
+  if (isLoading) return <KeadaanMuat teks="Memuat mata pelajaran" />;
+  if (isError) return <KeadaanGagal judul="Mata pelajaran belum dapat dimuat" pesan={errorMessage} onUlang={onUlang} />;
+  if (!mapel.length) {
+    return adaData
+      ? <KeadaanKosong ikon="cari" judul="Tidak ada mata pelajaran yang cocok" teks="Ubah kata pencarian atau pilihan kelasnya." />
+      : <KeadaanKosong ikon="buku" judul="Belum ada mata pelajaran" teks="Tambahkan mata pelajaran yang diajarkan di sekolah." />;
+  }
+  return (
+    <table className="js-tb lst m">
+      <thead>
+        <tr>
+          <th scope="col">Kode</th>
+          <th scope="col">Mata pelajaran</th>
+          <th scope="col">Kelas</th>
+          <th scope="col">Guru terisi</th>
+          <th scope="col" className="ak">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {mapel.map((m) => {
+          const n = Number(m.jumlah_kelas) || 0;
+          return (
+            <tr key={m.id}>
+              <td data-l="Kode">{m.kode_mapel}</td>
+              <td className="kiri nm"><b>{m.nama_mapel}</b></td>
+              <td data-l="Kelas">{n ? `${n} kelas` : 'Belum ada'}</td>
+              <td data-l="Guru terisi"><GuruTerisi isi={guruTerisi(m)} /></td>
+              <td className="ak">
+                <AksiIkon d={IKON_MATA} label={`Rincian ${m.nama_mapel}`} onClick={() => onRinci(m)} />
+                <AksiIkon d={IKON_PENSIL} label={`Ubah ${m.nama_mapel}`} onClick={() => onUbah(m)} />
+                <AksiIkon ikon="hapus" label={`Hapus ${m.nama_mapel}`} onClick={() => onHapus(m)} />
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 };
 
 MataPelajaranTable.propTypes = {
-    mapel: PropTypes.array.isRequired,
-    page: PropTypes.number.isRequired,
-    rowsPerPage: PropTypes.number.isRequired,
-    handleChangePage: PropTypes.func.isRequired,
-    handleChangeRowsPerPage: PropTypes.func.isRequired,
-    handleEdit: PropTypes.func.isRequired,
-    handleDetail: PropTypes.func.isRequired,
-    isLoading: PropTypes.bool.isRequired, 
-    isError: PropTypes.bool.isRequired, 
-    errorMessage: PropTypes.string 
+  mapel: PropTypes.array.isRequired,
+  guruTerisi: PropTypes.func.isRequired,
+  adaData: PropTypes.bool,
+  onRinci: PropTypes.func.isRequired,
+  onUbah: PropTypes.func.isRequired,
+  onHapus: PropTypes.func.isRequired,
+  isLoading: PropTypes.bool,
+  isError: PropTypes.bool,
+  errorMessage: PropTypes.string,
+  onUlang: PropTypes.func,
 };
 
 export default MataPelajaranTable;
-

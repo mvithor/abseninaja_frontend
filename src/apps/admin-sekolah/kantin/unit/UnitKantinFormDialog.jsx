@@ -186,7 +186,7 @@ const UnitKantinFormDialog = ({
           </Grid>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>{mode === 'ubah' ? 'Simpan Perubahan' : 'Simpan Unit'}</SubmitButton>
         </DialogActions>
       </Box>

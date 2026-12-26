@@ -14,8 +14,11 @@ import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
-import { pakaiKerangkaAdmin, pakaiKerangkaGuru, pakaiKerangkaKepsek } from 'src/theme/admin/rute';
-import { berkerangkaGuru, canAccessPortal } from 'src/portals/registry';
+import KerangkaPresensi from 'src/layouts/guru-sekolah/KerangkaPresensi';
+import KerangkaPegawai from 'src/layouts/guru-sekolah/KerangkaPegawai';
+import KerangkaWaka from 'src/layouts/waka-kurikulum/KerangkaWaka';
+import KerangkaBk from 'src/layouts/guru-bk/KerangkaBk';
+import pilihKerangka from './pilihKerangka';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -48,10 +51,7 @@ const FullLayout = () => {
   // state lokal tidak tampil selama GET baru berjalan.
   const generasiSesi = useGenerasiSesi();
   const { pathname } = useLocation();
-  const peran = useSelector((state) => state.user?.role);
-  const bolehKepsek = useSelector((state) => canAccessPortal(state.user, 'kepala-sekolah'));
-  // Portal guru sekolah atau portal yang hanya berisi Arsip.
-  const bolehGuru = useSelector((state) => berkerangkaGuru(state.user));
+  const kerangka = useSelector((state) => pilihKerangka(pathname, state.user));
 
   // Semua pemakai pemilih tanggal/jam ada di bawah rute dasbor; penyedia tidak dimuat halaman publik.
   const halaman = (
@@ -62,11 +62,14 @@ const FullLayout = () => {
     </PenyediaPemilih>
   );
 
-  // Admin sekolah, kepala sekolah, dan guru, masing-masing di portalnya sendiri, memakai kerangka baru; peran dan rute lain lewat
-  // jalur di bawah.
-  if (pakaiKerangkaAdmin(pathname, peran)) return <KerangkaAdmin halaman={halaman} />;
-  if (pakaiKerangkaKepsek(pathname, bolehKepsek)) return <KerangkaKepsek halaman={halaman} />;
-  if (pakaiKerangkaGuru(pathname, bolehGuru)) return <KerangkaGuru halaman={halaman} />;
+  // Kerangka baru menurut alamat dan akun (pilihKerangka); peran dan rute lain lewat jalur di bawah.
+  if (kerangka === 'admin') return <KerangkaAdmin halaman={halaman} />;
+  if (kerangka === 'kepsek') return <KerangkaKepsek halaman={halaman} />;
+  if (kerangka === 'guru') return <KerangkaGuru halaman={halaman} />;
+  if (kerangka === 'presensi') return <KerangkaPresensi halaman={halaman} />;
+  if (kerangka === 'pegawai') return <KerangkaPegawai halaman={halaman} />;
+  if (kerangka === 'waka') return <KerangkaWaka halaman={halaman} />;
+  if (kerangka === 'bk') return <KerangkaBk halaman={halaman} />;
 
   return (
     <MainWrapper

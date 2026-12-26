@@ -1,0 +1,88 @@
+/* Cakupan TP (rancangan waka.html, awalan cp-). Dialog dipasang di luar .wk, jadi bergantung pada .ui.ui-dlg. */
+.wk .cp-kk{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wk .dabt.cp-cara{gap:8px;min-width:0;margin:0;border:1px solid var(--gr)}
+.wk button.cp-kf[aria-pressed=true]{border-color:var(--m500)}
+.wk .cp-bar{display:inline-block;flex:none;width:72px;height:6px;border-radius:3px;background:var(--gr);overflow:hidden}
+.wk .cp-bar i{display:block;height:100%;border-radius:3px;background:var(--m500)}
+.wk .cp-c{min-width:0;scroll-margin-top:72px}
+.wk .cp-alat{display:flex;gap:12px;padding-bottom:20px;border-bottom:1px solid var(--gr)}
+.wk .cp-alat .wcari{flex:1 1 0;min-width:0;max-width:none}
+.wk .cp-sar{display:flex;flex:none;gap:12px}
+.wk .cp-sar .bm-dd.wsm{flex:none;width:224px;min-width:0}
+.wk .cp-sar .dd-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk .cp-dua{display:grid;grid-template-columns:320px minmax(0,1fr)}
+.wk .cp-kiri{min-width:0;padding:8px 16px 0 0;border-right:1px solid var(--gr)}
+.wk .cp-ls{position:sticky;top:72px;display:flex;flex-direction:column;gap:2px;max-height:calc(100vh - 96px);overflow-y:auto;margin:0 -4px;padding:0 4px}
+.wk .cp-ls h3{position:sticky;top:0;z-index:1;margin:0;padding:12px 4px 6px;background:var(--kp);font:600 13px/1.4 'Poppins',sans-serif;color:var(--t5)}
+.wk .cp-i{display:flex;flex:none;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:8px 10px;border:1px solid transparent;border-radius:var(--r-btn);background:transparent;text-align:left;color:var(--t9);cursor:pointer}
+.wk .cp-i:hover{background:var(--kb)}
+.wk .cp-i[aria-current=true]{border-color:var(--m500)}
+.wk .cp-i>span{min-width:0}.wk .cp-i b{display:block;font-weight:600;font-size:14px;line-height:1.4}.wk .cp-i small{display:block;font-size:13px;color:var(--t5)}
+.wk .cp-in{display:flex;flex:none;flex-direction:column;align-items:flex-end;gap:6px}.wk .cp-in b{font-size:13px;white-space:nowrap}
+.wk .cp-kanan{display:flex;flex-direction:column;gap:20px;min-width:0;padding:20px 0 0 24px}
+.wk .cp-rh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px}
+.wk .cp-rh h2{margin:0;font:600 18px/1.4 'Poppins',sans-serif}.wk .cp-rh p{margin:0;font-size:13px;color:var(--t5)}
+.wk .dabt.cp-bl{display:none}
+.wk .cp-gr{display:flex;align-items:center;gap:12px}
+.wk .cp-gr .avt{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px}
+.wk .cp-gr b{display:block;font-weight:600;font-size:14px}.wk .cp-gr small{display:block;font-size:13px;color:var(--t5)}
+.wk .cp-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.wk .cp-3>div{padding:12px 14px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+.wk .cp-3 dt{font-size:13px;line-height:1.4;color:var(--t5)}
+.wk .cp-3 dd{margin:4px 0 0;font:600 17px/1.3 'Poppins',sans-serif;color:var(--t9)}
+.wk .cp-3 .cp-bar{display:block;width:100%;margin-top:8px}
+.wk .cp-catat{display:flex;gap:10px;align-items:flex-start;margin:0;padding:12px 14px;border-radius:var(--r-btn);background:var(--kb);font-size:14px;line-height:1.5;color:var(--t7)}
+.wk .cp-catat svg{flex:none;margin-top:1px}
+.wk .cp-seg{display:inline-flex;align-self:flex-start;gap:4px;padding:4px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+.wk .cp-seg button{position:relative;min-height:36px;padding:0 14px;border:0;border-radius:6px;background:transparent;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7);cursor:pointer}
+.wk .cp-seg button::after{content:"";position:absolute;inset:-4px 0}
+.wk .cp-seg button[aria-pressed=true]{background:var(--m100);color:var(--m600)}
+.wk .cp-seg small{margin-left:8px;font-size:13px}
+.wk .cp-bab h4{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 12px;border-radius:var(--r-btn);background:var(--kb);font:600 13px/1.4 'Poppins',sans-serif}
+.wk .cp-bab h4 small{display:inline-flex;flex:none;align-items:center;gap:6px;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.wk .cp-bab h4 small.penuh{color:var(--m600)}
+.wk .cp-bab ul{list-style:none;margin:0;padding:0 12px}
+.wk .cp-bab li{display:grid;grid-template-columns:20px 52px minmax(0,1fr) 148px;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--gr);font-size:14px;line-height:1.5}
+.wk .cp-bab li:last-child{border-bottom:0}
+.wk .cp-td{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border:1px solid var(--t4);border-radius:50%}
+.wk .cp-td.ya{border-color:var(--m500);background:var(--m500);color:var(--kp)}
+.wk .cp-bab li>b{font-weight:600;font-size:13px;color:var(--t7)}
+.wk .cp-bab em{font-style:normal;text-align:right}
+.wk .cp-ya{font-weight:600;font-size:13px}.wk .cp-ya small{display:block;font-weight:400;color:var(--t5)}
+.wk .cp-chip{display:inline-block;padding:2px 10px;border:1px solid var(--gr);border-radius:6px;font-size:13px;font-weight:600;color:var(--t7)}
+@media (min-width:721px){.ui.ui-dlg.cp-d{width:560px}}
+.ui.ui-dlg.cp-d .dlg-f .dabt{margin-left:auto}
+.ui .cp-cm{display:flex;flex-direction:column;gap:16px;margin:0}
+.ui .cp-cm dt{font-weight:600;font-size:14px}.ui .cp-cm dd{margin:2px 0 0;font-size:14px;line-height:1.6;color:var(--t7)}
+@media (max-width:1280px){.wk .cp-dua{grid-template-columns:272px minmax(0,1fr)}.wk .cp-sar .bm-dd.wsm{width:196px}.wk .cp-kanan{padding-left:20px}}
+@media (min-width:721px) and (max-width:1100px){
+ .wk .cp-alat{flex-direction:column}.wk .cp-alat .wcari{flex:none}
+ .wk .cp-sar .bm-dd.wsm{flex:1 1 0;width:auto}
+}
+@media (max-width:900px){
+ .wk .cp-dua{grid-template-columns:minmax(0,1fr)}
+ .wk .cp-kiri{padding:8px 0 0;border-right:0}
+ .wk .cp-ls{position:static;max-height:none}
+ .wk .cp-kanan{padding:20px 0 0}
+ .wk .cp-c .cp-kanan,.wk .cp-c.buka .cp-kiri,.wk .cp-c.buka .cp-alat{display:none}
+ .wk .cp-c.buka .cp-kanan{display:flex;padding-top:0}
+ .wk .dabt.cp-bl{display:inline-flex;align-self:flex-start;gap:6px;min-width:0;margin:0;border:1px solid var(--gr)}
+}
+@media (max-width:720px){
+ .wk .cp-kk{width:100%}.wk .cp-kk .wsm{flex:1 1 100%;max-width:none}
+ .wk .cp-alat{flex-direction:column;gap:8px;padding-bottom:16px}.wk .cp-alat .wcari{flex:none;width:100%}
+ .wk .cp-sar{flex-direction:column;gap:8px}.wk .cp-sar .bm-dd.wsm{width:100%}
+ .wk .cp-seg{align-self:stretch;display:flex}.wk .cp-seg button{flex:1 1 auto;padding:0 8px}
+ .wk .cp-3{grid-template-columns:minmax(0,1fr)}.wk .cp-3>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:10px 12px}.wk .cp-3 dd{margin:0;font-size:15px}.wk .cp-3 .cp-bar{grid-column:1/-1}
+ .wk .cp-bab li{grid-template-columns:20px minmax(0,1fr) auto;grid-template-areas:"t k e" "t r r";align-items:start;gap:4px 10px}
+ .wk .cp-td{grid-area:t}.wk .cp-bab li>b{grid-area:k}.wk .cp-bab li>span{grid-area:r}.wk .cp-bab li>em{grid-area:e}
+ .wk .cp-ya small{display:inline;margin-left:6px}
+}
+/* Penyesuaian terhadap komponen bersama. */
+.wk .cp-grup{display:flex;flex:none;flex-direction:column}
+.wk .cp-muat{padding-top:20px}
+.wk .cp-c>.wok{padding-top:40px}
+.wk .cp-sar .bm-dd{flex:none;width:224px;min-width:0}
+@media (max-width:1280px){.wk .cp-sar .bm-dd{width:196px}}
+@media (min-width:721px) and (max-width:1100px){.wk .cp-sar .bm-dd{flex:1 1 0;width:auto}}
+@media (max-width:720px){.wk .cp-sar .bm-dd{width:100%}}

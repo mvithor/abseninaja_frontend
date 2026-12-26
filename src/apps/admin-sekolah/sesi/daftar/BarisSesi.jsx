@@ -2,18 +2,20 @@
 import { memo } from 'react';
 import PropTypes from 'prop-types';
 import { IconChevronRight, IconNotebook } from '@tabler/icons-react';
-import { inisialNama, jurnalBelum, rupaStatus } from '../aturan.js';
+import { inisialNama, jurnalBelum, rupaStatus, teksPengganti } from '../aturan.js';
 import { bentukMeta, bentukSesi } from '../bentuk.js';
 import PenandaStatus from '../PenandaStatus.jsx';
 import TombolIngatkan from '../TombolIngatkan.jsx';
 import { usePortalSesi } from '../konteksPortal.js';
 
 const BarisSesi = ({ sesi, meta, onBuka }) => {
-  const { hanyaBaca = false } = usePortalSesi();
+  const { hanyaBaca = false, bolehIngatkan = !hanyaBaca } = usePortalSesi();
   const { kelas, mapel, guru, status } = sesi;
+  const pengganti = teksPengganti(sesi);
+  const namaGuru = guru && <span className="sx-potong" title={guru.nama}>{guru.nama}</span>;
   const adaHadir = status === 'sudah_diisi' && sesi.hadir !== null && sesi.total !== null;
   // Tombol (beserta jam dan mutasinya) hanya dipasang pada sesi yang mungkin diingatkan.
-  const mungkinDiingatkan = !hanyaBaca && (sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada));
+  const mungkinDiingatkan = bolehIngatkan && (sesi.bisaDiingatkan || Boolean(sesi.bolehLagiPada));
   return (
     <tr className={`sx-r sx-r-${rupaStatus(status).jenis}`} role="row" onClick={() => onBuka(sesi.sesiId)}>
       <td className="sx-kl" role="cell"><b title={kelas.nama}>{kelas.nama}</b></td>
@@ -22,12 +24,12 @@ const BarisSesi = ({ sesi, meta, onBuka }) => {
         {guru ? (
           <div className="sx-gc">
             <span className="sx-av" aria-hidden="true">{inisialNama(guru.nama)}</span>
-            <span className="sx-potong" title={guru.nama}>{guru.nama}</span>
+            {pengganti ? <span className="sx-gn">{namaGuru}<span className="sx-pg">{pengganti}</span></span> : namaGuru}
           </div>
         ) : '-'}
       </td>
       <td className="sx-st" role="cell">
-        <PenandaStatus status={status} />
+        <PenandaStatus status={status} alasan={sesi.guru?.alasan} />
         {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} kecil />}
       </td>
       <td className={adaHadir ? 'sx-hd' : 'sx-hd sx-kosong'} role="cell">

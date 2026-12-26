@@ -1,6 +1,6 @@
 // Presensi guru (Dashboard dan halaman Presensi): satu GET hari-ini dan satu pengamat riwayat, bulan berjalan kecuali
 // halaman Presensi sedang menampilkan `bulanRiwayat` lain (jumlahnya tetap). Masuk dan Pulang
-// memakai alur yang sama dengan layar Presensi Hari Ini (lokasi dibaca sekali saat tombol ditekan, tidak disimpan).
+// lewat alurPresensi (lokasi dibaca sekali saat tombol ditekan, tidak disimpan).
 import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQuery, useQueryClient } from '@tanstack/react-query';

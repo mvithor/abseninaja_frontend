@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Box, Typography, Dialog, DialogContent, DialogActions, Button, CircularProgress } from '@mui/material';
 import { IconPlus } from '@tabler/icons-react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import Alerts from 'src/components/alerts/Alerts';
 import AddButton from 'src/components/button-group/AddButton';
 import SearchButton from 'src/components/button-group/SearchButton';
@@ -21,7 +23,7 @@ const fetchAdminKantin = async () => (await axiosInstance.get(URL_ADMIN_KANTIN))
 
 const AdminKantinList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState('');
   const location = useLocation();
   // Hasil dari halaman Tambah/Edit dikirim lewat state navigasi. Peringatan (sesi lama gagal
@@ -48,7 +50,8 @@ const AdminKantinList = () => {
     return () => clearTimeout(timer);
   }, [success, error]);
 
-  const statusMutation = useMutation({
+  const statusMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: async ({ id, aktif }) =>
       (await axiosInstance.patch(`${URL_ADMIN_KANTIN}/${id}/status`, { is_aktif: aktif })).data,
     onSuccess: (respons) => {

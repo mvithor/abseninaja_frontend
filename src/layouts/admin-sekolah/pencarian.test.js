@@ -32,7 +32,7 @@ describe('susunHasil', () => {
       '/dashboard/admin-sekolah/siswa/edit/m-0', '/dashboard/admin-sekolah/pegawai/guru/edit/g-0',
       '/dashboard/admin-sekolah/kelas/detail/k0', '/dashboard/admin-sekolah/b1',
     ]);
-    assert.equal(grup[0].item[0].keterangan, 'VII A, NIS 770');
+    assert.equal(grup[0].item[0].keterangan, 'VII A, NISN 770');
     const staf = hasilUntuk('budi s 4').grup.find((g) => g.kunci === 'pegawai').item[0];
     assert.equal(staf.href, '/dashboard/admin-sekolah/pegawai/staf/edit/s-4');
     assert.equal(staf.keterangan, 'Staf, NIP 194');
@@ -122,7 +122,10 @@ describe('permintaan jaringan (tanpa N+1)', () => {
     assert.match(baca('data-siswa/SiswaList.jsx'), /\/api\/v1\/admin-sekolah\/siswa\?/);
     assert.match(baca('data-guru/PegawaiGuruList.jsx'), /get\('\/api\/v1\/admin-sekolah\/guru'\)/);
     assert.match(baca('data-staf/PegawaiStafList.jsx'), /get\('\/api\/v1\/admin-sekolah\/staf'\)/);
-    assert.match(baca('kelas/KelasList.jsx'), /get\('\/api\/v1\/admin-sekolah\/kelas'\)/);
+    // Daftar kelas memakai kueri bersama Data Sekolah: layarnya harus memakai opsi itu, dan opsinya meminta jalur ini.
+    assert.match(baca('kelas/KelasList.jsx'), /useQuery\(opsiKelas\)/);
+    const kueri = readFileSync(new URL('../../apps/admin-sekolah/data-sekolah/kueri.js', import.meta.url), 'utf8');
+    assert.match(kueri, /queryKey: \['kelas'\],\s*queryFn: \(\) => ambil\('\/api\/v1\/admin-sekolah\/kelas',/);
   });
 
   it('tidak menyimpan data pribadi di penyimpanan peramban', () => {

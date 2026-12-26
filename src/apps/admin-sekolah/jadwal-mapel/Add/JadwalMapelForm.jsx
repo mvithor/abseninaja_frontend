@@ -11,7 +11,9 @@ import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import { isiKacaRingan } from "src/components/glass/glassGaya";
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
+import { susunNonKbmHari } from "src/apps/admin-sekolah/jadwal-mapel/barisNonKbm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 
 const SlotRow = ({
   namaHari,
@@ -147,9 +149,13 @@ const SlotRow = ({
 
 const JadwalMapelForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
   const [selectedClass, setSelectedClass] = useState("");
   const [formState, setFormState] = useState({});
+  // Galat simpan ditulis juga di atas tombol Simpan: pesan di puncak halaman berada di luar layar pada form panjang.
+  const [galatSimpan, setGalatSimpan] = useState("");
 
   const fetchData = async (url) => (await axiosInstance.get(url)).data.data;
 
@@ -310,6 +316,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   };
 
   const removeSlot = (day, index) => {
+    setGalatSimpan("");
     const updated = [...formState[day]];
     updated.splice(index, 1);
     setFormState((prev) => ({ ...prev, [day]: updated }));
@@ -317,6 +324,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
   // Perubahan nilai
   const handleJadwalChange = (day, index, field, value) => {
+    setGalatSimpan("");
     setFormState((prev) => {
       const list = [...(prev[day] || [])];
 
@@ -390,53 +398,31 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     return lines.join("\n");
   };
 
-  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM')
+  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM'); aturannya di barisNonKbm.js
   const buildNonKbmPayloadForDay = (hariNama) => {
-    const hariObj = (hariAktif || []).find((h) => h.nama_hari === hariNama);
-    if (!hariObj) return [];
-
-    const hid = String(hariObj.id);
-    const waktuHariIni = waktuByHari.get(hid) || [];
-    const takenSetAll = usedByDay.get(hid) || new Set();
-
-    // Semua slot Non-KBM untuk hari tsb
-    const nonKbmWaktu = waktuHariIni.filter((w) => w.kategori_waktu !== "KBM");
-
-    // Jangan kirim yang sudah ada di DB atau sudah dipilih lokal
-    const localPicked = new Set(
-      (formState[hariNama] || [])
-        .map((s) => String(s.waktu_id))
-        .filter(Boolean)
-    );
-
-    const payload = [];
-    for (const w of nonKbmWaktu) {
-      const wid = String(w.id);
-      if (takenSetAll.has(wid)) continue;   // sudah ada
-      if (localPicked.has(wid)) continue;   // user kebetulan memilih
-      payload.push({
-        hari_id: hariObj.id,
-        waktu_id: w.id,
-        offering_id: null,
-        guru_id: null,
-      });
-    }
-    return payload;
+    const hari = (hariAktif || []).find((h) => h.nama_hari === hariNama);
+    return susunNonKbmHari({
+      hari,
+      waktu: waktuOptions,
+      terpakai: usedByDay.get(String(hari?.id)),
+      dipilih: (formState[hariNama] || []).map((slot) => slot.waktu_id),
+    });
   };
 
   // Submit
   const mutation = useMutation({
     mutationFn: async (newJadwal) =>
-      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal)).data,
+      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal, konfigSemester)).data,
     onSuccess: (res) => {
       setSuccess(res.msg);
       queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
       muatUlangAngkaDasbor(queryClient);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 2500);
+      setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 2500);
     },
     onError: (err) => {
       const message = extractErrorMessage(err);
       setError(message);
+      setGalatSimpan(message);
       setTimeout(() => setError(""), 6000);
     },
   });
@@ -444,6 +430,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (menungguTerpakai) return;
+    setGalatSimpan("");
 
     // 1) Item dari input user (hanya valid)
     const jadwalItems = (hariTersedia || []).flatMap((hariNama) => {
@@ -468,6 +455,17 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
         });
     });
 
+    // Server menolak jam bermata pelajaran tanpa guru dengan pesan teknis: dicegah di sini.
+    const tanpaGuru = jadwalItems.find((item) => item.offering_id && !item.guru_id);
+    if (tanpaGuru) {
+      const nama = (hariAktif || []).find((h) => h.id === tanpaGuru.hari_id)?.nama_hari;
+      const pesan = `Pilih guru untuk setiap jam pelajaran hari ${nama} yang mata pelajarannya sudah diisi.`;
+      setError(pesan);
+      setGalatSimpan(pesan);
+      setTimeout(() => setError(""), 6000);
+      return;
+    }
+
     // 2) AUTO: tambahkan Non-KBM (offering_id & guru_id = null) berdasarkan definisi "waktu"
     const autoNonKbm = (hariTersedia || []).flatMap((hariNama) =>
       buildNonKbmPayloadForDay(hariNama)
@@ -489,7 +487,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
           <CustomFormLabel>Pilih Kelas</CustomFormLabel>
           <CustomSelect
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            onChange={(e) => { setGalatSimpan(""); setSelectedClass(e.target.value); }}
             fullWidth
             required
             displayEmpty
@@ -621,6 +619,12 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
         {menungguTerpakai && isTakenError && (
           <Grid size={{ xs: 12 }}>
             <Alert severity="error">Gagal memuat jam yang sudah terpakai. Muat ulang halaman.</Alert>
+          </Grid>
+        )}
+
+        {galatSimpan && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error" role="alert" sx={{ whiteSpace: "pre-line" }}>{galatSimpan}</Alert>
           </Grid>
         )}
 

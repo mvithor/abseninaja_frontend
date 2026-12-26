@@ -9,7 +9,7 @@
 import { IconHeadset, IconPlayerPlay, IconSchool, IconTool, IconUsers } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Pendampingan | Absenin Aja',
+  title: 'Pendampingan | Abseninaja',
   description: 'Dari demo sampai tim sekolah bisa berjalan sendiri.',
 };
 

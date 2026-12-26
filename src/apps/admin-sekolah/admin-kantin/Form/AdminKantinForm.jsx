@@ -114,7 +114,7 @@ const AdminKantinForm = ({ mode, awal, onSubmit, isLoading, setError, onCancel }
       </Grid>
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 3 }}>
         <SubmitButton isLoading={isLoading}>Simpan</SubmitButton>
-        <CancelButton onClick={onCancel} />
+        <CancelButton onClick={onCancel} disabled={isLoading} />
       </Box>
     </Box>
   );

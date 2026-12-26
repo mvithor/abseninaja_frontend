@@ -118,9 +118,10 @@ describe('lingkup B tidak lagi memuat pemilih tanggal, jam, dan dropdown lama', 
     assert.deepEqual(pelanggaran, []);
   });
 
-  it('pembungkus Dayjs adalah satu-satunya berkas yang memuat penyedia dan pemilih MUI langsung', () => {
-    const dengan = SEMUA_SUMBER.filter((f) => /<LocalizationProvider\b|<(?:Date|Time)Picker\b/.test(baca(f)));
-    assert.deepEqual(dengan, [...PENGECUALIAN_PEMBUNGKUS]);
+  it('tidak ada berkas yang memuat penyedia atau pemilih MUI langsung, termasuk pembungkus Dayjs', () => {
+    const dengan = SEMUA_SUMBER.filter((f) => /<LocalizationProvider\b|<(?:Date|Time)Picker\b|@mui\/x-date-pickers/.test(baca(f)));
+    assert.deepEqual(dengan, []);
+    for (const f of PENGECUALIAN_PEMBUNGKUS) assert.match(baca(f), /forms\/pemilih\/PemilihTanggal/);
   });
 });
 
@@ -316,7 +317,7 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
   const atribut = (tag, nama) => tag.match(new RegExp(`(?:^|\\s)${nama}="([^"]*)"`))?.[1];
   const semuaInput = (html) => [...html.matchAll(/<input[^>]*>/g)].map((m) => m[0]);
 
-  it('PPDB (Dayjs): tanggal DD/MM/YYYY, jam HH:mm 24 jam, bagian Indonesia, nilai Dayjs', async () => {
+  it('PPDB (Dayjs): tanggal "Rab, 5 Mar 2025", jam HH.mm 24 jam, bagian Indonesia, nilai Dayjs', async () => {
     const mod = await vite.ssrLoadModule('/src/apps/admin-sekolah/ppdb/pemilihDayjs.jsx');
     const { PenyediaTanggalDayjs, PemilihTanggalDayjs, PemilihJamDayjs } = mod;
     const nilai = dayjs(new Date(2025, 2, 5, 14, 5));
@@ -328,14 +329,14 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
       ]),
     );
     const [tanggal, jam, kosong] = semuaInput(html);
-    assert.equal(atribut(tanggal, 'value'), '05/03/2025');
-    assert.equal(atribut(jam, 'value'), '14:05');
+    assert.equal(atribut(tanggal, 'value'), 'Rab, 5 Mar 2025');
+    assert.equal(atribut(jam, 'value'), '14.05');
     assert.match(html, /aria-label="Pilih tanggal, tanggal terpilih 5 Mar 2025"/);
-    assert.match(html, /aria-label="Pilih jam, jam terpilih 14:05"/);
+    assert.match(html, /aria-label="Pilih jam, jam terpilih 14\.05"/);
     assert.match(html, /aria-label="Pilih tanggal"/);
     assert.doesNotMatch(html, /Choose (date|time)/);
     assert.doesNotMatch(html, /MM\/DD\/YYYY|AM|PM/);
-    assert.equal(atribut(kosong, 'placeholder'), 'hh/bb/tttt');
+    assert.equal(atribut(kosong, 'placeholder'), 'Pilih tanggal');
     assert.match(html, /MuiFormControl-fullWidth/);
   });
 
@@ -370,7 +371,7 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
     assert.match(semuaInput(jamSesuai)[0], /aria-invalid="false"/);
   });
 
-  it('JadwalSesiForm: nilai string tampil dd/MM/yyyy dan HH:mm, tanpa isian native', async () => {
+  it('JadwalSesiForm: nilai string tampil "Kam, 5 Mar 2026" dan HH.mm, tanpa isian native', async () => {
     const JadwalSesiForm = await muat('/src/apps/kepala-jurusan/pembekalan-pkl/JadwalSesiForm.jsx');
     const html = global(
       createElement(JadwalSesiForm, {
@@ -381,9 +382,9 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
       }),
     );
     const nilai = semuaInput(html).map((t) => atribut(t, 'value'));
-    assert.ok(nilai.includes('05/03/2026'), nilai.join('|'));
-    assert.ok(nilai.includes('08:05'), nilai.join('|'));
-    assert.ok(nilai.includes('10:30'), nilai.join('|'));
+    assert.ok(nilai.includes('Kam, 5 Mar 2026'), nilai.join('|'));
+    assert.ok(nilai.includes('08.05'), nilai.join('|'));
+    assert.ok(nilai.includes('10.30'), nilai.join('|'));
     assert.doesNotMatch(html, /type="date"|type="time"/);
     assert.match(html, />Sesi 2</);
     assert.match(html, />Jam Mulai</);
@@ -396,7 +397,7 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
     assert.doesNotMatch(html, /type="date"|type="time"/);
   });
 
-  it('MitraIndustriEditForm: tanggal API YYYY-MM-DD tampil 05/03/2026 dan dropdown berupa CustomSelect', async () => {
+  it('MitraIndustriEditForm: tanggal API YYYY-MM-DD tampil "Kam, 5 Mar 2026" dan dropdown berupa CustomSelect', async () => {
     const Form = await muat('/src/apps/kepala-jurusan/mitra-industri/Edit/MitraIndustriEditForm.jsx');
     const html = global(
       createElement(Form, {
@@ -416,7 +417,7 @@ describe('tampilan (render server) di bawah penyedia yang sama dengan produksi',
         isLoading: false,
       }),
     );
-    assert.ok(semuaInput(html).some((t) => atribut(t, 'value') === '05/03/2026'));
+    assert.ok(semuaInput(html).some((t) => atribut(t, 'value') === 'Kam, 5 Mar 2026'));
     assert.match(html, />Ya</);
     assert.match(html, />Nonaktif</);
     assert.match(html, /id="tanggal_mulai_kemitraan"/);

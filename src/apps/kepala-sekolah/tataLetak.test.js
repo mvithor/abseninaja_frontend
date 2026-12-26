@@ -161,3 +161,45 @@ describe('menu dan rute kepala sekolah', () => {
     });
   });
 });
+
+// Kepatuhan harian (Kinerja Guru): pada tablet tegak kolom Status dulu terpotong karena jumlah lebar minimum kolom melebihi
+// kotak tabel yang `overflow:hidden`. Di atas 720 px tabelnya masih berbentuk kolom.
+describe('tabel kepatuhan guru muat tanpa terpotong', () => {
+  const css = `${baca('apps/kepala-sekolah/desain/kg.css')}\n${baca('apps/kepala-sekolah/desain/kg-tabel.css')}`;
+  // Aturan `--c` yang berlaku pada lebar layar itu: yang terakhir di berkas di antara yang media-nya cocok.
+  const kolomPada = (lebar) => {
+    let batas = Infinity;
+    let hasil = null;
+    css.split('\n').forEach((baris) => {
+      const media = baris.match(/^@media \(max-width:(\d+)px\)/);
+      if (media) batas = Number(media[1]);
+      else if (baris.startsWith('}')) batas = Infinity;
+      const aturan = baris.match(/\.kp \.kg-t-day\{--c:([^}]+)\}/);
+      if (aturan && lebar <= batas) hasil = aturan[1];
+    });
+    return hasil.match(/minmax\([^)]*\)|\S+/g);
+  };
+  const minimum = (jalur) => Number.parseFloat(jalur.startsWith('minmax(') ? jalur.slice(7) : jalur);
+  // Celah antarkolom 16 px dan bantalan baris 20 px kiri kanan. Kotak tabel terukur = lebar layar dikurangi 116 px.
+  const lebarPalingSempit = (lebar) => {
+    const kolom = kolomPada(lebar);
+    return kolom.reduce((n, j) => n + minimum(j), 0) + 16 * (kolom.length - 1) + 40;
+  };
+
+  it('pada 721, 768, 800, dan 834 px jumlah lebar minimum tidak melebihi kotak tabel', () => {
+    for (const lebar of [721, 768, 800, 834]) {
+      assert.ok(lebarPalingSempit(lebar) <= lebar - 116, `${lebar} px: butuh ${lebarPalingSempit(lebar)}, ada ${lebar - 116}`);
+    }
+  });
+
+  it('nama guru yang boleh turun baris juga memecah kata panjang tanpa spasi', () => {
+    const aturan = css.match(/^@media \(max-width:900px\)\{[\s\S]*?^\}/m)[0].match(/\.kp \.kg-t-day \.who b\{([^}]+)\}/)[1];
+    assert.match(aturan, /white-space:normal/);
+    assert.match(aturan, /overflow-wrap:(anywhere|break-word)/);
+  });
+
+  it('lima kolom tetap ada dan kolom rancangan di layar lebar tidak berubah', () => {
+    assert.equal(kolomPada(768).length, 5);
+    assert.deepEqual(kolomPada(1440), ['minmax(200px,2fr)', '64px', 'minmax(110px,1fr)', 'minmax(110px,1fr)', '170px']);
+  });
+});

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buatPenyunting, cariSurel, uraiAkun } from './akun.mjs';
 import { Gudang, WAKTU_REKAM, fiturDari, tulisPeran } from './format.mjs';
-import { ORIGIN_CORS, adalahTerputus, pasangJaringan } from './jaringan.mjs';
+import { ORIGIN_CORS, adalahTerputus, alamatPerekam, pasangJaringan } from './jaringan.mjs';
 import { buatPenjelajah } from './jelajah.mjs';
 import { bacaArgumen, bacaBerkasDemo, ceritaPeran, susunPeran } from './konfigurasi.mjs';
 import { layarTurunan } from './menu.mjs';
@@ -26,6 +26,14 @@ const MAKS_VARIAN_PER_RUTE = 60;
 const MAKS_VARIAN = 1500;
 const MAKS_WAJIB = 700;
 
+/** Membuang proxy `vite.config.js` (`/api` ke backend lain): `server.proxy: {}` saja digabung dengan isinya. */
+export const tanpaProxy = {
+  name: 'rekam-demo-tanpa-proxy',
+  config(konfigurasi) {
+    if (konfigurasi.server) delete konfigurasi.server.proxy;
+  },
+};
+
 export async function nyalakanWeb(port) {
   process.env.VITE_API_URL = API;
   // Web perekam harus web biasa, walaupun cangkang pemanggil menyetel mode demo.
@@ -39,6 +47,7 @@ export async function nyalakanWeb(port) {
     configLoader: 'runner',
     cacheDir: cache,
     logLevel: 'error',
+    plugins: [tanpaProxy],
     // Semua dependensi dipaketkan di awal supaya Vite tidak memuat ulang halaman di tengah rekaman.
     optimizeDeps: { entries: ['index.html', 'src/**/*.jsx'] },
     server: {
@@ -52,7 +61,7 @@ export async function nyalakanWeb(port) {
   await server.listen();
   return async () => {
     await server.close();
-    await rm(cache, { recursive: true, force: true });
+    await rm(cache, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
 }
 
@@ -107,6 +116,8 @@ async function samakanJam(page, token) {
 
 /** Mengambil GET langsung (di luar peramban) dengan tajuk yang sama seperti permintaan layar. */
 export async function ambilLangsung({ context, gudang, jaringan }, alamat, tajukMinta, { hanyaBerhasil = false } = {}) {
+  // Permintaan ini di luar penjaga peramban, jadi alamatnya diperiksa di sini sebelum token dikirim.
+  if (!alamatPerekam(alamat, PORT_API)) return false;
   const u = new URL(alamat);
   const fitur = fiturDari(tajukMinta);
   if (jaringan.terputus || gudang.punya('GET', u.pathname, u.search, fitur)) return false;
@@ -114,7 +125,7 @@ export async function ambilLangsung({ context, gudang, jaringan }, alamat, tajuk
     let jawab;
     // Unduhan PDF dibatasi laju: tunggu sesuai jawaban server, lalu coba lagi.
     for (let coba = 0; ; coba += 1) {
-      jawab = await context.request.get(alamat, { headers: { ...tajukMinta, origin: ORIGIN_CORS }, timeout: 60_000 });
+      jawab = await context.request.get(alamat, { headers: { ...tajukMinta, origin: ORIGIN_CORS }, timeout: 60_000, maxRedirects: 0 });
       if (jawab.status() !== 429 || coba >= 3) break;
       const tunggu = Math.min(Number(jawab.headers()['retry-after']) || 15, 65);
       await new Promise((selesai) => { setTimeout(selesai, tunggu * 1000); });
@@ -196,12 +207,19 @@ async function lengkapi({ context, jaringan, gudang, portals, tanggal, akses, lo
   }
   const { api, luar } = tautanBerkas(gudang.daftarJawaban().map((j) => j.data));
   for (const rute of api.slice(0, 80)) await ambilLangsung(alat, `${API}${rute}`, utama);
-  for (const alamat of luar.slice(0, 80)) {
+  await ambilTautanLuar({ context, gudang }, luar);
+}
+
+/** Tautan berkas dari data hanya diambil dari server perekam; host lain dicatat tanpa dihubungi. */
+export async function ambilTautanLuar({ context, gudang }, luar) {
+  const host = (alamat) => (URL.canParse(alamat) ? new URL(alamat).host : 'alamat rusak');
+  for (const alamat of luar.filter((a) => !alamatPerekam(a))) gudang.ditolak.push(`tautan luar tidak diambil: ${host(alamat)}`);
+  for (const alamat of luar.filter((a) => alamatPerekam(a)).slice(0, 80)) {
     try {
-      const jawab = await context.request.get(alamat, { timeout: 15_000 });
+      const jawab = await context.request.get(alamat, { timeout: 15_000, maxRedirects: 0 });
       gudang.catatLuar({ url: alamat, status: jawab.status(), tipe: jawab.headers()['content-type'] || '', isi: await jawab.body() });
     } catch {
-      gudang.ditolak.push(`tautan luar tidak terambil: ${new URL(alamat).host}`);
+      gudang.ditolak.push(`tautan luar tidak terambil: ${host(alamat)}`);
     }
   }
 }
@@ -268,7 +286,7 @@ async function rekamPeran({ peramban, arg, entri, email, sandi, cerita, dirKelua
       context, jaringan, gudang, portals, tanggal, log, tenggat: Math.max(tenggat, Date.now()) + 5 * 60_000,
       akses: `Bearer ${jaringan.login.badan.accessToken}`,
     });
-    await fetch(`${API}/api/v1/`, { signal: AbortSignal.timeout(10_000) }).catch(() => { jaringan.terputus = true; });
+    await fetch(`${API}/api/v1/`, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }).catch(() => { jaringan.terputus = true; });
     if (jaringan.terputus) throw new Error('Server perekam terputus.');
     catatan.status = 'selesai';
   } catch (e) {
@@ -315,7 +333,7 @@ async function utama() {
   const log = (teks) => console.log(sunting(teks));
 
   const daftar = await bacaBerkasDemo(AKAR, 'peran.json', arg.daftarPeran);
-  if (!daftar) throw new Error('src/demo/peran.json belum ada (pohon kerja maupun cabang mvithor/web-demo). Pakai --daftar-peran.');
+  if (!daftar) throw new Error('src/demo/peran.json belum ada (pohon kerja maupun cabang mvithor/web-demo-v2). Pakai --daftar-peran.');
   const peran = susunPeran(daftar.isi, arg.peran, arg.akunPeran);
   const cerita = await bacaBerkasDemo(AKAR, 'cerita.json', arg.cerita);
   log(`Daftar peran: ${daftar.sumber}`);
@@ -325,7 +343,7 @@ async function utama() {
   if (!existsSync(entriPlaywright)) throw new Error(`Playwright tidak ditemukan di ${arg.playwright}`);
   const { chromium } = await import(pathToFileURL(entriPlaywright).href);
 
-  await fetch(`${API}/api/v1/`, { signal: AbortSignal.timeout(5000) }).catch(() => {
+  await fetch(`${API}/api/v1/`, { redirect: 'manual', signal: AbortSignal.timeout(5000) }).catch(() => {
     throw new Error(`Server perekam ${API} belum menyala.`);
   });
 
@@ -337,7 +355,8 @@ async function utama() {
   let peramban;
   try {
     matikanWeb = await nyalakanWeb(arg.port);
-    peramban = await chromium.launch({ headless: !arg.tampil });
+    // Lapis kedua di bawah penjaga jaringan: peramban tidak bisa menerjemahkan nama host selain localhost.
+    peramban = await chromium.launch({ headless: !arg.tampil, args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
     for (const entri of peran) {
       log(`\n== ${entri.peran}`);
       const email = cariSurel(akun, entri.akun);

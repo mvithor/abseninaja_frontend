@@ -9,9 +9,11 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const WaktuForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('waktu');
   const [loading, setLoading] = useState(false);
   const [formState, setFormState] = useState({
     jam_mulai: null,
@@ -45,7 +47,7 @@ const WaktuForm = ({ setSuccess, setError }) => {
     onSuccess: (data) => {
       setSuccess(data.msg);
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/waktu"), 3000);
+      setTimeout(() => navigate(layar.alamat('waktu')), 3000);
     },
     onError: (error) => {
       const errorDetails = error.response?.data?.errors || [];

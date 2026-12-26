@@ -904,9 +904,16 @@ describe('menu dan rute', () => {
       const akhir = router.indexOf(sesudah, mulai);
       const blok = router.slice(mulai, akhir < 0 ? undefined : akhir);
       assert.ok(blok.includes(`{ path: 'laporan-kalender', element: <${komponen} /> }`), folder);
-      // Kepala sekolah punya komponen sendiri (peran null): halamannya tidak lagi membungkus HalamanLaporanKalender.
+      // Kepala sekolah (peran null) dan Waka punya halaman sendiri: tidak lagi membungkus HalamanLaporanKalender.
       const halaman = sumber(`views/apps/${folder}/LaporanKalenderPage.jsx`);
-      if (peran) assert.ok(halaman.includes(`peran="${peran}"`), folder);
+      if (folder === 'waka-kurikulum') {
+        // Sumber data dan pagar yang sama: fungsi ambil bersama dengan peran Waka, dan 403 mengalihkan.
+        assert.ok(halaman.includes(`const PERAN = '${peran}';`), folder);
+        assert.equal(halaman.includes('HalamanLaporanKalender'), false, folder);
+        assert.match(halaman, /from 'src\/apps\/agenda-akademik\/apiLaporanKalender'/);
+        assert.match(halaman, /useArahkanBilaTerlarang\(/);
+        assert.doesNotMatch(halaman, /kepala-sekolah\/laporan\/|\/guru\/|localStorage|sessionStorage|indexedDB|caches\./);
+      } else if (peran) assert.ok(halaman.includes(`peran="${peran}"`), folder);
       else assert.equal(halaman.includes('HalamanLaporanKalender'), false, folder);
     });
     assert.equal(router.split("path: 'laporan-kalender'").length, 5, 'hanya empat rute');

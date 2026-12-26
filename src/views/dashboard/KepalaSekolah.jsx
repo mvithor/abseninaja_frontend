@@ -114,7 +114,7 @@ export const RingkasanKepalaSekolah = () => {
   useBuangRincianKepsek(tolakSesi);
   if (tolakSesi && sesiDibuka) setSesiDibuka(null);
   const dataSesi = tolakSesi ? undefined : sesi.data;
-  const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar) : null;
+  const ringkasSesi = dataSesi?.meta.keadaan === 'ada' && dataSesi.daftar.length ? ringkasSesiHariIni(dataSesi.daftar, dataSesi.meta.menungguPengganti) : null;
 
   const tanggal = data?.hari?.tanggal ?? hariIni;
   // Selama hari berjalan selisih "dari kemarin" tidak tampil; penandanya meta.hari_berjalan dari ringkasan server.
@@ -127,6 +127,8 @@ export const RingkasanKepalaSekolah = () => {
   const muatUlang = () => {
     [ringkasan, tren, trenGaris, perKelas, hitungan, sesi].forEach((k) => k.refetch());
     if (fiturPegawai) pegawai.refetch();
+    // Daftar nama hanya disegarkan bila butirnya terbuka; penanda "hari ini menunggu" juga dibaca darinya.
+    if (bukaMurid) beruntun.refetch();
   };
   const unduh = () => {
     const isi = csvRingkasan({
@@ -209,6 +211,7 @@ export const RingkasanKepalaSekolah = () => {
             }}
             kelas={kelas?.pantau[0] ?? null}
             jendela={jendelaHari(hitungan.data?.meta, beruntun.data?.meta)}
+            menunggu={[hitungan.data?.meta, beruntun.data?.meta].some((x) => x?.hari_ini_menunggu === true)}
             rataSekolah={murid?.persen ?? null}
             izin={izin}
             memuat={muat || perKelas.isLoading}

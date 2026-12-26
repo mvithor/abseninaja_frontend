@@ -78,11 +78,11 @@ describe('kalender guru: hari sebelum mulai tidak dihitung Belum presensi', () =
       assert.ok(k.sel.every((s) => s.kelas === 'depan'));
     });
 
-    it(`${nama}: server lama tidak berubah`, () => {
+    it(`${nama}: server lama tanpa keterangan; tanggal tanpa baris tetap tidak dinilai`, () => {
       const k = susun('2026-12', daftar, '2026-12-11', 'Asia/Jakarta');
       assert.equal(k.keterangan, null);
-      assert.equal(k.sel[0].kelas, 'belum');
-      assert.ok(k.ringkas.belum >= 9);
+      assert.equal(k.sel[0].kelas, 'depan');
+      assert.equal(k.sel[10].kelas, 'belum');
     });
   }
 
@@ -119,7 +119,6 @@ before(async () => {
     {
       kepala: 'src/views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai.jsx',
       dialog: 'src/apps/presensi-pegawai/kepala/DialogRiwayatPegawai.jsx',
-      riwayat: 'src/views/apps/presensi-pegawai/RiwayatPresensi.jsx',
       perhatian: 'src/apps/kepala-sekolah/pegawai/PerluPerhatianPegawai.jsx',
       kartuRiwayat: 'src/apps/guru-sekolah/presensi/KartuRiwayat.jsx',
       kartuDasbor: 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
@@ -222,24 +221,26 @@ describe('riwayat', () => {
     assert.doesNotMatch(layarDialog({ daftar: [baris('2026-12-01', 'HADIR')] }), /baru dicatat/);
   });
 
-  const layarSendiri = (data, bulan) => {
-    const s = pasang(m.riwayat.default, { data });
-    cariNama(s.pohon(), 'PemilihBulan').props.onUbah(bulan);
-    const pohon = s.pohon();
+  const kalenderSendiri = (data, bulan) => {
+    const s = pasang(m.kartuRiwayat.IsiRiwayat, {}, {
+      bulan, daftar: data.daftar, presensiMulai: data.presensi_mulai, hariIni: '2026-12-18', zona: 'Asia/Jakarta', dipilih: null,
+      onPilih: () => {}, jabatan: 'kepala sekolah',
+    });
+    const teks = teksPohon(s.pohon());
     s.layar.bongkar();
-    return pohon;
+    return teks;
   };
 
   it('riwayat sendiri: kosong menjelaskan alasannya; server lama tidak berubah', () => {
-    assert.ok(teksPohon(layarSendiri({ daftar: [], presensi_mulai: null }, '2026-11')).includes(BELUM_ADA));
-    assert.ok(teksPohon(layarSendiri({ daftar: [], presensi_mulai: '2026-12-10' }, '2026-11')).includes(MULAI));
-    assert.match(teksPohon(layarSendiri({ daftar: [] }, '2026-11')), /Belum ada catatan presensi pada bulan ini\./);
+    assert.ok(kalenderSendiri({ daftar: [], presensi_mulai: null }, '2026-11').includes(BELUM_ADA));
+    assert.ok(kalenderSendiri({ daftar: [], presensi_mulai: '2026-12-10' }, '2026-11').includes(MULAI));
+    assert.match(kalenderSendiri({ daftar: [] }, '2026-11'), /Belum ada catatan presensi pada bulan ini\./);
   });
 
-  it('riwayat sendiri: bulan awal memberi keterangan di kepala layar', () => {
-    const catatan = (data) => cariSemua(layarSendiri(data, '2026-12'), (el, n) => n === 'CatatanPemantauan' && el.props.teks === MULAI);
-    assert.equal(catatan({ daftar: [baris('2026-12-10', 'HADIR')], presensi_mulai: '2026-12-10' }).length, 1);
-    assert.equal(catatan({ daftar: [baris('2026-12-10', 'HADIR')] }).length, 0);
+  it('riwayat sendiri: bulan awal memberi keterangan sekali', () => {
+    const kali = (data) => kalenderSendiri(data, '2026-12').split(MULAI).length - 1;
+    assert.equal(kali({ daftar: [baris('2026-12-10', 'HADIR')], presensi_mulai: '2026-12-10' }), 1);
+    assert.equal(kali({ daftar: [baris('2026-12-10', 'HADIR')] }), 0);
   });
 });
 
@@ -290,19 +291,19 @@ describe('kartu kalender guru', () => {
     assert.equal(h.cacah, '-Hadir-Terlambat-Izin-Sakit-Belum presensi');
   });
 
-  it('halaman Presensi: server lama tidak berubah', () => {
-    const h = halaman({});
+  it('halaman Presensi: server lama dengan baris tetap berangka', () => {
+    const h = halaman({ daftar: [baris('2026-12-10', 'HADIR')] });
     assert.match(h.teks, /hari sekolah hadir/);
     assert.doesNotMatch(h.cacah, /-/);
   });
 
-  it('dasbor: belum pernah ada: cacah "-" dan alasannya; server lama tidak berubah', () => {
+  it('dasbor: belum pernah ada: cacah "-" dan alasannya; server lama dengan baris tetap berangka', () => {
     const baru = dasbor({ daftar: [], presensi_mulai: null });
     assert.ok(baru.teks.includes(BELUM_ADA));
     assert.doesNotMatch(baru.teks, /hari sekolah hadir/);
     assert.equal(baru.legenda, '-Hadir-Terlambat-Izin-Sakit');
-    const lama = dasbor({ daftar: [] });
+    const lama = dasbor({ daftar: [baris('2026-12-10', 'HADIR')] });
     assert.match(lama.teks, /hari sekolah hadir/);
-    assert.equal(lama.legenda, '0Hadir0Terlambat0Izin0Sakit');
+    assert.equal(lama.legenda, '1Hadir0Terlambat0Izin0Sakit');
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -27,7 +27,8 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import {
   AturLimitDialog,
   AturPinDialog,
@@ -49,8 +50,12 @@ import {
   metaStatusDompet,
   pesanGalatKantin,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
-const KOLOM = 7;
+const KOLOM = 6;
 
 const DompetSekolahPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -62,8 +67,7 @@ const DompetSekolahPage = () => {
   const [statusSiswa, setStatusSiswa] = useState('aktif');
   const qDebounced = useDebouncedValue(searchQuery, 300);
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [aksi, setAksi] = useState({ jenis: null, item: null });
   const [siswaDetailId, setSiswaDetailId] = useState(null);
@@ -94,22 +98,50 @@ const DompetSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
   };
 
-  const buatMutasi = (mutationFn, fallbackMsg) => ({
+  const buatMutasi = (mutationFn, pesanBerhasil, pesanGagal) => ({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn,
     onSuccess: (res) => {
       segarkanCache();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || fallbackMsg);
+      setSuccess(res?.msg || pesanBerhasil);
       setAksi({ jenis: null, item: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, fallbackMsg)),
+    onError: (err) => setErrorDialog(pesanGalatKantin(err, pesanGagal)),
   });
 
-  const topupMutation = useMutation(buatMutasi(prosesTopupSekolah, 'Top-up saldo siswa berhasil dicatat.'));
-  const pinMutation = useMutation(buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.'));
-  const resetPinMutation = useMutation(buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.'));
-  const limitMutation = useMutation(buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.'));
+  const topupMutation = useMutasiUang({
+    jenis: 'topup',
+    kirim: prosesTopupSekolah,
+    sasaranDari: sasaranTopup,
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanCache();
+      setErrorDialog('');
+      setError('');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.topup);
+      else setSuccess(res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      setAksi({ jenis: null, item: null });
+    },
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanCache();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal memproses top-up saldo murid.'));
+    },
+  });
+  const pinMutation = useKirimSekali(
+    buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.', 'Gagal menyimpan PIN dompet murid.'),
+  );
+  const resetPinMutation = useKirimSekali(
+    buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.', 'Gagal mereset PIN dompet murid.'),
+  );
+  const limitMutation = useKirimSekali(
+    buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.', 'Gagal menyimpan limit belanja harian.'),
+  );
 
   const bukaAksi = (jenis, item) => {
     setErrorDialog('');
@@ -123,7 +155,8 @@ const DompetSekolahPage = () => {
   return (
     <PageContainer title="Dompet & Reset PIN Siswa" description="Kelola saldo dompet, limit harian, dan reset PIN siswa">
       <ParentCard title="Dompet Siswa & Pengawasan Sekolah">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+        <Alerts key={kunciPesan} error={error} success={success} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <SearchButton
@@ -132,7 +165,7 @@ const DompetSekolahPage = () => {
               setSearchQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Cari nama, NIS, atau kode QR..."
+            placeholder="Cari nama atau NISN..."
           />
           <CustomSelect
             size="small"
@@ -147,7 +180,8 @@ const DompetSekolahPage = () => {
             <MenuItem value="">Semua Status</MenuItem>
             <MenuItem value="aktif">Siswa Aktif</MenuItem>
             <MenuItem value="nonaktif">Nonaktif</MenuItem>
-            <MenuItem value="lulus">Lulus</MenuItem>
+            <MenuItem value="mutasi_keluar">Mutasi Keluar</MenuItem>
+            <MenuItem value="alumni">Alumni</MenuItem>
           </CustomSelect>
         </Box>
 
@@ -164,11 +198,6 @@ const DompetSekolahPage = () => {
                   <TableCell>
                     <Typography variant="h6" sx={{ fontSize: '1rem' }}>
                       Siswa
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Kode QR
                     </Typography>
                   </TableCell>
                   <TableCell align="right">
@@ -219,7 +248,7 @@ const DompetSekolahPage = () => {
                     const statusDompet = metaStatusDompet(siswa.dompet);
                     const punyaLimit =
                       siswa.dompet?.limit_harian !== null && siswa.dompet?.limit_harian !== undefined;
-                    const sudahPunyaPin = Boolean(siswa.dompet?.pin_sudah_diatur);
+                    const sudahPunyaPin = Boolean(siswa.dompet?.punya_pin);
                     return (
                       <TableRow key={siswa.id} hover>
                         <TableCell>{baseIndex + idx + 1}</TableCell>
@@ -228,10 +257,9 @@ const DompetSekolahPage = () => {
                             {siswa.nama || '-'}
                           </Typography>
                           <Typography variant="caption" color="text.secondary">
-                            NIS: {siswa.nis || '-'} {siswa.kelas ? `· ${siswa.kelas}` : ''}
+                            NISN: {siswa.nis || '-'} {siswa.kelas ? `· ${siswa.kelas}` : ''}
                           </Typography>
                         </TableCell>
-                        <TableCell>{siswa.kode_qr || '-'}</TableCell>
                         <TableCell align="right">
                           <Typography variant="body2" fontWeight={700}>
                             {formatRupiah(siswa.dompet?.saldo ?? 0)}
@@ -326,7 +354,7 @@ const DompetSekolahPage = () => {
         dompet={aksi.item?.dompet}
         sibuk={topupMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(payload) => topupMutation.mutate(payload)}
+        onKirim={topupMutation.ajukan}
         onTutup={() => setAksi({ jenis: null, item: null })}
       />
 
@@ -366,6 +394,7 @@ const DompetSekolahPage = () => {
         errorMessage={
           detailDompetQuery.isError ? pesanGalatKantin(detailDompetQuery.error, 'Gagal memuat detail dompet.') : ''
         }
+        onCobaLagi={() => detailDompetQuery.refetch()}
         onTutup={() => setSiswaDetailId(null)}
       />
     </PageContainer>

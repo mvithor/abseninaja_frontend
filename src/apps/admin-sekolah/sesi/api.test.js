@@ -249,3 +249,10 @@ describe('sesudah pengingat terkirim', () => {
     assert.deepEqual([...new Set(dibatalkan.map((k) => k[0]))], [AKAR_KUNCI_SESI]);
   });
 });
+
+describe('jam yang sudah digantikan', () => {
+  it('409 SESI_DIGANTIKAN menampilkan pesannya', () => {
+    const p = pesanGalatIngatkan(Object.assign(new Error('x'), { response: { status: 409, data: { kode: 'SESI_DIGANTIKAN' }, headers: {} } }));
+    assert.deepEqual(p, { judul: 'Pengingat tidak terkirim', teks: 'Jam pelajaran ini sudah punya guru pengganti.' });
+  });
+});

@@ -9,6 +9,7 @@ import MenuitemsGuruLad from './MenuItemsGuruLad';
 import { MENU_BY_PORTAL } from './menuPerPortal';
 import { sesiPresensiSaja } from 'src/apps/presensi-pegawai/sesiPresensi';
 import useAksesLad from 'src/apps/guru-lad/useAksesLad';
+import useAksesWaka from 'src/apps/waka-kurikulum/akses/useAksesWaka';
 import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp';
 import { gabungMenuLad } from './menuLad';
 import { susunMenuPortal } from './menuSekolah';
@@ -39,6 +40,9 @@ const SidebarItems = () => {
     enabled: role === 'admin sekolah',
   });
 
+  // Layar bersama di menu Waka menunggu penanda server.
+  const aksesWaka = useAksesWaka();
+
   const fiturEnabledMap = {
     jurusan_kompetensi: Boolean(jurusanFiturStatus?.enabled),
   };
@@ -52,6 +56,7 @@ const SidebarItems = () => {
     whatsappNonaktif,
     fiturAktif: fiturAktifUntukMenu(user),
     labelJabatan: labelJabatanKepala(user?.bentukPendidikan),
+    aksesWaka,
   };
   const menuPortal = getUserPortals(user).flatMap((portal) => (
     susunMenuPortal(portal.key, MENU_BY_PORTAL[portal.key] || [], opsiMenu)

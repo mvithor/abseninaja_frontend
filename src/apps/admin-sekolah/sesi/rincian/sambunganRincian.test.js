@@ -129,8 +129,8 @@ describe('LembarRincian', () => {
   it('guru berhalangan: keterangan, riwayat kosong, dan petunjuk kaki rancangan', () => {
     const { teks } = sukses(rincian({ status: 'guru_berhalangan', guru: { nama: 'Sri', alasan: 'sakit' }, bisaDiingatkan: false }));
     assert.match(teks, /Guru sedang izin atau sakit, jadi sesi menunggu pengganti\. Ini bukan kelalaian guru\./);
-    assert.match(teks, /Tidak ada pengingat untuk guru berhalangan\./);
-    assert.match(teks, /Pengingat tidak tersedia untuk guru berhalangan\./);
+    assert.match(teks, /Tidak ada pengingat untuk guru izin atau sakit\./);
+    assert.match(teks, /Pengingat tidak tersedia untuk guru izin atau sakit\./);
     assert.doesNotMatch(teks, /Kehadiran guru/);
   });
 
@@ -240,5 +240,16 @@ describe('privasi', () => {
         url.pathname,
       );
     }
+  });
+});
+
+describe('pengganti yang ditunjuk pada rincian', () => {
+  it('nama pengganti tampil di kepala panel', () => {
+    pasang();
+    const penggantian = { lengkap: true, pengganti: [{ pegawaiId: 1, nama: 'Budi' }, { pegawaiId: 2, nama: 'Sari' }] };
+    const layar = renderDangkal(m.lembar.default, {
+      sesiId: 's1', tanggal: '2027-01-25', sesiAwal: sesi({ status: 'guru_berhalangan', penggantian }), meta, onTutup: () => {},
+    });
+    assert.match(teksPohon(bentang(layar.render())), /Pengganti: Budi, Sari/);
   });
 });

@@ -153,19 +153,16 @@ describe('lapisan kaca tetap dilepas: sumber', () => {
     assert.deepEqual(temuan, []);
   });
 
-  it('gradasi di folder portal hanya yang sudah dikenal (tombol, tab wali, isian data)', () => {
+  it('gradasi di folder portal hanya yang sudah dikenal (tombol, tab wali)', () => {
     const DIPINDAI = /^(components\/(glass|dashboard|shared|pemetaan-siswa|jurnal-bk)|views\/(dashboard|apps\/(wali|guru-bk|admin-sekolah))|apps\/(wali|guru-bk|admin-sekolah|pengumuman)|layouts\/wali|routes)/;
     const nyata = Object.fromEntries(sumber
       .filter(([n]) => DIPINDAI.test(n))
       .map(([n, isi]) => [n, (isi.match(/gradient\(/g) || []).length])
       .filter(([, jumlah]) => jumlah > 0));
     assert.deepEqual(nyata, {
-      'apps/wali/beranda/KartuProgres.jsx': 2, // isian bergaris batang progres
-      'apps/wali/pantau/komponen.jsx': 1, // tab aktif
+      'apps/guru-bk/dasbor/TabBagian.jsx': 1, // maskImage: ujung deret tab ponsel memudar (rancangan BK), bukan gradasi hias
       'components/dashboard-guru-bk/MeterBk.jsx': 1, // isian meter
       'components/glass/gayaDasbor.js': 4, // isian bergaris batang data
-      'views/apps/wali/AjukanIzinWali.jsx': 1, // tombol kirim
-      'views/apps/wali/IzinWali.jsx': 1, // tombol ajukan
     });
   });
 });

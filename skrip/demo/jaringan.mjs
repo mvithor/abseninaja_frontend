@@ -19,33 +19,58 @@ const JALUR_AUTH = new Set([
 
 const LOKAL = new Set(['localhost', '127.0.0.1', '[::1]']);
 
+/** Penyaji berkas server perekam (server.sh: --port-penyaji). */
+export const PORT_BERKAS = 5136;
+
+/** Jalur yang oleh proxy Vite (`vite.config.js`: awalan `/api`) atau socket.io bisa keluar dari server web perekam. */
+const JALUR_PROXY = /^\/(api($|\/|-)|socket\.io)/;
+
+/** `user:sandi@host` tidak pernah dipakai server perekam. */
+const tanpaUserinfo = (url) => !url.username && !url.password;
+
+/** Satu-satunya soket yang boleh: milik server Vite perekam sendiri. */
+export function bolehSoket(url, portWeb) {
+  return url.protocol === 'ws:' && LOKAL.has(url.hostname) && url.port === String(portWeb) && tanpaUserinfo(url)
+    && !JALUR_PROXY.test(url.pathname);
+}
+
+/** Benar hanya untuk API perekam dan penyaji berkasnya: selain itu tidak boleh dihubungi saat merekam. */
+export function alamatPerekam(alamat, portApi = 5135) {
+  if (!URL.canParse(alamat)) return false;
+  const u = new URL(alamat);
+  return u.protocol === 'http:' && tanpaUserinfo(u) && LOKAL.has(u.hostname)
+    && [String(portApi), String(PORT_BERKAS)].includes(u.port);
+}
+
 /** Galat sambungan ke server (mati atau dinyalakan ulang), bukan jawaban galat dan bukan halaman yang berpindah. */
 export const adalahTerputus = (pesan) => /ECONNREFUSED|ECONNRESET|socket hang up|EPIPE/i.test(String(pesan));
 
 /**
  * Nasib satu permintaan:
- * preflight | rekam | auth | blokir | putus (soket) | web (server Vite) | lokal (penyaji berkas) | lanjut (host luar)
+ * preflight | rekam | auth | blokir | putus (soket) | web (server Vite) | lokal (penyaji berkas) |
+ * lanjut (data: dan blob:) | tolak (host luar atau port lain)
  */
 export function putuskan(metode, alamat, { portApi, portWeb }) {
   const url = new URL(alamat);
   const m = metode.toUpperCase();
   const baca = m === 'GET' || m === 'HEAD';
   if (url.protocol === 'data:' || url.protocol === 'blob:') return 'lanjut';
-  if (LOKAL.has(url.hostname) && url.port === String(portWeb)) {
+  const lokal = url.protocol === 'http:' && tanpaUserinfo(url) && LOKAL.has(url.hostname);
+  if (lokal && url.port === String(portWeb)) {
     // Proxy '/api' Vite menuju backend lain: tidak boleh pernah terpakai.
-    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io')) return 'putus';
+    if (JALUR_PROXY.test(url.pathname)) return 'putus';
     return baca ? 'web' : 'blokir';
   }
   if (url.pathname.startsWith('/socket.io')) return 'putus';
   if (m === 'OPTIONS') return 'preflight';
-  if (LOKAL.has(url.hostname) && url.port === String(portApi)) {
+  if (lokal && url.port === String(portApi)) {
     if (baca) return 'rekam';
     return m === 'POST' || (m === 'DELETE' && url.pathname.endsWith('/logout'))
       ? (JALUR_AUTH.has(url.pathname) ? 'auth' : 'blokir')
       : 'blokir';
   }
   if (!baca) return 'blokir';
-  return LOKAL.has(url.hostname) ? 'lokal' : 'lanjut';
+  return alamatPerekam(alamat, portApi) ? 'lokal' : 'tolak';
 }
 
 const kepalaJawaban = (asli, asalWeb) => {
@@ -115,17 +140,28 @@ export async function pasangJaringan(context, {
           },
         });
       }
-      if (nasib === 'lanjut') {
-        if (url.protocol.startsWith('http')) keadaan.hostLuar.add(url.host);
-        return await route.continue();
+      if (nasib === 'tolak') {
+        keadaan.hostLuar.add(url.host);
+        return await route.abort();
       }
+      if (nasib === 'lanjut') return await route.continue();
       const kepala = { ...(await req.allHeaders()), origin: ORIGIN_CORS };
       delete kepala.host;
       delete kepala['content-length'];
-      const jawab = await ambil(route, { headers: kepala });
+      // Penyaji berkas tidak memerlukan token sesi.
+      if (nasib === 'lokal') {
+        delete kepala.authorization;
+        delete kepala.cookie;
+      }
+      const jawab = await ambil(route, { headers: kepala, maxRedirects: 0 });
       const isi = await jawab.body();
       const tajuk = jawab.headers();
       const status = jawab.status();
+      // Pengalihan akan diikuti peramban di luar penjaga ini, jadi tidak diteruskan.
+      if (status >= 300 && status < 400 && status !== 304) {
+        keadaan.galat.push(`${status} ${url.pathname}: pengalihan tidak diikuti`);
+        return await route.abort();
+      }
       keadaan.jumlahApi += 1;
       if (nasib === 'auth') {
         if (url.pathname.endsWith('/login')) {
@@ -171,7 +207,7 @@ export async function pasangJaringan(context, {
   });
 
   // Soket selain server Vite (socket.io realtime) ditutup: tidak ada yang dikirim ke server.
-  await context.routeWebSocket((url) => url.port !== String(portWeb), (ws) => ws.close());
+  await context.routeWebSocket((url) => !bolehSoket(url, portWeb), (ws) => ws.close());
 
   /** Menunggu sampai tidak ada permintaan berjalan selama `tenang` ms. */
   keadaan.tunggu = async (tenang = 500, batas = 12000) => {

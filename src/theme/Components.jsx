@@ -1,5 +1,6 @@
 import { warnaTeksStatus } from './kontras.js';
-import { LABEL_BARIS_PER_HALAMAN, labelBarisTampil } from './labelPaginasi.js';
+import { gayaFokusIsian, gayaPaginasi } from './gayaBersama.js';
+import gayaDropdown from './gayaDropdown.js';
 
 const BERSTATUS = ['success', 'error', 'info', 'warning'];
 const PILIHAN_AKSI = '& .MuiAlert-action .MuiButton-root:not(.MuiButton-contained):not(:hover)';
@@ -295,6 +296,7 @@ export default function components(theme) {
             '&:hover .MuiOutlinedInput-notchedOutline': {
               borderColor: theme.palette.grey[300],
             },
+            ...gayaFokusIsian(theme.palette.primary.main),
           },
           input: {
             padding: '12px 14px',
@@ -304,13 +306,9 @@ export default function components(theme) {
           },
         },
       },
-      // Teks paginasi berbahasa Indonesia untuk semua TablePagination; tidak mengubah perilaku paginasi.
-      MuiTablePagination: {
-        defaultProps: {
-          labelRowsPerPage: LABEL_BARIS_PER_HALAMAN,
-          labelDisplayedRows: labelBarisTampil,
-        },
-      },
+      // Baris per halaman rancangan untuk semua TablePagination: teks Indonesia, menu di kiri, rentang dan tombol pertama,
+      // sebelumnya, berikutnya, terakhir di kanan. Tidak mengubah perilaku paginasi.
+      ...gayaPaginasi(),
       MuiTooltip: {
         styleOverrides: {
           tooltip: {
@@ -340,5 +338,7 @@ export default function components(theme) {
           },
         },
       },
+      // Panel dan baris Select serta Autocomplete (acuan dropdown rancangan).
+      ...gayaDropdown(theme),
     };
   }  

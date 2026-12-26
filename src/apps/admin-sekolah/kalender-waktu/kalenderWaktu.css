@@ -1,0 +1,88 @@
+/* Halaman Hari, Kategori Waktu, serta Tahun Ajaran dan Semester (rancangan hari.js, ktw.js, thn.js; ukuran disalin).
+   Dipakai di dalam `.ui.ds`, bersama dataSekolah.css. */
+
+/* kartu per hari dan per kategori (.hr-k) */
+.ui.ds .hr-wadah,.ui.ds .ktw-wadah{container-type:inline-size;min-width:0}
+.ui.ds .hr-kartu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.ui.ds .kt.hr-k{display:flex;flex-direction:column;gap:14px;padding:20px;min-width:0}
+.ui.ds .hr-atas{display:flex;align-items:center;gap:8px;min-height:24px}
+.ui.ds .hr-atas h2{flex:1;min-width:0;margin:0;font:600 16px/1.4 'Poppins',sans-serif;overflow-wrap:anywhere}
+.ui.ds .hr-aksi{display:flex;flex:none;gap:2px;margin:-10px -10px -10px 0}
+.ui.ds .hr-ini{flex:none;padding:2px 8px;border-radius:var(--r-tag);background:var(--m100);color:var(--m800);font:600 11px/1.5 'Open Sans',sans-serif;white-space:nowrap}
+.ui.ds .hr-pk{margin:0}
+.ui.ds .hr-pk b{display:block;font:600 19px/1.35 'Poppins',sans-serif;color:var(--t9)}
+.ui.ds .hr-pk b.hr-belum{color:var(--terlambat-t)}
+.ui.ds .hr-pk b.hr-mati{color:var(--t5)}
+.ui.ds .hr-pk small{display:block;margin-top:2px;min-height:39px;font-size:13px;line-height:1.5;color:var(--t5)}
+.ui.ds .hr-dl{margin:0;border-top:1px solid var(--gr)}
+.ui.ds .hr-dl>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--gr);font-size:13px}
+.ui.ds .hr-dl>div:last-child{padding-bottom:0;border-bottom:0}
+.ui.ds .hr-dl dt{color:var(--t5)}
+.ui.ds .hr-dl dd{margin:0;min-width:0;font-weight:600;color:var(--t9);text-align:right}
+@container (max-width:980px){.ui.ds .hr-kartu{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container (max-width:700px){.ui.ds .hr-kartu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:480px){.ui.ds .hr-kartu{grid-template-columns:minmax(0,1fr)}.ui.ds .hr-pk small{min-height:0}}
+
+.ui.ds .ktw-kartu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ui.ds .ktw-kartu .hr-pk small{min-height:0}
+@container (min-width:1180px){.ui.ds .ktw-kartu{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container (max-width:840px){.ui.ds .ktw-kartu{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:560px){.ui.ds .ktw-kartu{grid-template-columns:minmax(0,1fr)}}
+
+/* tiga kartu angka tahun ajaran */
+.ui.ds .bm-kpi.thn-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:720px){
+ .ui.ds .bm-kpi.thn-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ui.ds .thn-kpi .bm-k:first-child{grid-column:1/-1}
+}
+@media (max-width:520px){.ui.ds .bm-kpi.thn-kpi{grid-template-columns:minmax(0,1fr)}}
+
+/* tabel semester per tahun ajaran */
+.ui.ds .thn-tb .thn-grup th{padding:22px 12px 10px;border-bottom:1px solid var(--gr);text-align:left;vertical-align:bottom}
+.ui.ds .thn-grup b{margin-right:10px;font:600 15px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.ui.ds .thn-grup span{font:400 13px/1.4 'Open Sans',sans-serif;color:var(--t7)}
+.ui.ds .thn-tb td.thn-tanpa{font-size:13px;color:var(--t5)}
+.ui.ds .thn-tb .thn-isi{margin-left:8px}
+.ui.ds .thn-aksi{display:flex;justify-content:center;align-items:center;gap:8px}
+.ui.ds .thn-tb .dabt{min-width:0}
+@container (max-width:760px){
+ .ui.ds .thn-tb thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .ui.ds .thn-tb,.ui.ds .thn-tb tbody{display:block;width:100%}
+ .ui.ds .thn-tb tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm ak" "rk rk" "bt bt";align-items:center;gap:8px 12px;margin:0 0 10px;padding:16px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+ .ui.ds .thn-tb tr.thn-grup{display:block;margin:0 0 10px;padding:8px 0 0;border:0}
+ .ui.ds .thn-tb .thn-grup th{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;padding:0;border:0}
+ .ui.ds .thn-tb td{display:none;width:auto;height:auto;padding:0;border:0;white-space:normal;text-align:left}
+ .ui.ds .thn-tb td.c-nm{display:block;grid-area:nm;font-size:16px}
+ .ui.ds .thn-tb td.c-ak{display:block;grid-area:ak;font-weight:600}
+ .ui.ds .thn-tb td.c-rk{display:flex;flex-direction:column;align-items:flex-start;gap:4px;grid-area:rk;font-size:13px;line-height:1.5;color:var(--t7)}
+ .ui.ds .thn-tb td.c-btn{display:block;grid-area:bt;margin-top:4px}
+ .ui.ds .thn-tb td.thn-tanpa.c-btn{font-size:13px}
+ .ui.ds .thn-tb .thn-aksi .dabt{flex:1}
+}
+@media (max-width:720px){.ui.ds .kt.ds-daftar .thn-isi{margin-left:0}}
+
+/* dialog pratinjau salin */
+.ui.ui-dlg.thn-d .dlg-b{display:flex;flex-direction:column;gap:22px;padding-top:18px;padding-bottom:22px}
+.ui.ui-dlg.thn-d .dlg-b>*{flex:none}
+.ui.ui-dlg .thn-pil{display:flex;flex-direction:column;gap:8px}
+.ui.ui-dlg .thn-pl{font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t7)}
+.ui.ui-dlg .thn-awas{display:flex;align-items:flex-start;gap:10px;margin:0;font-size:13px;line-height:1.55;color:var(--t7)}
+.ui.ui-dlg .thn-awas svg{flex:none;margin-top:1px}
+.ui.ui-dlg .thn-an{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ui.ui-dlg .thn-an .bm-k{gap:6px;padding:14px 16px}
+.ui.ui-dlg .thn-an .bm-k>b{font-size:20px}
+.ui.ui-dlg .thn-bag{display:flex;flex-direction:column;gap:12px}
+.ui.ui-dlg .thn-bag h3{margin:0;font:600 14px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.ui.ui-dlg .thn-tl{display:flex;flex-direction:column;gap:14px;margin:0;padding:0;list-style:none}
+.ui.ui-dlg .thn-tl li{display:flex;flex-direction:column;gap:3px;font-size:13px;line-height:1.55}
+.ui.ui-dlg .thn-tl b{color:var(--t9)}
+.ui.ui-dlg .thn-tl span{color:var(--t7)}
+.ui.ui-dlg .thn-sisa{margin:0;font-size:13px;color:var(--t5)}
+.ui.ui-dlg .thn-pk{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.ui.ui-dlg .thn-pk th,.ui.ui-dlg .thn-pk td{height:42px;padding:6px 8px;border-bottom:1px solid var(--gr);text-align:center;white-space:nowrap}
+.ui.ui-dlg .thn-pk thead th{background:var(--kb);color:var(--t7);font-weight:600}
+.ui.ui-dlg .thn-pk tbody th{font-weight:600;color:var(--t9)}
+@media (max-width:480px){.ui.ui-dlg .thn-an{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* tautan bergaya tombol di kepala kartu */
+.ui.ds a.dabt{text-decoration:none}

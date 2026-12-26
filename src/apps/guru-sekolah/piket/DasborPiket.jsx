@@ -1,9 +1,10 @@
-// Isi dasbor piket: ringkasan, sesi hari ini beserta penggantinya, dan guru berhalangan.
+// Isi dasbor piket: ringkasan, sesi hari ini beserta penggantinya, dan guru izin atau sakit.
 import PropTypes from 'prop-types';
 import KartuGuru from '../desain/KartuGuru';
 import TagGuru from '../desain/TagGuru';
 import {
-  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, rentangJam, susunBarisPiket, teksKosong,
+  TAG_FASE, TAG_KEBUTUHAN, angkaRingkasan, bolehGanti, bolehTunjuk, bolehUbah, dipilihOleh, jamTampil, lewatBatasTunjuk, rentangJam, susunBarisPiket,
+  teksKosong,
 } from './aturanPiket.js';
 
 const RINGKASAN = [
@@ -11,7 +12,7 @@ const RINGKASAN = [
   ['belum_ditangani', 'Belum ditangani'], ['terisi', 'Sudah diisi'],
 ];
 
-export const BarisSesi = ({ b, terkunci, onAksi }) => {
+export const BarisSesi = ({ b, terkunci, onAksi, lewat = false }) => {
   const p = b.penggantian;
   const fase = p ? TAG_FASE[p.fase] : null;
   const sebutan = `${b.mapel} ${b.kelas}, ${rentangJam(b)}`;
@@ -30,26 +31,30 @@ export const BarisSesi = ({ b, terkunci, onAksi }) => {
         {p?.pengganti_tidak_tersedia && <small className="pk-cat">Guru pengganti tidak tersedia.</small>}
       </span>
       <span className="rt">
-        {TAG_KEBUTUHAN[b.kebutuhan] && <TagGuru {...TAG_KEBUTUHAN[b.kebutuhan]} />}
+        {b.izin && <TagGuru {...TAG_KEBUTUHAN.IZIN} teks={b.izin} />}
+        {b.kebutuhan === 'BELUM_ISI' && <TagGuru {...TAG_KEBUTUHAN.BELUM_ISI} />}
         {fase ? <TagGuru {...fase} /> : b.terisi && <TagGuru nada="m" ikon="chk" teks="Ada jam terisi" />}
-        {bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
-        {bolehGanti(b) && tombol('ganti', 'Ganti')}
+        {!lewat && bolehTunjuk(b) && tombol('tunjuk', 'Pilih pengganti')}
+        {!lewat && bolehGanti(b) && tombol('ganti', 'Ganti')}
         {bolehUbah(b) && tombol('batal', 'Batalkan', 'bt tolak')}
       </span>
     </li>
   );
 };
-BarisSesi.propTypes = { b: PropTypes.object.isRequired, terkunci: PropTypes.bool.isRequired, onAksi: PropTypes.func.isRequired };
+BarisSesi.propTypes = {
+  b: PropTypes.object.isRequired, terkunci: PropTypes.bool.isRequired, onAksi: PropTypes.func.isRequired, lewat: PropTypes.bool,
+};
 
-const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
+const DasborPiket = ({ dasbor, terkunci, onAksi, sekarang }) => {
   const kosong = teksKosong(dasbor.meta?.alasan_kosong);
   const baris = susunBarisPiket(dasbor);
   const berhalangan = dasbor.guru_berhalangan ?? [];
+  const lewat = (b) => Boolean(sekarang) && lewatBatasTunjuk(b, { tanggal: dasbor.tanggal, zona: dasbor.zona, sekarang });
 
   const daftarBerhalangan = (
-    <KartuGuru id="pk-guru" ikon="users" judul="Guru berhalangan">
+    <KartuGuru id="pk-guru" ikon="users" judul="Guru izin atau sakit">
       {berhalangan.length === 0 ? (
-        <div className="kx-ok"><span>Tidak ada guru berhalangan yang tercatat hari ini.</span></div>
+        <div className="kx-ok"><span>Tidak ada guru izin atau sakit yang tercatat hari ini.</span></div>
       ) : (
         <ul className="gr-tl">
           {berhalangan.map((g) => (
@@ -58,7 +63,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
                 <b>{g.nama || '-'}</b>
                 <small>{`${Number.isFinite(g.jumlah_sesi) ? g.jumlah_sesi : '-'} sesi`}</small>
               </span>
-              <span className="rt">{g.jenis_izin && <TagGuru teks={g.jenis_izin} />}</span>
+              <span className="rt"><TagGuru teks={g.jenis_izin || 'Izin'} /></span>
             </li>
           ))}
         </ul>
@@ -94,7 +99,7 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
               <div className="kx-ok"><span>Tidak ada sesi yang ditampilkan.</span></div>
             ) : (
               <ul className="gr-jd">
-                {baris.map((b) => <BarisSesi key={b.kunci} b={b} terkunci={terkunci} onAksi={onAksi} />)}
+                {baris.map((b) => <BarisSesi key={b.kunci} b={b} terkunci={terkunci} onAksi={onAksi} lewat={lewat(b)} />)}
               </ul>
             )}
           </KartuGuru>
@@ -104,6 +109,9 @@ const DasborPiket = ({ dasbor, terkunci, onAksi }) => {
     </>
   );
 };
-DasborPiket.propTypes = { dasbor: PropTypes.object.isRequired, terkunci: PropTypes.bool.isRequired, onAksi: PropTypes.func.isRequired };
+DasborPiket.propTypes = {
+  dasbor: PropTypes.object.isRequired, terkunci: PropTypes.bool.isRequired, onAksi: PropTypes.func.isRequired,
+  sekarang: PropTypes.instanceOf(Date),
+};
 
 export default DasborPiket;

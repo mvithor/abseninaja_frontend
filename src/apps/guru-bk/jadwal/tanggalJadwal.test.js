@@ -33,7 +33,9 @@ function pasang({ zonaSekolah, jadwal = null, awal = {} }) {
   globalThis.__uji = {
     state: { user: { timezone_sekolah: zonaSekolah } },
     queryClient: { invalidateQueries() {} },
-    useMutation: () => ({ mutate: (isi) => kiriman.push(isi), isPending: false }),
+    useQuery: () => ({ data: undefined }), // pemeriksaan bentrok pada tanggal terpilih
+    // Tiap kiriman dianggap selesai dengan galat, jadi kunci kirim ganda dibuka sebelum percobaan berikutnya.
+    useMutation: (opsi) => ({ mutate: (isi) => { kiriman.push(isi); opsi.onSettled?.(undefined, new Error('selesai')); }, isPending: false }),
   };
   const layar = renderDangkal(m.dialog.default, { jadwal, awal: { siswa, ...awal }, onClose() {}, onSuccess() {} });
   const pemilih = () => cariNama(layar.render(), 'PemilihTanggal');
@@ -213,7 +215,8 @@ describe('JadwalFormDialog: hari sekolah', () => {
 describe('halaman Jadwal Konseling', () => {
   it('kalender dibuka di hari sekolah, bukan new Date() peramban', () => {
     const sumber = readFileSync(new URL('../../../views/apps/guru-bk/jadwal/JadwalKonselingPage.jsx', import.meta.url), 'utf8');
-    assert.match(sumber, /useState\(\(\) => parseTanggalYMD\(hariIni\)\)/);
+    assert.match(sumber, /useState\(\(\) => periodeDari\("minggu", hariIni\)\)/);
+    assert.match(sumber, /const hariIni = hariIniDi\(timezone\)/);
     assert.doesNotMatch(sumber, /useState\(\(\) => new Date\(\)\)/);
   });
 });

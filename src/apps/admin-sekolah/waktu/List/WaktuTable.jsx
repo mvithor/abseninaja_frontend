@@ -17,8 +17,15 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from '../../../../components/ui/Keadaan.jsx';
+import KolomJam from '../../penyusunan-jadwal/KolomJam.jsx';
 
+/** Dua tampilan: `hari` (kolom per hari, rancangan) dan `daftar` (tabel dengan cari, saringan, dan urutan). */
 const WaktuTable = ({
+  tampilan = 'daftar',
+  kolom = null,
+  onTambah,
+  onUlang,
   waktu,
   page,
   rowsPerPage,
@@ -27,10 +34,24 @@ const WaktuTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  bisaHapus = true,
   isLoading,
   isError,
   errorMessage,
 }) => {
+  if (tampilan === 'hari') {
+    if (isLoading) return <KeadaanMuat teks="Memuat jam pelajaran" />;
+    if (isError) return <KeadaanGagal judul="Jam pelajaran belum dapat dimuat" pesan={errorMessage} onUlang={onUlang} />;
+    if (!kolom?.length) {
+      return (
+        <KeadaanKosong ikon="jam" judul="Belum ada jam pelajaran" teks="Atur jam belajar dan istirahat tiap hari.">
+          <button type="button" className="dabt utama" onClick={() => onTambah('')}>Tambah jam</button>
+        </KeadaanKosong>
+      );
+    }
+    return <KolomJam hari={kolom} onUbah={handleEdit} onTambah={onTambah} />;
+  }
+
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -112,11 +133,13 @@ const WaktuTable = ({
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(waktuSekolah.id)}>
-                          <IconTrash width={18} />
-                        </IconButton>
-                      </Tooltip>
+                      {bisaHapus && (
+                        <Tooltip title="Hapus" placement="bottom">
+                          <IconButton onClick={() => handleDelete(waktuSekolah.id)}>
+                            <IconTrash width={18} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </Box>
                   </TableCell>
                 </TableRow>
@@ -127,7 +150,7 @@ const WaktuTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={6}
                 count={totalCount}                 // ← total dari server
                 rowsPerPage={rowsPerPage}
@@ -145,6 +168,10 @@ const WaktuTable = ({
 };
 
 WaktuTable.propTypes = {
+  tampilan: PropTypes.oneOf(['hari', 'daftar']),
+  kolom: PropTypes.array,
+  onTambah: PropTypes.func,
+  onUlang: PropTypes.func,
   waktu: PropTypes.array.isRequired,
   page: PropTypes.number.isRequired,
   rowsPerPage: PropTypes.number.isRequired,
@@ -153,6 +180,7 @@ WaktuTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  bisaHapus: PropTypes.bool,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,

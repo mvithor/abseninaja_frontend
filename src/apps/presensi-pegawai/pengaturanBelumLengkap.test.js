@@ -26,7 +26,6 @@ let m;
 before(async () => {
   m = await muatModulUji(
     {
-      hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
       dasbor: 'src/apps/guru-sekolah/dasbor/KartuPresensiDasbor.jsx',
       kartu: 'src/apps/guru-sekolah/presensi/KartuHariIni.jsx',
       kait: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
@@ -66,13 +65,12 @@ const presensiProp = (data) => ({
   terkunci: false, tekan: () => {}, riwayat: { isPending: true },
 });
 
-/** Ketiga permukaan yang menampilkan tombol presensi: layar pegawai, kartu dasbor guru, kartu halaman Presensi guru. */
+/** Kedua permukaan yang menampilkan tombol presensi: kartu dasbor guru dan kartu halaman Presensi. */
 const PERMUKAAN = {
-  'layar Presensi Hari Ini': (data) => pasang(m.hariIni.default, { data }),
   'kartu dasbor guru': (data) => pasang(m.dasbor.default, { data, props: { presensi: presensiProp(data), onRiwayat: () => {} } }),
-  'kartu halaman Presensi guru': (data) => pasang(m.kartu.default, { data, props: { presensi: presensiProp(data) } }),
+  'kartu halaman Presensi': (data) => pasang(m.kartu.default, { data, props: { presensi: presensiProp(data) } }),
 };
-const tombolPresensi = (pohon) => cariSemua(pohon, (el, n) => (n === 'button' || n === 'Button') && el.props.disabled !== undefined)[0];
+const tombolPresensi = (pohon) => cariSemua(pohon, (el) => el.type === 'button' && el.props.disabled !== undefined)[0];
 
 describe('pengaturan belum lengkap: tiap permukaan menyebutnya', () => {
   for (const [nama, buka] of Object.entries(PERMUKAAN)) {
@@ -165,18 +163,6 @@ describe('409 PENGATURAN_PRESENSI_BELUM_LENGKAP: msg server apa adanya dan hari 
     return { catatan, lepas };
   };
   const tunggu = () => new Promise((r) => { setTimeout(r, 10); });
-
-  it('layar Presensi Hari Ini', async () => {
-    const s = pasang(m.hariIni.default, { data: hariIni({ pengaturan_lengkap: true, lokasi_sekolah_diatur: false }) });
-    const { catatan, lepas } = siapkan(s.qc);
-    await tombolPresensi(s.pohon()).props.onClick();
-    await tunggu();
-    assert.ok(teksPohon(s.pohon()).includes(MSG_409));
-    assert.deepEqual([catatan.kirim, catatan.muat], [1, 1]);
-    assert.equal(s.qc.getQueryData(KUNCI).pengaturan_lengkap, false);
-    lepas();
-    s.bongkar();
-  });
 
   it('dasbor dan halaman Presensi guru (usePresensiDasbor), tampil di kedua kartu', async () => {
     const data = hariIni({ pengaturan_lengkap: true, lokasi_sekolah_diatur: false });

@@ -23,6 +23,7 @@ const BilahSaringan = ({ daftar, pilihan, jumlah, total, onPilih, onAturUlang })
         cari
         teksCari={teksCari}
         onPilih={(nilai) => onPilih(kunci, { nilai, teks: opsi.find((o) => o.nilai === nilai)?.teks ?? '' })}
+        abaikanPilihUlang
       />
     </div>
   );
@@ -39,6 +40,7 @@ const BilahSaringan = ({ daftar, pilihan, jumlah, total, onPilih, onAturUlang })
           teks={opsiStatus.find((o) => o.dipilih)?.teks ?? ''}
           opsi={opsiStatus}
           onPilih={(nilai) => onPilih('status', nilai)}
+          abaikanPilihUlang
         />
       </div>
       {jumlahSaringanAktif(saringanDari(pilihan)) > 0 && (

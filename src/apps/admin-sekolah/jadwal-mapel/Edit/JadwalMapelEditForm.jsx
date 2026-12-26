@@ -18,6 +18,8 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
+import { opsiSusunan } from "src/apps/admin-sekolah/penyusunan-jadwal/useSusunan";
+import { jamTitik } from "src/apps/admin-sekolah/penyusunan-jadwal/susun";
 
 const fetcher = async (url) => (await axiosInstance.get(url)).data.data;
 const strEq = (a, b) => String(a ?? "") === String(b ?? "");
@@ -39,6 +41,7 @@ const JadwalMapelEditForm = ({
   });
 
   const waktuOptions = useMemo(() => waktuData ?? [], [waktuData]);
+  const { data: hariOptions = [] } = useQuery(opsiSusunan('hari'));
 
   const { data: offeringOptions = [], isLoading: isOfferingLoading } = useQuery({
     queryKey: ["offeringOptions", jadwalData?.kelas_id || ""],
@@ -83,6 +86,19 @@ const JadwalMapelEditForm = ({
   );
   const kategori = selectedWaktu?.kategori_waktu || jadwalData?.kategori || "";
   const isKBM = kategori === "KBM";
+
+  // Slot dipindah antarjam sejenis: jam pelajaran tidak boleh jatuh ke istirahat, yang akan mengosongkan mapel dan gurunya.
+  const sejenis = (w) => !kategori || (w.kategori_waktu === "KBM") === isKBM;
+  const jamTujuan = waktuOptionsFiltered.filter(sejenis);
+  const hariTujuan = hariOptions.filter((h) => waktuOptions.some((w) => strEq(w.hari_id, h.id) && sejenis(w)));
+
+  // Pindah hari: jam yang mulainya sama langsung terpilih, selain itu dipilih sendiri.
+  const onChangeHari = (value) => {
+    const mulai = jamTitik(selectedWaktu?.jam_mulai ?? jadwalData?.waktu);
+    const sama = waktuOptions.find((w) => strEq(w.hari_id, value) && sejenis(w) && jamTitik(w.jam_mulai) === mulai);
+    const nama = hariOptions.find((h) => strEq(h.id, value))?.nama_hari;
+    setJadwalData((prev) => ({ ...prev, hari_id: value, hari: nama ?? prev.hari, waktu_id: sama?.id ?? "", kategori }));
+  };
 
   // Prefill kelas_id dari nama_kelas (sekali saat options siap)
   useEffect(() => {
@@ -151,24 +167,48 @@ const JadwalMapelEditForm = ({
           />
         </Grid>
 
-        {/* Hari (display-only) */}
+        {/* Hari: slot bisa dipindah ke hari lain */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Hari</CustomFormLabel>
-          <CustomOutlinedInput value={jadwalData?.hari || ""} readOnly fullWidth />
+          <CustomSelect
+            name="hari_id"
+            value={jadwalData?.hari_id || ""}
+            onChange={(e) => onChangeHari(e.target.value)}
+            fullWidth
+            displayEmpty
+            MenuProps={{ disablePortal: true, PaperProps: { style: { maxHeight: 300 } } }}
+          >
+            <MenuItem value="" disabled>Pilih hari</MenuItem>
+            {jadwalData?.hari_id && !hasOption(hariTujuan, jadwalData.hari_id) && (
+              <MenuItem value={jadwalData.hari_id}>{jadwalData?.hari || "-"}</MenuItem>
+            )}
+            {hariTujuan.map((h) => (
+              <MenuItem key={h.id} value={h.id}>{h.nama_hari}</MenuItem>
+            ))}
+          </CustomSelect>
         </Grid>
 
-        {/* Waktu (hanya hari yang sedang diedit) */}
+        {/* Waktu (hanya hari yang dipilih) */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel sx={{ mt: 1.85 }}>Waktu</CustomFormLabel>
-          <CustomOutlinedInput
-            readOnly
+          <CustomSelect
+            name="waktu_id"
+            value={jadwalData?.waktu_id || ""}
+            onChange={handleChange}
             fullWidth
-            value={
-              jadwalData?.waktu
-                ? `${jadwalData.waktu} • ${jadwalData?.kategori || ''}`
-                : ''
-            }
-          />
+            displayEmpty
+            MenuProps={{ disablePortal: true, PaperProps: { style: { maxHeight: 300 } } }}
+          >
+            <MenuItem value="" disabled>Pilih waktu</MenuItem>
+            {jadwalData?.waktu_id && !hasOption(jamTujuan, jadwalData.waktu_id) && (
+              <MenuItem value={jadwalData.waktu_id}>{`${jadwalData.waktu} • ${kategori}`}</MenuItem>
+            )}
+            {jamTujuan.map((w) => (
+              <MenuItem key={w.id} value={w.id}>
+                {`${jamTitik(w.jam_mulai)} - ${jamTitik(w.jam_selesai)} • ${w.kategori_waktu}`}
+              </MenuItem>
+            ))}
+          </CustomSelect>
         </Grid>
 
         {/* Jam non-KBM: jelaskan mengapa offering dan guru tidak ada */}
@@ -277,7 +317,7 @@ const JadwalMapelEditForm = ({
 
         {/* Aksi */}
         <Grid size={{ xs: 12 }} sx={{ display: "flex", gap: 2, mt: 2 }}>
-          <SubmitButton isLoading={anyLoading} disabled={!kategori}>
+          <SubmitButton isLoading={anyLoading} disabled={!kategori || !jadwalData?.waktu_id}>
             {anyLoading ? <CircularProgress size={18} /> : "Simpan"}
           </SubmitButton>
           <CancelButton onClick={handleCancel}>Batal</CancelButton>

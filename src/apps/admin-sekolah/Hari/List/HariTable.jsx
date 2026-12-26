@@ -1,243 +1,59 @@
+// Baris bertanggal khusus (data lama) di bawah kartu hari (rancangan .hr-tb); di layar sempit jadi daftar kartu.
 import PropTypes from 'prop-types';
-import {
-  Typography,
-  TableHead,
-  Table,
-  TableBody,
-  Tooltip,
-  TableCell,
-  TablePagination,
-  TableRow,
-  TableFooter,
-  IconButton,
-  TableContainer,
-  Box,
-  Paper,
-  CircularProgress
-} from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
-import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import { formatTanggal } from 'src/apps/agenda-akademik/aturanAgenda';
+import { TombolIkon } from '../../data-sekolah/bagian.jsx';
+import { tanggalPanjang } from '../../kalender-waktu/aturan.js';
 import { tanggalLamaKeYMD } from '../aturanHari.js';
 
-const HariTable = ({
-    hari,
-    page,
-    rowsPerPage,
-    handleChangePage,
-    handleChangeRowsPerPage,
-    handleEdit,
-    handleDelete,
-    isLoading,
-    isError,
-    errorMessage,
-    denganTanggal = false,
-}) => {
-    // Kolom tanggal hanya milik tabel "Data lama".
-    const jumlahKolom = denganTanggal ? 8 : 7;
-
-    return (
-        <Paper variant='outlined'>
-            <TableContainer>
-                <Table>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    No
-                                </Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Hari
-                                </Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Kategori
-                                </Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Tipe 
-                                </Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Deskripsi
-                                </Typography>
-                            </TableCell>
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Status
-                                </Typography>
-                            </TableCell>
-                            {denganTanggal && (
-                                <TableCell align="center">
-                                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                        Tanggal Khusus
-                                    </Typography>
-                                </TableCell>
-                            )}
-                            <TableCell align="center">
-                                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                    Aksi
-                                </Typography>
-                            </TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {isLoading ? (
-                            <TableRow>
-                                <TableCell colSpan={jumlahKolom}>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            justifyContent: 'center',
-                                            alignItems: 'center',
-                                            minHeight: '100px',
-                                        }}
-                                    >
-                                        <CircularProgress />
-                                    </Box>
-                                </TableCell>
-                            </TableRow>
-                        ) : isError ? (
-                            <TableRow>
-                                <TableCell colSpan={jumlahKolom}>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            justifyContent: 'center',
-                                            alignItems: 'center',
-                                            minHeight: '100px',
-                                        }}
-                                    >
-                                        <Typography color="error" variant="h6">
-                                            {errorMessage}
-                                        </Typography>
-                                    </Box>
-                                </TableCell>
-                            </TableRow>
-                        ) : hari.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={jumlahKolom}>
-                                    <Box
-                                        sx={{
-                                            display: 'flex',
-                                            justifyContent: 'center',
-                                            alignItems: 'center',
-                                            height: '100%',
-                                            minHeight: '100px',
-                                            textAlign: 'center',
-                                        }}
-                                    >
-                                        <Typography variant="h6">
-                                            Tidak ada hari tersedia
-                                        </Typography>
-                                    </Box>
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            (rowsPerPage > 0
-                                ? hari.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                                : hari
-                            ).map((hariSekolah, index) => (
-                                <TableRow key={hariSekolah.id}>
-                                    <TableCell>
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {page * rowsPerPage + index + 1}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.nama_hari || 'Tidak ditemukan'}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.kategori_hari || 'Tidak ditemukan'}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.tipe_hari || 'Tidak ditemukan'}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.deskripsi_hari || 'Tidak tersedia'}
-                                        </Typography>
-                                    </TableCell>
-                                    <TableCell align="center">
-                                        <Typography sx={{ fontSize: '1rem' }}>
-                                            {hariSekolah.is_aktif ? "Aktif" : "Nonaktif"}
-                                        </Typography>
-                                    </TableCell>
-                                    {denganTanggal && (
-                                        <TableCell align="center">
-                                            <Typography sx={{ fontSize: '1rem' }}>
-                                                {formatTanggal(tanggalLamaKeYMD(hariSekolah.tanggal_khusus))}
-                                            </Typography>
-                                        </TableCell>
-                                    )}
-                                    <TableCell>
-                                        <Box
-                                            sx={{
-                                                display: 'flex',
-                                                justifyContent: 'center',
-                                                alignItems: 'center',
-                                                height: '100%',
-                                            }}
-                                        >
-                                            <Tooltip title="Edit" placement="bottom">
-                                                <IconButton onClick={() => handleEdit(hariSekolah.id)}>
-                                                    <IconEdit width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                            <Tooltip title="Hapus" placement="bottom">
-                                                <IconButton onClick={() => handleDelete(hariSekolah.id)}>
-                                                    <IconTrash width={18} />
-                                                </IconButton>
-                                            </Tooltip>
-                                        </Box>
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                    <TableFooter>
-                        <TableRow>
-                            <TablePagination
-                                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                                colSpan={jumlahKolom}
-                                count={hari.length}
-                                rowsPerPage={rowsPerPage}
-                                page={page}
-                                onPageChange={handleChangePage}
-                                onRowsPerPageChange={handleChangeRowsPerPage}
-                                ActionsComponent={TablePaginationActions}
-                            />
-                        </TableRow>
-                    </TableFooter>
-                </Table>
-            </TableContainer>
-        </Paper>
-    );
-};
+const HariTable = ({ hari, bacaSaja = false, handleEdit, handleDelete }) => (
+  <table className="ds-tb ds-kls">
+    <thead>
+      <tr>
+        <th scope="col">Tanggal</th>
+        <th scope="col">Hari</th>
+        <th scope="col">Kategori</th>
+        <th scope="col">Keterangan</th>
+        {!bacaSaja && <th scope="col">Tipe</th>}
+        {!bacaSaja && <th scope="col">Status</th>}
+        {!bacaSaja && <th scope="col">Aksi</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {hari.map((h) => {
+        const tanggal = tanggalPanjang(tanggalLamaKeYMD(h.tanggal_khusus)) || '-';
+        const keterangan = h.deskripsi_hari || 'Tanpa keterangan';
+        const status = h.is_aktif ? 'Aktif' : 'Nonaktif';
+        return (
+          <tr key={h.id}>
+            <td className="c-nm"><b>{tanggal}</b></td>
+            <td className="c-lb">{h.nama_hari}</td>
+            <td className="c-ak">{h.kategori_hari || '-'}</td>
+            <td className="c-lb">{keterangan}</td>
+            {!bacaSaja && <td className="c-lb">{h.tipe_hari || '-'}</td>}
+            {!bacaSaja && <td className="c-lb">{status}</td>}
+            <td className="c-rk">
+              <span>{`${h.nama_hari}, ${keterangan}`}</span>
+              {!bacaSaja && <span>{`${h.tipe_hari || '-'}, ${status}`}</span>}
+            </td>
+            {!bacaSaja && (
+              <td className="c-aksi">
+                <div className="ds-aksi">
+                  <TombolIkon nama="revisi" label={`Ubah hari ${tanggal}`} onClick={() => handleEdit(h.id)} />
+                  <TombolIkon nama="hapus" bahaya label={`Hapus hari ${tanggal}`} onClick={() => handleDelete(h.id)} />
+                </div>
+              </td>
+            )}
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+);
 
 HariTable.propTypes = {
-    hari: PropTypes.array.isRequired,
-    page: PropTypes.number.isRequired,
-    rowsPerPage: PropTypes.number.isRequired,
-    handleChangePage: PropTypes.func.isRequired,
-    handleChangeRowsPerPage: PropTypes.func.isRequired,
-    handleEdit: PropTypes.func.isRequired,
-    handleDelete: PropTypes.func.isRequired,
-    isLoading: PropTypes.bool.isRequired,
-    isError: PropTypes.bool.isRequired,
-    errorMessage: PropTypes.string,
-    denganTanggal: PropTypes.bool,
+  hari: PropTypes.array.isRequired,
+  bacaSaja: PropTypes.bool,
+  handleEdit: PropTypes.func.isRequired,
+  handleDelete: PropTypes.func.isRequired,
 };
 
 export default HariTable;

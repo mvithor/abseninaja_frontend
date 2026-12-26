@@ -201,7 +201,9 @@ describe('render server dengan MUI dan tema sungguhan', () => {
         setup(b) {
           b.onResolve({ filter: /^@tabler\/icons-react$/ }, () => ({ path: 'ikon', namespace: 'ikon' }));
           b.onLoad({ filter: /.*/, namespace: 'ikon' }, () => ({
-            contents: 'export const IconCheck = () => null; export const IconRoute = IconCheck; export const IconX = IconCheck;',
+            // Tema memakai ikon panah paginasi.
+            contents: 'export const IconCheck = () => null; export const IconRoute = IconCheck; export const IconX = IconCheck;'
+              + ['ChevronLeft', 'ChevronRight', 'ChevronsLeft', 'ChevronsRight'].map((n) => ` export const Icon${n} = IconCheck;`).join(''),
           }));
         },
       }],

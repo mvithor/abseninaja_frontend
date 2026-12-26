@@ -1,4 +1,4 @@
-// Kontak resmi Absenin Aja (WhatsApp dan email sudah resmi).
+// Kontak resmi Abseninaja (WhatsApp dan email sudah resmi).
 //  - KONTAK_RESMI true: footer dan kartu ajakan WhatsApp (pengganti formulir)
 //    menautkan WhatsApp (wa.me) dan email (mailto) resmi.
 //  - Alamat kantor di bawah masih DUMMY dan dipisah dengan bendera ALAMAT_RESMI
@@ -9,8 +9,8 @@ export const KONTAK_RESMI = true;
 export const KONTAK_TAMPIL = KONTAK_RESMI || import.meta.env.DEV;
 
 export const CONTACT = {
-  whatsappNumber: '6285789410532', // format internasional tanpa tanda +
-  whatsappDisplay: '0857-8941-0532',
+  whatsappNumber: '6289506310124', // format internasional tanpa tanda +
+  whatsappDisplay: '0895-0631-0124',
   email: 'halo@abseninaja.com',
 };
 
@@ -23,7 +23,7 @@ export const ALAMAT_TAMPIL = ALAMAT_RESMI || import.meta.env.DEV;
 // DUMMY wajib diganti sebelum main
 export const ALAMAT = 'Jl. Contoh No. 10, Bandar Lampung';
 
-export const WA_PESAN_AWAL = 'Halo Absenin Aja, saya ingin tahu lebih lanjut tentang platform sekolah Anda.';
+export const WA_PESAN_AWAL = 'Halo Abseninaja, saya ingin tahu lebih lanjut tentang platform sekolah Anda.';
 
 export const waLink = (pesan = WA_PESAN_AWAL) =>
   KONTAK_RESMI ? `https://wa.me/${CONTACT.whatsappNumber}?text=${encodeURIComponent(pesan)}` : undefined;

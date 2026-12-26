@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import { polaJalur, rencanaAksi } from './aksi.mjs';
 import { Gudang } from './format.mjs';
-import { ORIGIN_CORS, pasangJaringan, putuskan, adalahTerputus } from './jaringan.mjs';
+import { ORIGIN_CORS, alamatPerekam, bolehSoket, pasangJaringan, putuskan, adalahTerputus } from './jaringan.mjs';
 import { pilihOpsi } from './jelajah.mjs';
 import { bacaArgumen, ceritaPeran, susunPeran } from './konfigurasi.mjs';
+import { ambilLangsung, ambilTautanLuar, tanpaProxy } from './rekam.mjs';
 import { susulan, tajukUntuk } from './susulan.mjs';
 import { layarTurunan, ratakanMenu, susunLayar } from './menu.mjs';
 import { buatVarian, daftarTanggal, tautanBerkas, pasanganRentang, varianGagal } from './varian.mjs';
@@ -28,7 +29,88 @@ test('hanya GET dan masuk/keluar yang diteruskan', () => {
   assert.equal(putuskan('GET', 'http://localhost:5190/api/v1/x', PORT), 'putus');
   assert.equal(putuskan('POST', 'http://localhost:5135/socket.io/?EIO=4', PORT), 'putus');
   assert.equal(putuskan('GET', 'http://localhost:5136/lama/a.pdf', PORT), 'lokal');
-  assert.equal(putuskan('GET', 'https://fonts.example.com/a.css', PORT), 'lanjut');
+  assert.equal(putuskan('GET', 'data:text/plain,a', PORT), 'lanjut');
+  for (const luar of ['https://fonts.example.com/a.css', 'http://localhost:4000/api/v1/x', 'http://localhost:5174/a', 'https://localhost:5136/a.pdf']) {
+    assert.equal(putuskan('GET', luar, PORT), 'tolak', luar);
+  }
+  assert.equal(alamatPerekam('http://127.0.0.1:5135/uploads/a.png'), true);
+  assert.equal(alamatPerekam('http://localhost.example.com:5136/a'), false);
+  assert.equal(alamatPerekam('http://'), false);
+});
+
+test('tautan berkas dari data: hanya server perekam yang dihubungi, tanpa mengikuti pengalihan', async () => {
+  const diminta = [];
+  const context = { request: { get: async (alamat, opsi) => {
+    diminta.push([alamat, opsi.maxRedirects]);
+    return { status: () => 200, headers: () => ({ 'content-type': 'image/png' }), body: async () => Buffer.from([1]) };
+  } } };
+  const gudang = new Gudang();
+  await ambilTautanLuar({ context, gudang }, ['https://cdn.example.com/logo.png', 'http://localhost:5136/f.png', 'http://localhost:4000/x']);
+  assert.deepEqual(diminta, [['http://localhost:5136/f.png', 0]]);
+  assert.deepEqual(gudang.ditolak, ['tautan luar tidak diambil: cdn.example.com', 'tautan luar tidak diambil: localhost:4000']);
+});
+
+test('host luar dibatalkan tanpa diteruskan; pengalihan tidak sampai ke peramban', async () => {
+  const terkirim = [];
+  const { keadaan, gudang, kirim } = await penjaga(async (route, opsi) => {
+    terkirim.push(opsi.maxRedirects);
+    return tiruan(302, {});
+  });
+  const luar = await kirim('GET', 'https://fonts.example.com/a.css');
+  assert.deepEqual(luar, { abort: true });
+  assert.deepEqual([...keadaan.hostLuar], ['fonts.example.com']);
+  assert.deepEqual(terkirim, []);
+  assert.deepEqual(await kirim('GET', `${API}/berkas/1`), { abort: true });
+  assert.deepEqual(terkirim, [0]);
+  assert.equal(gudang.daftarJawaban().length, 0);
+});
+
+test('proxy Vite dibuang, dan jalur yang bisa memakainya diputus', () => {
+  const konfigurasi = { server: { port: 1, proxy: { '/api': { target: 'http://localhost:4000' } } } };
+  tanpaProxy.config(konfigurasi);
+  assert.deepEqual(konfigurasi.server, { port: 1 });
+  for (const j of ['/api', '/api?foo=1', '/api/v1/x', '/api-extra/x']) {
+    assert.equal(putuskan('GET', `http://localhost:5190${j}`, PORT), 'putus', j);
+  }
+  assert.equal(putuskan('GET', 'http://localhost:5190/src/apiMobile.js', PORT), 'web');
+});
+
+test('soket hanya milik server web perekam', () => {
+  assert.equal(bolehSoket(new URL('ws://localhost:5190/?token=a'), 5190), true);
+  for (const a of ['ws://192.0.2.1:5190/', 'wss://192.0.2.1:5190/', 'wss://localhost:5190/', 'ws://localhost:5135/socket.io/',
+    'ws://localhost:5190/api/x', 'ws://localhost:5190/socket.io/', 'ws://a:b@localhost:5190/']) {
+    assert.equal(bolehSoket(new URL(a), 5190), false, a);
+  }
+});
+
+test('alamat ber-userinfo atau bukan http ditolak; token tidak dikirim ke penyaji berkas', async () => {
+  for (const a of ['http://u:p@localhost:5136/f.pdf', 'http://u@localhost:5135/api/v1/x', 'https://localhost:5135/api/v1/x',
+    'https://localhost:5190/src/a.js']) {
+    assert.equal(putuskan('GET', a, PORT), 'tolak', a);
+  }
+  assert.equal(alamatPerekam('http://u:p@localhost:5136/f.pdf'), false);
+  const terkirim = [];
+  const { kirim } = await penjaga(async (route, opsi) => {
+    terkirim.push(opsi.headers);
+    return tiruan(200, {});
+  });
+  await kirim('GET', 'http://localhost:5136/a.pdf');
+  assert.equal(terkirim[0].authorization, undefined);
+});
+
+test('pengambilan langsung tidak mengirim token ke luar server perekam', async () => {
+  const diminta = [];
+  const context = { request: { get: async (alamat) => {
+    diminta.push(alamat);
+    return { status: () => 200, headers: () => ({}), body: async () => Buffer.from('{}') };
+  } } };
+  const alat = { context, gudang: new Gudang(), jaringan: {} };
+  const tajuk = { authorization: 'Bearer t' };
+  assert.equal(await ambilLangsung(alat, 'http://localhost:5135@evil.example.com/api/v1/x', tajuk), false);
+  assert.equal(await ambilLangsung(alat, 'http://localhost:4000/api/v1/x', tajuk), false);
+  assert.deepEqual(diminta, []);
+  assert.equal(await ambilLangsung(alat, `${API}/siswa`, tajuk), true);
+  assert.deepEqual(diminta, [`${API}/siswa`]);
 });
 
 /** Konteks tiruan: cukup `route`, `routeWebSocket`, dan `on`. */
@@ -257,4 +339,11 @@ test('susulan laporan kehadiran: tanpa dan dengan semester, seluruhnya, per ting
     assert.ok(hasil.includes(`${dasar}?semester_id=s1&${q}`), `semester ${q}`);
   }
   assert.equal(hasil.length, 10);
+});
+
+test('layar turunan BK: profil dan riwayat paling banyak tiga murid yang perlu perhatian', () => {
+  const murid = ['a', 'b', 'c', 'd'].map((siswa_id) => ({ siswa_id }));
+  const layar = layarTurunan([{ status: 200, jalur: '/api/v1/guru-bk/perlu-perhatian', data: { data: { murid } } }]);
+  assert.equal(layar.length, 6);
+  assert.deepEqual(layar.slice(0, 2).map((l) => l.jalur), ['/dashboard/guru-bk/murid/a', '/dashboard/guru-bk/murid/a?tab=riwayat']);
 });

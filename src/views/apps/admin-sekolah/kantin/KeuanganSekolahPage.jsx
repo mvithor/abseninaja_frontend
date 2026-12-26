@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -29,7 +29,8 @@ import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarPencairanSekolah,
@@ -49,6 +50,10 @@ import {
   BuatPencairanDialog,
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM_PENCAIRAN = 9;
 
@@ -91,8 +96,7 @@ const KeuanganSekolahPage = () => {
   const [kantinFilter, setKantinFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorDialog, setErrorDialog] = useState('');
   const [dialogBuat, setDialogBuat] = useState({ buka: false, kantinId: null });
   const [targetStatus, setTargetStatus] = useState(null);
@@ -126,19 +130,31 @@ const KeuanganSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
   };
 
-  const buatMutation = useMutation({
-    mutationFn: buatPencairanSekolah,
-    onSuccess: (res) => {
+  const buatMutation = useMutasiUang({
+    jenis: 'pencairan',
+    kirim: buatPencairanSekolah,
+    sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload.nominal),
+    onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');
       setError('');
-      setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairan);
+      else setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
       setDialogBuat({ buka: false, kantinId: null });
     },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal mencatat pencairan dana kantin.')),
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanKeuangan();
+        setErrorDialog('');
+        setError(pesan);
+        return;
+      }
+      setErrorDialog(pesanGalatKantin(err, 'Gagal mencatat pencairan dana kantin.'));
+    },
   });
 
-  const ubahStatusMutation = useMutation({
+  const ubahStatusMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ubahStatusPencairanSekolah,
     onSuccess: (res) => {
       segarkanKeuangan();
@@ -160,7 +176,8 @@ const KeuanganSekolahPage = () => {
     <PageContainer title="Pencairan & Rekonsiliasi Kantin" description="Audit rekening penampung dan settlement pencairan kantin">
       <Box sx={{ pb: 5 }}>
         <Stack spacing={3}>
-          <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+          <Alerts key={kunciPesan} error={error} success={success} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">
@@ -533,7 +550,7 @@ const KeuanganSekolahPage = () => {
         kantinAwalId={dialogBuat.kantinId}
         sibuk={buatMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(arg) => buatMutation.mutate(arg)}
+        onKirim={buatMutation.ajukan}
         onTutup={() => setDialogBuat({ buka: false, kantinId: null })}
       />
 

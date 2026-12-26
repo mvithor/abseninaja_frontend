@@ -14,7 +14,7 @@ import {
   NAMA_RENTANG, ariaSebaran, cariTpId, judulKelompok, labelBarisTp, legendaSebaran, segmenBatang, siswaPadaRentang, teksDiBawahKktp,
   teksNrKelas,
 } from './ringkasan';
-import { tampilAngka } from '../rentang';
+import { ambangTp, tampilAngka } from '../rentang';
 
 function Legenda({ ambang }) {
   const w = warnaRingkasan(useTheme());
@@ -68,7 +68,7 @@ function BarisTp({ lmNo, t, onPilih }) {
           segmen={segmen}
           isian={(s) => isianRentang(w, s.rentang)}
           label={aria}
-          onPilih={(s) => onPilih({ lmNo, tp: t.tp, label, rentang: s.rentang, n: s.n })}
+          onPilih={(s) => onPilih({ lmNo, tp: t.tp, label, rentang: s.rentang, n: s.n, kktp: t.kktp })}
           labelSegmen={(s) => `TP ${label} LM ${lmNo}: ${s.n} murid ${s.nama.toLowerCase()}. Lihat nama murid.`}
         />
       </Box>
@@ -88,6 +88,12 @@ function BarisTp({ lmNo, t, onPilih }) {
         )}
         <Typography component="span" sx={{ fontSize: { xs: 13, md: 14 }, whiteSpace: 'nowrap', color: w.ink }}>
           <Box component="span" sx={{ display: { md: 'none' }, color: w.sekunder }}>Di bawah KKTP </Box>
+          {t.kktp != null && (
+            <Box component="span" sx={{ color: w.sekunder }}>
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>KKTP </Box>
+              {`${tampilAngka(t.kktp)}: `}
+            </Box>
+          )}
           <b>{bawah}</b>
         </Typography>
       </Box>
@@ -99,7 +105,8 @@ BarisTp.propTypes = { lmNo: PropTypes.number.isRequired, t: PropTypes.object.isR
 function DialogSiswa({ pilihan, daftar, tpAda, onTutup, onBukaNilai }) {
   const w = warnaRingkasan(useTheme());
   if (!pilihan) return null;
-  const judul = `TP ${pilihan.label} (LM ${pilihan.lmNo}): ${NAMA_RENTANG[pilihan.rentang].toLowerCase()}`;
+  const batas = pilihan.kktp == null ? '' : `, KKTP ${tampilAngka(pilihan.kktp)}`;
+  const judul = `TP ${pilihan.label} (LM ${pilihan.lmNo}${batas}): ${NAMA_RENTANG[pilihan.rentang].toLowerCase()}`;
   return (
     <Dialog open onClose={onTutup} fullWidth maxWidth="xs" aria-labelledby="judul-siswa-rentang">
       <DialogTitle id="judul-siswa-rentang" sx={{ fontSize: 17, fontWeight: 700, pb: 1 }}>{judul}</DialogTitle>
@@ -163,7 +170,7 @@ export default function SebaranTp({
   const daftar = useMemo(
     () => (pilihan && tpId !== null
       ? siswaPadaRentang({
-        siswa, nilaiTp, tpId, rentang: pilihan.rentang, ambang,
+        siswa, nilaiTp, tpId, rentang: pilihan.rentang, ambang: ambangTp(ambang, pilihan),
       })
       : []),
     [pilihan, tpId, siswa, nilaiTp, ambang],
@@ -202,6 +209,7 @@ export default function SebaranTp({
           </Box>
           <Typography sx={{ fontSize: 13, color: w.sekunder, lineHeight: 1.5 }}>
             {'Murid pada rentang "belum dinilai" tidak dihitung di kolom KKTP. Ketuk batang untuk melihat nama murid pada rentang itu. Segmen yang terlalu sempit tidak memuat angka; jumlahnya tampil saat segmen diketuk.'}
+            {data.sebaran_tp.some((m) => m.tp.some((t) => t.kktp != null)) ? ' Pada TP yang menulis KKTP sendiri, rentang memakai angka itu.' : ''}
           </Typography>
         </>
       )}

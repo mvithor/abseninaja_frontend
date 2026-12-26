@@ -34,8 +34,8 @@ describe('penentuan kerangka', () => {
       assert.equal(pakaiKerangkaGuru(jalur, true), true, jalur);
       assert.equal(pakaiKerangkaGuru(jalur, false), false, jalur);
       assert.equal(pakaiKerangkaAdmin(jalur, 'pegawai'), false, jalur);
-      // Akun berportal kepala sekolah mendahulukan kerangkanya di rute LAD.
-      assert.equal(pakaiKerangkaKepsek(jalur, true), jalur.startsWith(LAD), jalur);
+      // Akun berportal kepala sekolah mendahulukan kerangkanya di rute LAD saja; Presensi dan Unduh tetap kerangka guru.
+      assert.equal(pakaiKerangkaKepsek(jalur, true, true), jalur.startsWith(LAD), jalur);
     }
     for (const jalur of [
       `${GURU}-lain`, '/dashboard/guru-bk', '/dashboard/waka-kurikulum', '/dashboard/kepala-sekolah', '/dashboard/admin-sekolah',
@@ -47,7 +47,7 @@ describe('penentuan kerangka', () => {
 
   it('isi berdesain baru hanya Dashboard, Perangkat Ajar, Arsip, Presensi, Laporan Kalender, dan Pengumuman', () => {
     for (const jalur of [
-      GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`,
+      GURU, `${GURU}/`, `${GURU}/perangkat-ajar`, `${GURU}/arsip`, ARSIP, '/Dashboard/Guru-Sekolah/PERANGKAT-AJAR/', PRESENSI, `${PRESENSI}/riwayat`, `${PRESENSI}/unduh`,
       `${GURU}/laporan-kalender`, `${GURU}/pengumuman`, `${GURU}/pengumuman/12`, `${GURU}/piket`,
     ]) {
       assert.equal(pakaiIsiDesainGuru(jalur), true, jalur);
@@ -77,6 +77,7 @@ describe('penentuan kerangka', () => {
           'KerangkaAdmin$': kosong('KerangkaAdmin'),
           'KerangkaKepsek$': kosong('KerangkaKepsek'),
           'KerangkaGuru$': kosong('KerangkaGuru'),
+          'KerangkaBk$': kosong('KerangkaBk'),
         },
       });
       FullLayout = mod.tata.default;
@@ -88,7 +89,7 @@ describe('penentuan kerangka', () => {
     const lama = ['SidebarLama', 'HeaderLama', 'Customizer', 'KerangkaAdmin', 'KerangkaKepsek'];
 
     it('guru di semua halaman menu guru memakai KerangkaGuru tanpa sidebar dan header lama', () => {
-      for (const jalur of [GURU, `${GURU}/perangkat-ajar`, `${GURU}/Laporan-Kalender`, `${GURU}/pengumuman`, LAD, `${LAD}/profil`, PRESENSI, `${PRESENSI}/riwayat`]) {
+      for (const jalur of [GURU, `${GURU}/perangkat-ajar`, `${GURU}/Laporan-Kalender`, `${GURU}/pengumuman`, LAD, `${LAD}/profil`, PRESENSI, `${PRESENSI}/riwayat`, `${PRESENSI}/unduh`]) {
         const hasil = pohon(akun(['guru_mapel', 'guru_lad', 'presensi_pegawai']), jalur);
         assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaGuru').length, 1, jalur);
         for (const nama of lama) assert.equal(cariNama(hasil, nama), null, `${nama} ${jalur}`);
@@ -103,10 +104,9 @@ describe('penentuan kerangka', () => {
     it('akun tanpa portal guru, kepala sekolah, dan peran lain tetap di kerangka semula', () => {
       const kasus = [
         [akun(['waka_kurikulum']), GURU, 'SidebarLama'],
-        [akun(['presensi_pegawai']), PRESENSI, 'SidebarLama'],
+        [akun(['guru_bk', 'presensi_pegawai']), PRESENSI, 'KerangkaBk'],
         [akun(['guru_lad']), LAD, 'SidebarLama'],
-        [akun(['guru_bk']), '/dashboard/guru-bk', 'SidebarLama'],
-        [akun(['guru_mapel']), '/akun/ganti-password', 'SidebarLama'],
+        [akun(['guru_bk']), '/dashboard/guru-bk', 'KerangkaBk'],
         [akun(['guru_mapel']), '/dashboard/waka-kurikulum', 'SidebarLama'],
         [akun(['guru_mapel', 'kepala_sekolah']), '/dashboard/kepala-sekolah', 'KerangkaKepsek'],
         [{ role: 'admin sekolah' }, '/dashboard/admin-sekolah', 'KerangkaAdmin'],
@@ -117,6 +117,10 @@ describe('penentuan kerangka', () => {
         assert.equal(cariNama(hasil, 'KerangkaGuru'), null, jalur);
         assert.ok(cariNama(hasil, diharap), `${diharap} ${jalur}`);
       }
+    });
+
+    it('halaman ganti sandi akun guru tetap di KerangkaGuru', () => {
+      assert.ok(cariNama(pohon(akun(['guru_mapel']), '/akun/ganti-password'), 'KerangkaGuru'));
     });
 
     it('kepala sekolah yang juga guru: portal kepala sekolah tetap, halaman guru di kerangka guru', () => {
@@ -160,15 +164,16 @@ describe('susunan menu', () => {
   it('mengikuti rancangan: Arsip tepat sesudah Perangkat Ajar, menu lain guru tetap ada', () => {
     const { hasil, kueri } = menu(akun(['guru_mapel', 'guru_lad', 'presensi_pegawai']));
     assert.deepEqual(grup(hasil), [
-      ['Dashboard Guru Sekolah', ['Dashboard', 'Perangkat Ajar', 'Arsip', 'Laporan Kalender', 'Pengumuman']],
+      ['Dashboard Guru Sekolah', ['Dashboard', 'Perangkat Ajar', 'Arsip', 'Tugas', 'Penilaian', 'Nilai', 'Laporan Kalender', 'Pengumuman']],
       ['Analitik Pembelajaran', ['Kelas Saya', 'Profil Laporan']],
-      ['Presensi Pegawai', ['Presensi']],
+      ['Presensi Pegawai', ['Presensi', 'Unduh']],
     ]);
     assert.deepEqual(kueri, [], 'menu tidak meminta data apa pun sendiri');
     const href = Object.fromEntries(daun(hasil));
     assert.equal(href.Arsip, `${GURU}/arsip`);
     assert.equal(href['Kelas Saya'], LAD);
     assert.equal(href.Presensi, PRESENSI);
+    assert.equal(href.Unduh, `${PRESENSI}/unduh`);
   });
 
   it('Piket tampil tepat sesudah Dashboard hanya saat server menyatakan sedang piket', () => {
@@ -206,13 +211,24 @@ describe('susunan menu', () => {
       const user = akun(kode);
       const { hasil } = menu(user, { lad });
       const baru = daun(hasil);
-      // Sidebar lama masih punya dua butir presensi; di kerangka guru keduanya menjadi satu "Presensi".
-      const lama = daun(renderDangkal(m.lama.default).render().props.menuItems)
-        .filter(([, href]) => punyaRute({ href }) && href !== `${PRESENSI}/riwayat`)
-        .map(([judul, href]) => [href === PRESENSI ? 'Presensi' : judul, href]);
+      const lama = daun(renderDangkal(m.lama.default).render().props.menuItems).filter(([, href]) => punyaRute({ href }));
       assert.deepEqual([...baru].sort(), [...lama].sort(), `${kode.join()} lad=${lad}`);
     }
     assert.deepEqual(grup(menu(akun(['guru_arsip'])).hasil), [['Guru Arsip', ['Arsip']]]);
+  });
+
+  it('Arsip dengan presensi: kelompok Presensi Pegawai berisi Presensi dan Unduh', () => {
+    assert.deepEqual(grup(menu(akun(['guru_arsip', 'presensi_pegawai'])).hasil), [
+      ['Guru Arsip', ['Arsip']], ['Presensi Pegawai', ['Presensi', 'Unduh']],
+    ]);
+  });
+
+  it('sidebar lama (BK, Waka, kepala jurusan, kepala sekolah): butir presensi hanya Presensi dan Unduh', () => {
+    for (const kode of ['guru_bk', 'waka_kurikulum', 'kepala_jurusan', 'kepala_sekolah']) {
+      menu(akun([kode, 'presensi_pegawai']));
+      const presensi = daun(renderDangkal(m.lama.default).render().props.menuItems).filter(([, href]) => href.startsWith(PRESENSI));
+      assert.deepEqual(presensi, [['Presensi', PRESENSI], ['Unduh', `${PRESENSI}/unduh`]], kode);
+    }
   });
 
   it('LAD tidak ikut menu tanpa persona atau izin, dan tidak di-probe pada akun hanya Arsip', () => {
@@ -237,6 +253,7 @@ describe('susunan menu', () => {
     assert.deepEqual(jejakMenu(hasil, `${LAD}/kelas/3`).simpul.map((n) => n.title), ['Kelas Saya']);
     assert.deepEqual(jejakMenu(hasil, `${LAD}/profil`).simpul.map((n) => n.title), ['Profil Laporan']);
     assert.deepEqual(jejakMenu(hasil, `${PRESENSI}/riwayat`).simpul.map((n) => n.title), ['Presensi']);
+    assert.deepEqual(jejakMenu(hasil, `${PRESENSI}/unduh`).simpul.map((n) => n.title), ['Unduh']);
   });
 });
 
@@ -274,7 +291,7 @@ describe('kerangka guru', () => {
 
   it('isi bertema admin dan berlatar kertas hanya di halaman berdesain; lainnya tampil seperti semula', () => {
     for (const [jalur, desain] of [
-      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true],
+      [GURU, true], [`${GURU}/perangkat-ajar`, true], [`${GURU}/arsip`, true], [PRESENSI, true], [`${PRESENSI}/riwayat`, true], [`${PRESENSI}/unduh`, true],
       [`${GURU}/laporan-kalender`, true], [`${GURU}/pengumuman`, true], [`${GURU}/pengumuman/12`, true],
       [LAD, false], [`${LAD}/profil`, false],
     ]) {
@@ -315,7 +332,9 @@ describe('kerangka guru', () => {
     assert.equal(wadah(`${GURU}/perangkat-ajar`)(tema).padding, '32px 32px 48px !important');
     assert.equal(wadah(`${GURU}/pengumuman/12`)(tema).padding, '32px 32px 48px !important');
     assert.equal(wadah(`${GURU}/laporan-kalender`)(tema).padding, '32px 32px 48px !important');
-    assert.deepEqual(wadah(`${GURU}/pengumuman/12/lain`), { maxWidth: 'lg', marginTop: '5px' });
+    assert.deepEqual(wadah(`${GURU}/pengumuman/12/lain`), { maxWidth: 'xl', marginTop: '5px' });
+    // Prop bawaan Container (lg) punya aturan @media sendiri yang mengalahkan sx, jadi prop-nya ikut xl.
+    assert.equal(cariNama(gambar(LAD).isi.props.children, 'Container').props.maxWidth, 'xl');
   });
 });
 

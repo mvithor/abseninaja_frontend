@@ -83,17 +83,19 @@ describe('teks tampil memakai Tenggat, bukan Deadline', () => {
     }
   });
 
-  it('judul kolom tabel Waka (baris mandiri) memuat Tenggat, bukan Deadline', () => {
-    const s = baca('apps/waka-kurikulum/deadline/List/DeadlinePerangkatAjarTable.jsx');
-    assert.match(s, /^\s*Tenggat\s*$/m);
-    assert.doesNotMatch(s, /^\s*Deadline\s*$/m);
+  it('layar Tenggat Waka memuat kata Tenggat, bukan Deadline mandiri', () => {
+    for (const berkas of ['List/DaftarTenggat.jsx', 'List/RincianTenggat.jsx', 'DialogHapusTenggat.jsx']) {
+      const s = baca(`apps/waka-kurikulum/deadline/${berkas}`);
+      assert.match(s, /tenggat/i, berkas);
+      assert.doesNotMatch(s, /^\s*Deadline\s*$/m, berkas);
+    }
   });
 
   it('judul menu, kolom tabel, dan halaman Waka memuat Tenggat', () => {
     assert.match(baca('layouts/full/vertical/sidebar/MenuItemsWakaKurikulum.jsx'), /title: 'Tenggat',/);
     assert.match(baca('components/perangkat-ajar/DokumenPerangkatTable.jsx'), /subtitle2">Tenggat</);
     assert.match(baca('views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarList.jsx'), /title="Tenggat Perangkat Ajar"/);
-    assert.match(baca('views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarList.jsx'), /Tambah Tenggat/);
+    assert.match(baca('views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarList.jsx'), /Tambah tenggat/);
     assert.match(baca('views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarAdd.jsx'), /title="Tambah Tenggat"/);
     assert.match(baca('views/apps/waka-kurikulum/deadline/DeadlinePerangkatAjarEdit.jsx'), /title="Edit Tenggat"/);
     assert.match(baca('components/dashboard-guru-sekolah/DeadlineMendatangCard.jsx'), /title="Tenggat Mendatang"/);

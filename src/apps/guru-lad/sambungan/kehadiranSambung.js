@@ -121,7 +121,7 @@ const kelompokIsian = (b) => {
   return 'lainnya';
 };
 
-const teksMurid = (m) => (m.nis ? `${m.nama} (NIS ${m.nis})` : String(m.nama ?? 'Murid tanpa nama'));
+const teksMurid = (m) => (m.nis ? `${m.nama} (NISN ${m.nis})` : String(m.nama ?? 'Murid tanpa nama'));
 
 const jam = (teks) => String(teks).replace(':', '.');
 

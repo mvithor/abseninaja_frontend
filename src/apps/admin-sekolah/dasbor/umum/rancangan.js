@@ -68,7 +68,7 @@ export const isianKotak = (t) => {
     display: 'block', width: '100%', minHeight: 44, m: 0, p: '0 14px', border: `1px solid ${w.garisKontrol}`,
     borderRadius: '12px', background: w.kertas, color: w.tinta900, ...huruf('14px', { fontWeight: 400, lineHeight: 1.5 }),
     '&:hover': { borderColor: w.tinta700 },
-    '&:focus': { outline: 0, borderColor: w.fokus, boxShadow: `0 0 0 3px ${w.cincinIsian}` },
+    '&:focus': { outline: 0, borderColor: w.fokus },
     '&[aria-invalid="true"]': { borderColor: t.admin.status.alpa },
     [PONSEL]: { minHeight: 40, fontSize: '16px' },
   };

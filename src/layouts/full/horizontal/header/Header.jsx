@@ -46,7 +46,7 @@ const Header = () => {
         }}
       >
         <Box sx={{ width: lgDown ? '45px' : 'auto', overflow: 'hidden' }}>
-          <Logo />
+          <Logo ciut={lgDown} />
         </Box>
         {/* ------------------------------------------- */}
         {/* Toggle Button Sidebar */}

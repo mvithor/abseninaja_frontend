@@ -30,6 +30,7 @@ import KartuKalender from 'src/apps/kepala-sekolah/laporan/kalender/KartuKalende
 import KontrolKalender from 'src/apps/kepala-sekolah/laporan/kalender/KontrolKalender';
 import RincianKalender from 'src/apps/kepala-sekolah/laporan/kalender/RincianKalender';
 import {
+  pesanSaatMenunggu,
   gulirKe, sumberDari, susunKartuGalat, susunKosong, susunRangka,
 } from 'src/apps/kepala-sekolah/laporan/kalender/bagianHalaman';
 import IkonLaporan from 'src/apps/kepala-sekolah/laporan/IkonLaporan';
@@ -143,9 +144,13 @@ export const LaporanKalenderPage = () => {
   const hariIni = kalender?.hariIni ?? hariIniPengguna ?? null;
 
   const kolom = kalender && pekanBadan ? susunKolomPekan(pekanBadan, kalender) : [];
-  const tanpaData = Boolean(kalender) && ((lapisanAktif === 'hadir' && !kalender.hari.some((h) => h.kehadiran))
+  // Kosong karena hari ini menunggu jam pulang bukan "belum ada data": kalender tetap tampil dengan keterangannya.
+  const tanpaData = Boolean(kalender) && ((lapisanAktif === 'hadir' && !kalender.hariIniMenunggu && !kalender.hari.some((h) => h.kehadiran))
     || (lapisanAktif === 'meng' && !kalender.hari.some((h) => h.realisasi)));
   const kosong = kalenderKosongGuru(lapisanAktif, tingkatId, wali);
+  // Keterangan hanya saat angka kehadiran terlihat.
+  const menunggu = Boolean(wali) && perluKelas
+    && [kelasKueri.data?.hari_ini_menunggu, muridKueri.data?.hari_ini_menunggu, kalender?.hariIniMenunggu].includes(true);
 
   const kueriTile = { efektif: pekanKueri, hadir: kelasKueri, meng: guruKueri }[lapisanAktif];
   const sumberTile = sumberDari(kueriTile, { tertahan, sisa, aktif: true });
@@ -167,6 +172,7 @@ export const LaporanKalenderPage = () => {
     ...sumberDari(muridKueri, { tertahan, sisa, aktif: tabAktif === 'murid' }),
     memuat: muridKueri.isLoading && barisMurid.length === 0,
     tanpaData: tanpaAngka(muridKueri),
+    ...pesanSaatMenunggu(muridKueri),
     baris: barisMurid,
     total: totalMurid,
     adaLagi: halaman * PER_HALAMAN_MURID < totalMurid,
@@ -182,6 +188,7 @@ export const LaporanKalenderPage = () => {
     ...sumberDari(kelasKueri, { tertahan, sisa, aktif: Boolean(wali) && perluKelas }),
     baris: susunBarisKelasWali(kelasKueri.data?.kelas),
     tanpaData: tanpaAngka(kelasKueri),
+    ...pesanSaatMenunggu(kelasKueri),
   };
   const sumberGuru = adaRentang ? rentangKueri : guruKueri;
   const guru = {
@@ -242,6 +249,7 @@ export const LaporanKalenderPage = () => {
           namaTingkat={namaTingkat}
           berjalan={kalender.semester.aktif && !kalender.belumMulai && !kalender.arsip}
           hariIni={hariIni}
+          menunggu={menunggu}
           namaData={wali ? undefined : 'realisasi'}
           peringatan={kalender.arsip ? [PESAN_ARSIP, ...peringatan] : peringatan}
         />

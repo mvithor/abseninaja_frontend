@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PERISTIWA_PINDAH } from '../../../utils/penjagaPindah.js';
 
-const useTahanPergi = (kotor) => {
+/** `beranda`: tujuan "Tinggalkan" lewat tombol kembali bila peramban tidak punya riwayat sebelumnya. */
+const useTahanPergi = (kotor, beranda = '/dashboard/guru-sekolah') => {
   const navigate = useNavigate();
   const [tunda, setTunda] = useState(null);
   const kotorRef = useRef(kotor);
@@ -41,8 +42,9 @@ const useTahanPergi = (kotor) => {
       if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
       const url = new URL(a.href, window.location.href);
       if (url.origin !== window.location.origin || url.pathname === window.location.pathname) return;
+      // Klik sengaja tetap diteruskan: onClick tautan menutup laci atau menunya, dan React Router tidak berpindah bila
+      // `defaultPrevented`.
       e.preventDefault();
-      e.stopPropagation();
       setTunda({ ke: url.pathname + url.search });
     };
     const pindah = (e) => {
@@ -84,7 +86,7 @@ const useTahanPergi = (kotor) => {
       else if (window.history.length > 2) {
         penahanRef.current = false;
         window.history.go(-2); // penahan dan halaman ini
-      } else buka('/dashboard/guru-sekolah');
+      } else buka(beranda);
     },
   };
 };

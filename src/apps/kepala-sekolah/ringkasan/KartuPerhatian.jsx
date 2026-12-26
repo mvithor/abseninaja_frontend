@@ -1,6 +1,8 @@
 // "Perlu perhatian". Jumlahnya datang dari ringkasan hitungan (tanpa nama); daftar nama baru diminta saat butirnya dibuka.
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
+import { Alert } from '@mui/material';
+import { KETERANGAN_HARI_INI_MENUNGGU } from '../../agenda-akademik/aturanLaporanKalender.js';
 import { inisialNama } from '../../admin-sekolah/sesi/aturan.js';
 import Ikon from '../desain/Ikon.jsx';
 import Kartu from '../desain/Kartu.jsx';
@@ -41,14 +43,15 @@ Daftar.propTypes = { murid: PropTypes.object.isRequired };
 
 const persenTeks = (persen) => `${persen.toLocaleString('id-ID')}%`;
 
-const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memuat, jabatan, galatKelas = '', onUlangKelas, jendela = 5 }) => (
+const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memuat, jabatan, galatKelas = '', onUlangKelas, jendela = 5, menunggu = false }) => (
   <Kartu judul="Perlu perhatian" sub="Hal yang butuh koordinasi, diurutkan menurut mendesaknya" kelas="kx-5" memuat={memuat}>
+    {menunggu && <Alert severity="info" sx={{ mb: 1.5 }}>{KETERANGAN_HARI_INI_MENUNGGU}</Alert>}
     <ul className="kx-pi">
       {murid.jumlah === 0 ? (
         <li>
           <div className="kx-ok">
             <span className="ico"><Ikon nama="ok" s={22} w={2} /></span>
-            <b>Tidak ada murid yang perlu ditindaklanjuti</b>
+            <b>Tidak ada murid yang perlu perhatian</b>
             <span>{`Tidak ada yang tanpa keterangan 2 kali atau lebih dalam ${jendela} hari sekolah.`}</span>
           </div>
         </li>
@@ -103,7 +106,7 @@ const KartuPerhatian = ({ terbuka, onBuka, murid, kelas, rataSekolah, izin, memu
 
 KartuPerhatian.propTypes = {
   terbuka: PropTypes.bool.isRequired, onBuka: PropTypes.func.isRequired, murid: PropTypes.object.isRequired, kelas: PropTypes.object,
-  izin: PropTypes.object, rataSekolah: PropTypes.number, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func, jendela: PropTypes.number,
+  izin: PropTypes.object, rataSekolah: PropTypes.number, memuat: PropTypes.bool, jabatan: PropTypes.string.isRequired, galatKelas: PropTypes.string, onUlangKelas: PropTypes.func, jendela: PropTypes.number, menunggu: PropTypes.bool,
 };
 
 export default KartuPerhatian;

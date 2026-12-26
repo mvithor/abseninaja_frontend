@@ -4,7 +4,7 @@
   { "peran": "guru", "label": "Guru", "akun": "dewi.kartikasari", "masuk": "/login" },
   { "peran": "waka-kurikulum", "label": "Waka kurikulum", "akun": "waka.kurikulum", "masuk": "/login" },
   { "peran": "guru-bk", "label": "Guru BK", "akun": "guru.bk", "masuk": "/login" },
-  { "peran": "guru-piket", "label": "Guru piket", "akun": "siti.rahmawati", "masuk": "/login" },
+  { "peran": "guru-piket", "label": "Guru piket", "akun": "dewi.kartikasari", "masuk": "/login", "awal": "/dashboard/guru-sekolah/piket" },
   { "peran": "wali", "label": "Orang tua/wali", "akun": "wali1", "masuk": "/wali/masuk" },
   { "peran": "admin-ppdb", "label": "Admin PMB", "akun": "admin", "masuk": "/login", "awal": "/dashboard/admin-sekolah/ppdb-overview" },
   { "peran": "kantin", "label": "Admin kantin", "akun": "kantin", "masuk": "/login" }

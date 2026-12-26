@@ -33,7 +33,7 @@ const Kolom = styled('div')(({ theme }) => {
     borderRadius: 12,
     color: w.tinta500,
     transition: transisiCepat,
-    '&:focus-within': { borderColor: w.fokus, boxShadow: `0 0 0 3px ${w.cincinIsian}` },
+    '&:focus-within': { borderColor: w.fokus },
     '& svg': { flexShrink: 0 },
     '& input': { fontSize: '0.875rem', color: w.tinta900, textOverflow: 'ellipsis' },
     '& input::placeholder': { color: w.tinta500, opacity: 1 },
@@ -93,18 +93,22 @@ const Catatan = styled('div')(({ theme }) => ({ padding: '8px 10px', fontSize: '
  * Panah memilih, Enter membuka, Esc menutup. Fokus tetap di kolom; pilihan ditunjuk lewat aria-activedescendant.
  */
 const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = {}, penuh = false, onTutup }, ref) {
-  // Portal yang hanya mencari menu memberi sumber kosong: tidak ada permintaan data.
-  const { useSumber = useSumberPencarian, hanyaMenu = false, teksCari = 'Cari murid, kelas, guru, atau menu' } = portal;
+  // Portal yang hanya mencari menu memberi sumber kosong: tidak ada permintaan data. Portal dengan sumber sendiri boleh memberi
+  // penyusun hasilnya (`susunHasil`), pintasan sebelum mengetik (`bukaKosong`, `judulKosong`), teks tanpa hasil, dan gaya daftar.
+  const {
+    useSumber = useSumberPencarian, hanyaMenu = false, teksCari = 'Cari murid, kelas, guru, atau menu',
+    susunHasil: susun = susunHasil, bukaKosong = false, judulKosong, teksKosong, gayaPanel,
+  } = portal;
   const navigate = useNavigate();
   const idDaftar = useId();
   const [kata, setKata] = useState('');
   const [terbuka, setTerbuka] = useState(false);
   const [fokus, setFokus] = useState(false);
   const [dipilih, setDipilih] = useState(null);
-  const { kataTertunda, sumber } = useSumber(kata);
-  const hasil = susunHasil({ kata, kataTertunda, menu: menuDatar(menuItems), sumber, hanyaMenu });
+  const { kataTertunda, sumber } = useSumber(kata, { terbuka });
+  const hasil = susun({ kata, kataTertunda, menu: menuDatar(menuItems), sumber, hanyaMenu });
 
-  const tampil = terbuka && kata.trim() !== '';
+  const tampil = terbuka && (bukaKosong || kata.trim() !== '');
   // Pilihan diingat per id: hasil yang menyusul tidak menggeser sorotan ke baris lain.
   const indeks = Math.max(0, hasil.datar.findIndex((item) => item.id === dipilih));
   const aktif = tampil ? hasil.datar[indeks] ?? null : null;
@@ -196,8 +200,9 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = 
       )}
       {tampil && (
         // preventDefault menjaga fokus di kolom saat hasil diklik.
-        <Panel penuh={penuh} onMouseDown={(e) => e.preventDefault()}>
+        <Panel penuh={penuh} sx={gayaPanel} onMouseDown={(e) => e.preventDefault()}>
           <div id={idDaftar} role="listbox" aria-label="Hasil pencarian">
+            {judulKosong && !kata.trim() && <JudulGrup aria-hidden="true">{judulKosong}</JudulGrup>}
             {hasil.grup.map((grup) => (
               <div key={grup.kunci} role="group" aria-label={grup.label}>
                 <JudulGrup aria-hidden="true">{grup.label}</JudulGrup>
@@ -233,7 +238,8 @@ const PencarianAdmin = forwardRef(function PencarianAdmin({ menuItems, portal = 
           </div>
           <Catatan role="status">
             {hasil.memuat && 'Mencari...'}
-            {!hasil.memuat && hasil.datar.length === 0 && hasil.grup.every((grup) => grup.galat.length === 0) && 'Tidak ada hasil.'}
+            {!hasil.memuat && hasil.datar.length === 0 && hasil.grup.every((grup) => grup.galat.length === 0)
+              && (teksKosong ? teksKosong(kata) : 'Tidak ada hasil.')}
           </Catatan>
         </Panel>
       )}

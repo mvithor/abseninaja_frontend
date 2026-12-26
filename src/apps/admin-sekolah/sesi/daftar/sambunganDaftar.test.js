@@ -301,3 +301,14 @@ describe('PanduanJadwal', () => {
     assert.doesNotMatch(teksPohon(gambar(undefined).pohon), /Selesai(?!kan)/);
   });
 });
+
+describe('pengganti yang ditunjuk pada daftar', () => {
+  const baris = (ubah) => renderDangkal(m.baris.default, { sesi: sesi('p', { status: 'guru_berhalangan', bisaDiingatkan: false, ...ubah }), meta: meta(), onBuka: () => {} }).render();
+  const sel = (pohon) => teksPohon(cariSemua(pohon, (e) => e.type === 'td' && e.props.className === 'sx-gr')[0]);
+
+  it('nama pengganti di bawah guru, lebih dari satu; tanpa penunjukan tidak ada tambahan', () => {
+    const penggantian = { lengkap: false, pengganti: [{ pegawaiId: 1, nama: 'Budi' }, { pegawaiId: 2, nama: 'Sari' }] };
+    assert.match(sel(baris({ penggantian })), /Sri Wahyuni, S\.Pd\.Pengganti: Budi, Sari \(sebagian jam belum berpengganti\)$/);
+    assert.doesNotMatch(sel(baris({})), /Pengganti/);
+  });
+});

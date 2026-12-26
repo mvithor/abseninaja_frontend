@@ -33,6 +33,9 @@ import {
   validasiPinForm,
   validasiTopup,
 } from '../kantin';
+import { sasaranTopup } from '../kunciKirim';
+import { useKunciHasilTidakPasti } from '../../../utils/hasilTidakPasti';
+import { TZ_LABEL, useSchoolTimezone } from '../../../hooks/useSchoolTimezone';
 
 export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorServer = '', onKirim, onTutup }) => {
   const [nominal, setNominal] = useState('');
@@ -68,12 +71,20 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
   };
 
   const pesanError = errorLokal || errorServer;
+  const kunciTopup = useKunciHasilTidakPasti(
+    buka && siswa?.id && Number(nominal) > 0 ? sasaranTopup({ siswa_id: siswa.id, nominal }) : null,
+  );
 
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-topup-dompet">
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-topup-dompet">Top-Up Saldo Siswa</DialogTitle>
         <DialogContent dividers>
+          {kunciTopup.entri && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {kunciTopup.entri.pesan}
+            </Alert>
+          )}
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {pesanError}
@@ -84,7 +95,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
               {siswa?.nama || '-'}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              NIS: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
+              NISN: {siswa?.nis || '-'} {siswa?.kelas ? `· Kelas: ${siswa.kelas}` : ''}
             </Typography>
             <Typography variant="body2" sx={{ mt: 1 }}>
               Saldo saat ini: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
@@ -151,7 +162,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Proses Top-Up</SubmitButton>
         </DialogActions>
       </Box>
@@ -206,7 +217,7 @@ export const AturPinDialog = ({ buka, siswa, dompet, sibuk = false, errorServer 
             </Alert>
           )}
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Siswa: <strong>{siswa?.nama || '-'}</strong> ({siswa?.nis || 'Tanpa NIS'})
+            Murid: <strong>{siswa?.nama || '-'}</strong> ({siswa?.nis || 'Tanpa NISN'})
           </Typography>
           <Stack spacing={2}>
             {punyaPin && (
@@ -246,7 +257,7 @@ export const AturPinDialog = ({ buka, siswa, dompet, sibuk = false, errorServer 
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Simpan PIN</SubmitButton>
         </DialogActions>
       </Box>
@@ -333,7 +344,7 @@ export const AturLimitDialog = ({ buka, siswa, dompet, sibuk = false, errorServe
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
-          <CancelButton onClick={onTutup} />
+          <CancelButton onClick={onTutup} disabled={sibuk} />
           <SubmitButton isLoading={sibuk}>Simpan Limit</SubmitButton>
         </DialogActions>
       </Box>
@@ -351,19 +362,37 @@ AturLimitDialog.propTypes = {
   onTutup: PropTypes.func.isRequired,
 };
 
-export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup }) => {
+export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessage = '', onCobaLagi, onTutup }) => {
   const status = metaStatusDompet(detail?.dompet);
   const sisa = sisaLimitHarian(detail?.dompet, detail?.pemakaian_hari_ini);
+  // Server hanya mengirim zona_waktu bila dompet ada; sisanya mengikuti zona sekolah.
+  const zonaSekolah = useSchoolTimezone();
+  const zona = detail?.zona_waktu || zonaSekolah;
 
   return (
     <Dialog open={buka} onClose={onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-detail-dompet">
       <DialogTitle id="judul-detail-dompet">Detail Dompet Siswa</DialogTitle>
       <DialogContent dividers>
+        {!isLoading && errorMessage && (
+          <Alert
+            severity="error"
+            sx={{ mb: detail ? 2 : 0 }}
+            action={
+              onCobaLagi && (
+                <Button color="inherit" size="small" onClick={onCobaLagi}>
+                  Coba Lagi
+                </Button>
+              )
+            }
+          >
+            {errorMessage}
+          </Alert>
+        )}
         {isLoading ? (
           <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 4 }}>
             Memuat detail dompet...
           </Typography>
-        ) : !detail ? (
+        ) : !detail && errorMessage ? null : !detail ? (
           <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 4 }}>
             Data dompet belum tersedia.
           </Typography>
@@ -374,7 +403,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup })
                 <Box>
                   <Typography variant="h6">{detail.siswa?.nama || '-'}</Typography>
                   <Typography variant="caption" color="text.secondary">
-                    NIS: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'} · QR: {detail.siswa?.kode_qr || '-'}
+                    NISN: {detail.siswa?.nis || '-'} · Kelas: {detail.siswa?.kelas || '-'}
                   </Typography>
                 </Box>
                 <Chip size="small" label={status.label} color={status.color} />
@@ -393,7 +422,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, onTutup })
             <Grid size={{ xs: 12, sm: 6 }}>
               <Paper variant="outlined" sx={{ p: 2 }}>
                 <Typography variant="caption" color="text.secondary">
-                  Pemakaian Hari Ini ({detail.zona_waktu || 'WIB'})
+                  Pemakaian Hari Ini ({TZ_LABEL[zona] || zona})
                 </Typography>
                 <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
                   {formatRupiah(detail.pemakaian_hari_ini ?? 0)}
@@ -421,5 +450,7 @@ DetailDompetDialog.propTypes = {
   buka: PropTypes.bool.isRequired,
   detail: PropTypes.object,
   isLoading: PropTypes.bool,
+  errorMessage: PropTypes.string,
+  onCobaLagi: PropTypes.func,
   onTutup: PropTypes.func.isRequired,
 };

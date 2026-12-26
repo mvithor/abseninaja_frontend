@@ -11,7 +11,9 @@ import {
   URUTAN_PRIORITAS, uraikanBukti,
 } from './penjelasan.js';
 import { labelTp, judulLm } from '../label.js';
-import { rentangNilai, tampilAngka } from '../rentang.js';
+import {
+  ambangTp, batasTuntas, rentangNilai, tampilAngka,
+} from '../rentang.js';
 import { kelompokkanRemedial, kunciRemedial, remedialTerbaru } from '../remedial/remedial.js';
 import { labelProyek, tidakDikumpulkan, JENIS_PROYEK } from '../proyek/proyek.js';
 import { kunciSel, petaKehadiran, rekapSiswa } from '../kehadiran/kehadiran.js';
@@ -69,6 +71,7 @@ export function susunKolom(lm, proyek) {
       judulPendek: `LM ${m.urutan}`,
       kolom: m.tp.map((t) => ({
         tpId: t.id, lmNo: m.urutan, tpNo: t.urutan, kunci: `${m.urutan}.${t.urutan}`, label: labelTp(t),
+        ...(t.kktp == null ? {} : { kktp: t.kktp }),
       })),
     }));
   const kolomProyek = (proyek ?? []).map((p) => ({
@@ -106,7 +109,7 @@ export function bulatSatuDesimal(jumlahCenti, n) {
 
 /**
  * Ringkasan polos per kolom TP dari nilai yang sudah diisi: rata-rata, banyak nilai, dan banyak siswa di bawah
- * KKTP. Ini bukan rata-rata kelas milik server (yang dihitung per LM untuk penanda P4).
+ * KKTP (KKTP TP bila ada, selain itu `kktp` kelas). Ini bukan rata-rata kelas milik server (yang dihitung per LM untuk penanda P4).
  */
 export function ringkasKolomTp(kolomTp, siswaIds, ctx, kktp) {
   const hasil = new Map();
@@ -114,12 +117,13 @@ export function ringkasKolomTp(kolomTp, siswaIds, ctx, kktp) {
     let jumlah = 0;
     let n = 0;
     let bawah = 0;
+    const batas = centi(batasTuntas(k, kktp));
     siswaIds.forEach((id) => {
       const v = ctx.nilai.get(kunciRemedial(id, k.tpId));
       if (v === undefined) return;
       jumlah += centi(v);
       n += 1;
-      if (centi(v) < centi(kktp)) bawah += 1;
+      if (centi(v) < batas) bawah += 1;
     });
     hasil.set(k.tpId, { n, rata: bulatSatuDesimal(jumlah, n), bawah });
   });
@@ -167,7 +171,7 @@ export function susunBaris(h, kolom, ctx, ambang) {
       tpId: k.tpId,
       kunci: k.kunci,
       nilai,
-      rentang: rentangNilai(nilai, ambang),
+      rentang: rentangNilai(nilai, ambangTp(ambang, k)),
       ditandaiP1: ditandai.has(k.kunci),
       remedial: rem ? Number(rem.nilai_remedial) : null,
     };

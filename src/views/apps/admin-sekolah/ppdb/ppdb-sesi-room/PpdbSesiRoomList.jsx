@@ -41,7 +41,7 @@ const PpdbSesiRoomList = () => {
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");

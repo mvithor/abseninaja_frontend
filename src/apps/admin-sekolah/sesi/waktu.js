@@ -40,12 +40,16 @@ export function teksLama(menit) {
 const TANPA_PENGINGAT = new Set(['sudah_diisi', 'guru_nonaktif', 'guru_berhalangan']);
 const TANPA_TOMBOL = Object.freeze({ jenis: 'tanpa' });
 
+// Kecualinya blok yang sebagian jamnya digantikan: "sudah diisi" bisa berasal dari jam pengganti saja, sementara jam guru
+// asal masih kosong dan server masih membolehkan pengingatnya.
+const diisiSebagian = (sesi) => sesi.status === 'sudah_diisi' && sesi.penggantian?.lengkap === false;
+
 /**
  * Keadaan tombol pengingat. Server yang memutuskan lewat `bisaDiingatkan` dan `bolehLagiPada`.
  * `{ jenis: 'boleh' | 'tunggu' | 'tanpa', diingatkanPada?, bolehLagiPada? }`
  */
 export function keadaanIngatkan(sesi, sekarangMs = Date.now()) {
-  if (TANPA_PENGINGAT.has(sesi.status)) return TANPA_TOMBOL;
+  if (TANPA_PENGINGAT.has(sesi.status) && !diisiSebagian(sesi)) return TANPA_TOMBOL;
   const { diingatkanPada, bolehLagiPada } = sesi;
   if (Date.parse(bolehLagiPada ?? '') > sekarangMs) return { jenis: 'tunggu', diingatkanPada, bolehLagiPada };
   return sesi.bisaDiingatkan ? { jenis: 'boleh', diingatkanPada } : TANPA_TOMBOL;

@@ -28,10 +28,6 @@ const SEMUA = ['light', 'dark'].flatMap((mode) => TEMA.map((namaTema) => ({
 
 // Data dan hook halaman diganti isian tetap; komponen, MUI, dan temanya asli.
 const TIRUAN = {
-  'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif', timeZone: 'Asia/Jakarta' });",
-  'wali-mobile/useMobileWali$': `
-    const tugas = { judul: 'Tugas', status_pengumpulan: 'belum', offering: {}, lampiran_guru: [{ id: 1, type: 'FILE', file_url: 'https://contoh.invalid/a.pdf', file_name: 'a.pdf' }] };
-    export const useTugasDetail = () => ({ data: { data: tugas }, isPending: false, isError: false });`,
   'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
   'hooks/useLogout$': 'export default () => () => {};',
   'container/PageContainer$': 'export default ({ children }) => children;',
@@ -45,9 +41,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { IconInbox } from '@tabler/icons-react';
 import PerluTindakanCard from 'src/components/dashboard-guru-sekolah/PerluTindakanCard';
 import PemilihBagianDashboard from 'src/components/dashboard-guru-bk/PemilihBagianDashboard';
-import PertanyaanBlok from 'src/apps/wali/masukan/PertanyaanBlok';
 import LainnyaWali from 'src/views/apps/wali/LainnyaWali';
-import TugasDetailWali from 'src/views/apps/wali/TugasDetailWali';
 export { ubinIkon, UNGU_TUA, ORANYE_TUA } from 'src/components/glass/gayaDasbor';
 export { AKSEN_DIMENSI } from 'src/components/pemetaan-siswa/pemetaanConfig';
 export { STATUS_PERANGKAT } from 'src/components/perangkat-ajar/perangkatAjarConfig';
@@ -59,9 +53,7 @@ export const BAGIAN = [{ kode: 'a', label: 'Pengaduan', pendek: 'Aduan', keteran
 const KASUS = {
   unggah: () => <PerluTindakanCard items={[item(1, 'belum')]} timezone="Asia/Jakarta" onUnggah={() => {}} />,
   unggahUlang: () => <PerluTindakanCard items={[item(1, STATUS_PERANGKAT.PERLU_REVISI)]} timezone="Asia/Jakarta" onUnggah={() => {}} />,
-  pertanyaan: () => <PertanyaanBlok nomor={7} judul="Judul" />,
   lainnya: () => <LainnyaWali />,
-  tugas: () => <TugasDetailWali />,
   pemilih: () => <PemilihBagianDashboard bagianList={BAGIAN} value="a" onChange={() => {}} />,
 };
 export const render = (nama, tema) => {
@@ -143,20 +135,6 @@ describe('keterbacaan sesudah lapisan kaca dilepas', () => {
       }
     });
   }
-
-  it('tautan lampiran tugas: tulisan >= 4,5:1 saat hover', () => {
-    for (const { nama, t } of SEMUA) {
-      const hover = gaya(m.render('tugas', t), 'a', 'a.pdf', { hover: true });
-      assert.ok(kontras(hover.color, t.palette.action.hover) >= 4.5, `${nama}: ${hover.color} di ${t.palette.action.hover}`);
-    }
-  });
-
-  it('nomor pertanyaan >= 4,5:1 di kedua mode', () => {
-    for (const { nama, t } of SEMUA) {
-      const { color, 'background-color': latar } = gaya(m.render('pertanyaan', t), 'div', '7', { daun: true });
-      assert.ok(kontras(color, latar) >= 4.5, `${nama}: ${color} di ${latar}`);
-    }
-  });
 
   it('ikon ubin: di mode gelap >= 4,5:1 di atas paper, di mode terang warnanya tidak berubah', () => {
     const aksen = [m.UNGU_TUA, m.ORANYE_TUA, '#1864AB', '#1098AD', ...Object.values(m.AKSEN_DIMENSI)];

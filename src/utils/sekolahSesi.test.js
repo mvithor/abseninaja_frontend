@@ -464,7 +464,7 @@ describe('kebersihan berkas SS-W', () => {
     'layouts/full/vertical/sidebar/menuSekolah.js',
     'views/dashboard/KepalaSekolah.jsx',
     'apps/kepala-sekolah/usePenggunaKepsek.js',
-    'apps/presensi-pegawai/DaftarRiwayat.jsx',
+    'apps/guru-sekolah/presensi/KartuRiwayat.jsx',
     'hooks/useKonteks.js',
   ];
 

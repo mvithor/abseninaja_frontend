@@ -6,7 +6,7 @@ import { Avatar, IconButton, styled } from '@mui/material';
 import { IconMenu2, IconUserCircle } from '@tabler/icons-react';
 import ProfileMenu from 'src/layouts/full/vertical/header/ProfileMenu';
 import { toggleMobileSidebar, toggleSidebar } from 'src/store/customizer/CustomizerSlice';
-import logoTerang from 'src/assets/images/logos/dark-logo.svg';
+import LogoAbseninaja from 'src/layouts/full/shared/logo/LogoAbseninaja';
 import { inisial } from 'src/layouts/admin-sekolah/gayaBersama';
 import { pilihNamaSekolah } from 'src/utils/sekolahSesi';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
@@ -58,8 +58,8 @@ const BilahAtasWali = ({ desktop }) => {
         <IconMenu2 size={20} stroke={1.6} aria-hidden="true" />
       </IconButton>
       {!desktop && (
-        <Link to={URL_WALI} aria-label="Abseninaja, ke beranda" style={{ display: 'flex', minWidth: 0 }}>
-          <img src={logoTerang} alt="abseninaja" style={{ height: 20, maxWidth: '100%' }} />
+        <Link to={URL_WALI} aria-label="Abseninaja, ke beranda" style={{ display: 'flex', minWidth: 0, marginLeft: 8 }}>
+          <LogoAbseninaja diBilah />
         </Link>
       )}
       <Ruang />

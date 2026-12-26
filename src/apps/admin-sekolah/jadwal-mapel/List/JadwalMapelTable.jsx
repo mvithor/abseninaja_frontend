@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { waktuTitik } from 'src/apps/admin-sekolah/penyusunan-jadwal/susun.js';
 
 const JadwalMapelTable = ({
   jadwalMapel,
@@ -124,7 +125,7 @@ const JadwalMapelTable = ({
 
                     <TableCell align="center">
                       <Typography sx={{ fontSize: '1rem' }}>
-                        {row.waktu || '-'}
+                        {waktuTitik(row.waktu) || '-'}
                       </Typography>
                     </TableCell>
 
@@ -179,7 +180,7 @@ const JadwalMapelTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'Semua', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={8}
                 count={totalCount}                 // ← penting: total dari server
                 rowsPerPage={rowsPerPage}

@@ -177,6 +177,14 @@ describe('PanelAbsensi', () => {
     assert.deepEqual(status.map((b) => b.props['aria-pressed']), [false, false, false, false, false, false, true, false]);
   });
 
+  it('baris terkunci memesan tempat tombol Catatan tanpa tombol, supaya pilihan statusnya sejajar', async () => {
+    const pohon = gambar(await dasar());
+    const tombolCatatan = tombol(pohon, 'Catatan');
+    const ganjal = cariSemua(pohon, (e) => e.type === 'span' && e.props.className === 'bt tolak ia-ganjal');
+    assert.deepEqual([tombolCatatan.length, ganjal.length], [1, 1]);
+    assert.deepEqual([ganjal[0].props['aria-hidden'], teksPohon(ganjal[0])], ['true', 'Catatan']);
+  });
+
   it('tombol simpan mati selama mengirim, saat guru izin, dan selama jeda server', async () => {
     const mati = async (lain) => cariSemua(gambar(await dasar(lain)), (e) => e.type === 'button' && e.props.className === 'btn-p')[0].props.disabled;
     assert.equal(await mati(), false);

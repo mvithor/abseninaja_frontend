@@ -1,5 +1,5 @@
-// Panel rincian satu murid (rancangan `phOpenSheet`, tombol "Lihat" dan nama murid): kehadiran per hari, tugas, nilai, dan
-// tindak lanjut. Satu GET per pembukaan panel (kunci: murid dan rentang), tidak pernah diambil di muka untuk banyak baris.
+// Panel rincian satu murid (rancangan `phOpenSheet`, tombol "Lihat" dan nama murid): kehadiran per hari, tugas, dan nilai.
+// Catatan tindak lanjut rancangan tidak digambar: penanganan murid ada pada wali kelas dan BK. Satu GET per pembukaan panel (kunci: murid dan rentang), tidak pernah diambil di muka untuk banyak baris.
 // Hanya baca. Tanpa peringkat murid; isi catatan BK tidak ada di jawaban server.
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
@@ -14,9 +14,9 @@ import { PESAN_RINCIAN_TIDAK_ADA, susunRincianMurid, tanggalTampil } from '../at
 import { CAKUPAN } from '../tenggat';
 import useSisaTenggat from '../useSisaTenggat';
 import { useArahkanBilaTerlarang } from '../usePenggunaKepsek';
+import { KETERANGAN_HARI_INI_MENUNGGU } from '../../agenda-akademik/aturanLaporanKalender';
 import Ikon from '../desain/Ikon';
 import { VARIABEL } from '../desain/variabel';
-import StatusTindakLanjut from './StatusTindakLanjut';
 import '../desain/dasar.css';
 import '../desain/kg.css';
 import '../desain/kx2.css';
@@ -30,6 +30,8 @@ const STATUS = Object.freeze({
   sakit: ['Sakit', 'plus', 'sakit'],
   izin: ['Izin', 'dok', 'izin'],
   tanpa_keterangan: ['Tanpa keterangan', 'tanya', 'alpa'],
+  // Gaya sel kosong rancangan (garis putus) berwarna izin: belum diputuskan.
+  izin_menunggu: ['Izin menunggu', 'dok', 'izin'],
 });
 const LEGENDA = ['hadir', 'terlambat', 'sakit', 'izin', 'tanpa_keterangan'];
 const KARTU = [['tanpa_keterangan', 'tanpaKeterangan'], ['terlambat', 'terlambat'], ['sakit', 'sakit'], ['izin', 'izin']];
@@ -46,11 +48,15 @@ const judul = (teks, sub, aktif) => <h3 className="ph-h3"><span>{teks}<small>{su
 
 const bagianKehadiran = (r) => {
   const { hari, ringkasan: rk } = r.kehadiran;
+  // Kartu dan legenda Izin menunggu hanya bila ada; dengannya jumlah status tetap cocok dengan hari sekolah.
+  const adaMenunggu = rk.izinMenunggu > 0 || hari.some((h) => h.status === 'izin_menunggu');
+  const kartu = rk.izinMenunggu > 0 ? [...KARTU, ['izin_menunggu', 'izinMenunggu']] : KARTU;
+  const legenda = adaMenunggu ? [...LEGENDA, 'izin_menunggu'] : LEGENDA;
   return (
     <>
       {judul('Kehadiran', `${tulis(rk.hariSekolah)} hari sekolah dalam periode`, r.memenuhi?.tanpa_keterangan === true)}
       <div className="ph-st4">
-        {KARTU.map(([kunci, kolom]) => (
+        {kartu.map(([kunci, kolom]) => (
           <div key={kunci}>
             <span className="ic">{ikonStatus(kunci, 18)}</span>
             <span className="tx"><small>{STATUS[kunci][0]}</small><b>{tulis(rk[kolom])} <i>hari</i></b></span>
@@ -63,6 +69,13 @@ const bagianKehadiran = (r) => {
           const nama = `${tanggalTampil(h.tanggal)}: ${h.status === 'belum_ada_catatan' ? 'Belum ada catatan' : STATUS[h.status][0]}`;
           if (h.status === 'belum_ada_catatan') return <span className="ph-dc kg-off" key={h.tanggal} title={nama} role="img" aria-label={nama} />;
           const warna = STATUS[h.status][2];
+          if (h.status === 'izin_menunggu') {
+            return (
+              <span className="ph-dc kg-off" key={h.tanggal} title={nama} role="img" aria-label={nama} style={{ color: `var(--${warna}-t)` }}>
+                <Ikon nama={STATUS[h.status][1]} s={14} w={2} />
+              </span>
+            );
+          }
           return (
             <span className="ph-dc" key={h.tanggal} title={nama} role="img" aria-label={nama} style={{ background: `var(--${warna}-l)`, color: `var(--${warna}-t)` }}>
               <Ikon nama={STATUS[h.status][1]} s={14} w={2} />
@@ -71,7 +84,17 @@ const bagianKehadiran = (r) => {
         })}
       </div>
       <div className="ph-lg">
-        {LEGENDA.map((k) => <span key={k}>{ikonStatus(k, 14)}{STATUS[k][0]}</span>)}
+        {legenda.map((k) => (
+          <span key={k}>
+            {k === 'izin_menunggu' ? (
+              // Sama dengan kotak harinya (garis putus), supaya tidak tertukar dengan Izin.
+              <span className="ph-dc kg-off ph-dc-kecil" aria-hidden="true" style={{ color: `var(--${STATUS[k][2]}-t)` }}>
+                <Ikon nama={STATUS[k][1]} s={10} w={2} />
+              </span>
+            ) : ikonStatus(k, 14)}
+            {STATUS[k][0]}
+          </span>
+        ))}
         <span><span className="ph-dc kg-off ph-dc-kecil" aria-hidden="true" />Belum ada catatan</span>
       </div>
     </>
@@ -115,32 +138,6 @@ const bagianNilai = (r) => {
   return <>{judul('Nilai di bawah KKTP', sub, Boolean(n) && r.memenuhi?.nilai === true)}{isi}</>;
 };
 
-const bagianTindakLanjut = (r) => {
-  const tl = r.tindakLanjut;
-  return (
-    <>
-      <h3 className="ph-h3"><span>Catatan tindak lanjut</span></h3>
-      <div className="ph-tl">
-        <StatusTindakLanjut label={tl.statusLabel} warna={tl.statusWarna} tanggal={tl.pada} awalan={false} />
-        {tl.status === 'BELUM' && tl.riwayat.length === 0 ? <p>Belum ada catatan tindak lanjut untuk murid ini.</p> : (
-          <>
-            <ul className="ph-li ph-rwl" aria-label="Riwayat tindak lanjut">
-              {tl.riwayat.map((b) => (
-                <li className="ph-rw" key={b.kunci}>
-                  <span>{b.catatanLabel ? `${b.statusLabel}, ${b.catatanLabel}` : b.statusLabel}</span>
-                  {b.tanggal && <b>{tanggalTampil(b.tanggal)}</b>}
-                </li>
-              ))}
-            </ul>
-            {tl.adaLebih && <p>Menampilkan 10 riwayat terbaru.</p>}
-            <p>Isi catatan tidak ditampilkan di sini.</p>
-          </>
-        )}
-      </div>
-    </>
-  );
-};
-
 const RincianMurid = ({ buka, userId, murid, rentang = null, onTutup }) => {
   const siswaId = murid?.siswaId ?? null;
   const kueri = useQuery({
@@ -174,10 +171,10 @@ const RincianMurid = ({ buka, userId, murid, rentang = null, onTutup }) => {
   } else {
     isi = (
       <>
+        {kueri.data.meta?.hari_ini_menunggu === true && <Alert severity="info">{KETERANGAN_HARI_INI_MENUNGGU}</Alert>}
         {bagianKehadiran(r)}
         {bagianTugas(r)}
         {bagianNilai(r)}
-        {bagianTindakLanjut(r)}
       </>
     );
   }

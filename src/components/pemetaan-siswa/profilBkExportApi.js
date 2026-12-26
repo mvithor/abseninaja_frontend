@@ -50,7 +50,7 @@ export const exportProfilBkPdf = async (siswaId, { includeRiwayat = true, includ
     throw new Error('Gagal membuat dokumen, coba lagi.');
   }
 
-  const nama = namaDariHeader(response.headers?.['content-disposition'], `Profil-BK-${(namaSiswa || 'Siswa').replace(/\s+/g, '-')}.pdf`);
+  const nama = namaDariHeader(response.headers?.['content-disposition'], `Profil-BK-${(namaSiswa || 'Murid').replace(/\s+/g, '-')}.pdf`);
   const url = URL.createObjectURL(new Blob([response.data], { type: 'application/pdf' }));
 
   if (inline) {

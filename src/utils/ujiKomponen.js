@@ -49,7 +49,7 @@ const proksi = new Proxy(Function.prototype, {
     if (typeof kunci !== 'string' || kunci in sasaran) return sasaran[kunci];
     if (kunci === 'styled') return () => () => buat('Styled');
     if (kunci === 'useTheme') return () => ({
-      palette: { mode: 'light', background: { paper: '#fff', default: '#fff' }, action: { hover: '#eee' }, divider: '#ddd', grey: { 50: '#fafafa', 900: '#111' } },
+      palette: { mode: 'light', background: { paper: '#fff', default: '#fff' }, action: { hover: '#eee' }, divider: '#ddd', grey: { 50: '#fafafa', 900: '#111' }, text: {}, primary: {} },
       shadows: Array(25).fill('none'),
     });
     if (kunci === '__esModule') return undefined;
@@ -70,6 +70,7 @@ export const useNavigate = () => u().navigate || (() => {});
 export const useParams = () => u().params || {};
 export const useSearchParams = () => u().searchParams || [new URLSearchParams(), () => {}];
 export const useLocation = () => u().location || { pathname: '/', search: '' };
+export const useOutletContext = () => u().outletContext || {};
 export const Navigate = function Navigate() { return null; };
 export const Outlet = function Outlet() { return null; };
 export const Link = function Link() { return null; };
@@ -94,11 +95,16 @@ module.exports = {
   onlineManager: inti.onlineManager,
   keepPreviousData: inti.keepPreviousData,
   useQueryClient: () => u().queryClient,
+  QueryClientProvider: function QueryClientProvider() { return null; },
   useQuery: (opsi) => u().useQuery(opsi),
   // Bawaan: tiap kueri lewat useQuery tiruan, supaya uji lama tidak perlu tahu.
   useQueries: ({ queries }) => (u().useQueries ? u().useQueries(queries) : queries.map((q) => u().useQuery(q))),
   useInfiniteQuery: (opsi) => u().useInfiniteQuery(opsi),
-  useMutation: (opsi) => u().useMutation(opsi),
+  // Tanpa bawaan: mutasi tiruan yang diam membuat uji lolos tanpa memeriksa pengiriman.
+  useMutation: (opsi) => {
+    if (!u().useMutation) throw new Error('ujiKomponen: komponen ini memakai useMutation, sediakan __uji.useMutation');
+    return u().useMutation(opsi);
+  },
   useIsMutating: (saringan) => u().useIsMutating?.(saringan) ?? 0,
 };
 `;
@@ -252,6 +258,14 @@ export function renderDangkal(komponen, props = {}) {
   // Membongkar komponen: menjalankan pembersih semua efek, seperti saat halaman dilepas.
   const bongkar = () => { slot.forEach((isi) => { if (isi && typeof isi.bersih === 'function') { isi.bersih(); isi.bersih = undefined; } }); };
   return { render, bongkar };
+}
+
+/** Membuka `Dropdown` nyata dari elemennya lalu mengklik satu butir; tanpa `nilai` berarti butir yang sedang terpasang. */
+export function pilihButirDropdown(elemen, nilai) {
+  const d = renderDangkal(elemen.type, elemen.props);
+  cariSemua(d.render(), (el) => el.props.role === 'combobox' && el.props.onClick)[0].props.onClick();
+  cariSemua(d.render(), (el) => el.props.role === 'option'
+    && (nilai === undefined ? el.props['aria-selected'] : el.props.id.endsWith(`-o-${nilai}`)))[0].props.onClick();
 }
 
 const adalahElemen = (nilai) => Boolean(nilai) && typeof nilai === 'object' && Boolean(nilai.$$typeof);

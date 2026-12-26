@@ -6,10 +6,11 @@ import Ikon from '../desain/Ikon.jsx';
 import Kartu from '../desain/Kartu.jsx';
 import GrafikBatang from './GrafikBatang.jsx';
 import { labelHariPendek } from './aturanRingkasan.js';
-import { persenHadir } from './aturanK1.js';
+import { persenTitik } from './aturanK1.js';
 
 const OPSI = [{ nilai: '7', teks: '7 hari terakhir' }, { nilai: '30', teks: '30 hari terakhir' }];
 const kosong = (nilai) => nilai ?? '-';
+const teksPersen = (nilai) => (nilai === null ? '-' : `${nilai.toLocaleString('id-ID')}%`);
 
 const Tabel = ({ batang }) => (
   <div className="kx-tbw">
@@ -23,8 +24,8 @@ const Tabel = ({ batang }) => (
           </tr>
         ) : (
           <tr key={b.tanggal}>
-            <td>{labelHariPendek(b.tanggal)}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
-            <td>{persenHadir(b.hadir, b.total) === null ? '-' : `${persenHadir(b.hadir, b.total).toLocaleString('id-ID')}%`}</td>
+            <td>{`${labelHariPendek(b.tanggal)}${b.sementara ? ' (sementara)' : ''}`}</td><td>{kosong(b.hadir)}</td><td>{kosong(b.terlambat)}</td><td>{kosong(b.sakit)}</td><td>{kosong(b.izin)}</td><td>{kosong(b.alpa)}</td>
+            <td>{teksPersen(persenTitik(b))}</td>
           </tr>
         )))}
       </tbody>
@@ -36,6 +37,8 @@ Tabel.propTypes = { batang: PropTypes.array.isRequired };
 const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7', dipilih, onPilih }) => {
   const [tampil, setTampil] = useState('grafik');
   const periode = `${hari} hari terakhir`;
+  // Hari yang batangnya tampil tetapi belum masuk rata-rata (server mengirim `sementara`).
+  const hariSementara = (tren?.batang ?? []).filter((b) => b.sementara && b.absen !== null).map((b) => labelHariPendek(b.tanggal)).join(', ');
   const tombol = (nilai, label, ikon) => (
     <button type="button" aria-pressed={tampil === nilai} aria-label={label} onClick={() => setTampil(nilai)}>
       <Ikon nama={ikon} s={18} />
@@ -68,9 +71,10 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
         <>
           {tren.rataAbsen === null ? (
             <p className="kx-fo" role="status">
-              {tren.batang.every((b) => b.libur)
+              {tren.hanyaSementara && 'Angka hari ini masih sementara, jadi belum masuk rata-rata.'}
+              {!tren.hanyaSementara && (tren.batang.every((b) => b.libur)
                 ? `Libur selama ${periode}, tanpa data kehadiran.`
-                : `Belum ada data kehadiran pada ${periode}.`}
+                : `Belum ada data kehadiran pada ${periode}.`)}
             </p>
           ) : (
             <div className="kx-hl">
@@ -87,6 +91,10 @@ const KartuTren = ({ hari, onHari, tren, memuat, galat, onUlang, kelas = 'kx-7',
           {tampil === 'tabel' ? <Tabel batang={tren.batang} /> : <GrafikBatang batang={tren.batang} dipilih={dipilih} onPilih={onPilih} />}
           {tampil === 'grafik' && tren.batang.some((b) => b.libur || b.tanpaData) && (
             <p className="kx-fo">Arsir: libur. Garis putus-putus: belum ada data.</p>
+          )}
+          {/* Bila hanya hari ini yang berangka, baris status di atas sudah menyatakannya. */}
+          {tampil === 'grafik' && hariSementara && !tren.hanyaSementara && (
+            <p className="kx-fo">{`${hariSementara} (sementara): belum masuk rata-rata.`}</p>
           )}
           <p className="kx-fo">
             {tampil === 'tabel' && 'Sumber: absensi harian dan kalender.'}

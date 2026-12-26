@@ -4,11 +4,14 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack, Typography,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { IconLock } from '@tabler/icons-react';
 import { simpanNilaiTp, pesanGalat } from '../api';
 import {
   bacaNilaiSel, tampilNilai, uraiTempel, terapkanTempel, hitungPengosongan,
 } from './tempel';
-import { rentangNilai, RENTANG } from '../rentang';
+import {
+  adaKktpTp, ambangTp, rentangNilai, tampilAngka, RENTANG,
+} from '../rentang';
 import { judulLm, labelTp } from '../label';
 import IkonRentang from '../komponen/IkonRentang';
 import JudulTab from '../komponen/JudulTab';
@@ -20,12 +23,17 @@ import { gayaGrid } from './gayaGrid';
 import { cariTpId, labelTpRingkas, legendaSebaran } from '../ringkasan/ringkasan';
 import AlertOtomatis from 'src/components/alerts/AlertOtomatis';
 import { KEPASTIAN, kepastianSimpan, pesanSimpanGagal } from '../kepastian';
+import useSelTerkunci from '../nilai-aplikasi/useSelTerkunci';
+import {
+  kunciDariGalat, pesanTempel, teksDitolakTerkunci, terkunciAbsenin,
+} from '../nilai-aplikasi/aturan';
 
 const kunci = (siswaId, tpId) => `${siswaId}:${tpId}`;
 const potongJudul = (teks) => (teks.length > 28 ? `${teks.slice(0, 27)}…` : teks);
 
 export default function NilaiTpGrid({
   kelasId, kelas, siswa, lm, nilaiTp, readOnly, kelolaMurid = true, onTersimpan, sorot, onHapusSorot,
+  terkunci: terkunciServer, memeriksaKunci = false, onKotor,
 }) {
   const tpList = useMemo(
     () => lm.flatMap((m) => m.tp.map((t) => ({ ...t, lmId: m.id }))),
@@ -48,6 +56,14 @@ export default function NilaiTpGrid({
   const w = warnaRingkasan(useTheme());
 
   const jumlahKotor = Object.keys(edit).length;
+  // Sel hasil salinan nilai aplikasi: tidak bisa diketik, dilewati saat tempel, dan tidak pernah ikut terkirim.
+  const { terkunci, tandai } = useSelTerkunci({
+    dariServer: terkunciServer, edit, setEdit, setPesan,
+  });
+
+  // Panel "Nilai dari aplikasi" mematikan tautan dan penyegaran selama ada isian yang belum disimpan.
+  useEffect(() => { onKotor?.(jumlahKotor); }, [jumlahKotor, onKotor]);
+  useEffect(() => () => onKotor?.(0), [onKotor]);
 
   // Sorotan dari Ringkasan: satu kolom TP diberi penanda dan digulir ke tampilan. Tidak mengubah data atau isian.
   const tpSorot = sorot ? cariTpId(lm, sorot.lm, sorot.tp) : null;
@@ -92,19 +108,20 @@ export default function NilaiTpGrid({
 
   const tempel = (e, r, c) => {
     const data = uraiTempel(e.clipboardData.getData('text'));
-    if (data.length === 0 || (data.length === 1 && data[0].length === 1)) return; // satu nilai: biarkan bawaan
+    const satu = data.length === 1 && data[0].length === 1;
+    if (data.length === 0 || (satu && !terkunci.has(kunci(siswa[r].id, tpList[c].id)))) return; // satu nilai: biarkan bawaan
     e.preventDefault();
     const { perubahan, terpotong } = terapkanTempel({
       data, mulaiBaris: r, mulaiKolom: c, jumlahBaris: siswa.length, jumlahKolom: tpList.length,
     });
-    setEdit((prev) => perubahan.reduce(
+    const bebas = perubahan.filter((p) => !terkunci.has(kunci(siswa[p.baris].id, tpList[p.kolom].id)));
+    const dilewati = perubahan.length - bebas.length;
+    setEdit((prev) => bebas.reduce(
       (acc, p) => terapkanSel(acc, kunci(siswa[p.baris].id, tpList[p.kolom].id), p.teks),
       prev,
     ));
     setGalatServer({});
-    setPesan(terpotong > 0
-      ? { jenis: 'warning', teks: `${perubahan.length} sel ditempel. ${terpotong} sel di luar tabel diabaikan.` }
-      : { jenis: 'info', teks: `${perubahan.length} sel ditempel. Periksa lalu klik Simpan.` });
+    setPesan(pesanTempel({ ditempel: bebas.length, dilewati, terpotong }));
   };
 
   const tombol = (e, r, c) => {
@@ -122,16 +139,21 @@ export default function NilaiTpGrid({
 
   // Mengosongkan nilai yang sudah tersimpan tidak bisa dibatalkan, jadi diminta konfirmasi dulu.
   const mintaSimpan = () => {
+    if (memeriksaKunci) {
+      setPesan({ jenis: 'info', teks: 'Masih memeriksa sel dari aplikasi. Tekan Simpan nilai sekali lagi sebentar.' });
+      return;
+    }
     const kosong = hitungPengosongan(edit, server);
     if (kosong > 0) setKonfirmasiKosong(kosong); else simpan();
   };
 
   const simpan = async () => {
     setKonfirmasiKosong(0);
-    const sel = Object.entries(edit).map(([k, teks]) => {
+    const sel = Object.entries(edit).filter(([k]) => !terkunci.has(k)).map(([k, teks]) => {
       const [siswaId, tpId] = k.split(':').map(Number);
       return { siswa_id: siswaId, tp_id: tpId, nilai: bacaNilaiSel(teks).nilai };
     });
+    if (sel.length === 0) return;
     setSibuk(true);
     setPesan(null);
     setGalatServer({});
@@ -148,6 +170,17 @@ export default function NilaiTpGrid({
       if (sudah.size > 0) {
         setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !sudah.has(k))));
         onTersimpan();
+      }
+      // Ada sel yang sudah disalin dari aplikasi: server menolak seluruh kiriman. Hanya isian sel itu yang dibuang.
+      if (terkunciAbsenin(error)) {
+        const ditolak = kunciDariGalat(error, 'tp_id');
+        tandai(ditolak);
+        setEdit((prev) => Object.fromEntries(Object.entries(prev).filter(([k]) => !ditolak.includes(k))));
+        const adaSisa = sel.length > sudah.size + ditolak.length;
+        setPesan({ jenis: 'warning', teks: teksDitolakTerkunci(ditolak.length, sudah.size > 0, adaSisa) });
+        // Potongan yang sudah tersimpan di atas sudah memicu muat ulang.
+        if (sudah.size === 0) onTersimpan();
+        return;
       }
       const peta = {};
       (error.response?.data?.galat ?? []).forEach((g) => {
@@ -184,7 +217,10 @@ export default function NilaiTpGrid({
         butir={[
           'Ketik langsung, atau salin blok nilai dari Excel lalu tempel (Ctrl+V) di sel awal.',
           <>Sel kosong berarti belum dinilai; <b>0</b> adalah nilai nol.</>,
-          'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini.',
+          adaKktpTp(lm)
+            ? 'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini. TP yang mencantumkan KKTP di judul kolomnya memakai angka itu.'
+            : 'Ikon di samping nilai menunjukkan rentang pencapaian menurut batas kelas ini.',
+          ...(terkunci.size > 0 ? ['Sel bergembok diisi dari aplikasi. Untuk mengubahnya, ubah nilai di Tugas atau Penilaian asalnya.'] : []),
         ]}
       />
       <Box component="section" role="group" aria-label="Keterangan ikon rentang nilai" sx={{ ...gayaKartu(w), px: 3, py: 2.5 }}>
@@ -231,7 +267,10 @@ export default function NilaiTpGrid({
             </tr>
             <tr>
               {tpList.map((t) => (
-                <th key={t.id} data-tp={t.id} className={[t.id === tpSorot && 'sorot', awalLm.has(t.id) && 'awal-lm'].filter(Boolean).join(' ') || undefined} title={t.rumusan || undefined}>{labelTp(t)}</th>
+                <th key={t.id} data-tp={t.id} className={[t.id === tpSorot && 'sorot', awalLm.has(t.id) && 'awal-lm'].filter(Boolean).join(' ') || undefined} title={t.rumusan || undefined}>
+                  {labelTp(t)}
+                  {t.kktp != null && <Box component="small" sx={{ display: 'block', fontSize: 12, fontWeight: 400, color: w.sekunder }}>{`KKTP ${tampilAngka(t.kktp)}`}</Box>}
+                </th>
               ))}
             </tr>
           </thead>
@@ -242,17 +281,21 @@ export default function NilaiTpGrid({
                 <td className="nama" title={s.nama}>{s.nama}<TandaKeluar tanggal={s.keluar_pada} /></td>
                 {tpList.map((t, c) => {
                   const k = kunci(s.id, t.id);
-                  const diEdit = k in edit;
+                  const dikunci = terkunci.has(k);
+                  const diEdit = !dikunci && k in edit;
                   const teks = diEdit ? edit[k] : tampilNilai(server.get(k));
                   const baca = bacaNilaiSel(teks);
-                  const galat = (diEdit && baca.galat) || galatServer[k];
+                  const galat = !dikunci && ((diEdit && baca.galat) || galatServer[k]);
                   const efektif = galat ? null : baca.nilai;
-                  const rentang = galat ? RENTANG.BELUM_DINILAI : rentangNilai(efektif, ambang);
+                  const rentang = galat ? RENTANG.BELUM_DINILAI : rentangNilai(efektif, ambangTp(ambang, t));
                   let kelasSel = awalLm.has(t.id) ? 'sel awal-lm' : 'sel';
                   if (t.id === tpSorot) kelasSel += ' sorot';
                   if (galat) kelasSel += ' salah'; else if (diEdit) kelasSel += ' kotor';
+                  if (dikunci) kelasSel += ' terkunci';
+                  let judulSel = galat || (diEdit ? 'Belum disimpan' : undefined);
+                  if (dikunci) judulSel = 'Dari aplikasi. Ubah angkanya di nilai asalnya.';
                   return (
-                    <td key={t.id} className={kelasSel} title={galat || (diEdit ? 'Belum disimpan' : undefined)}>
+                    <td key={t.id} className={kelasSel} title={judulSel}>
                       <div className="isi">
                         <span className="tanda">
                           {galat ? <span aria-hidden="true">!</span> : <IkonRentang rentang={rentang} />}
@@ -262,13 +305,14 @@ export default function NilaiTpGrid({
                           data-r={r}
                           data-c={c}
                           inputMode="decimal"
-                          readOnly={readOnly}
-                          aria-label={`Nilai ${s.nama}, ${labelTp(t)}`}
+                          readOnly={readOnly || dikunci}
+                          aria-label={`Nilai ${s.nama}, ${labelTp(t)}${dikunci ? ', dari aplikasi, terkunci' : ''}`}
                           aria-invalid={galat ? 'true' : undefined}
                           onChange={(e) => ubahSel(k, e.target.value)}
                           onPaste={(e) => !readOnly && tempel(e, r, c)}
                           onKeyDown={(e) => tombol(e, r, c)}
                         />
+                        {dikunci && <span className="gembok" aria-hidden="true"><IconLock size={14} /></span>}
                       </div>
                     </td>
                   );
@@ -318,4 +362,7 @@ NilaiTpGrid.propTypes = {
   onTersimpan: PropTypes.func.isRequired,
   sorot: PropTypes.shape({ lm: PropTypes.number, tp: PropTypes.number }),
   onHapusSorot: PropTypes.func,
+  terkunci: PropTypes.instanceOf(Set),
+  memeriksaKunci: PropTypes.bool,
+  onKotor: PropTypes.func,
 };

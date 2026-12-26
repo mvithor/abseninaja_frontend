@@ -1,0 +1,105 @@
+/* Gaya khusus dasbor Waka (home), disalin dari rancangan dasbor-waka-kurikulum.html. Gaya bersama ada di
+   ../tampilan/waka.css. */
+.wk .wg2.wprog{align-items:stretch}
+
+/* progres: kolom bertumpuk */
+.wk .wgraf{display:flex;flex-direction:column}
+.wk .wbig{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin:0 0 20px}
+.wk .wbig b{font:600 40px/1.1 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
+.wk .wbig span{font-size:13px;color:var(--t5)}
+.wk .wcols{list-style:none;margin:auto 0 0;padding:0;display:grid;align-items:start}
+.wk .wcols li{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.wk .wcol{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px;max-width:100%;padding:8px 0;border:1.5px solid transparent;border-radius:12px;background:transparent}
+.wk .wcol:hover{background:var(--kb)}
+.wk .wcol.on{border-color:var(--t9)}
+.wk .wup,.wk .wdn{display:flex;flex-direction:column;gap:3px;width:36px}
+.wk .wup{justify-content:flex-end}
+.wk .wup i,.wk .wdn i{display:block;width:100%;border-radius:6px}
+.wk .wbase{width:36px;height:1px;background:var(--t4)}
+.wk .wcol:not(.on) i{opacity:.45}
+.wk .wcol:not(.on):hover i{opacity:.75}
+.wk .wlb{display:flex;flex-direction:column;align-items:center;gap:2px}
+.wk .wlb b{font:600 13px/1.4 'Open Sans',sans-serif}
+.wk .wlb>span{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--t5);font-variant-numeric:tabular-nums}
+.wk .wlb em{display:flex;color:var(--alpa-t)}
+.wk .wlg{list-style:none;display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0 0;padding:0}
+.wk .wlg button{position:relative;display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;font-size:13px;line-height:1.6;color:var(--t7)}
+.wk .wlg button::after{content:'';position:absolute;inset:-4px -8px}
+.wk .wlg button:hover span{text-decoration:underline}
+.wk .wlg i{flex:0 0 10px;height:10px;border-radius:3px}
+.wk .wlg b{font:600 13px 'Open Sans',sans-serif;color:var(--t9);font-variant-numeric:tabular-nums}
+.wk .wcap{margin:14px 0 0;font-size:12px;line-height:1.6;color:var(--t5)}
+.wk .wtip{display:none;position:absolute;z-index:20;top:8px;left:calc(50% + 36px);width:208px;padding:10px 12px;background:var(--kp);border:1px solid var(--gr);border-radius:var(--r-btn);box-shadow:var(--sh-menu);font-size:12px;pointer-events:none}
+.wk .wcols li:nth-child(n+5) .wtip{left:auto;right:calc(50% + 36px)}
+.wk .wtip>span{display:flex;align-items:center;gap:8px;min-height:22px}
+.wk .wtip b{margin-left:auto;font-variant-numeric:tabular-nums}
+.wk .wtip i{width:8px;height:8px;border-radius:2px}
+.wk .wtip .wtt{justify-content:space-between;border-bottom:1px solid var(--gr);margin-bottom:4px;padding-bottom:6px;font-size:13px}
+.wk .wtip .wtt b{margin:0}
+@media (hover:hover){.wk .wcol:hover~.wtip,.wk .wcol:focus-visible~.wtip{display:block}}
+
+/* rincian satu jenis */
+.wk .wsrc{display:flex;flex-direction:column}
+.wk .wsl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+.wk .wsr{display:flex;align-items:center;gap:10px;font-size:13px}
+.wk .wsr>i{flex:0 0 10px;height:10px;border-radius:3px}
+.wk .wsr>span{flex:1;color:var(--t7)}
+.wk .wsr>b{font:600 16px 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
+.wk .wsr small{font:400 12px 'Open Sans',sans-serif;color:var(--t5)}
+.wk .wsg{display:block;height:4px;margin-top:8px;border-radius:2px;background:var(--kb);overflow:hidden}
+.wk .wsg i{display:block;height:100%}
+.wk .wsb{margin:20px 0;padding-top:16px;border-top:1px solid var(--gr)}
+.wk .wsrc .dabt{margin-top:auto}
+
+/* antrean kerja */
+.wk .wtb{display:flex;gap:4px;padding:4px;margin-bottom:18px;border-radius:var(--r-btn);background:var(--kb);overflow-x:auto}
+.wk .wtb button{display:flex;flex:1 0 auto;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;font:600 13px/1 'Open Sans',sans-serif;color:var(--t7);white-space:nowrap}
+.wk .wtb button span{min-width:22px;padding:4px 6px;border-radius:6px;background:var(--kp);font-size:12px;text-align:center}
+.wk .wtb button[aria-selected=true]{background:var(--kp);color:var(--m800);box-shadow:0 1px 4px rgba(24,22,45,.14)}
+.wk .wtb button[aria-selected=true] span{background:var(--m100)}
+.wk .wsisa{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px}
+.wk .wsisa p{margin:0;font-size:13px;color:var(--t5)}
+
+/* tenggat terdekat */
+.wk .whit{display:flex;align-items:baseline;gap:10px}
+.wk .whit b{font:600 48px/1.1 'Poppins',sans-serif;color:var(--m700)}
+.wk .whit span{font:600 16px 'Poppins',sans-serif}
+.wk .wnj{margin:6px 0 0;font-size:13px;line-height:1.75;color:var(--t5)}
+.wk .wnj b{color:var(--t9)}
+.wk .wnext .wnj+.dabt{margin-top:16px}
+
+/* kelengkapan */
+.wk .wkl{display:flex;align-items:center;justify-content:center;gap:24px}
+.wk .wrg{position:relative;flex:0 0 128px;height:128px}
+.wk .wrg svg{display:block}
+.wk .wrg b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 26px 'Poppins',sans-serif}
+.wk .wkl dl{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.wk .wkl dt{font-size:12px;color:var(--t5)}
+.wk .wkl dd{margin:0}
+.wk .wkl dd button{position:relative;padding:0;border:0;background:transparent;font:600 16px/1.5 'Poppins',sans-serif;color:var(--t9)}
+.wk .wkl dd button::after{content:'';position:absolute;inset:-6px -12px}
+.wk .wkl dd button:hover{color:var(--m700);text-decoration:underline}
+
+@media (max-width:1100px){
+ .wk .wsamp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ /* kartu ketiga sendirian di barisnya: selebar kisi, tanpa separuh baris kosong */
+ .wk .wsamp>:last-child:nth-child(odd){grid-column:1/-1}
+}
+@media (max-width:720px){
+ .wk .wsamp{display:flex;align-items:stretch}
+ .wk .wkb .wak{flex:1 1 100%;justify-content:flex-end}
+ .wk .wtb{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+ .wk .wtb button{justify-content:space-between;white-space:normal;text-align:left}
+ .wk .wcol{width:38px}
+ .wk .wup,.wk .wdn,.wk .wbase{width:26px;max-width:100%}
+ .wk .wlb b,.wk .wlb>span{font-size:11px}
+ /* kolom sekitar 40px: angka di atas ikon tenggat, angka panjang patah di garis miring */
+ .wk .wlb{max-width:100%;text-align:center}
+ .wk .wlb>span{flex-direction:column-reverse;gap:2px}
+ .wk .wlx{display:none}
+ .wk .wtip{display:none!important}
+}
+@media (max-width:420px){
+ .wk .wkl{flex-direction:column;gap:16px}
+ .wk .wkl dl{align-self:stretch}
+}

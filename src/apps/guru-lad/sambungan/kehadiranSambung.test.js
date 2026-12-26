@@ -47,13 +47,13 @@ test('isian guru dipisah: diganti, mulai mengikuti, disimpan sementara, dan disi
   const r = ringkasKehadiran(CONTOH_KEHADIRAN);
   assert.deepEqual(r.kelompok.map((k) => [k.kunci, k.baris.length]), [['ditimpa', 1], ['disamakan', 1], ['tertunda', 1], ['tetap', 1]]);
   const k = kelompok(r);
-  assert.equal(k.ditimpa.baris[0].teks, 'Rina Contoh (NIS 0001) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: Izin menjadi Hadir');
-  assert.equal(k.disamakan.baris[0].teks, 'Budi Contoh (NIS 0002) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: tetap Sakit');
+  assert.equal(k.ditimpa.baris[0].teks, 'Rina Contoh (NISN 0001) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: Izin menjadi Hadir');
+  assert.equal(k.disamakan.baris[0].teks, 'Budi Contoh (NISN 0002) · P1, Senin, 3 Agustus 2026, 07.00 sampai 08.20: tetap Sakit');
   assert.equal(
     k.tertunda.baris[0].teks,
-    'Rina Contoh (NIS 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin disimpan (belum ada absensi mapelnya)',
+    'Rina Contoh (NISN 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin disimpan (belum ada absensi mapelnya)',
   );
-  assert.equal(k.tetap.baris[0].teks, 'Budi Contoh (NIS 0002) · P3 buatan guru, Rabu, 12 Agustus 2026: Sakit disimpan (pertemuan buatan guru)');
+  assert.equal(k.tetap.baris[0].teks, 'Budi Contoh (NISN 0002) · P3 buatan guru, Rabu, 12 Agustus 2026: Sakit disimpan (pertemuan buatan guru)');
   assert.equal(k.ditimpa.severity, 'warning');
   assert.match(k.ditimpa.keterangan, /tidak dapat dikembalikan/);
   assert.match(k.disamakan.keterangan, /ikut terhapus kelak bila absensinya dihapus atau diliburkan/);
@@ -68,9 +68,9 @@ test('perubahan lain memakai hitungan penuh `jumlah`, bukan `diubah` dan `diisi`
   const r = ringkasKehadiran({ ...CONTOH_KEHADIRAN, diubah: 99 });
   assert.equal(r.lain.ringkasan, '2 isian ditambahkan, 1 salinan Abseninaja diperbarui.');
   assert.deepEqual(r.lain.baris.map((b) => b.teks), [
-    'Budi Contoh (NIS 0002) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Hadir menjadi Alpa',
-    'Budi Contoh (NIS 0002) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
-    'Citra Contoh (NIS 0003) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
+    'Budi Contoh (NISN 0002) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Hadir menjadi Alpa',
+    'Budi Contoh (NISN 0002) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
+    'Citra Contoh (NISN 0003) · pertemuan baru, Senin, 17 Agustus 2026, 07.00 sampai 08.20: Hadir ditambahkan',
   ]);
   assert.equal(r.lain.terpotong, null);
 });
@@ -144,7 +144,7 @@ test('isian yang dihapus karena Libur: kelompok sendiri dengan peringatan tegas,
   assert.equal(dihapus.judul, 'Dihapus karena Libur di Abseninaja');
   assert.equal(dihapus.severity, 'error');
   assert.match(dihapus.keterangan, /hilang saat disetujui karena hari itu Libur di Abseninaja.*tidak dapat dikembalikan/);
-  assert.equal(dihapus.baris[0].teks, 'Rina Contoh (NIS 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin dihapus');
+  assert.equal(dihapus.baris[0].teks, 'Rina Contoh (NISN 0001) · P2, Senin, 10 Agustus 2026, 07.00 sampai 08.20: Izin dihapus');
   assert.match(labelPersetujuan(r), /diganti: 1, tidak dapat dikembalikan\. Isian kehadiran guru yang dihapus karena hari itu Libur di Abseninaja: 1, tidak dapat dikembalikan\./);
   assert.doesNotMatch(labelPersetujuan(ringkasKehadiran(NOL)), /dihapus/);
   assert.equal(r.tertahan, null);

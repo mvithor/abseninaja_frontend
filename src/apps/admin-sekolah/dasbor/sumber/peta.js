@@ -5,6 +5,8 @@ export const JALUR_PETA = '/api/v1/admin-sekolah/dasbor/tidak-hadir-per-kelas';
 export const KELAS_DI_KARTU = 8;
 
 const larik = (nilai) => (Array.isArray(nilai) ? nilai : []);
+// Tanpa satu pun sel berangka, total 0 dari server bukan "tidak ada yang absen".
+const tanpaAngka = (harian) => harian.every((s) => s.tidakHadir === null);
 
 export function petakanPeta(badan) {
   const data = badan?.data;
@@ -12,28 +14,37 @@ export function petakanPeta(badan) {
   const hari = data.hari.slice(-7).map((h) => ({ tanggal: h.tanggal, lengkap: h.lengkap !== false }));
   const kelas = data.kelas.map((k) => {
     const perTanggal = new Map(larik(k.harian).map((h) => [h.tanggal, h]));
+    // Urutan sel mengikuti `hari`, bukan urutan larik server.
+    const harian = hari.map(({ tanggal, lengkap }) => {
+      const h = perTanggal.get(tanggal);
+      // Server baru mengirim `murid_wajib` dan `belum_tercatat` per sel. Murid wajib 0 = hari itu tidak dihitung (tanpa
+      // pemindaian), null = kelas libur; semua murid wajib belum tercatat = belum ada yang diketahui.
+      const belum = h?.murid_wajib > 0 && h.belum_tercatat === h.murid_wajib;
+      const tanpaHitungan = h?.murid_wajib === 0 || belum;
+      const angka = (nilai) => (tanpaHitungan ? null : angkaAtauNull(nilai));
+      const tidakHadir = h && h.kbm !== false ? angka(h.tidak_hadir) : null;
+      return {
+        tanggal,
+        lengkap,
+        // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
+        kbm: h ? h.kbm !== false : null,
+        tidakHadir,
+        sakit: angka(h?.sakit),
+        izin: angka(h?.izin),
+        tanpaKeterangan: angka(h?.tanpa_keterangan),
+        ...(h?.murid_wajib !== undefined && { muridWajib: angkaAtauNull(h.murid_wajib) }),
+      };
+    });
+    // Hanya bila server mengirim `murid_wajib`: server lama tampil seperti sebelumnya.
+    const totalTidakDiketahui = harian.some((s) => s.muridWajib !== undefined) && tanpaAngka(harian);
     return {
       id: k.kelas_id,
       nama: String(k.nama_kelas ?? '-'),
       tingkatId: k.tingkat_id ?? null,
       tingkat: String(k.tingkat ?? ''),
       jumlahMurid: angkaAtauNull(k.jumlah_murid),
-      total: angkaAtauNull(k.total),
-      // Urutan sel mengikuti `hari`, bukan urutan larik server.
-      harian: hari.map(({ tanggal, lengkap }) => {
-        const h = perTanggal.get(tanggal);
-        const tidakHadir = h && h.kbm !== false ? angkaAtauNull(h.tidak_hadir) : null;
-        return {
-          tanggal,
-          lengkap,
-          // null: barisnya tidak dikirim, jadi tidak diketahui (bukan "tidak wajib hadir").
-          kbm: h ? h.kbm !== false : null,
-          tidakHadir,
-          sakit: angkaAtauNull(h?.sakit),
-          izin: angkaAtauNull(h?.izin),
-          tanpaKeterangan: angkaAtauNull(h?.tanpa_keterangan),
-        };
-      }),
+      total: totalTidakDiketahui ? null : angkaAtauNull(k.total),
+      harian,
     };
   });
   // `tanggal`: hari ini menurut server (zona sekolah); server lama belum mengirimnya.
@@ -41,6 +52,24 @@ export function petakanPeta(badan) {
 }
 
 export const ambilPeta = (klien) => ambilAtauBelumTersedia(klien, JALUR_PETA, petakanPeta);
+
+/**
+ * Cadangan untuk server yang petanya belum mengirim `murid_wajib`: hari tanpa data dikenali dari seri ringkasan (dasbor
+ * yang sama), dan selnya menjadi "belum ada data", bukan 0 murid tidak hadir. Sel yang membawa `muridWajib` tidak diubah.
+ */
+export function tandaiTanpaData(kelas, ringkasan) {
+  const kosong = new Set([ringkasan?.hariIni, ...(ringkasan?.seri ?? [])].filter((h) => h?.muridWajib === 0).map((h) => h.tanggal));
+  if (kosong.size === 0) return kelas;
+  return kelas.map((k) => {
+    let dikosongkan = false;
+    const harian = k.harian.map((s) => {
+      if (s.muridWajib !== undefined || !kosong.has(s.tanggal)) return s;
+      if (s.tidakHadir !== null) dikosongkan = true;
+      return { ...s, tidakHadir: null, sakit: null, izin: null, tanpaKeterangan: null };
+    });
+    return { ...k, harian, ...(dikosongkan && tanpaAngka(harian) && { total: null }) };
+  });
+}
 
 /** Lima tingkat: 0-1, 2-3, 4-5, 6-7, 8+. null = sel kosong bertanda. */
 export function tingkatWarna(jumlah) {

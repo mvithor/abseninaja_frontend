@@ -25,7 +25,7 @@ export default function useKandidat({ tanggal, jadwalIds, kecualikan }) {
   const [pilihan, setPilihan] = useState(KOSONG);
 
   const menunggu = reda !== kini;
-  const daftar = (menunggu ? [] : kueri.data ?? []).filter((k) => String(k.pegawai_id) !== String(kecualikan));
+  const daftar = (menunggu ? [] : kueri.data?.daftar ?? []).filter((k) => String(k.pegawai_id) !== String(kecualikan));
   // Daftar "terbaru": sesudah jeda, tidak sedang diambil ulang, dan pengambilan terakhirnya tidak gagal.
   const siap = Boolean(ids) && !menunggu && Boolean(kueri.data) && !kueri.isFetching && !kueri.isError;
   const terpilih = pilihan.kunci === kini ? daftar.find((k) => String(k.pegawai_id) === pilihan.id) : undefined;
@@ -37,6 +37,8 @@ export default function useKandidat({ tanggal, jadwalIds, kecualikan }) {
     kueri,
     menunggu,
     terpilih,
+    /** Keadaan izin guru asal untuk tanggal dan jam ini; null selagi belum diketahui atau server lama. */
+    guruAsal: !ids || menunggu ? null : kueri.data?.guruAsal ?? null,
     /** Selagi daftar diperiksa, tombol kirim dimatikan. */
     memeriksa: Boolean(ids) && (menunggu || kueri.isFetching),
     /** Id yang boleh dikirim; kosong bila belum dipilih atau tidak dapat dipastikan masih ada. */

@@ -142,7 +142,6 @@ const BERKAS_MIGRASI = {
   'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx': { tanggal: 1, jam: 1 },
   'apps/guru-bk/jadwal/JadwalFormDialog.jsx': { tanggal: 1, jam: 2 },
   'apps/guru-bk/jurnal/JurnalForm.jsx': { tanggal: 2, jam: 2 },
-  'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx': { tanggal: 2, jam: 0 },
   'views/apps/admin-sekolah/absensi/AbsensiList.jsx': { tanggal: 3, jam: 1 },
   'views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx': { tanggal: 0, jam: 0, isian: 2 },
   'views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx': { tanggal: 4, jam: 0 },
@@ -171,11 +170,11 @@ describe('berkas yang dimigrasi memakai PemilihTanggal dan PemilihJam', () => {
     });
   }
 
-  it('JurnalHarianPage: rentang tanggal tetap kecil, selebar 160, dan tidak melewati hari ini', () => {
+  it('JurnalHarianPage: satu pemilih rentang rancangan yang tidak melewati hari ini', () => {
     const isi = baca('views/apps/guru-bk/jurnal/JurnalHarianPage.jsx');
-    assert.match(isi, /const sxTanggal = \{ textField: \{ size: "small", sx: \{ width: 160 \} \} \}/);
-    assert.equal(hitung(isi, /maxDate=\{batasHariIni\}/g), 2);
-    assert.equal(hitung(isi, /fullWidth=\{false\}/g), 2);
+    assert.equal(hitung(isi, /<PemilihRentangBk\b/g), 1);
+    assert.match(isi, /<PemilihRentangBk[\s\S]*?maks=\{hariIni\}/);
+    assert.deepEqual(cariPemilihLama(isi), []);
   });
 
   it('BukaKunciDialog tetap melarang tanggal lampau dan JurnalForm tetap membatasi hari ini', () => {
@@ -424,14 +423,14 @@ describe('render SSR pola gabungan yang dipakai berkas lingkup C', () => {
         }),
       ),
     );
-    assert.match(html, /value="13:05"/);
+    assert.match(html, /value="13\.05"/);
     assert.match(html, /id="jam_mulai"/);
     assert.match(html, /name="jam_mulai"/);
-    assert.match(html, /placeholder="jj:mm"/);
+    assert.match(html, /placeholder="Pilih jam"/);
     assert.match(html, /MuiInputBase-sizeSmall/);
   });
 
-  it('PemilihTanggal berlabel untuk filter kantin: dd/MM/yyyy, label Indonesia, nilai dari string YYYY-MM-DD', async () => {
+  it('PemilihTanggal berlabel untuk filter kantin: hari dan tanggal, label Indonesia, nilai dari string YYYY-MM-DD', async () => {
     const { default: PemilihTanggal } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihTanggal.jsx');
     const html = renderToString(
       createElement(
@@ -446,7 +445,7 @@ describe('render SSR pola gabungan yang dipakai berkas lingkup C', () => {
         }),
       ),
     );
-    assert.match(html, /value="05\/03\/2026"/);
+    assert.match(html, /value="Kam, 5 Mar 2026"/);
     assert.match(html, /Dari Tanggal/);
     assert.match(html, /aria-label="Pilih tanggal, tanggal terpilih/);
     assert.match(html, /MuiInputLabel-shrink/);
@@ -454,7 +453,7 @@ describe('render SSR pola gabungan yang dipakai berkas lingkup C', () => {
     assert.doesNotMatch(html, /Choose date|MuiFormControl-fullWidth/);
   });
 
-  it('PemilihTanggal kosong untuk filter: placeholder hh/bb/tttt, bukan DD/MM/YYYY', async () => {
+  it('PemilihTanggal kosong untuk filter: placeholder "Pilih tanggal", bukan DD/MM/YYYY', async () => {
     const { default: PemilihTanggal } = await vite.ssrLoadModule('/src/components/forms/pemilih/PemilihTanggal.jsx');
     const html = renderToString(
       createElement(
@@ -463,7 +462,7 @@ describe('render SSR pola gabungan yang dipakai berkas lingkup C', () => {
         createElement(PemilihTanggal, { value: ymdKeTanggal(''), onChange() {} }),
       ),
     );
-    assert.match(html, /placeholder="hh\/bb\/tttt"/);
+    assert.match(html, /placeholder="Pilih tanggal"/);
     assert.doesNotMatch(html, /DD\/MM\/YYYY|MM\/DD/);
   });
 });
@@ -486,17 +485,17 @@ describe('Temuan 2: isian tanggal bernilai string mempertahankan nilai tidak sah
     assert.doesNotMatch(kosong, KELAS_GALAT);
   });
 
-  it('IsianTanggalString: string YYYY-MM-DD tampil dd/MM/yyyy, kosong tampil placeholder, id dan label diteruskan', async () => {
+  it('IsianTanggalString: string YYYY-MM-DD tampil "Kam, 5 Mar 2026", kosong tampil placeholder, id dan label diteruskan', async () => {
     const { default: IsianTanggalString } = await vite.ssrLoadModule('/src/components/forms/pemilih/IsianTanggalString.jsx');
     const terisi = renderToString(
       bungkus(createElement(IsianTanggalString, { id: 'dari', label: 'Dari Tanggal', nilai: '2026-03-05', onChange() {} })),
     );
-    assert.match(terisi, /value="05\/03\/2026"/);
+    assert.match(terisi, /value="Kam, 5 Mar 2026"/);
     assert.match(terisi, /id="dari"/);
     assert.match(terisi, /Dari Tanggal/);
     assert.doesNotMatch(terisi, KELAS_GALAT);
     const kosong = renderToString(bungkus(createElement(IsianTanggalString, { nilai: '', onChange() {} })));
-    assert.match(kosong, /placeholder="hh\/bb\/tttt"/);
+    assert.match(kosong, /placeholder="Pilih tanggal"/);
     assert.doesNotMatch(kosong, KELAS_GALAT);
   });
 
@@ -526,7 +525,6 @@ describe('Temuan 3 dan 4: referensi Date stabil dan penutupan modal rekap', () =
     'apps/waka-kurikulum/deadline/Add/DeadlinePerangkatAjarForm.jsx',
     'apps/waka-kurikulum/deadline/Edit/DeadlinePerangkatAjarEditForm.jsx',
     'apps/waka-kurikulum/perangkat-ajar/Detail/BukaKunciDialog.jsx',
-    'views/apps/guru-bk/jurnal/JurnalHarianPage.jsx',
   ];
   // Panggilan konversi di dalam JSX membuat Date baru di tiap render.
   const POLA_DATE_BARU_DI_JSX = /value=\{(?:hmKeTanggal|ymdKeTanggal|parseTanggalYMD)\(/;

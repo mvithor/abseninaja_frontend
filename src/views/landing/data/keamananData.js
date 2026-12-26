@@ -12,7 +12,7 @@
 import { IconEye, IconFileText, IconLock, IconScan, IconServer, IconShieldCheck, IconStack2 } from '@tabler/icons-react';
 
 export const META = {
-  title: 'Keamanan Data | Absenin Aja',
+  title: 'Keamanan Data | Abseninaja',
   description: 'Setiap sekolah punya data sendiri, dan setiap peran hanya melihat yang perlu dilihat.',
 };
 

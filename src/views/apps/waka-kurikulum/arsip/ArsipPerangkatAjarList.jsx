@@ -1,247 +1,364 @@
-import { useEffect, useMemo, useState } from "react";
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Typography } from "@mui/material";
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import Alerts from "src/components/alerts/Alerts";
-import SearchButton from "src/components/button-group/SearchButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
-import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import ArsipPerangkatAjarTable from "src/apps/waka-kurikulum/arsip/List/ArsipPerangkatAjarTable";
-import EksporArsipButtons from "src/apps/waka-kurikulum/arsip/EksporArsipButtons";
-import PdfPreviewDialog from "src/components/perangkat-ajar/PdfPreviewDialog";
-import RiwayatVersiDialog from "src/components/perangkat-ajar/RiwayatVersiDialog";
-import { useSemesterTerpilih, labelSemester } from "src/components/perangkat-ajar/useSemesterTerpilih";
-import { useJenisPerangkat } from "src/components/perangkat-ajar/useJenisPerangkat";
-import { pesanGalatFile, unduhFile } from "src/components/perangkat-ajar/perangkatAjarApi";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem } from '@mui/material';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import FilterButton from 'src/components/button-group/FilterButton';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
+import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import { useSemesterTerpilih, labelSemester } from 'src/components/perangkat-ajar/useSemesterTerpilih';
+import { useJenisPerangkat } from 'src/components/perangkat-ajar/useJenisPerangkat';
+import { pesanGalatFile, unduhFile } from 'src/components/perangkat-ajar/perangkatAjarApi';
 import {
-  formatUkuranFile,
-  MAX_ZIP_SIZE,
+  pesanGalat,
   STATUS_CONFIG,
   STATUS_PERANGKAT,
   WAKA_API,
-} from "src/components/perangkat-ajar/perangkatAjarConfig";
-import { useSchoolTimezone } from "src/hooks/useSchoolTimezone";
-import axiosInstance from "src/utils/axiosInstance";
+} from 'src/components/perangkat-ajar/perangkatAjarConfig';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import axiosInstance from 'src/utils/axiosInstance';
+import Dropdown from 'src/apps/admin-sekolah/dasbor/umum/Dropdown';
+import { PONSEL } from 'src/apps/admin-sekolah/dasbor/umum/layar';
+import { useToast } from 'src/apps/admin-sekolah/dasbor/umum/konteksToast';
+import HalamanWaka from 'src/apps/waka-kurikulum/tampilan/HalamanWaka';
+import KepalaHalaman from 'src/apps/waka-kurikulum/tampilan/KepalaHalaman';
+import { KolomCari } from 'src/apps/waka-kurikulum/tampilan/Alat';
+import IkonWaka from 'src/apps/waka-kurikulum/tampilan/IkonWaka';
+import { KeadaanGagal, KeadaanKosong, Rangka } from 'src/apps/waka-kurikulum/tampilan/Keadaan';
+import {
+  dukungWord,
+  folderGuru,
+  folderJenis,
+  formatUkuran,
+  hitungan,
+  isiZip,
+  opsiLingkup,
+  paramLingkup,
+  SARINGAN_BAWAAN,
+  statusZip,
+  zipTerlaluBesar,
+} from 'src/apps/waka-kurikulum/arsip/aturanArsip';
+import DaftarBerkas from 'src/apps/waka-kurikulum/arsip/DaftarBerkas';
+import DaftarFolder from 'src/apps/waka-kurikulum/arsip/DaftarFolder';
+import DialogDokumen from 'src/apps/waka-kurikulum/arsip/DialogDokumen';
+import MenuUnduh from 'src/apps/waka-kurikulum/arsip/MenuUnduh';
+import 'src/apps/waka-kurikulum/arsip/arsip.css';
 
-// Arsip berisi dokumen yang sudah diunggah; default hanya yang sudah disetujui (versi final).
-const FILTER_DEFAULT = { jenis: "", status: STATUS_PERANGKAT.DISETUJUI };
+const JUDUL = 'Arsip Perangkat Ajar';
+const KETERANGAN = 'Cari, lihat, dan unduh dokumen dari semester mana pun';
+const TERLALU_BESAR = 'Ukuran arsip melebihi 500MB. Persempit filter (pilih satu semester atau jenis).';
 
 const STATUS_ARSIP_OPTIONS = [
-  { value: "", label: "Semua Status" },
+  { value: '', label: 'Semua Status' },
   ...[STATUS_PERANGKAT.DISETUJUI, STATUS_PERANGKAT.MENUNGGU_VALIDASI, STATUS_PERANGKAT.PERLU_REVISI].map((value) => ({
     value,
     label: STATUS_CONFIG[value].label,
   })),
 ];
 
-const fetchTahunAjaran = async () => {
-  const res = await axiosInstance.get(`${WAKA_API}/referensi/tahun-ajaran`);
-  return Array.isArray(res.data?.data) ? res.data.data : [];
-};
+const gayaSemester = (t) => ({ '&:hover': { background: t.admin.warna.kertas }, [PONSEL]: { minHeight: 44 } });
 
+// Seluruh hasil saringan diambil sekali (tanpa `limit`): folder dan hitungannya disusun dari daftar ini.
 const fetchArsip = async (params) => {
   const res = await axiosInstance.get(`${WAKA_API}/perangkat-ajar/arsip`, { params });
   return {
     list: Array.isArray(res.data?.data) ? res.data.data : [],
-    total: res.data?.meta?.total ?? 0,
     ringkasan: res.data?.meta?.ringkasan || null,
   };
 };
 
-const ArsipPerangkatAjarList = () => {
-  const timezone = useSchoolTimezone();
-  const [error, setError] = useState("");
-  const [tahunId, setTahunId] = useState("");
-  const [semesterId, setSemesterId] = useState("");
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState(FILTER_DEFAULT);
-  const [draft, setDraft] = useState(FILTER_DEFAULT);
+const IsiArsip = () => {
+  const zona = useSchoolTimezone();
+  const toast = useToast();
+  const [lingkupDipilih, setLingkupDipilih] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(SARINGAN_BAWAAN);
+  const [draft, setDraft] = useState(SARINGAN_BAWAAN);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [pratinjau, setPratinjau] = useState(null);
-  const [riwayat, setRiwayat] = useState(null);
-  const [unduhSedangId, setUnduhSedangId] = useState(null);
+  const [kelompok, setKelompok] = useState('jenis');
+  const [folder, setFolder] = useState('');
+  const [dibuka, setDibuka] = useState(null);
+  const [sedang, setSedang] = useState(false);
+  // Penjaga sinkron: klik ganda sebelum render berikutnya tetap satu unduhan.
+  const mengunduhRef = useRef(false);
+  const isiRef = useRef(null);
+  const fokusRef = useRef('');
 
-  const { options: semesterOptions } = useSemesterTerpilih(WAKA_API);
+  const semester = useSemesterTerpilih(WAKA_API);
   const { data: jenisList = [] } = useJenisPerangkat(WAKA_API);
-  const { data: tahunOptions = [], isLoading: isTahunLoading } = useQuery({
-    queryKey: ["waka-tahun-ajaran-options"],
-    queryFn: fetchTahunAjaran,
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-  });
 
-  // Default: tahun ajaran dari semester aktif.
-  const tahunAktifId = semesterOptions.find((s) => s.is_aktif)?.tahun_ajaran?.id || tahunOptions[0]?.id || "";
-  const tahunTerpilih = tahunId || tahunAktifId;
-  const semesterDalamTahun = useMemo(
-    () => semesterOptions.filter((s) => !s.tahun_ajaran?.id || s.tahun_ajaran.id === tahunTerpilih),
-    [semesterOptions, tahunTerpilih],
-  );
+  // Bawaan: semester dari alamat, atau semester aktif.
+  const lingkup = lingkupDipilih || (semester.semesterId ? `s:${semester.semesterId}` : '');
+  const opsi = useMemo(() => opsiLingkup(semester.options, labelSemester), [semester.options]);
+  const teksLingkup = opsi.find((o) => o.nilai === lingkup)?.teks
+    ?? (semester.isLoading ? 'Memuat semester...' : 'Pilih semester');
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setSearch(searchInput.trim());
-      setPage(0);
-    }, 400);
+    const timer = setTimeout(() => setSearch(searchInput.trim()), 400);
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  // Parameter filter dipakai bersama tabel dan tombol ekspor, supaya isi ekspor = yang terlihat.
+  // Parameter saringan dipakai bersama daftar dan unduhan, supaya isi unduhan = yang terlihat.
   const filterParams = useMemo(
     () => ({
-      tahun_ajaran_id: tahunTerpilih || undefined,
-      semester_ajaran_id: semesterId || undefined,
+      ...paramLingkup(lingkup),
       jenis: filters.jenis || undefined,
       status: filters.status || undefined,
       q: search || undefined,
     }),
-    [tahunTerpilih, semesterId, filters, search],
+    [lingkup, filters, search],
   );
 
-  const { data, isLoading, isError, error: queryError } = useQuery({
-    queryKey: ["waka-arsip", { ...filterParams, page, rowsPerPage }],
-    queryFn: () =>
-      fetchArsip({
-        ...filterParams,
-        page: rowsPerPage === -1 ? 1 : page + 1,
-        limit: rowsPerPage === -1 ? undefined : rowsPerPage,
-      }),
-    enabled: !!tahunTerpilih,
+  const arsip = useQuery({
+    queryKey: ['waka-arsip', filterParams],
+    queryFn: () => fetchArsip(filterParams),
+    enabled: !!lingkup,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
   });
 
-  const handleTahunChange = (e) => {
-    setTahunId(e.target.value);
-    setSemesterId("");
-    setPage(0);
+  const dokumen = useMemo(() => arsip.data?.list ?? [], [arsip.data]);
+  // Selama saringan baru dimuat, daftar masih milik saringan sebelumnya.
+  const usang = arsip.isPlaceholderData;
+  // Luring: kueri ditahan tanpa galat. Tanpa ini arsip terbaca kosong, atau masih menampilkan hasil saringan lama.
+  const luring = arsip.fetchStatus === 'paused' && (!arsip.data || usang);
+  const disaring = Boolean(filters.jenis || filters.status);
+  // Server dengan Word: ZIP memuat PDF dan lampirannya, dan bisa disaring per guru.
+  const adaWord = useMemo(() => dukungWord(dokumen), [dokumen]);
+  const berkasZip = adaWord ? { berkas: 'semua' } : {};
+  const semuaSemester = lingkup.startsWith('t:');
+  const daftarFolder = useMemo(() => {
+    if (kelompok === 'guru') return folderGuru(dokumen);
+    return folderJenis(dokumen, filters.jenis ? jenisList.filter((j) => j.kode === filters.jenis) : jenisList, disaring);
+  }, [kelompok, dokumen, jenisList, filters.jenis, disaring]);
+  const folderTerbuka = daftarFolder.find((f) => f.kunci === folder);
+
+  // Sesudah masuk atau keluar folder, fokus ikut ke tombol yang sepadan.
+  useEffect(() => {
+    if (!fokusRef.current) return;
+    isiRef.current?.querySelector(`[data-fokus="${fokusRef.current}"]`)?.focus();
+    fokusRef.current = '';
+  }, [folder]);
+
+  const bukaFolder = (kunci) => {
+    fokusRef.current = 'naik';
+    setFolder(kunci);
+  };
+  const naik = () => {
+    fokusRef.current = folder;
+    setFolder('');
   };
 
-  const handleSemesterChange = (e) => {
-    setSemesterId(e.target.value);
-    setPage(0);
-  };
-
-  const urlFile = (item) => `${WAKA_API}/perangkat-ajar/dokumen/${item.dokumen_id}/file`;
-  const judulItem = (item) =>
-    `${item.jenis?.label || "Dokumen"} · ${item.guru?.nama || "-"} · ${item.mapel?.nama || "-"} ${item.kelas?.nama || ""}`.trim();
-
-  const handleUnduh = async (item) => {
-    setUnduhSedangId(item.dokumen_id);
+  const unduh = async (path, params, nama, judulBerhasil) => {
+    if (mengunduhRef.current) return;
+    mengunduhRef.current = true;
+    setSedang(true);
+    const query = new URLSearchParams(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+    ).toString();
     try {
-      await unduhFile(urlFile(item), item.file?.nama);
+      await unduhFile(`${WAKA_API}/perangkat-ajar/arsip/${path}${query ? `?${query}` : ''}`, nama);
+      toast({ judul: judulBerhasil });
     } catch (err) {
-      setError(await pesanGalatFile(err, "File gagal diunduh. Silakan coba lagi."));
-      setTimeout(() => setError(""), 3000);
+      toast({ judul: 'Ekspor gagal', teks: await pesanGalatFile(err, 'Silakan coba lagi.'), jenis: 'galat' });
     } finally {
-      setUnduhSedangId(null);
+      mengunduhRef.current = false;
+      setSedang(false);
     }
   };
+  const unduhZip = (params) =>
+    unduh('unduh-zip', { ...params, ...berkasZip }, 'arsip-perangkat-ajar.zip', 'Unduhan disiapkan');
+  const unduhRekap = (format) =>
+    unduh('rekap', { ...filterParams, format }, `rekap-perangkat-ajar.${format}`, 'Rekap disiapkan');
 
+  const butirZip = (kunci, judul, isi, params) => ({
+    kunci,
+    judul,
+    ket: zipTerlaluBesar(isi) ? TERLALU_BESAR : hitungan(isi),
+    nonaktif: !lingkup || usang || isi.length === 0 || zipTerlaluBesar(isi),
+    jalankan: () => unduhZip(params),
+  });
+  const butirRekap = (kunci, judul, ket) => ({
+    kunci,
+    judul,
+    ket,
+    nonaktif: !lingkup || usang || dokumen.length === 0,
+    jalankan: () => unduhRekap(kunci),
+  });
+  const butir = [
+    butirZip('zip', 'Semua berkas (ZIP)', isiZip(dokumen, filters.status), { ...filterParams, status: statusZip(filters.status) }),
+    !filters.status && butirZip('zip-semua', 'Termasuk belum disetujui (ZIP)', dokumen, filterParams),
+    butirRekap('xlsx', 'Rekap Excel', 'Rekap per guru, lembar kerja'),
+    butirRekap('pdf', 'Rekap PDF', 'Rekap per guru, siap cetak'),
+  ].filter(Boolean);
+  const labelZip = STATUS_CONFIG[statusZip(filters.status)].label.toLowerCase();
+
+  const pilihKelompok = (nilai) => {
+    setKelompok(nilai);
+    setFolder('');
+  };
+  const pilihLingkup = (nilai) => {
+    setLingkupDipilih(nilai);
+    setFolder('');
+  };
+  const hapusPencarian = () => {
+    setSearchInput('');
+    setSearch('');
+  };
   const openFilter = () => {
     setDraft(filters);
     setFilterOpen(true);
   };
   const applyFilter = () => {
     setFilters(draft);
-    setPage(0);
+    setFolder('');
     setFilterOpen(false);
   };
 
-  const ringkasan = data?.ringkasan;
-  const labelStatusAktif = STATUS_ARSIP_OPTIONS.find((o) => o.value === filters.status)?.label;
+  const labelStatusAktif = filters.status && STATUS_CONFIG[filters.status].label;
   const labelJenisAktif = jenisList.find((j) => j.kode === filters.jenis)?.label;
 
-  return (
-    <PageContainer title="Arsip Perangkat Ajar" description="Arsip Perangkat Ajar per Semester / Tahun Ajaran">
-      <ParentCard title="Arsip Perangkat Ajar">
-        <Alerts error={error || (isError && queryError?.message)} />
+  const kosong = () => (
+    <KeadaanKosong
+      ikon="arsip"
+      judul={search || disaring ? 'Tidak ada dokumen yang cocok' : 'Belum ada dokumen di arsip ini'}
+      teks={search || disaring
+        ? 'Coba kata lain atau ganti semester.'
+        : 'Dokumen muncul setelah guru mengunggah dan Waka Kurikulum memvalidasi.'}
+    >
+      {search && <button type="button" className="dabt lunak" onClick={hapusPencarian}>Hapus pencarian</button>}
+    </KeadaanKosong>
+  );
 
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            <CustomSelect
-              value={tahunTerpilih}
-              onChange={handleTahunChange}
-              displayEmpty
-              size="small"
-              disabled={isTahunLoading}
-              sx={{ minWidth: 200, height: 40 }}
-            >
-              <MenuItem value="" disabled>{isTahunLoading ? "Memuat..." : "Pilih Tahun Ajaran"}</MenuItem>
-              {tahunOptions.map((t) => (
-                <MenuItem key={t.id} value={t.id}>Tahun Ajaran {t.nama}</MenuItem>
-              ))}
-            </CustomSelect>
-            <CustomSelect
-              value={semesterId}
-              onChange={handleSemesterChange}
-              displayEmpty
-              size="small"
-              sx={{ minWidth: 200, height: 40 }}
-            >
-              <MenuItem value="">Semua Semester</MenuItem>
-              {semesterDalamTahun.map((s) => (
-                <MenuItem key={s.id} value={s.id}>{labelSemester(s)}</MenuItem>
-              ))}
-            </CustomSelect>
-          </Box>
-          <EksporArsipButtons
-            filterParams={filterParams}
-            disabled={!tahunTerpilih || !data?.total}
-            // Server menolak ZIP > 500MB (409); cegah klik sia-sia dan arahkan untuk mempersempit filter.
-            zipTerlaluBesar={(ringkasan?.ukuran_total || 0) > MAX_ZIP_SIZE}
-            setError={setError}
+  const daftar = (isi, lain) => (
+    <DaftarBerkas dokumen={isi} zona={zona} denganSemester={semuaSemester} onLihat={setDibuka} {...lain} />
+  );
+
+  const isi = () => {
+    if (semester.isError || semester.luring) {
+      return <KeadaanGagal judul="Daftar semester belum bisa dimuat" onUlang={() => semester.refetch()} />;
+    }
+    if (semester.isLoading || arsip.isLoading) {
+      return (
+        <div className="wskl ar-muat">
+          <Rangka /><Rangka /><Rangka />
+          <span className="vh" role="status">Memuat arsip</span>
+        </div>
+      );
+    }
+    if (arsip.isError || luring) {
+      return (
+        <div className="ar-muat">
+          <KeadaanGagal
+            judul="Arsip belum bisa dimuat"
+            pesan={pesanGalat(arsip.error, 'Koneksi ke server terputus. Coba lagi beberapa saat.')}
+            onUlang={() => arsip.refetch()}
           />
-        </Box>
-
-        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}>
-          <SearchButton
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Cari guru / mapel / kelas / file"
-          />
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-            {labelJenisAktif && <Chip size="small" label={labelJenisAktif} onDelete={() => setFilters((f) => ({ ...f, jenis: "" }))} />}
-            <Chip size="small" color={filters.status ? "primary" : "default"} variant="outlined" label={labelStatusAktif} />
-            <FilterButton onClick={openFilter} />
-          </Box>
-        </Box>
-
+        </div>
+      );
+    }
+    if (search) {
+      return dokumen.length ? (
+        <>
+          <p className="ar-jdl" role="status">{usang ? 'Mencari...' : `${dokumen.length} dokumen cocok dengan pencarian`}</p>
+          {daftar(dokumen, { denganJenis: true })}
+        </>
+      ) : kosong();
+    }
+    if (dokumen.length === 0) return kosong();
+    if (folderTerbuka) {
+      const besar = zipTerlaluBesar(folderTerbuka.dokumen);
+      return (
+        <>
+          <div className="ar-fh">
+            <nav aria-label="Jejak folder">
+              <button type="button" className="wln" data-fokus="naik" onClick={naik}>Semua folder</button>
+              <span aria-hidden="true">/</span>
+              <b aria-current="page">{folderTerbuka.judul}</b>
+            </nav>
+            <span>{hitungan(folderTerbuka.dokumen)}</span>
+            {/* Server lama tidak menyaring ZIP per guru, jadi di folder guru tombolnya hanya ada pada server baru. */}
+            {(!folderTerbuka.guru || adaWord) && (
+              <button
+                type="button"
+                className="dabt lunak"
+                disabled={sedang || usang || besar || folderTerbuka.dokumen.length === 0}
+                title={besar ? TERLALU_BESAR : undefined}
+                onClick={() => unduhZip({
+                  ...filterParams,
+                  ...(folderTerbuka.guru ? { guru_id: folderTerbuka.kunci.slice(2) } : { jenis: folderTerbuka.kode }),
+                })}
+              >
+                <IkonWaka nama="unduh" s={16} />
+                Unduh folder (ZIP)
+              </button>
+            )}
+          </div>
+          {folderTerbuka.dokumen.length ? daftar(folderTerbuka.dokumen, { denganJenis: folderTerbuka.guru }) : kosong()}
+        </>
+      );
+    }
+    const ringkasan = arsip.data?.ringkasan;
+    return (
+      <>
+        <DaftarFolder folder={daftarFolder} denganKemajuan={!filters.status} onBuka={bukaFolder} />
         {ringkasan && (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {data.total} dokumen · {ringkasan.jumlah_guru} guru · {ringkasan.disetujui} disetujui · total{" "}
-            {formatUkuranFile(ringkasan.ukuran_total)}
-          </Typography>
+          <p className="ar-jdl">
+            {`${dokumen.length} dokumen · ${ringkasan.jumlah_guru} guru · ${ringkasan.disetujui} disetujui · total ${formatUkuran(ringkasan.ukuran_total)}`}
+          </p>
         )}
+      </>
+    );
+  };
 
-        <ArsipPerangkatAjarTable
-          arsipList={data?.list || []}
-          timezone={timezone}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          totalCount={data?.total || 0}
-          handleChangePage={(_e, p) => setPage(p)}
-          handleChangeRowsPerPage={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
-          }}
-          onPratinjau={(item) => setPratinjau({ fileUrl: urlFile(item), judul: judulItem(item), namaFile: item.file?.nama })}
-          onUnduh={handleUnduh}
-          onRiwayat={(item) => setRiwayat({ dokumenId: item.dokumen_id, judul: judulItem(item) })}
-          unduhSedangId={unduhSedangId}
-          isLoading={isLoading}
-          isError={isError}
-          errorMessage={queryError?.message || "Terjadi kesalahan saat memuat arsip"}
-          emptyMessage={
-            search || filters.jenis ? "Tidak ada dokumen yang cocok dengan pencarian atau filter" : undefined
-          }
+  return (
+    <>
+      <KepalaHalaman judul={JUDUL} sub={[KETERANGAN]}>
+        <MenuUnduh
+          butir={butir}
+          sedang={sedang}
+          catatan={`ZIP berisi ${adaWord ? 'PDF dan lampiran Word' : 'PDF'} dari dokumen berstatus ${labelZip}, sesuai semester dan pencarian.`}
         />
-      </ParentCard>
+      </KepalaHalaman>
+
+      <section className="kt ar-kt">
+        <div className="walat">
+          <div className="wsm">
+            <Dropdown
+              id="waka-arsip-semester"
+              label="Pilih semester"
+              teks={teksLingkup}
+              opsi={opsi.map((o) => ({ ...o, dipilih: o.nilai === lingkup }))}
+              onPilih={pilihLingkup}
+              abaikanPilihUlang
+              nonaktif={semester.isLoading || opsi.length === 0}
+              sxTombol={gayaSemester}
+              tinggiOpsi={44}
+            />
+          </div>
+          <KolomCari
+            nilai={searchInput}
+            onUbah={(v) => setSearchInput(v.slice(0, 100))}
+            petunjuk="Cari nama berkas, guru, atau kelas"
+            label="Cari nama berkas, guru, atau kelas"
+          />
+          <div className="ar-saring">
+            <FilterButton onClick={openFilter} sx={{ width: 44, height: 44 }} />
+            {labelJenisAktif && <Chip size="small" label={labelJenisAktif} onDelete={() => setFilters((f) => ({ ...f, jenis: '' }))} />}
+            {labelStatusAktif && (
+              <Chip size="small" color="primary" variant="outlined" label={labelStatusAktif} onDelete={() => setFilters((f) => ({ ...f, status: '' }))} />
+            )}
+          </div>
+          <span className="wsp" />
+          <div className="ar-tab" role="group" aria-label="Kelompokkan folder">
+            {[['jenis', 'Per jenis'], ['guru', 'Per guru']].map(([nilai, teks]) => (
+              <button type="button" key={nilai} aria-pressed={kelompok === nilai} onClick={() => pilihKelompok(nilai)}>
+                {teks}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div ref={isiRef}>{isi()}</div>
+      </section>
 
       <Dialog open={filterOpen} onClose={() => setFilterOpen(false)} fullWidth maxWidth="sm">
         <DialogTitle>Filter Arsip</DialogTitle>
@@ -269,37 +386,28 @@ const ArsipPerangkatAjarList = () => {
             displayEmpty
           >
             {STATUS_ARSIP_OPTIONS.map((opt) => (
-              <MenuItem key={opt.value || "semua"} value={opt.value}>{opt.label}</MenuItem>
+              <MenuItem key={opt.value || 'semua'} value={opt.value}>{opt.label}</MenuItem>
             ))}
           </CustomSelect>
 
-          <Box sx={{ mt: 3, mb: -2, display: "flex", gap: 1 }}>
+          <Box sx={{ mt: 3, mb: -2, display: 'flex', gap: 1 }}>
             <Button onClick={() => setFilterOpen(false)}>Batal</Button>
-            <Button onClick={() => setDraft(FILTER_DEFAULT)} color="secondary" variant="outlined">Reset</Button>
+            <Button onClick={() => setDraft(SARINGAN_BAWAAN)} color="secondary" variant="outlined">Reset</Button>
             <Button onClick={applyFilter} variant="contained">Terapkan</Button>
           </Box>
         </DialogContent>
         <DialogActions />
       </Dialog>
 
-      <PdfPreviewDialog
-        open={Boolean(pratinjau)}
-        onClose={() => setPratinjau(null)}
-        fileUrl={pratinjau?.fileUrl}
-        judul={pratinjau?.judul}
-        namaFile={pratinjau?.namaFile}
-      />
-
-      <RiwayatVersiDialog
-        open={Boolean(riwayat)}
-        onClose={() => setRiwayat(null)}
-        apiBase={WAKA_API}
-        dokumenId={riwayat?.dokumenId}
-        judul={riwayat?.judul}
-        timezone={timezone}
-      />
-    </PageContainer>
+      {dibuka && <DialogDokumen key={dibuka.dokumen_id} dokumen={dibuka} zona={zona} onTutup={() => setDibuka(null)} />}
+    </>
   );
 };
+
+const ArsipPerangkatAjarList = () => (
+  <HalamanWaka judul={JUDUL} keterangan="Arsip Perangkat Ajar per Semester / Tahun Ajaran" kelas="wk-arsip">
+    <IsiArsip />
+  </HalamanWaka>
+);
 
 export default ArsipPerangkatAjarList;

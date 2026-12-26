@@ -11,10 +11,13 @@ import PanduanJadwal from './PanduanJadwal.jsx';
 import PanduanJadwalBaca from './PanduanJadwalBaca.jsx';
 
 const KeadaanHari = ({ meta, tanggal, hariIni, onUbahTanggal }) => {
-  const { hanyaBaca = false } = usePortalSesi();
-  if (meta.keadaan === 'belum_ada_jadwal') return hanyaBaca ? <PanduanJadwalBaca /> : <PanduanJadwal />;
+  const { hanyaBaca = false, Panduan = null, tautanJadwal = hanyaBaca ? null : RUTE.jadwal } = usePortalSesi();
+  if (meta.keadaan === 'belum_ada_jadwal') {
+    if (Panduan) return <Panduan tautanJadwal={tautanJadwal} />;
+    return hanyaBaca ? <PanduanJadwalBaca /> : <PanduanJadwal />;
+  }
   const libur = meta.keadaan === 'libur';
-  let aksi = hanyaBaca ? null : <Link className="sx-btn" to={RUTE.jadwal}>Lihat jadwal pelajaran</Link>;
+  let aksi = tautanJadwal && <Link className="sx-btn" to={tautanJadwal}>Lihat jadwal pelajaran</Link>;
   if (libur) {
     aksi = tanggal === hariIni
       ? null

@@ -1,5 +1,5 @@
 // Dialog guru piket: pilih atau ganti pengganti, dan batalkan penggantian. Kandidat dibaca sekali per dialog.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useQuery } from '@tanstack/react-query';
 import { GalatKp } from 'src/apps/kepala-sekolah/desain/Kartu';
@@ -8,21 +8,31 @@ import TagGuru from 'src/apps/guru-sekolah/desain/TagGuru';
 import axiosInstance from 'src/utils/axiosInstance';
 import { ambilKandidat, batalkanPenggantian, gantiPengganti, kunciPiket, tunjukPengganti } from './apiPiket.js';
 import {
-  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, jenisAlasan, periksaAlasan, pesanDilewati, rentangJam, ulangiPiket, uraiGalatPiket,
+  MAKS_ALASAN, MIN_ALASAN, badanTunjuk, guruBerizin, periksaAlasan, pesanDilewati, sesiGantiTeks, ulangiPiket, uraiGalatPiket,
 } from './aturanPiket.js';
 import { hormatiJeda, useSisaJedaPiket } from './jedaPiket.js';
 import { akhiriTitik } from './keteranganGanti.js';
 
-const sesiTeks = (b) => `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
 const angka = (n) => (Number.isFinite(n) ? n : '-');
+
+/** Galat di dasar isi dialog terdorong keluar layar oleh daftar di atasnya: digulirkan ke dalam pandangan tiap kali muncul. */
+const useGulirKeGalat = (salah, hasil) => {
+  const petak = useRef(null);
+  // Dua efek: galat lama yang muncul lagi karena galat validasinya dihapus tidak menggulir selagi pengguna mengetik.
+  useEffect(() => { if (salah) petak.current?.scrollIntoView?.({ block: 'nearest' }); }, [salah]);
+  useEffect(() => { if (hasil) petak.current?.scrollIntoView?.({ block: 'nearest' }); }, [hasil]);
+  return petak;
+};
 
 export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
   const ganti = jenis === 'ganti';
   const [pilih, setPilih] = useState(null);
   const [alasan, setAlasan] = useState('');
   const [cari, setCari] = useState('');
-  const [salah, setSalah] = useState('');
+  // Objek baru pada tiap penolakan, supaya teks yang sama pun digulirkan lagi.
+  const [salah, setSalah] = useState(null);
   const hasil = tindakan.hasil?.tempat === 'dialog' ? tindakan.hasil : null;
+  const petakGalat = useGulirKeGalat(salah, hasil);
   const sisa = tindakan.sisa;
   const sisaBaca = useSisaJedaPiket('baca');
   const kandidat = useQuery({
@@ -34,39 +44,42 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
     retry: ulangiPiket,
   });
   const sekarang = baris.penggantian?.pengganti?.pegawai_id;
-  const daftar = kandidat.data ?? [];
+  const daftar = kandidat.data?.daftar ?? [];
+  const guruAsal = kandidat.data?.guruAsal;
   const kata = cari.trim().toLowerCase();
   const tampil = kata ? daftar.filter((k) => String(k.nama ?? '').toLowerCase().includes(kata)) : daftar;
-  const berizin = jenisAlasan(baris) === 'IZIN';
+  const berizin = guruBerizin(baris, guruAsal);
+  const sakit = (guruAsal?.jenis_izin ?? baris.izin) === 'Sakit';
   const terpilih = daftar.find((k) => k.pegawai_id === pilih && k.pegawai_id !== sekarang) ?? null;
 
   const simpan = async () => {
-    if (!terpilih) { setSalah('Pilih guru pengganti.'); return; }
-    const kurang = ganti ? '' : periksaAlasan(jenisAlasan(baris), alasan);
-    if (kurang) { setSalah(kurang); return; }
-    setSalah('');
+    if (!terpilih) { setSalah({ pesan: 'Pilih guru pengganti.' }); return; }
+    const kurang = ganti ? '' : periksaAlasan(berizin, alasan);
+    if (kurang) { setSalah({ pesan: kurang }); return; }
+    setSalah(null);
     const r = await tindakan.jalankan(async (konfig) => {
       if (ganti) {
         await gantiPengganti(axiosInstance, baris.penggantian.kelompok_id, terpilih.pegawai_id, konfig);
-        return { pesan: akhiriTitik(`Guru pengganti sesi ${sesiTeks(baris)} diganti menjadi ${terpilih.nama}`) };
+        return { pesan: akhiriTitik(`Guru pengganti sesi ${sesiGantiTeks(baris)} diganti menjadi ${terpilih.nama}`) };
       }
       const data = await tunjukPengganti(axiosInstance, badanTunjuk(baris, terpilih.pegawai_id, alasan), konfig);
       return {
-        pesan: `${terpilih.nama} ditugaskan sebagai pengganti sesi ${sesiTeks(baris)}.`,
+        pesan: `${terpilih.nama} ditugaskan sebagai pengganti sesi ${sesiGantiTeks(baris)}.`,
         catatan: pesanDilewati(baris, data?.dilewati_terisi),
       };
     });
     if (!r) return;
     if (r.tutup) onTutup();
-    // Kandidat yang ditolak server dibaca ulang.
+    // Kandidat yang ditolak server dibaca ulang; ALASAN_WAJIB berarti izin guru asal berubah, jadi `guru_asal` juga.
     else if (r.kode === 'PENGGANTI_BENTROK' || r.kode === 'PENGGANTI_TIDAK_SAH') { setPilih(null); kandidat.refetch(); }
+    else if (r.kode === 'ALASAN_WAJIB') kandidat.refetch();
   };
   const tutup = () => { if (!tindakan.mengirim) onTutup(); };
 
   return (
     <DialogLaporan
       buka onTutup={tutup} judul={ganti ? 'Ganti guru pengganti' : 'Pilih guru pengganti'}
-      keterangan={`${sesiTeks(baris)}. Guru: ${baris.guruAsal}`}
+      keterangan={`${sesiGantiTeks(baris)}. Guru: ${baris.guruAsal}`}
       kaki={(
         <>
           <button type="button" className="btn-s" disabled={tindakan.mengirim} onClick={tutup}>Batal</button>
@@ -100,7 +113,7 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
                 <label key={k.pegawai_id}>
                   <input
                     type="radio" name="pengganti" checked={terpilih?.pegawai_id === k.pegawai_id}
-                    disabled={tindakan.mengirim || k.pegawai_id === sekarang} onChange={() => { setPilih(k.pegawai_id); setSalah(''); }}
+                    disabled={tindakan.mengirim || k.pegawai_id === sekarang} onChange={() => { setPilih(k.pegawai_id); setSalah(null); }}
                   />
                   <span>
                     <b>{k.nama || '-'}</b>{' '}
@@ -114,13 +127,13 @@ export const DialogPilih = ({ jenis, baris, userId, tindakan, onTutup }) => {
             </fieldset>
             {!ganti && (
               <label className="pg-fa">
-                {berizin ? 'Alasan (boleh kosong, guru berizin)' : `Alasan (wajib, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter)`}
-                <textarea value={alasan} maxLength={MAKS_ALASAN} disabled={tindakan.mengirim} onChange={(e) => { setAlasan(e.target.value); setSalah(''); }} />
+                {berizin ? `Alasan (boleh kosong, guru ${sakit ? 'sakit' : 'izin'})` : `Alasan (wajib, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter)`}
+                <textarea value={alasan} maxLength={MAKS_ALASAN} disabled={tindakan.mengirim} onChange={(e) => { setAlasan(e.target.value); setSalah(null); }} />
               </label>
             )}
           </>
         )}
-        {(salah || hasil) && <div className="kx-er" role="alert">{salah || hasil.pesan}</div>}
+        {(salah || hasil) && <div ref={petakGalat} className="kx-er" role="alert">{(salah || hasil).pesan}</div>}
       </div>
     </DialogLaporan>
   );
@@ -130,19 +143,20 @@ export const DialogBatal = ({ baris, tindakan, onTutup }) => {
   const [alasan, setAlasan] = useState('');
   const hasil = tindakan.hasil?.tempat === 'dialog' ? tindakan.hasil : null;
   const sisa = tindakan.sisa;
+  const petakGalat = useGulirKeGalat(null, hasil);
   const nama = baris.penggantian?.pengganti?.nama || '-';
   const tutup = () => { if (!tindakan.mengirim) onTutup(); };
   const batalkan = async () => {
     const r = await tindakan.jalankan(async (konfig) => {
       await batalkanPenggantian(axiosInstance, baris.penggantian.kelompok_id, alasan.trim(), konfig);
-      return { pesan: `Penggantian sesi ${sesiTeks(baris)} dibatalkan.` };
+      return { pesan: `Penggantian sesi ${sesiGantiTeks(baris)} dibatalkan.` };
     });
     if (r?.tutup) onTutup();
   };
 
   return (
     <DialogLaporan
-      buka onTutup={tutup} judul="Batalkan penggantian?" keterangan={`${sesiTeks(baris)}. Pengganti: ${nama}`}
+      buka onTutup={tutup} judul="Batalkan penggantian?" keterangan={`${sesiGantiTeks(baris)}. Pengganti: ${nama}`}
       kaki={(
         <>
           <button type="button" className="btn-s" disabled={tindakan.mengirim} onClick={tutup}>Tidak jadi</button>
@@ -156,7 +170,7 @@ export const DialogBatal = ({ baris, tindakan, onTutup }) => {
         Alasan (boleh kosong)
         <textarea value={alasan} maxLength={MAKS_ALASAN} disabled={tindakan.mengirim} onChange={(e) => setAlasan(e.target.value)} />
       </label>
-      {hasil && <div className="kx-er" role="alert">{hasil.pesan}</div>}
+      {hasil && <div ref={petakGalat} className="kx-er" role="alert">{hasil.pesan}</div>}
     </DialogLaporan>
   );
 };

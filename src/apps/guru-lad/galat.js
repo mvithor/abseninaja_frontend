@@ -3,7 +3,7 @@
 // `siswa[0].nis` (indeks dari 0); guru menghitung baris dari 1 dan tidak mengenal nama kolom.
 
 const LABEL_BIDANG = {
-  nama: 'Nama', nis: 'NIS', kode: 'Kode', kktp: 'KKTP', sas: 'SAS', lm: 'LM', tp: 'TP', nilai: 'Nilai',
+  nama: 'Nama', nis: 'NISN', kode: 'Kode', kktp: 'KKTP', sas: 'SAS', lm: 'LM', tp: 'TP', nilai: 'Nilai',
   ambang_bagian: 'Batas remedial bagian tertentu', ambang_pengayaan: 'Batas pengayaan',
 };
 const LABEL_BUTIR = { siswa: 'Baris', sel: 'Sel' };
@@ -16,7 +16,7 @@ const labelBidang = (nama) => {
   return biasa.charAt(0).toUpperCase() + biasa.slice(1);
 };
 
-/** `siswa[0].nis` menjadi "Baris 1, NIS"; `nama` menjadi "Nama"; kolom kosong atau "-" menjadi ''. */
+/** `siswa[0].nis` menjadi "Baris 1, NISN"; `nama` menjadi "Nama"; kolom kosong atau "-" menjadi ''. */
 export function labelKolom(kolom) {
   if (!kolom || kolom === '-') return '';
   const m = /^([A-Za-z_]+)\[(\d+)\](?:\.([A-Za-z_]+))?$/.exec(kolom);
@@ -38,6 +38,12 @@ export function pesanDariRespons(data, cadangan = 'Terjadi kesalahan. Coba lagi.
   const isi = rincian.join('; ');
   if (data.msg && isi) return `${data.msg}: ${isi}`;
   return data.msg || isi || cadangan;
+}
+
+/** Bacaan ditolak, bukan sekadar gagal: data murid dan tombol yang sudah tampil tidak boleh dipertahankan. */
+export function aksesDitolak(error) {
+  const status = error?.response?.status;
+  return status === 403 || status === 404 || (status === 409 && error.response.data?.kode === 'KELAS_LEPAS');
 }
 
 /** Peta { kolom: pesan } dari galat 422 server, untuk menandai isian yang salah (kolom pertama menang). */

@@ -31,7 +31,7 @@ describe('sesi hari ini', () => {
     assert.deepEqual([r.total, r.hitung.belum_diisi, r.hitung.berlangsung, r.hitung.sudah_diisi, r.hitung.belum_mulai], [7, 2, 1, 1, 1]);
     assert.deepEqual(r.belum.map((x) => x.sesiId), ['a', 'c']);
     assert.equal(r.tanpaGuru.jumlah, 2);
-    assert.equal(r.tanpaGuru.teks, '2 guru: 1 nonaktif, 1 berhalangan (izin atau sakit)');
+    assert.equal(r.tanpaGuru.teks, '2 guru: 1 nonaktif, 1 izin atau sakit');
   });
 });
 
@@ -103,5 +103,14 @@ describe('unduh PMB', () => {
     assert.match(csv, /"Diterima","0"/);
     assert.match(csv, /"Berkas Disetujui","5"/);
     assert.match(csv, /"'=G1","-"/);
+  });
+});
+
+describe('sesi tanpa guru dengan penunjukan', () => {
+  const izin = (sesiId, ubah = {}) => ({ sesiId, status: 'guru_berhalangan', jamMulai: '07:00', jamSelesai: '08:00', kelas: { nama: sesiId }, guru: { pegawaiId: sesiId, nama: 'G' }, ...ubah });
+  it('yang penunjukannya lengkap tidak dihitung; angka server dipakai bila ada', () => {
+    const daftar = [izin('a'), izin('b', { penggantian: { lengkap: true, pengganti: [{ nama: 'Budi' }] } })];
+    assert.equal(ringkasSesiHariIni(daftar).tanpaGuru.jumlah, 1);
+    assert.equal(ringkasSesiHariIni(daftar, 4).tanpaGuru.jumlah, 4);
   });
 });

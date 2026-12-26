@@ -35,7 +35,7 @@ const QrCodeGenerateList = () => {
   const [selectedKelas, setSelectedKelas] = useState('');
   const [selectedSiswa, setSelectedSiswa] = useState('');
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   // Satu objek pratinjau: murid sasaran, data kartu, dan galat unduh satuan (C-M3: tampil di dalam dialog).
   const [pratinjau, setPratinjau] = useState(null);
   const [dialogPratinjauTerbuka, setDialogPratinjauTerbuka] = useState(false);

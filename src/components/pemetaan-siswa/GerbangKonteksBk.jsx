@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import PanggungGlass from "src/components/glass/PanggungGlass";
 import { useSelector } from "react-redux";
 import { useQueryClient } from "@tanstack/react-query";
@@ -15,6 +15,19 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import { portalLainSelain } from "src/portals/registry";
 import { useKonteksBk } from "./useKonteksBk";
+
+// Urutan revamp mengikuti prototipe tinjauan desain: dasbor, lalu Pemetaan Murid, dan seterusnya.
+const RUTE_REVAMP = [
+  "/dashboard/guru-bk",
+  "/dashboard/guru-bk/pemetaan-siswa",
+  "/dashboard/guru-bk/perlu-perhatian",
+  "/dashboard/guru-bk/jadwal",
+  "/dashboard/guru-bk/jurnal",
+  "/dashboard/guru-bk/jurnal/tambah",
+  "/dashboard/guru-bk/pengaduan",
+  "/dashboard/guru-bk/riwayat-siswa",
+  "/dashboard/guru-bk/tim-bk",
+];
 
 const Pesan = ({ icon, judul, children }) => {
   const Icon = icon;
@@ -43,6 +56,16 @@ const Pesan = ({ icon, judul, children }) => {
 // daftar persona disegarkan, supaya menu BK hilang tanpa menunggu siklus /konteks berikutnya.
 const GerbangKonteksBk = () => {
   const user = useSelector((state) => state.user);
+  const { pathname } = useLocation();
+  // Halaman BK yang sudah memakai desain datar hasil tinjauan desain (src/apps/guru-bk) tidak
+  // dibungkus panggung kaca. Menu BK lain masih memakai panggung sampai ikut direvamp.
+  const jalur = pathname.replace(/\/$/, "");
+  const revamp =
+    RUTE_REVAMP.includes(jalur) ||
+    jalur.startsWith("/dashboard/guru-bk/jurnal/edit/") ||
+    jalur.startsWith("/dashboard/guru-bk/riwayat-siswa/") ||
+    jalur.startsWith("/dashboard/guru-bk/pengaduan/") ||
+    jalur.startsWith("/dashboard/guru-bk/murid/");
   const queryClient = useQueryClient();
   const {
     data: konteks,
@@ -81,8 +104,8 @@ const GerbangKonteksBk = () => {
   if (isError) {
     if (error?.response?.status === 403) {
       return (
-        <Pesan icon={IconLock} judul="Anda belum terdaftar di Tim BK">
-          Hubungi koordinator BK agar Anda ditambahkan ke Tim BK beserta kelas
+        <Pesan icon={IconLock} judul="Akun ini belum terdaftar di Tim BK">
+          Hubungi koordinator BK agar akun ini ditambahkan ke Tim BK beserta kelas
           tanggung jawabnya.
         </Pesan>
       );
@@ -111,15 +134,17 @@ const GerbangKonteksBk = () => {
 
   if (konteks && !konteks.aktif) {
     return (
-      <Pesan icon={IconUserOff} judul="Akun BK Anda dinonaktifkan koordinator">
-        Anda tidak dapat membuka data siswa, jurnal, pengaduan, maupun jadwal.
-        Hubungi koordinator BK untuk mengaktifkan kembali akun Anda.
+      <Pesan icon={IconUserOff} judul="Akun BK dinonaktifkan koordinator">
+        Data murid, jurnal, pengaduan, dan jadwal tidak dapat dibuka. Hubungi
+        koordinator BK untuk mengaktifkan kembali akun ini.
       </Pesan>
     );
   }
 
   // Satu panggung kaca untuk SELURUH halaman portal BK (dashboard, pemetaan, jurnal, riwayat, pengaduan, jadwal, tim).
   // pb: layout utama tidak memberi jarak bawah.
+  if (revamp) return <Outlet />;
+
   return (
     <Box sx={{ pb: 5 }}>
       <PanggungGlass>

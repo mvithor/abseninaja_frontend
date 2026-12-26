@@ -3,6 +3,7 @@
 // anak tidak dijalankan, prop yang diterimanya dibaca dan dipanggil.
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
@@ -300,6 +301,35 @@ describe('Ringkasan', () => {
       await tunggu(layar.klien);
       assert.equal(prop(layar, 'KartuPerhatian').jendela, harapan);
       layar.bongkar();
+    }
+  });
+
+  it('Muat ulang: penanda "hari ini menunggu" tidak tertinggal; daftar nama hanya diminta lagi bila butirnya terbuka', async () => {
+    for (const terbuka of [true, false]) {
+      let menunggu = true;
+      const tanda = () => ({ jenis: 'beruntun', ...(menunggu ? { hari_ini_menunggu: true } : {}) });
+      const { klien, layar } = siapkan({
+        [JALUR.perhatianRingkasan]: () => jawab({ per_jenis: { beruntun: 1 } }, tanda()),
+        [JALUR.perhatian]: () => jawab([murid(1)], tanda()),
+      });
+      try {
+        await tunggu(layar.klien);
+        if (terbuka) {
+          prop(layar, 'KartuPerhatian').onBuka();
+          layar.render();
+          await tunggu(layar.klien);
+        }
+        assert.equal(prop(layar, 'KartuPerhatian').menunggu, true);
+        // Jam pulang lewat, lalu Muat ulang.
+        menunggu = false;
+        klien.reset();
+        cariSemua(layar.render(), (el) => el.props?.['aria-label'] === 'Muat ulang')[0].props.onClick();
+        await tunggu(layar.klien);
+        assert.equal(prop(layar, 'KartuPerhatian').menunggu, false, `butir ${terbuka ? 'terbuka' : 'tertutup'}`);
+        assert.equal(klien.panggilan.filter((p) => p.jalur === JALUR.perhatian).length, terbuka ? 1 : 0);
+      } finally {
+        layar.bongkar();
+      }
     }
   });
 
@@ -625,6 +655,18 @@ describe('Murid Perlu Perhatian', () => {
     layar.bongkar();
   });
 
+  it('lima tab dapat digeser: tombol geser saat meluap, juga di layar sempit', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    const { variant, scrollButtons, allowScrollButtonsMobile } = cariNama(layar.render(), 'Tabs').props;
+    assert.deepEqual([variant, scrollButtons, allowScrollButtonsMobile], ['scrollable', 'auto', true]);
+    // Tanpa ini tab terpotong 1px dan tombol geser tidak pernah mati.
+    const css = readFileSync(new URL('../../../apps/kepala-sekolah/desain/ph.css', import.meta.url), 'utf8');
+    assert.match(css, /\.kp \.ph-main \.ph-tab\{margin-bottom:0\}/);
+    assert.match(css, /\.kp \.ph-main \.MuiTabs-scrollButtons\{width:28px\}/);
+    layar.bongkar();
+  });
+
   it('K7: lima tab berurutan dengan angka dari per_jenis; tab tugas dan nilai memuat daftarnya lazy, satu panggilan', async () => {
     const { klien, layar } = siapkan({
       [JALUR.perhatianRingkasan]: jawab({ total_murid: 9, per_jenis: {
@@ -763,44 +805,14 @@ describe('Murid Perlu Perhatian', () => {
     layar.bongkar();
   });
 
-  const pemicuPalsu = () => ({
-    isConnected: true, tagName: 'BUTTON', fokus: 0, focus() { this.fokus += 1; }, closest: () => null,
-  });
-
-  it('membuka murid mengisi dialog; fokus kembali ke pemicu sesudah dialog ditutup tanpa simpan (jalur gagal)', async () => {
-    const { layar } = siapkan();
+  it('hanya baca: tanpa tombol, dialog, kolom, atau cacah tindak lanjut; tidak ada penulisan', async () => {
+    const { klien, layar } = siapkan();
     await tunggu(layar.klien);
-    let pohon = layar.render();
-    const buka = cariSemua(pohon, (_el, n) => n === 'TombolBuka')[0];
-    const pemicu = pemicuPalsu();
-    buka.props.onBuka(buka.props.baris, pemicu);
-    pohon = layar.render();
-    const dialog = cariNama(pohon, 'DialogTindakLanjut').props;
-    assert.equal(dialog.buka, true);
-    assert.equal(dialog.murid.siswaId, 1000);
-    assert.equal(dialog.userId, USER);
-    dialog.onTutup();
-    pohon = layar.render();
-    assert.equal(cariNama(pohon, 'DialogTindakLanjut').props.buka, false);
-    cariNama(pohon, 'DialogTindakLanjut').props.onSelesaiTutup();
-    assert.equal(pemicu.fokus, 1);
-    layar.bongkar();
-  });
-
-  it('simpan berhasil menutup dialog, menampilkan konfirmasi, lalu fokus kembali ke pemicu', async () => {
-    const { layar } = siapkan();
-    await tunggu(layar.klien);
-    let pohon = layar.render();
-    const buka = cariSemua(pohon, (_el, n) => n === 'TombolBuka')[0];
-    const pemicu = pemicuPalsu();
-    buka.props.onBuka(buka.props.baris, pemicu);
-    pohon = layar.render();
-    cariNama(pohon, 'DialogTindakLanjut').props.onBerhasil('Tindak lanjut disimpan.');
-    pohon = layar.render();
-    assert.equal(cariNama(pohon, 'DialogTindakLanjut').props.buka, false);
-    assert.equal(teksPohon(cariNama(pohon, 'Alert')), 'Tindak lanjut disimpan.');
-    cariNama(pohon, 'DialogTindakLanjut').props.onSelesaiTutup();
-    assert.equal(pemicu.fokus, 1);
+    const pohon = layar.render();
+    assert.equal(cariSemua(pohon, (_el, n) => n === 'TombolBuka' || n === 'DialogTindakLanjut' || n === 'StatusTindakLanjut').length, 0);
+    const teks = cariSemua(pohon, (el) => typeof el.type === 'string').map((el) => teksPohon(el)).join(' ');
+    assert.doesNotMatch(teks, /tindak lanjut|ditindaklanjuti/i);
+    assert.equal(klien.panggilan.filter((p) => p.metode === 'post' || 'status' in (p.params ?? {})).length, 0);
     layar.bongkar();
   });
 });
@@ -843,7 +855,7 @@ describe('Dialog Tindak Lanjut', () => {
   const kirimForm = (layar) => formulir(layar).props.onSubmit({ preventDefault() {} });
   const tombolSimpan = (layar) => cariSemua(layar.render(), (el, n) => n === 'Button' && el.props.type === 'submit')[0];
   const lingkunganSesi = () => ({ sesiKunci: m.kunci.penyimpanKunciHasilTidakPasti.sesi() });
-  const opsiOption = (field) => cariSemua(field.props.children, (el) => el.type === 'option');
+  const opsiOption = (field) => cariSemua(field.props.children, (_el, n) => n === 'MenuItem');
 
   it('riwayat murid itu dimuat SATU kali (halaman 1) selagi dialog dibuka; tanpa murid tidak ada panggilan', async () => {
     const { klien, layar } = siapkan();
@@ -1019,6 +1031,25 @@ describe('Dialog Tindak Lanjut', () => {
     layar.opsiMutasi.at(-1).onSettled();
     kirimForm(layar);
     assert.equal(layar.kiriman.length, sebelum);
+    // `Select` MUI tidak ikut nonaktif oleh fieldset: dikunci sendiri, dan tidak dapat dibuka.
+    for (const label of ['Status tindak lanjut', 'Catatan']) {
+      assert.equal(isiField(layar, label).props.disabled, true, label);
+      isiField(layar, label).props.slotProps.select.onOpen();
+      assert.equal(isiField(layar, label).props.slotProps.select.open, false, label);
+    }
+    layar.bongkar();
+  });
+
+  it('daftar yang sedang terbuka tertutup saat formulir terkunci', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    layar.render();
+    pilih(layar, 'Status tindak lanjut', 'SELESAI');
+    kirimForm(layar);
+    isiField(layar, 'Status tindak lanjut').props.slotProps.select.onOpen();
+    assert.equal(isiField(layar, 'Status tindak lanjut').props.slotProps.select.open, true);
+    layar.opsiMutasi.at(-1).onError(new Error('Network Error'), layar.kiriman[0], lingkunganSesi());
+    assert.equal(isiField(layar, 'Status tindak lanjut').props.slotProps.select.open, false);
     layar.bongkar();
   });
 
@@ -1446,23 +1477,6 @@ describe('penolakan akses dan riwayat pada dialog (temuan 4)', () => {
     layar.bongkar();
   });
 
-  it('murid terpilih dibersihkan sesudah transisi tutup selesai, bukan saat tombol ditekan', async () => {
-    buatKlien({ [JALUR.perhatian]: jawab([murid(1)], { jenis: 'beruntun', halaman: 1, ada_halaman_berikutnya: false }) });
-    const layar = pasang(m.perhatian.MuridPerluPerhatianPage, {}, { jumlahKueri: 3 });
-    await tunggu(layar.klien);
-    let pohon = layar.render();
-    const buka = cariSemua(pohon, (_el, n) => n === 'TombolBuka')[0];
-    buka.props.onBuka(buka.props.baris, { isConnected: true, tagName: 'BUTTON', focus() {}, closest: () => null });
-    pohon = layar.render();
-    cariNama(pohon, 'DialogTindakLanjut').props.onTutup();
-    pohon = layar.render();
-    assert.equal(cariNama(pohon, 'DialogTindakLanjut').props.buka, false);
-    assert.equal(cariNama(pohon, 'DialogTindakLanjut').props.murid.siswaId, 1001);
-    cariNama(pohon, 'DialogTindakLanjut').props.onSelesaiTutup();
-    pohon = layar.render();
-    assert.equal(cariNama(pohon, 'DialogTindakLanjut').props.murid, null);
-    layar.bongkar();
-  });
 });
 
 describe('metadata dan galat parsial (temuan 6)', () => {
@@ -1649,6 +1663,13 @@ describe('pemulihan memakai GET baru, bukan promise yang sedang berjalan (temuan
     assert.equal(chipRiwayat(layar), 2);
     assert.equal(tombol(layar.render(), 'Sebelumnya').props.disabled, true);
     assert.equal(simpanTombol(layar).props.disabled, false);
+    // Sesudah pemulihan kedua pilihan terbuka kembali, tanpa daftar yang membuka sendiri.
+    const pilihanBaku = cariSemua(layar.render(), (_el, n) => n === 'TextField');
+    assert.equal(pilihanBaku.length, 2);
+    for (const el of pilihanBaku) {
+      assert.equal(el.props.disabled, false, el.props.label);
+      assert.equal(el.props.slotProps.select.open, false, el.props.label);
+    }
     layar.bongkar();
   });
 
@@ -1961,13 +1982,13 @@ describe('K7: panel rincian murid', () => {
     layar.bongkar();
   });
 
-  it('empat bagian rancangan berurutan; chip "Memenuhi batas" hanya pada bagian yang memenuhi', async () => {
+  it('tiga bagian berurutan; chip "Memenuhi batas" hanya pada bagian yang memenuhi', async () => {
     const { layar } = pasangPanel();
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.deepEqual(judulBagian(pohon).map((t) => t.replace(/Memenuhi batas$/, '|Memenuhi batas').split('|')[0].slice(0, 12)), ['Kehadiran6 h', 'Tugas tidak ', 'Nilai di baw', 'Catatan tind']);
+    assert.deepEqual(judulBagian(pohon).map((t) => t.replace(/Memenuhi batas$/, '|Memenuhi batas').split('|')[0].slice(0, 12)), ['Kehadiran6 h', 'Tugas tidak ', 'Nilai di baw']);
     const dgChip = judulBagian(pohon).map((t) => t.endsWith('Memenuhi batas'));
-    assert.deepEqual(dgChip, [true, false, true, false]);
+    assert.deepEqual(dgChip, [true, false, true]);
     layar.bongkar();
   });
 
@@ -2023,24 +2044,13 @@ describe('K7: panel rincian murid', () => {
     layar.bongkar();
   });
 
-  it('tindak lanjut: status, riwayat, dan kalimat bila ada lebih dari yang ditampilkan; tanpa nama penulis', async () => {
-    const riwayat = Array.from({ length: 10 }, (_v, i) => ({ id: i + 1, status: 'SELESAI', catatan: null, created_at: '2026-12-10T05:00:00.000Z' }));
+  it('hanya baca: tanpa bagian tindak lanjut meski server masih mengirim status dan riwayat', async () => {
+    const riwayat = [{ id: 1, status: 'SELESAI', catatan: null, created_at: '2026-12-10T05:00:00.000Z' }];
     const { layar } = pasangPanel({ [JALUR_30]: rincian({ tindak_lanjut: { status: 'SELESAI', pada: '2026-12-10T05:00:00.000Z', riwayat, ada_lebih: true } }) });
     await tunggu(layar.klien);
     const pohon = layar.render();
-    assert.equal(cariSemua(pohon, (el) => el.props?.className === 'ph-rw').length, 10);
-    assert.match(teksPohon(pohon), /Menampilkan 10 riwayat terbaru\./);
-    layar.bongkar();
-    const b = pasangPanel();
-    await tunggu(b.layar.klien);
-    assert.doesNotMatch(teksPohon(b.layar.render()), /Menampilkan 10 riwayat terbaru/);
-    b.layar.bongkar();
-  });
-
-  it('belum ada tindak lanjut: kalimat rancangan', async () => {
-    const { layar } = pasangPanel({ [JALUR_30]: rincian({ tindak_lanjut: { status: 'BELUM', pada: null, riwayat: [], ada_lebih: false } }) });
-    await tunggu(layar.klien);
-    assert.match(teksPohon(layar.render()), /Belum ada catatan tindak lanjut untuk murid ini\./);
+    assert.equal(cariSemua(pohon, (el) => el.props?.className === 'ph-rw').length, 0);
+    assert.doesNotMatch(teksPohon(pohon), /tindak lanjut|riwayat|Selesai/i);
     layar.bongkar();
   });
 
@@ -2122,8 +2132,7 @@ describe('K7: panel rincian murid', () => {
     const nama = cariSemua(layar.render(), (el) => el.props?.className === 'ph-nb').find((el) => el.props.title === 'Murid 4');
     nama.props.onClick();
     assert.deepEqual([panel().buka, panel().murid.siswaId], [true, 1004]);
-    // Tombol Tindak lanjut tetap membuka dialog penulisan, bukan panel.
-    assert.equal(cariSemua(layar.render(), (_el, n) => n === 'TombolBuka').length, 10);
+    assert.equal(cariSemua(layar.render(), (_el, n) => n === 'TombolBuka' || n === 'DialogTindakLanjut').length, 0);
     layar.bongkar();
   });
 });

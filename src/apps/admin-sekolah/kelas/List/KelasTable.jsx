@@ -1,194 +1,85 @@
+// Tabel kelas rancangan (.kls-tb); di lebar sempit tiap baris menjadi kartu. Admin Sekolah mendapat kolom Aksi.
 import PropTypes from 'prop-types';
-import {
-  Typography,
-  TableHead,
-  Table,
-  TableBody,
-  Tooltip,
-  TableCell,
-  TablePagination,
-  TableRow,
-  TableFooter,
-  IconButton,
-  TableContainer,
-  Box,
-  Paper,
-  CircularProgress
-} from '@mui/material';
-import { IconEdit, IconTrash, IconEye, IconCertificate } from '@tabler/icons-react';
-import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { muridKelas, namaWali, teksAngka } from '../../data-sekolah/aturan.js';
+import { BelumAda, NamaGelar, TombolIkon } from '../../data-sekolah/bagian.jsx';
+
+const MATA = 'M10 12a2 2 0 1 0 4 0a2 2 0 0 0-4 0M21 12c-2.4 4-5.4 6-9 6s-6.6-2-9-6c2.4-4 5.4-6 9-6s6.600 2 9 6';
+
+const Wali = ({ peta, kelas }) => {
+  const nama = namaWali(peta, kelas);
+  if (nama === null) return '-';
+  return nama ? <NamaGelar nama={nama} /> : <BelumAda />;
+};
+Wali.propTypes = { peta: PropTypes.instanceOf(Map), kelas: PropTypes.object.isRequired };
 
 const KelasTable = ({
-    kelas,
-    page,
-    rowsPerPage,
-    handleChangePage,
-    handleChangeRowsPerPage,
-    handleEdit,
-    handleDelete,
-    handleDetail,
-    handleLulus,
-    isLoading,
-    isError,
-    errorMessage
-}) => {
-  return (
-    <Paper variant="outlined">
-      <TableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>No</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Kelas</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Jumlah Siswa</Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>Aksi</Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      minHeight: '100px',
-                    }}
-                  >
-                    <CircularProgress />
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : isError ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      minHeight: '100px',
-                    }}
-                  >
-                    <Typography color="error" variant="h6">
-                      {errorMessage}
-                    </Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : kelas.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      height: '100%',
-                      minHeight: '100px',
-                      textAlign: 'center',
-                    }}
-                  >
-                    <Typography variant="h6">Tidak ada kelas yang tersedia</Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : (
-              (rowsPerPage > 0
-                ? kelas.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                : kelas
-              ).map((item, index) => (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Typography sx={{ fontSize: '1rem' }}>
-                      {page * rowsPerPage + index + 1}
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{item.nama_kelas}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography sx={{ fontSize: '1rem' }}>{item.jumlah_siswa}</Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                      <Tooltip title="Detail" placement="bottom">
-                        <IconButton onClick={() => handleDetail(item.id)}>
-                          <IconEye width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit(item.id)}>
-                          <IconEdit width={18} />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip
-                        title={item.jumlah_siswa === 0 ? 'Kelas sudah pernah diluluskan' : 'Tandai Lulus'}
-                        placement="bottom"
-                      >
-                        <span>
-                          <IconButton
-                            onClick={() => handleLulus(item.id, item.nama_kelas)}
-                            disabled={item.jumlah_siswa === 0}
-                            sx={{ color: item.jumlah_siswa === 0 ? 'text.disabled' : 'warning.main' }}
-                          >
-                            <IconCertificate width={18} />
-                          </IconButton>
-                        </span>
-                      </Tooltip>
-                      <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(item.id)}>
-                          <IconTrash width={18} />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  </TableCell>
-                </TableRow>
-              ))
+  kelas, peta = null, tampilJurusan = false, bacaSaja = false, onJadwal, onDetail, onEdit, onLulus, onHapus,
+}) => (
+  <table className="ds-tb ds-kls">
+    <thead>
+      <tr>
+        <th scope="col">Kelas</th>
+        {tampilJurusan && <th scope="col">Jurusan</th>}
+        <th scope="col">Wali kelas</th>
+        <th scope="col">Jumlah murid</th>
+        {onJadwal && <th scope="col">Jadwal</th>}
+        {!bacaSaja && <th scope="col">Aksi</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {kelas.map((k) => {
+        const murid = teksAngka(muridKelas(k));
+        const jurusan = k.Jurusan?.nama ?? '-';
+        return (
+          <tr key={k.id}>
+            <td className="c-nm"><b>{k.nama_kelas}</b></td>
+            {tampilJurusan && <td>{jurusan}</td>}
+            <td><Wali peta={peta} kelas={k} /></td>
+            <td>{murid}</td>
+            {onJadwal && (
+              <td className="c-ak">
+                <button type="button" className="dabt lunak ds-kecil" aria-label={`Lihat jadwal ${k.nama_kelas}`} onClick={() => onJadwal(k.id)}>
+                  Lihat jadwal
+                </button>
+              </td>
             )}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
-                colSpan={4}
-                count={kelas.length}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                ActionsComponent={TablePaginationActions}
-              />
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </TableContainer>
-    </Paper>
-  );
-};
+            {!bacaSaja && (
+              <td className="c-aksi">
+                <div className="ds-aksi">
+                  <TombolIkon d={MATA} label={`Detail ${k.nama_kelas}`} onClick={() => onDetail(k.id)} />
+                  <TombolIkon nama="revisi" label={`Ubah ${k.nama_kelas}`} onClick={() => onEdit(k.id)} />
+                  <TombolIkon
+                    nama="cakup"
+                    label={k.jumlah_siswa === 0 ? `Tidak ada murid di ${k.nama_kelas} untuk diluluskan` : `Tandai lulus ${k.nama_kelas}`}
+                    disabled={k.jumlah_siswa === 0}
+                    onClick={() => onLulus(k.id, k.nama_kelas)}
+                  />
+                  <TombolIkon nama="hapus" bahaya label={`Hapus ${k.nama_kelas}`} onClick={() => onHapus(k.id)} />
+                </div>
+                {k.jumlah_siswa === 0 && <small className="ds-sebab">Tidak ada murid untuk diluluskan</small>}
+              </td>
+            )}
+            <td className="c-rk">
+              <span>{tampilJurusan ? `${jurusan}, ${murid} murid` : `${murid} murid`}</span>
+              <span>Wali kelas: <Wali peta={peta} kelas={k} /></span>
+            </td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+);
 
 KelasTable.propTypes = {
   kelas: PropTypes.array.isRequired,
-  page: PropTypes.number.isRequired,
-  rowsPerPage: PropTypes.number.isRequired,
-  handleChangePage: PropTypes.func.isRequired,
-  handleChangeRowsPerPage: PropTypes.func.isRequired,
-  handleDetail: PropTypes.func.isRequired,
-  handleEdit: PropTypes.func.isRequired,
-  handleDelete: PropTypes.func.isRequired,
-  handleLulus: PropTypes.func.isRequired,
-  isLoading: PropTypes.bool.isRequired,
-  isError: PropTypes.bool.isRequired,
-  errorMessage: PropTypes.string,
+  peta: PropTypes.instanceOf(Map),
+  tampilJurusan: PropTypes.bool,
+  bacaSaja: PropTypes.bool,
+  onJadwal: PropTypes.func,
+  onDetail: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+  onLulus: PropTypes.func.isRequired,
+  onHapus: PropTypes.func.isRequired,
 };
 
 export default KelasTable;

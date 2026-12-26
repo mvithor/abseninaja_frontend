@@ -40,8 +40,8 @@ import { validasiBerkasImporAlumni } from '../../data-siswa/Add/imporExcelHelper
 
 const SHEET_SISWA_COLS = [
   { key: 'nama', desc: 'Nama lengkap siswa' },
-  { key: 'nis', desc: 'Nomor Induk Siswa' },
-  { key: 'nisn', desc: 'Nomor Induk Siswa Nasional (opsional)' },
+  { key: 'nis', desc: 'Untuk templat lama. Hanya dipakai bila kolom nisn kosong' },
+  { key: 'nisn', desc: 'NISN murid, 10 digit angka. Isi di kolom ini' },
   { key: 'jenis_kelamin', desc: 'laki-laki / perempuan' },
   { key: 'tempat_lahir', desc: 'Kota tempat lahir' },
   { key: 'tanggal_lahir', desc: 'Format: YYYY-MM-DD' },
@@ -51,7 +51,10 @@ const SHEET_SISWA_COLS = [
 ];
 
 const SHEET_WALI_COLS = [
-  { key: 'nis_siswa', desc: 'NIS siswa pemilik wali (referensi ke Sheet Siswa)' },
+  {
+    key: 'nisn_siswa',
+    desc: 'NISN murid pemilik wali (sama dengan kolom nisn di Sheet Siswa; isian kolom nis di berkas ini juga dikenali)',
+  },
   { key: 'nama_wali', desc: 'Nama lengkap wali' },
   { key: 'hubungan', desc: 'Ayah / Ibu / Kakak / Paman / Bibi / wali_lainnya' },
   { key: 'nomor_telepon', desc: 'No. telepon aktif' },
@@ -216,7 +219,7 @@ const AlumniImportForm = ({ setSuccess, setError }) => {
         File Excel harus memiliki <strong>2 sheet</strong>:{' '}
         <strong>Sheet 1 — &quot;Siswa&quot;</strong> berisi data siswa, dan{' '}
         <strong>Sheet 2 — &quot;Wali Siswa&quot;</strong> berisi data orang tua / wali.
-        Kolom <code>nis_siswa</code> di Sheet Wali Siswa digunakan sebagai penghubung ke data siswa.
+        Kolom <code>nisn_siswa</code> di Sheet Wali Siswa digunakan sebagai penghubung ke data murid.
         Gunakan file yang diekspor dari halaman ini atau download template di bawah.
       </Alert>
 

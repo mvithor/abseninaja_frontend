@@ -1,0 +1,7 @@
+/* Baris "Pilih semua" dan "Selesai" pada menu kelas pilihan ganda (rancangan .tg-mk-semua dan .tg-mk-f). Menu dipasang
+   sebagai portal oleh Dropdown, jadi dikenali dari akhiran id butirnya. */
+[role="listbox"] [role="option"][id$="-o-__semua"]{justify-content:space-between;border-radius:0;border-bottom:1px solid #E2E2ED;color:#4B48CE;font-weight:600;font-size:13px}
+[role="listbox"] [role="option"][id$="-o-__selesai"]{position:sticky;bottom:0;z-index:1;justify-content:space-between;margin-top:4px;padding-top:8px;padding-bottom:2px;border-radius:0;border-top:1px solid #E2E2ED;background:#FFFFFF}
+[role="listbox"] [role="option"][id$="-o-__semua"] i,[role="listbox"] [role="option"][id$="-o-__selesai"] i{display:none}
+[role="listbox"] [role="option"][id$="-o-__selesai"] small{order:-1;font-size:13px}
+[role="listbox"] [role="option"][id$="-o-__selesai"]>span{flex:0 0 auto;display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:12px;background:#5E5CE6;color:#FFFFFF;font-weight:600}

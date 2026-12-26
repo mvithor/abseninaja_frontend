@@ -1,4 +1,5 @@
 import { lazy } from "react";
+import { Helmet } from "react-helmet";
 import { Navigate } from "react-router-dom";
 import ProtectedRoute from "src/components/protected-route/ProtectedRoutes";
 import PanggungRute from "src/components/glass/PanggungRute";
@@ -15,8 +16,8 @@ import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
 import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
-import PilihPresensi from "src/views/apps/presensi-pegawai/PilihPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
+import { ruteLayarWaka } from "./ruteLayarWaka";
 
 // Layout
 const FullLayout = Loadable(lazy(() => import('../layouts/full/FullLayout')));
@@ -41,6 +42,7 @@ const NotifikasiWali = Loadable(lazy(() => import('../views/apps/wali/Notifikasi
 const ProfilWali = Loadable(lazy(() => import('../views/apps/wali/ProfilWali')));
 const LainnyaWali = Loadable(lazy(() => import('../views/apps/wali/LainnyaWali')));
 const IzinDetailWali = Loadable(lazy(() => import('../views/apps/wali/IzinDetailWali')));
+const KantinWali = Loadable(lazy(() => import('../views/apps/wali/KantinWali')));
 const PengumumanWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanWali')));
 const PengumumanDetailWali = Loadable(lazy(() => import('../views/apps/wali/PengumumanDetailWali')));
 const GuruPengumuman = Loadable(lazy(() => import('../views/apps/guru-sekolah/PengumumanPage')));
@@ -49,6 +51,8 @@ const GuruPengumumanDetail = Loadable(lazy(() => import('../views/apps/guru-seko
 // Laporan Kalender (pekan efektif, realisasi mengajar, kehadiran semester)
 const AdminSekolahLaporanKalender = Loadable(lazy(() => import('../views/apps/admin-sekolah/LaporanKalenderPage')));
 const WakaLaporanKalender = Loadable(lazy(() => import('../views/apps/waka-kurikulum/LaporanKalenderPage')));
+const WakaBebanMengajar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/BebanMengajarPage')));
+const WakaCakupanTp = Loadable(lazy(() => import('../apps/waka-kurikulum/cakupan-tp/HalamanCakupanTp')));
 const KepsekLaporanKalender = Loadable(lazy(() => import('../views/apps/kepala-sekolah/LaporanKalenderPage')));
 const GuruLaporanKalender = Loadable(lazy(() => import('../views/apps/guru-sekolah/LaporanKalenderPage')));
 
@@ -82,6 +86,7 @@ const DashboardAdminSekolah = Loadable(lazy(() => import('../views/dashboard/Adm
 const AdminSekolahPengumuman = Loadable(lazy(() => import('../views/apps/admin-sekolah/pengumuman/PengumumanList')));
 // Sesi mengajar harian
 const AdminSekolahSesi = Loadable(lazy(() => import('../views/apps/admin-sekolah/sesi/SesiMengajarPage')));
+const AdminSekolahNotifikasi = Loadable(lazy(() => import('../views/apps/admin-sekolah/notifikasi/NotifikasiAdmin')));
 // Identitas Sekolah dan kop surat
 const IdentitasSekolah = Loadable(lazy(() => import('../views/apps/admin-sekolah/identitas-sekolah/IdentitasSekolah')));
 
@@ -165,6 +170,7 @@ const JadwalEkskulEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah
 const GuruMapelList = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelList')));
 const GuruMapelAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelAdd')));
 const GuruMapelEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-mapel/GuruMapelEdit')));
+const AdminSekolahBebanMengajar = Loadable(lazy(() => import('../views/apps/admin-sekolah/BebanMengajarPage')));
 
 // Guru piket (admin sekolah)
 const JadwalGuruPiketPage = Loadable(lazy(() => import('../views/apps/admin-sekolah/guru-piket/JadwalGuruPiketPage')));
@@ -197,9 +203,8 @@ const PengaturanJamEdit = Loadable(lazy(() => import('../views/apps/admin-sekola
 // Agenda Akademik
 const AgendaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/agenda-akademik/AgendaList')));
 // Presensi Pegawai (portal pegawai, rekap kepala sekolah, pengaturan admin sekolah)
-const PresensiHariIni = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiHariIni')));
-const RiwayatPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/RiwayatPresensi')));
 const PresensiGuru = Loadable(lazy(() => import('../views/apps/presensi-pegawai/PresensiGuru')));
+const UnduhPresensi = Loadable(lazy(() => import('../views/apps/presensi-pegawai/UnduhPresensi')));
 const KehadiranPegawai = Loadable(lazy(() => import('../views/apps/kepala-sekolah/kehadiran-pegawai/KehadiranPegawai')));
 const PengaturanPresensiPegawai = Loadable(lazy(() => import('../views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai')));
 // Hari
@@ -245,6 +250,7 @@ const UserSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/us
 const UserGuruList = Loadable(lazy(() => import('../views/apps/admin-sekolah/user-guru/UserGuruList')));
 // User Wali Siswa
 const UserWaliSiswaList = Loadable(lazy(() => import('../views/apps/admin-sekolah/user-wali-siswa/UserWaliSiswaList')));
+const SalinSasList = Loadable(lazy(() => import('../views/apps/admin-sekolah/salin-sas/SalinSasList')));
 const PersonaPenugasanList = Loadable(lazy(() => import('../views/apps/admin-sekolah/persona-penugasan/PersonaPenugasanList')));
 const PersonaPenugasanAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/persona-penugasan/PersonaPenugasanAdd')));
 const AdminKantinList = Loadable(lazy(() => import('../views/apps/admin-sekolah/admin-kantin/AdminKantinList')));
@@ -400,6 +406,15 @@ const GuruIsiAbsensi = Loadable(lazy(() => import('../views/apps/guru-sekolah/Is
 const GuruRiwayatJurnal = Loadable(lazy(() => import('../views/apps/guru-sekolah/RiwayatJurnalPage')));
 // Guru piket
 const GuruPiket = Loadable(lazy(() => import('../views/apps/guru-sekolah/PiketPage')));
+// Tugas, Penilaian, dan Nilai
+const GuruTugas = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasPage')));
+const GuruTugasForm = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasFormPage')));
+const GuruTugasRincian = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasRincianPage')));
+const GuruTugasNilai = Loadable(lazy(() => import('../views/apps/guru-sekolah/TugasNilaiPage')));
+const GuruPenilaian = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianPage')));
+const GuruPenilaianIsi = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianIsiPage')));
+const GuruPenilaianBuat = Loadable(lazy(() => import('../views/apps/guru-sekolah/PenilaianBuatPage')));
+const GuruNilai = Loadable(lazy(() => import('../views/apps/guru-sekolah/NilaiPage')));
 const DashboardKepalaSekolah = Loadable(lazy(() => import('../views/dashboard/KepalaSekolah')));
 // Dashboard kepala sekolah (DK-A)
 const KepsekKehadiranMurid = Loadable(lazy(() => import('../views/apps/kepala-sekolah/KehadiranMuridPage')));
@@ -413,15 +428,16 @@ const DashboardWakaKurikulum = Loadable(lazy(() => import('../views/dashboard/Wa
 const DashboardGuruBk = Loadable(lazy(() => import('../views/dashboard/GuruBk')));
 // Guru BK
 const PemetaanSiswaList = Loadable(lazy(() => import('../views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList')));
+const PerluPerhatianBk = Loadable(lazy(() => import('../views/apps/guru-bk/perlu-perhatian/PerluPerhatianPage')));
 const TimBkList = Loadable(lazy(() => import('../views/apps/guru-bk/tim-bk/TimBkList')));
 const JurnalHarianPage = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalHarianPage')));
 const JurnalAdd = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalAdd')));
 const JurnalEdit = Loadable(lazy(() => import('../views/apps/guru-bk/jurnal/JurnalEdit')));
 const RiwayatSiswaList = Loadable(lazy(() => import('../views/apps/guru-bk/riwayat/RiwayatSiswaList')));
 const RiwayatSiswaDetail = Loadable(lazy(() => import('../views/apps/guru-bk/riwayat/RiwayatSiswaDetail')));
-const PengaduanList = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanList')));
-const PengaduanDetail = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanDetail')));
+const PengaduanHalaman = Loadable(lazy(() => import('../views/apps/guru-bk/pengaduan/PengaduanHalaman')));
 const JadwalKonselingPage = Loadable(lazy(() => import('../views/apps/guru-bk/jadwal/JadwalKonselingPage')));
+const HalamanMurid = Loadable(lazy(() => import('../views/apps/guru-bk/murid/HalamanMurid')));
 const DashboardAdminKantin = Loadable(lazy(() => import('../views/dashboard/AdminKantin')));
 const MenuKantinPage = Loadable(lazy(() => import('../views/apps/admin-kantin/MenuKantinPage')));
 const KasirPosPage = Loadable(lazy(() => import('../views/apps/admin-kantin/KasirPosPage')));
@@ -450,12 +466,27 @@ const DeadlinePerangkatAjarEdit = Loadable(lazy(() => import('../views/apps/waka
 // Arsip Perangkat Ajar
 const ArsipPerangkatAjarList = Loadable(lazy(() => import('../views/apps/waka-kurikulum/arsip/ArsipPerangkatAjarList')));
 
+// Layar Admin Sekolah yang juga dibuka lewat portal Waka
+const PortalWaka = Loadable(lazy(() => import('../apps/waka-kurikulum/akses/PortalWaka')));
+const WakaSesiMengajar = Loadable(lazy(() => import('../views/apps/waka-kurikulum/sesi/SesiMengajarPage')));
+
 // Authentication
 const Login = Loadable(lazy(() => import('../views/authentication/auth/Login')));
 // Halaman akun: semua peran yang sudah masuk
 const GantiPassword = Loadable(lazy(() => import('../views/apps/akun/GantiPassword')));
 const Activation = Loadable(lazy(() => import('../views/authentication/auth/Activation')));
 const PrivacyPolicy = Loadable(lazy(() => import('../views/privacy-policy/PrivacyPolicy')));
+// Judul dan deskripsi halaman privasi dipasang di sini (bukan di berkas halamannya). Tanpa ini halaman memakai judul
+// Beranda dari index.html.
+const JudulPrivasi = () => (
+  <Helmet>
+    <title>Kebijakan Privasi | Abseninaja</title>
+    <meta
+      name="description"
+      content="Data pribadi yang diproses Abseninaja, tujuan dan dasar pemrosesannya, pihak yang menerimanya, masa simpannya, dan hak pengguna."
+    />
+  </Helmet>
+);
 const VerifikasiDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/VerifikasiDokumen')));
 const CariDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/CariDokumen')));
 const Error = Loadable(lazy(() => import('../views/authentication/Error')));
@@ -480,7 +511,7 @@ const Router = [
           // Alamat lama login orang tua: kini satu halaman login untuk semua peran.
           { path: '/wali/masuk', element: <Navigate to="/login" replace /> },
           { path: '/404', element: <Error /> },
-          { path: '/privacy-policy', element: <PrivacyPolicy/> },
+          { path: '/privacy-policy', element: <><JudulPrivasi /><PrivacyPolicy/></> },
           { path: '/forbidden', element: <Forbidden /> },
           ...buatRuteAktivasi(<Activation />),
           // Halaman publik tanpa guard login: isian nomor di `/verifikasi`, hasil dan kode cek di `/verifikasi/:nomor`.
@@ -509,6 +540,7 @@ const Router = [
                     { path: 'izin', element: <IzinWali /> },
                     { path: 'izin/ajukan', element: <AjukanIzinWali /> },
                     { path: 'izin/:siswaId/:izinId', element: <IzinDetailWali /> },
+                    { path: 'kantin', element: <KantinWali /> },
                     { path: 'prestasi', element: <PrestasiWali /> },
                     { path: 'prestasi/:id', element: <PrestasiDetailWali /> },
                     { path: 'ekskul', element: <EkskulWali /> },
@@ -546,6 +578,8 @@ const Router = [
                     { path: 'pengumuman', element: <AdminSekolahPengumuman /> },
                     // Sesi mengajar
                     { path: 'sesi', element: <AdminSekolahSesi /> },
+                    // Semua notifikasi (lonceng)
+                    { path: 'notifikasi', element: <AdminSekolahNotifikasi /> },
                     // Identitas Sekolah
                     { path: 'identitas-sekolah', element: <IdentitasSekolah /> },
                     // Absensi Siswa
@@ -643,6 +677,9 @@ const Router = [
                     { path: 'guru-mapel', element: <GuruMapelList/> },
                     { path: 'guru-mapel/tambah-guru-mapel', element: <GuruMapelAdd/> },
                     { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
+                    // Beban Mengajar
+                    { path: 'beban-mengajar', element: <AdminSekolahBebanMengajar /> },
+                    { path: 'salin-sas', element: <SalinSasList /> },
 
                     // Guru piket
                     { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
@@ -884,6 +921,15 @@ const Router = [
                     { path: 'riwayat-jurnal', element: <GuruRiwayatJurnal/> },
                     // Guru piket: isinya ditentukan status dari server.
                     { path: 'piket', element: <GuruPiket /> },
+                    // Tugas, Penilaian, dan Nilai
+                    { path: 'tugas', element: <GuruTugas /> },
+                    { path: 'tugas/form', element: <GuruTugasForm /> },
+                    { path: 'tugas/rincian', element: <GuruTugasRincian /> },
+                    { path: 'tugas/nilai', element: <GuruTugasNilai /> },
+                    { path: 'penilaian', element: <GuruPenilaian /> },
+                    { path: 'penilaian/isi', element: <GuruPenilaianIsi /> },
+                    { path: 'penilaian/buat', element: <GuruPenilaianBuat /> },
+                    { path: 'nilai', element: <GuruNilai /> },
                 ]
             },
             {
@@ -925,6 +971,7 @@ const Router = [
                     { path: 'laporan-kalender', element: <KepsekLaporanKalender /> },
                     { path: 'pmb', element: <KepsekPmb /> },
                     { path: 'bantuan', element: <KepsekBantuan /> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
                 ]
             },
             {
@@ -940,9 +987,10 @@ const Router = [
                             {
                                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="presensi-pegawai" />,
                                 children: [
-                                    // Akun berkerangka guru: satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja).
-                                    { path: '', element: <PilihPresensi guru={<PresensiGuru />} lain={<PresensiHariIni />} /> },
-                                    { path: 'riwayat', element: <PilihPresensi guru={<PresensiGuru />} lain={<RiwayatPresensi />} /> },
+                                    // Satu halaman "Presensi" untuk kedua alamat (tautan lama tetap bekerja), di semua kerangka.
+                                    { path: '', element: <PresensiGuru /> },
+                                    { path: 'riwayat', element: <PresensiGuru /> },
+                                    { path: 'unduh', element: <UnduhPresensi /> },
                                 ],
                             },
                         ],
@@ -968,12 +1016,58 @@ const Router = [
                     // Arsip Perangkat Ajar
                     { path: 'arsip', element: <ArsipPerangkatAjarList/> },
                     { path: 'laporan-kalender', element: <WakaLaporanKalender /> },
+                    { path: 'beban-mengajar', element: <WakaBebanMengajar /> },
+                    { path: 'cakupan-tp', element: <WakaCakupanTp /> },
+                    { path: 'notifikasi', element: <GuruNotifikasi /> },
+                    // Layar Admin Sekolah yang juga dipakai Waka: komponen yang sama, tanpa salinan. Akses per layar ada di
+                    // portals/aksesLayar.js; hanya layar yang sudah dibuka di sana yang punya rute.
+                    {
+                        element: <PortalWaka />,
+                        children: [
+                            ...ruteLayarWaka([
+                                { path: 'jadwal-mapel', element: <JadwalMapelList/> },
+                                { path: 'jadwal-mapel/tambah-jadwal', element: <JadwalMapelAdd/> },
+                                { path: 'jadwal-mapel/edit/:id', element: <JadwalMapelEdit/> },
+                                { path: 'guru-mapel', element: <GuruMapelList/> },
+                                { path: 'guru-mapel/tambah-guru-mapel', element: <GuruMapelAdd/> },
+                                { path: 'guru-mapel/edit/:id', element: <GuruMapelEdit/> },
+                                { path: 'mata-pelajaran', element: <MataPelajaranList/> },
+                                { path: 'mata-pelajaran/tambah-mapel', element: <MataPelajaranAdd/> },
+                                { path: 'mata-pelajaran/edit/:id', element: <MataPelajaranEdit/> },
+                                { path: 'mata-pelajaran/detail/:id', element: <MataPelajaranDetail/> },
+                                { path: 'waktu', element: <WaktuList/> },
+                                { path: 'waktu/tambah-waktu', element: <WaktuAdd/> },
+                                { path: 'waktu/edit/:id', element: <WaktuEdit/> },
+                                { path: 'agenda-akademik', element: <AgendaList/> },
+                                { path: 'guru-piket', element: <JadwalGuruPiketPage/> },
+                                { path: 'guru-pengganti', element: <GuruPenggantiPage/> },
+                                // Baca saja
+                                { path: 'sesi', element: <WakaSesiMengajar /> },
+                                { path: 'kelas', element: <KelasList/> },
+                                { path: 'tingkat', element: <TingkatList/> },
+                                { path: 'wali-kelas', element: <WaliKelasList/> },
+                                { path: 'hari', element: <HariList/> },
+                                { path: 'kategori-waktu', element: <KategoriWaktuList/> },
+                                { path: 'tahun-ajaran', element: <TahunAjaranList/> },
+                                // Menu Semester menyatu dengan Tahun Ajaran; alamat lama diarahkan ke sana.
+                                { path: 'semester-ajaran', element: <Navigate to="/dashboard/waka-kurikulum/tahun-ajaran" replace /> },
+                                { path: 'perizinan-pegawai', element: <PerizinanPegawaiList/> },
+                            ]),
+                            ...ruteLayarWaka([{
+                                path: 'jurusan',
+                                element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="waka-kurikulum" requireJurusanFiturAktif />,
+                                children: [{ path: '', element: <JurusanList/> }],
+                            }]),
+                        ],
+                    },
                 ]
             },
             {
                 path: 'dashboard/guru-bk',
                 element: <ProtectedRoute allowedRoles={['pegawai']} requirePortal="guru-bk" />,
                 children: [
+                  // Kotak masuk pegawai, bukan data BK: tidak di belakang gerbang Tim BK.
+                  { path: 'notifikasi', element: <GuruNotifikasi /> },
                   {
                     // Bukan anggota Tim BK / akun BK nonaktif: tampilkan pesan, jangan muat halaman.
                     element: <GerbangKonteksBk />,
@@ -981,18 +1075,21 @@ const Router = [
                     { path: '', element: <DashboardGuruBk /> },
                     // Pemetaan Siswa
                     { path: 'pemetaan-siswa', element: <PemetaanSiswaList/> },
+                    { path: 'perlu-perhatian', element: <PerluPerhatianBk/> },
                     // Tim BK
                     { path: 'tim-bk', element: <TimBkList/> },
                     // Jurnal Harian Penanganan
                     { path: 'jurnal', element: <JurnalHarianPage/> },
                     { path: 'jurnal/tambah', element: <JurnalAdd/> },
                     { path: 'jurnal/edit/:id', element: <JurnalEdit/> },
+                    // Halaman satu murid: profil pemetaan + riwayat penanganan
+                    { path: 'murid/:siswaId', element: <HalamanMurid/> },
                     // Riwayat Permasalahan Siswa
                     { path: 'riwayat-siswa', element: <RiwayatSiswaList/> },
                     { path: 'riwayat-siswa/:siswaId', element: <RiwayatSiswaDetail/> },
                     // Pengaduan Anonim
-                    { path: 'pengaduan', element: <PengaduanList/> },
-                    { path: 'pengaduan/:id', element: <PengaduanDetail/> },
+                    { path: 'pengaduan', element: <PengaduanHalaman/> },
+                    { path: 'pengaduan/:id', element: <PengaduanHalaman/> },
                     // Jadwal Konseling
                     { path: 'jadwal', element: <JadwalKonselingPage/> },
                     ],

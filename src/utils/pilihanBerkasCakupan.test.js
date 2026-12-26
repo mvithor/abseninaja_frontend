@@ -26,6 +26,7 @@ const SELALU_KOSONG = /\.value = ''/g;
 
 // Berkas dengan input berkas -> jumlah pemanggilan pembantu di berkas itu, atau 'selalu' (input dikosongkan tanpa syarat).
 const CAKUPAN = {
+  'apps/admin-kantin/menu/MenuFormDialog.jsx': 1,
   'apps/admin-sekolah/prestasi-siswa/Add/PrestasiSiswaForm.jsx': 2,
   'apps/admin-sekolah/prestasi-madrasah/Add/PrestasiMadrasahForm.jsx': 2,
   'apps/admin-sekolah/prestasi-siswa/Edit/PrestasiSiswaEditForm.jsx': 2,
@@ -39,9 +40,11 @@ const CAKUPAN = {
   'apps/admin-sekolah/data-wali-siswa/Add/WaliSiswaImportForm.jsx': 1,
   'apps/admin-sekolah/identitas-sekolah/Edit/PanelLogoSekolah.jsx': 'selalu',
   'apps/guru-lad/impor/ImporBlankoDialog.jsx': 'selalu',
+  'apps/guru-lad/rdm/PemilihBerkas.jsx': 'selalu',
   'components/perangkat-ajar/PilihBerkas.jsx': 'selalu',
-  'views/apps/wali/AjukanIzinWali.jsx': 'selalu',
+  'apps/wali/izin/FormIzin.jsx': 'selalu',
   'views/apps/wali/ProfilWali.jsx': 'selalu',
+  'apps/guru-sekolah/tugas/FormulirTugas.jsx': 'selalu',
 };
 
 describe('cakupan pengosongan pilihan berkas yang ditolak', () => {

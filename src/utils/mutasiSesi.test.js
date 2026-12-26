@@ -1,6 +1,6 @@
 // Jawaban mutasi yang tiba SESUDAH keluar atau ganti akun tidak boleh menulis cache atau menjalankan efek samping
 // (SES-W butir 3). TanStack Query NYATA (QueryClient, MutationObserver), store Redux nyata dengan pembersih sesi aplikasi,
-// dan opsi mutasi yang dipakai layar sebenarnya (LadProfil, FormPengaturan, PresensiHariIni).
+// dan opsi mutasi yang dipakai layar sebenarnya (LadProfil, FormPengaturan, usePresensiDasbor).
 import { Buffer } from 'node:buffer';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ before(async () => {
     lad: 'src/views/apps/guru-lad/LadProfil.jsx',
     ladApi: 'src/apps/guru-lad/api.js',
     admin: 'src/views/apps/admin-sekolah/presensi-pegawai/PengaturanPresensiPegawai.jsx',
-    hariIni: 'src/views/apps/presensi-pegawai/PresensiHariIni.jsx',
+    hariIni: 'src/apps/guru-sekolah/dasbor/usePresensiDasbor.js',
     alur: 'src/apps/presensi-pegawai/alurPresensi.js',
     apiPresensi: 'src/apps/presensi-pegawai/apiPresensiPegawai.js',
     cache: 'src/utils/cacheSesi.js',
@@ -237,25 +237,16 @@ describe('Pengaturan Presensi Pegawai: simpan pengaturan', () => {
   });
 });
 
-describe('Presensi Hari Ini: Masuk dan Pulang', () => {
+describe('presensi pegawai (usePresensiDasbor): Masuk dan Pulang', () => {
   const hasil = { tanggal: '2026-12-12', zona: 'Asia/Jakarta', keadaan: 'SUDAH_MASUK', masuk_at: '2026-12-12T00:05:00Z' };
   const awal = { tanggal: '2026-12-12', zona: 'Asia/Jakarta', keadaan: 'BISA_MASUK', jam_masuk: '07:00:00', jam_pulang: '15:00:00', masuk_at: null, pulang_at: null, tanda: [] };
 
   const pasang = (jawab) => {
     globalThis.__uji.useQuery = () => ({ data: awal, isPending: false, isError: false, refetch: () => {}, isFetching: false });
     globalThis.__klien.post = jawab;
-    const layar = renderDangkal(m.hariIni.default, {});
-    return { layar };
-  };
-  const klikUtama = (layar) => {
-    const cari = (nilai, hasilCari = []) => {
-      if (Array.isArray(nilai)) { nilai.forEach((x) => cari(x, hasilCari)); return hasilCari; }
-      if (!nilai || typeof nilai !== 'object') return hasilCari;
-      if (nilai.props?.fullWidth && nilai.props?.size === 'large') hasilCari.push(nilai);
-      Object.values(nilai.props ?? {}).forEach((x) => cari(x, hasilCari));
-      return hasilCari;
-    };
-    return cari(layar.render())[0].props.onClick;
+    let presensi;
+    const layar = renderDangkal(() => { presensi = m.hariIni.default('Asia/Jakarta'); return null; }, {});
+    return { layar, ambil: () => { layar.render(); return presensi; } };
   };
 
   it('terapkanHasilPresensi: sah menulis, tidak sah tidak menulis apa pun', () => {
@@ -267,27 +258,27 @@ describe('Presensi Hari Ini: Masuk dan Pulang', () => {
 
   it('keluar selagi Masuk dikirim: hasil presensi akun lama tidak masuk cache dan tidak tampil', async () => {
     let lepas;
-    const { layar } = pasang(() => new Promise((r) => { lepas = () => r({ data: { data: hasil } }); }));
-    const proses = klikUtama(layar)();
+    const { layar, ambil } = pasang(() => new Promise((r) => { lepas = () => r({ data: { data: hasil } }); }));
+    const proses = ambil().tekan('MASUK');
     await jeda();
     logout();
     lepas();
     await proses;
     await jeda();
     assert.ok(kosong(), 'cache kosong');
-    assert.doesNotMatch(JSON.stringify(layar.render()), /Masuk tercatat/);
+    assert.equal(ambil().hasil, null);
     layar.bongkar();
   });
 
   it('kontrol positif: tanpa keluar, hasil dipasang dan pesan tampil', async () => {
     let lepas;
-    const { layar } = pasang(() => new Promise((r) => { lepas = () => r({ data: { data: hasil } }); }));
-    const proses = klikUtama(layar)();
+    const { layar, ambil } = pasang(() => new Promise((r) => { lepas = () => r({ data: { data: hasil } }); }));
+    const proses = ambil().tekan('MASUK');
     await jeda();
     lepas();
     await proses;
     assert.deepEqual(qc.getQueryData(m.apiPresensi.kunciHariIni(7)), hasil);
-    assert.match(JSON.stringify(layar.render()), /Masuk tercatat/);
+    assert.match(ambil().hasil.teks, /Masuk tercatat/);
     layar.bongkar();
   });
 });

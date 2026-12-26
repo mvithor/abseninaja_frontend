@@ -1,0 +1,56 @@
+/* Halaman Tugas, Penilaian, dan Nilai guru. Tidak ada rancangan khusus; susunan memakai komponen dan variabel desain guru,
+   dibatasi ke .kp. */
+.kp .pn{display:flex;flex-direction:column;gap:20px;min-width:0}
+.kp .pn-aksi{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.kp .pn-aksi a{text-decoration:none}
+.kp .pn-ket{margin:0;font-size:14px;line-height:1.55;color:var(--t5);overflow-wrap:anywhere}
+.kp .pn-pesan{margin-top:16px}
+
+/* daftar nilai murid */
+.kp .pn-daftar{display:flex;flex-direction:column;min-width:0}
+.kp .pn-ringkas{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:14px;font-size:14px;color:var(--t5)}
+.kp .pn-ringkas b{font:600 15px/1 'Poppins',sans-serif;font-variant-numeric:tabular-nums;color:var(--t9)}
+.kp .pn-cari{display:block;flex:0 0 auto;margin-bottom:8px}
+.kp .pn-ul{list-style:none;margin:0;padding:0}
+.kp .pn-ul li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 16px;padding:12px 0;border-top:1px solid var(--garis-halus,#ECECF5)}
+.kp .pn-ul li:first-child{border-top:0}
+.kp .pn-ul li.pn-ubah{box-shadow:inset 3px 0 0 var(--m400);padding-left:12px}
+.kp .pn-nm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.kp .pn-nm b{font:600 14px/1.4 'Open Sans',sans-serif;color:var(--t9);overflow-wrap:anywhere}
+.kp .pn-nm small{font-size:13px;color:var(--t5)}
+.kp .pn-isi{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.kp .pn-isi .inp.pn-angka{width:88px;text-align:right;font-variant-numeric:tabular-nums}
+.kp .pn-bawah{font:600 12px/1.3 'Open Sans',sans-serif;color:var(--alpa-t)}
+.kp .pn-galat{grid-column:1/-1;margin:0;font-size:13px;color:var(--alpa-t);text-align:right}
+.kp .pn-ul .txa.pn-cat{grid-column:1/-1;padding:10px 14px;resize:vertical}
+.kp .pn-kaki{display:flex;justify-content:flex-end;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:16px;padding:12px 0;position:sticky;bottom:0;z-index:2;background:var(--kp)}
+.kp .pn-jumlah{margin-right:auto;font-size:14px;color:var(--t5)}
+.kp .pn-beda{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.kp .pn-beda li{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.5;color:var(--t7);overflow-wrap:anywhere}
+.kp .pn-beda b{color:var(--t9)}
+
+/* pemilih pemakaian penilaian (rancangan .tg-pakai); daftar TP memakai desain/PilihTp */
+.kp .pn-pakai{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.kp .pn-pakai>legend{font:600 15px/1.5 'Poppins',sans-serif;margin:0;padding:0 0 14px}
+.kp .pn-opsi{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--gr);border-radius:var(--r-btn);font-size:14px;line-height:1.5;cursor:pointer}
+.kp .pn-opsi:has(input:checked){border-color:var(--m500);background:var(--m50)}
+.kp .pn-opsi input{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;accent-color:var(--m500)}
+.kp .pn-opsi span{display:flex;flex-direction:column;min-width:0}
+.kp .pn-opsi b{font-weight:600}
+.kp .pn-opsi small{font-size:13px;color:var(--t5)}
+.kp .pn-tp{display:flex;flex-direction:column;gap:8px;margin:-2px 0 6px;padding-left:30px;min-width:0}
+.kp .pn-cara{display:flex;flex-direction:column;gap:8px;margin:10px 0 0;padding:0;border:0;min-width:0}
+.kp .pn-cara legend{font-size:13px;padding:0 0 8px}
+
+@media (max-width:600px){
+  .kp .pn-ul li{grid-template-columns:minmax(0,1fr)}
+  .kp .pn-isi{justify-content:flex-start}
+  .kp .pn-isi .pn-bawah{order:3}
+  .kp .pn-isi .inp.pn-angka{width:110px}
+  .kp .pn-galat{text-align:left}
+  .kp .pn-aksi{justify-content:stretch}
+  .kp .pn-aksi>button,.kp .pn-aksi>a{flex:1}
+  .kp .pn-kaki>button{flex:1}
+  .kp .pn-jumlah{flex:1 1 100%}
+  .kp .pn-tp{padding-left:16px}
+}

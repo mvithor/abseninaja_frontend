@@ -42,7 +42,7 @@ const Login = () => {
   }
 
   return (
-    <PageContainer title="Masuk | Absenin Aja" description="Masuk ke akun Absenin Aja Anda">
+    <PageContainer title="Masuk | Abseninaja" description="Masuk ke akun Abseninaja Anda">
       <Box
         sx={{
           position: 'relative',
@@ -158,7 +158,7 @@ const Login = () => {
             />
 
             <Box sx={{ position: 'relative', zIndex: 1 }}>
-              <img src={logoLight} alt="Absenin Aja" style={{ height: 34 }} />
+              <img src={logoLight} alt="Abseninaja" style={{ height: 34 }} />
             </Box>
 
             <Box sx={{ position: 'relative', zIndex: 1, maxWidth: 460 }}>
@@ -182,7 +182,7 @@ const Login = () => {
             </Box>
 
             <Typography sx={{ position: 'relative', zIndex: 1, fontSize: 13 }}>
-              © {new Date().getFullYear()} Absenin Aja. Seluruh hak cipta dilindungi.
+              © {new Date().getFullYear()} Abseninaja. Seluruh hak cipta dilindungi.
             </Typography>
           </Grid>
 
@@ -219,7 +219,7 @@ const Login = () => {
 
               {/* Logo untuk layar kecil */}
               <Box sx={{ display: { xs: 'block', md: 'none' }, mb: 3 }}>
-                <img src={gelap ? logoLight : logoDark} alt="Absenin Aja" style={{ height: 30 }} />
+                <img src={gelap ? logoLight : logoDark} alt="Abseninaja" style={{ height: 30 }} />
               </Box>
 
               <AuthLogin

@@ -24,7 +24,7 @@ const ProfilSiswaDetailHeader = ({ header }) => {
         <Box>
           <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
             <Typography variant="h5" fontWeight={800}>{header.nama}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.disabled' }}>NIS {header.nis || '-'}</Typography>
+            <Typography variant="caption" sx={{ color: 'text.disabled' }}>NISN {header.nis || '-'}</Typography>
           </Box>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {[header.kelas, ...subtitleParts].filter(Boolean).join(' · ')}

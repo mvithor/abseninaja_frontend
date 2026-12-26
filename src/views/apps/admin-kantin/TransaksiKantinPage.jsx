@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -27,7 +27,8 @@ import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
 import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
-import usePesanAlert from 'src/hooks/usePesanAlert';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarTransaksi,
@@ -35,8 +36,10 @@ import {
   prosesReversalTransaksi,
 } from 'src/apps/admin-kantin/api';
 import {
+  BATAS_REVERSAL_KASIR_JAM,
   KUNCI_KANTIN,
   formatRupiah,
+  lewatBatasBatalKasir,
   formatWaktu,
   metaJenisTransaksi,
   pesanGalatKantin,
@@ -44,6 +47,8 @@ import {
 } from 'src/apps/admin-kantin/kantin';
 import ReversalDialog from 'src/apps/admin-kantin/transaksi/ReversalDialog';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranReversal } from 'src/apps/admin-kantin/kunciKirim';
 
 const KOLOM = 7;
 
@@ -63,8 +68,7 @@ const TransaksiKantinPage = () => {
 
   const [trxDetailId, setTrxDetailId] = useState(null);
   const [targetReversal, setTargetReversal] = useState(null);
-  const [success, setSuccess, kunciSukses] = usePesanAlert('');
-  const [error, setError, kunciError] = usePesanAlert('');
+  const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
   const [errorReversal, setErrorReversal] = useState('');
 
   const paramsQuery = {
@@ -86,23 +90,38 @@ const TransaksiKantinPage = () => {
     enabled: Boolean(trxDetailId),
   });
 
-  const reversalMutation = useMutation({
-    mutationFn: prosesReversalTransaksi,
-    onSuccess: (res) => {
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.detailTransaksi, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
-      queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  const segarkanSesudahReversal = () => {
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.transaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.detailTransaksi, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
+  };
+
+  const reversalMutation = useMutasiUang({
+    jenis: 'reversal',
+    kirim: prosesReversalTransaksi,
+    sasaranDari: ({ id }) => sasaranReversal(id),
+    onBerhasil: (res, { sudahTercatat }) => {
+      segarkanSesudahReversal();
 
       setErrorReversal('');
       setError('');
-      setSuccess(res?.msg || 'Reversal transaksi berhasil diproses.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.reversal);
+      else setSuccess(res?.msg || 'Reversal transaksi berhasil diproses.');
       setTargetReversal(null);
       setTrxDetailId(null);
     },
-    onError: (err) => setErrorReversal(pesanGalatKantin(err, 'Gagal memproses reversal transaksi.')),
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        segarkanSesudahReversal();
+        setErrorReversal('');
+        setError(pesan);
+        return;
+      }
+      setErrorReversal(pesanGalatKantin(err, 'Gagal memproses reversal transaksi.'));
+    },
   });
 
   const items = transaksiQuery.data?.items || [];
@@ -111,11 +130,13 @@ const TransaksiKantinPage = () => {
 
   const bolehReversalDetail =
     unitAktif && detailData?.jenis_transaksi === 'BELANJA' && !detailData?.reversal;
+  const lewatBatasKasir = bolehReversalDetail && lewatBatasBatalKasir(detailData.dibuat_pada);
 
   return (
     <PageContainer title="Riwayat Transaksi Kantin" description="Daftar buku besar transaksi kantin dan reversal">
       <ParentCard title="Riwayat Transaksi Kantin">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+        <Alerts key={kunciPesan} error={error} success={success} />
+        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
           <CustomSelect
@@ -250,6 +271,11 @@ const TransaksiKantinPage = () => {
                           <Typography variant="body2" fontWeight={600}>
                             {trx.kode_transaksi}
                           </Typography>
+                          {trx.reversal && (
+                            <Typography variant="caption" color="text.primary">
+                              Sudah dibatalkan ({trx.reversal.kode_transaksi})
+                            </Typography>
+                          )}
                         </TableCell>
                         <TableCell align="center">
                           <Chip size="small" label={jenis.label} color={jenis.color} variant="outlined" />
@@ -258,7 +284,7 @@ const TransaksiKantinPage = () => {
                           <Typography variant="body2">{trx.siswa?.nama || '-'}</Typography>
                           {trx.siswa?.nis && (
                             <Typography variant="caption" color="text.secondary">
-                              NIS: {trx.siswa.nis}
+                              NISN: {trx.siswa.nis}
                             </Typography>
                           )}
                         </TableCell>
@@ -294,7 +320,7 @@ const TransaksiKantinPage = () => {
                     count={total}
                     rowsPerPage={rowsPerPage}
                     page={page}
-                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' }, native: true }}
+                    SelectProps={{ inputProps: { 'aria-label': 'baris per halaman' } }}
                     onPageChange={(_, newPage) => setPage(newPage)}
                     onRowsPerPageChange={(e) => {
                       setRowsPerPage(parseInt(e.target.value, 10));
@@ -315,7 +341,11 @@ const TransaksiKantinPage = () => {
         isLoading={detailTrxQuery.isLoading}
         timeZone={timeZone}
         aksiTambahan={
-          bolehReversalDetail ? (
+          lewatBatasKasir ? (
+            <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+              Batas pembatalan kasir {BATAS_REVERSAL_KASIR_JAM} jam sudah lewat. Ajukan ke Admin Sekolah.
+            </Typography>
+          ) : bolehReversalDetail ? (
             <Button
               color="warning"
               variant="outlined"
@@ -337,7 +367,7 @@ const TransaksiKantinPage = () => {
         transaksi={targetReversal}
         sibuk={reversalMutation.isPending}
         errorServer={errorReversal}
-        onKirim={(payload) => reversalMutation.mutate({ id: targetReversal.id, payload })}
+        onKirim={(payload) => reversalMutation.ajukan({ id: targetReversal.id, payload })}
         onTutup={() => setTargetReversal(null)}
       />
     </PageContainer>

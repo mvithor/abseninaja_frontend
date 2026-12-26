@@ -1,6 +1,6 @@
 import Grid from "@mui/material/Grid";
 import { useMemo, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Box,
   InputAdornment,
@@ -14,6 +14,7 @@ import {
   ListItemText,
   Divider,
   Typography,
+  Link,
 } from "@mui/material";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
@@ -32,6 +33,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { bilaTanpaPeriodeBuka, RUTE_PERIODE_PPDB } from "src/apps/admin-sekolah/ppdb/periodeKosong";
 
 const safeText = (val) => {
   const s = String(val ?? "").trim();
@@ -55,6 +57,8 @@ const toApiMsg = (error) => {
   const msg = error?.response?.data?.msg;
   return msg ? String(msg) : "Terjadi kesalahan";
 };
+
+const saatTanpaPeriodeBuka = bilaTanpaPeriodeBuka({ data: [], tanpaPeriodeBuka: true });
 
 const toApiErrors = (error) => {
   const errs = error?.response?.data?.errors;
@@ -140,16 +144,19 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
   };
 
   // ===================== DROPDOWNS (OPTIONAL) =====================
-  const { data: sessionOptions = [] } = useQuery({
+  const { data: sessionDropdown } = useQuery({
     queryKey: ["ppdbTestSessionOptions"],
-    queryFn: async () => {
-      const response = await axiosInstance.get(
-        "/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants"
-      );
-      return response.data?.data || [];
-    },
+    queryFn: () =>
+      axiosInstance
+        .get("/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants")
+        .then((response) => ({ data: response.data?.data || [] }), saatTanpaPeriodeBuka),
     refetchOnWindowFocus: false,
   });
+  const sessionOptions = sessionDropdown?.data || [];
+  // Sesi dari tautan tetap dipakai: sesi DRAFT/PUBLISHED dari periode yang sudah ditutup masih menerima peserta.
+  const sesiTakTersedia = !!sessionDropdown?.tanpaPeriodeBuka && !formState.ppdb_test_session_id;
+  const sesiDiLuarDaftar = !!formState.ppdb_test_session_id
+    && !sessionOptions.some((s) => String(s.id) === String(formState.ppdb_test_session_id));
 
   const { data: sessionRoomOptions = [] } = useQuery({
     queryKey: ["ppdbTestSessionRoomOptions", formState.ppdb_test_session_id],
@@ -497,6 +504,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
             fullWidth
             required
             displayEmpty
+            disabled={sesiTakTersedia}
             startAdornment={
               <InputAdornment position="start">
                 <IconCalendarEvent />
@@ -504,14 +512,26 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
             }
           >
             <MenuItem value="" disabled>
-              Pilih Session
+              {sesiTakTersedia ? "Belum ada periode PPDB yang dibuka" : "Pilih Session"}
             </MenuItem>
             {sessionOptions.map((s) => (
               <MenuItem key={s.id} value={s.id}>
                 {s.title || s.nama || s.id}
               </MenuItem>
             ))}
+            {sesiDiLuarDaftar ? (
+              <MenuItem value={formState.ppdb_test_session_id}>
+                {assignContext?.session?.title || "Sesi dari tautan"}
+              </MenuItem>
+            ) : null}
           </CustomSelect>
+          {sesiTakTersedia ? (
+            <Typography variant="caption" sx={{ color: "text.secondary" }}>
+              <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
+                Buka periode PPDB di menu Periode untuk memilih sesi.
+              </Link>
+            </Typography>
+          ) : null}
         </Grid>
 
         {/* SESSION ROOM */}
@@ -582,6 +602,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
+                flexWrap: "wrap",
                 gap: 2,
               }}
             >
@@ -589,30 +610,40 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
                   Context Assign
                 </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <Chip
-                    size="small"
-                    label={cap === null ? "Kapasitas: ∞" : `Kapasitas: ${cap}`}
-                  />
-                  <Chip size="small" label={`Terisi: ${assigned}`} />
-                  <Chip
-                    size="small"
-                    label={
-                      cap === null
-                        ? "Sisa: ∞"
-                        : `Sisa: ${
-                            typeof available === "number"
-                              ? available
-                              : Math.max((cap || 0) - assigned, 0)
-                          }`
-                    }
-                  />
-                  <Chip
-                    size="small"
-                    color={canAssign ? "success" : "warning"}
-                    label={canAssign ? "Bisa assign" : "Tidak bisa assign"}
-                  />
-                </Stack>
+                {assignContext ? (
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Chip
+                      size="small"
+                      label={cap === null ? "Kapasitas: ∞" : `Kapasitas: ${cap}`}
+                    />
+                    <Chip size="small" label={`Terisi: ${assigned}`} />
+                    <Chip
+                      size="small"
+                      label={
+                        cap === null
+                          ? "Sisa: ∞"
+                          : `Sisa: ${
+                              typeof available === "number"
+                                ? available
+                                : Math.max((cap || 0) - assigned, 0)
+                            }`
+                      }
+                    />
+                    <Chip
+                      size="small"
+                      color={canAssign ? "success" : "warning"}
+                      label={canAssign ? "Bisa assign" : "Tidak bisa assign"}
+                    />
+                  </Stack>
+                ) : (
+                  <Typography variant="body2" color="text.secondary">
+                    {!canLoadContext
+                      ? "Pilih sesi dan ruang untuk melihat kapasitas."
+                      : isFetchingContext
+                        ? "Memuat kapasitas..."
+                        : "Kapasitas belum bisa dimuat. Tekan Refresh."}
+                  </Typography>
+                )}
               </Box>
 
               <Button
@@ -620,6 +651,7 @@ const AssignPpdbTestParticipantForm = ({ setSuccess, setError }) => {
                 size="small"
                 onClick={handleRefreshContext}
                 startIcon={<IconRefresh />}
+                sx={{ flexShrink: 0 }}
                 disabled={
                   loading ||
                   mutation.isPending ||

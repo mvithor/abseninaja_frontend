@@ -73,7 +73,9 @@ export const PESAN_KEADAAN = {
 };
 
 /** "Semester ganjil 2026/2027"; sebagian jawaban tidak membawa tahun ajaran. Spasi bila semesternya tidak ada. */
-export const labelSemester = (s) => (s?.semester ? ['Semester', s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
+// Profil perizinan mengirim angka Romawi, endpoint lain mengirim kata.
+const SEMESTER_ROMAWI = { I: 'ganjil', II: 'genap' };
+export const labelSemester = (s) => (s?.semester ? ['Semester', SEMESTER_ROMAWI[s.semester] || s.semester, s.tahun_ajaran].filter(Boolean).join(' ') : ' ');
 
 // ─── Waktu & tanggal ─────────────────────────────────────────────────────────
 
@@ -157,7 +159,7 @@ export const geserBulan = ({ year, month }, n) => {
 // Nada → warna di komponen ChipStatus. Satu sumber untuk seluruh layar.
 // Status absensi hari ini (PRD §7.3 `label`).
 export const NADA_STATUS_HARI_INI = {
-  Masuk: 'sukses',
+  Masuk: 'hadir',
   Pulang: 'info',
   Terlambat: 'peringatan',
   Izin: 'info',
@@ -169,7 +171,7 @@ export const NADA_STATUS_HARI_INI = {
 
 // Status kehadiran harian/rekap (Hadir, Terlambat, Izin, Sakit, Tanpa Keterangan), juga dipakai mapel.
 export const STATUS_KEHADIRAN = [
-  { kode: 'Hadir', nada: 'sukses' },
+  { kode: 'Hadir', nada: 'hadir' },
   { kode: 'Terlambat', nada: 'peringatan' },
   { kode: 'Izin', nada: 'info' },
   { kode: 'Sakit', nada: 'ungu' },
@@ -179,7 +181,7 @@ export const STATUS_KEHADIRAN = [
 export const nadaKehadiran = (status) => {
   const s = String(status || '').trim().toLowerCase();
   if (!s) return 'netral';
-  if (s === 'hadir' || s === 'masuk') return 'sukses';
+  if (s === 'hadir' || s === 'masuk') return 'hadir';
   if (s === 'terlambat') return 'peringatan';
   if (s === 'izin') return 'info';
   if (s === 'sakit') return 'ungu';
@@ -202,6 +204,7 @@ export const nadaBadge = (code) => {
     case 'SEGERA':
       return 'peringatan';
     case 'HADIR':
+      return 'hadir';
     case 'SELESAI':
       return 'sukses';
     case 'IZIN':
@@ -229,11 +232,13 @@ export const statusTugas = (kode) => STATUS_TUGAS.find((s) => s.kode === kode) |
 
 export const KATEGORI_NILAI = [
   { kode: 'TUGAS_HARIAN', label: 'Tugas Harian', berulang: true },
+  { kode: 'TUGAS_PROYEK', label: 'Proyek', berulang: true },
   { kode: 'PRAKTIK', label: 'Praktik', berulang: true },
   { kode: 'TES_LISAN', label: 'Tes Lisan', berulang: true },
   { kode: 'TES_TERTULIS', label: 'Tes Tertulis', berulang: true },
   { kode: 'PTS', label: 'PTS', berulang: false },
   { kode: 'PAS', label: 'PAS', berulang: false },
+  { kode: 'TUGAS_SUSULAN', label: 'Susulan', berulang: true },
 ];
 
 export const nadaKeteranganNilai = (k) => (k === 'Lulus' ? 'sukses' : k === 'Tidak Lulus' ? 'galat' : 'netral');

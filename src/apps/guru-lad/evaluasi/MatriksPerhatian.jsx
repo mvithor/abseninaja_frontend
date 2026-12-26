@@ -146,6 +146,7 @@ export default function MatriksPerhatian({
   bagi, kolom, konteks, ambang, kktp, semuaSiswaId, urut, onUrut, terpilihId, onBuka, tampilTanpa, keputusan,
 }) {
   const ringkas = useMemo(() => ringkasKolomTp(kolom.kolomTp, semuaSiswaId, konteks, kktp), [kolom, semuaSiswaId, konteks, kktp]);
+  const adaKktpKolom = kolom.kolomTp.some((k) => k.kktp != null);
   const golongan = ['perhatian', 'pengayaan', ...(tampilTanpa ? ['tanpa'] : [])].filter((g) => bagi[g].length > 0);
   const barisPer = useMemo(() => {
     const hasil = {};
@@ -215,8 +216,12 @@ export default function MatriksPerhatian({
           <tr className="rata b2">
             <td className="k-no" />
             <td className="k-nama" colSpan={2}>
-              {`Murid yang belum mencapai KKTP ${tampilAngka(kktp)}`}
-              <small>dari murid yang sudah dinilai</small>
+              {adaKktpKolom ? 'Murid yang belum mencapai KKTP' : `Murid yang belum mencapai KKTP ${tampilAngka(kktp)}`}
+              <small>
+                {adaKktpKolom
+                  ? `dari murid yang sudah dinilai; KKTP kelas ${tampilAngka(kktp)}, kecuali kolom yang menulis KKTP sendiri`
+                  : 'dari murid yang sudah dinilai'}
+              </small>
             </td>
             {kolom.kolomTp.map((k, i) => {
               const r = ringkas.get(k.tpId);
@@ -226,6 +231,7 @@ export default function MatriksPerhatian({
                 <td key={k.tpId} className={kelas} data-bawah={r.bawah}>
                   {r.n === 0 ? <span aria-hidden="true">&middot;</span> : `${r.bawah} murid`}
                   <Box component="span" sx={sembunyi}>{r.n === 0 ? 'belum ada nilai' : ` dari ${r.n} yang dinilai`}</Box>
+                  {k.kktp != null && <small>{`KKTP ${tampilAngka(k.kktp)}`}</small>}
                 </td>
               );
             })}

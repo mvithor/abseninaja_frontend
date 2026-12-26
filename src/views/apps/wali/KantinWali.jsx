@@ -1,0 +1,47 @@
+// Kantin orang tua: saldo dan batas harian anak, serta riwayat dompet. Daftar dan pilihan anak (?anak=) sama dengan halaman
+// wali lain yang memakai sesi web.
+import { IconToolsKitchen2 } from '@tabler/icons-react';
+import PageContainer from 'src/components/container/PageContainer';
+import { pesanBaca } from 'src/apps/wali/kantin/dataKantin';
+import { useAnakTerpilih } from 'src/components/wali-data/useAnakWali';
+import { VARIABEL } from 'src/apps/kepala-sekolah/desain/variabel';
+import { Galat, Rangka } from 'src/apps/wali/data-anak/Keadaan';
+import { JudulHalaman, KartuWali, Kosong } from 'src/apps/wali/pantau/komponen';
+import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
+import IsiKantin from 'src/apps/wali/kantin/IsiKantin';
+import 'src/apps/wali/dasbor/beranda.css';
+import 'src/apps/wali/kehadiran/kehadiran.css';
+import 'src/apps/wali/kantin/kantin.css';
+
+const KantinWali = () => {
+  const { list, anak, anakId, setAnakId, isLoading, isError, error, refetch } = useAnakTerpilih();
+
+  return (
+    <PageContainer title="Kantin · Orang Tua / Wali" description="Dompet kantin anak">
+      <div className="bw hal" style={VARIABEL}>
+        <JudulHalaman judul="Kantin" sub="Saldo jajan, riwayat belanja, dan batas harian anak." />
+        {isLoading ? (
+          <Rangka tinggi={[56, 190, 280]} />
+        ) : isError && !anak ? (
+          <Galat pesan={pesanBaca(error, 'Data anak gagal dimuat.')} onAksi={() => refetch()} />
+        ) : !anak ? (
+          <KartuWali>
+            <Kosong ikon={IconToolsKitchen2}>Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.</Kosong>
+          </KartuWali>
+        ) : (
+          <>
+            <BilahPilihAnak
+              daftar={list.map((a) => ({ id: a.id, nama: a.nama, sub: a.kelas?.nama }))}
+              terpilih={anakId}
+              onPilih={setAnakId}
+              kelas={anak.kelas?.nama}
+            />
+            <IsiKantin key={anak.id} anak={anak} muatAnak={refetch} />
+          </>
+        )}
+      </div>
+    </PageContainer>
+  );
+};
+
+export default KantinWali;

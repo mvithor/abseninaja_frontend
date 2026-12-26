@@ -17,6 +17,8 @@ describe('sapaan', () => {
     assert.equal(sapaan({ data: { hubungan: 'Paman' } }), 'Bapak/Ibu');
     assert.equal(sapaan(undefined), 'Bapak/Ibu');
     assert.equal(judulSapa('Selamat pagi', undefined, ''), 'Selamat pagi, Bapak/Ibu');
+    assert.equal(judulSapa('Selamat pagi', { data: { hubungan: 'Ayah' } }, 'Bapak Slamet Pratama'), 'Selamat pagi, Bapak Slamet');
+    assert.equal(judulSapa('Selamat pagi', { data: { hubungan: 'Ibu' } }, 'Ibu'), 'Selamat pagi, Ibu');
     assert.equal(judulSapa('Selamat pagi', { data: { hubungan: 'ibu' } }, 'M. Ratna Sari'), 'Selamat pagi, Ibu Ratna');
   });
 });

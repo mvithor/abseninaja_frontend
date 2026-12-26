@@ -1,5 +1,6 @@
 // Halaman "Pengumuman" admin sekolah: semua pengumuman per halaman dan saringan status (keduanya dikerjakan server).
 // Buat, rincian, tarik, batalkan, dan kirim ulang memakai dialog yang sama dengan kartu dasbor.
+import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
@@ -17,6 +18,7 @@ import Kosong from '../dasbor/umum/Kosong.jsx';
 import Dropdown from '../dasbor/umum/Dropdown.jsx';
 import { PenyediaToast } from '../dasbor/umum/Toast.jsx';
 import { PONSEL, usePonsel } from '../dasbor/umum/layar.js';
+import { idSah } from '../notifikasi/dataNotifikasiAdmin.js';
 
 const SEMUA = 'semua';
 const TINGGI = 240;
@@ -48,6 +50,21 @@ const IsiHalaman = () => {
       return pindah;
     },
   });
+
+  // Tautan notifikasi (?rincian=id) membuka dialog rincian. Isiannya langsung dibuang, supaya menutup dialog atau memuat
+  // ulang tidak membukanya lagi dan tautan yang sama bisa dipakai kembali.
+  const dariTautan = sp.get('rincian');
+  useEffect(() => {
+    if (dariTautan === null) return;
+    if (idSah(dariTautan)) bukaRincian({ id: dariTautan, cakupan: '' });
+    setSp((lama) => {
+      const isian = new URLSearchParams(lama);
+      isian.delete('rincian');
+      return isian;
+    }, { replace: true });
+    // `bukaRincian` dan `setSp` baru di setiap render; yang memicu hanya isian di alamat.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dariTautan]);
 
   const kueri = useQuery({
     ...opsiHalaman(axiosInstance, { userId, sekolahId, status, halaman }),
@@ -159,6 +176,7 @@ const IsiHalaman = () => {
                 { nilai, teks, dipilih: nilai === (status || SEMUA) }
               ))}
               onPilih={pilihStatus}
+              abaikanPilihUlang
               nonaktif={tertutup}
             />
           </Box>

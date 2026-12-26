@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useSemesterBerikutnya } from 'src/portals/konteksLayar';
 
 const MataPelajaranTableDetail = ({
     mapelDetail,
@@ -28,9 +29,11 @@ const MataPelajaranTableDetail = ({
     isLoading,
     handleEdit,
     handleDelete,
+    bisaHapus = true,
     isError,
     errorMessage
 }) => {
+    const semesterBerikutnya = useSemesterBerikutnya();
     const rows = Array.isArray(mapelDetail) ? mapelDetail : [];
     const pagedRows = rowsPerPage > 0 ? rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage) : rows;
 
@@ -80,7 +83,9 @@ const MataPelajaranTableDetail = ({
                             <TableRow>
                                 <TableCell colSpan={5}>
                                     <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100px', textAlign: 'center' }}>
-                                        <Typography variant="h6">Tidak ada penawaran (offering) pada semester aktif</Typography>
+                                        <Typography variant="h6">
+                                            {`Tidak ada penawaran (offering) pada semester ${semesterBerikutnya ? 'yang sedang disusun' : 'aktif'}`}
+                                        </Typography>
                                     </Box>
                                 </TableCell>
                             </TableRow>
@@ -116,11 +121,13 @@ const MataPelajaranTableDetail = ({
                                                     <IconEdit width={18} />
                                                 </IconButton>
                                             </Tooltip>
-                                            <Tooltip title="Hapus" placement="bottom">
-                                                <IconButton onClick={() => handleDelete(offering.id)}>
-                                                    <IconTrash width={18} />
-                                                </IconButton>
-                                            </Tooltip>
+                                            {bisaHapus && (
+                                                <Tooltip title="Hapus" placement="bottom">
+                                                    <IconButton onClick={() => handleDelete(offering.id)}>
+                                                        <IconTrash width={18} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            )}
                                         </Box>
                                     </TableCell>
                                 </TableRow>
@@ -130,7 +137,7 @@ const MataPelajaranTableDetail = ({
                     <TableFooter>
                         <TableRow>
                             <TablePagination
-                                rowsPerPageOptions={[5, 10, 25, { label: 'Semua', value: -1 }]}
+                                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                                 colSpan={5}
                                 count={rows.length}
                                 rowsPerPage={rowsPerPage}
@@ -155,6 +162,7 @@ MataPelajaranTableDetail.propTypes = {
     handleChangeRowsPerPage: PropTypes.func.isRequired,
     handleEdit: PropTypes.func.isRequired,
     handleDelete: PropTypes.func.isRequired,
+    bisaHapus: PropTypes.bool,
     isLoading: PropTypes.bool.isRequired, 
     isError: PropTypes.bool.isRequired, 
     errorMessage: PropTypes.string 

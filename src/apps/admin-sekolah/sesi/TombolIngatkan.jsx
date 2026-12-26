@@ -51,7 +51,8 @@ const TombolIngatkan = ({ sesi, meta, besar = false }) => {
   });
 
   const keadaan = keadaanIngatkan(sesi, sekarang.getTime());
-  if (keadaan.jenis === 'tanpa') return null;
+  // Server selalu menolak pengingat untuk jam yang sudah berpengganti (409 SESI_DIGANTIKAN).
+  if (keadaan.jenis === 'tanpa' || sesi.penggantian?.lengkap === true) return null;
 
   const menunggu = keadaan.jenis === 'tunggu';
   const konteks = `untuk sesi ${sesi.mapel.nama} ${sesi.kelas.nama}`;

@@ -120,12 +120,13 @@ describe('tanggal dan jam bawaan mengikuti hari sekolah', () => {
 
   it('jurnal BK: pemilih rentang dibatasi hari sekolah, bukan hari perangkat', () => {
     const h = pasang(m.jurnal.default);
-    const pemilih = semua(h.pohon(), 'PemilihTanggal');
-    assert.equal(pemilih.length, 2);
-    pemilih.forEach((p) => {
-      assert.notEqual(p.props.disableFuture, true, 'disableFuture memakai hari perangkat');
-      assert.equal(lokal(p.props.maxDate), '2027-01-01');
-    });
+    const pemilih = semua(h.pohon(), 'PemilihRentangBk');
+    assert.equal(pemilih.length, 1);
+    // `maks` mematikan hari sesudahnya di kalender; pilihan cepat dihitung dari hari yang sama.
+    assert.equal(pemilih[0].props.maks, '2027-01-01');
+    assert.equal(pemilih[0].props.hariIni, '2027-01-01');
+    assert.equal(pemilih[0].props.sampai, '2027-01-01');
+    assert.ok(pemilih[0].props.pintasan.every((p) => p.sampai === null || p.sampai <= '2027-01-01'));
   });
 
   it('absensi murid: saringan dan tandai pulang massal memakai hari dan jam sekolah', () => {

@@ -359,6 +359,8 @@ export function susunDaftarPerhatian(respons) {
       nama: teksAtau(b.nama, NAMA_MURID_KOSONG),
       kelas: teksAtau(b.kelas, KELAS_KOSONG),
       jumlah: angkaAtauNull(b.jumlah),
+      // Hanya bila lebih dari nol; server lama tidak mengirimnya.
+      ...(angkaAtauNull(b.izin_menunggu) > 0 && { izinMenunggu: angkaAtauNull(b.izin_menunggu) }),
       keteranganJumlah: keteranganJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       ...rincianJumlah(jenis, b, meta.jendela_hari_sekolah ?? JENDELA_HARI),
       bulan: labelBulanTahun(b.bulan),
@@ -366,10 +368,6 @@ export function susunDaftarPerhatian(respons) {
       tugas: susunTugasMurid(b.tugas),
       nilai: susunNilaiMurid(b.nilai),
       memenuhi: susunMemenuhiBatas(b.memenuhi_batas),
-      status: b.status_tindak_lanjut ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(b.status_tindak_lanjut),
-      statusWarna: warnaStatusTindakLanjut(b.status_tindak_lanjut),
-      tanggalTindakLanjut: b.tindak_lanjut_pada ? tanggalDariWaktu(b.tindak_lanjut_pada, meta.zona) : null,
     }));
   return {
     jenis,
@@ -412,8 +410,6 @@ export function susunRincianMurid(respons) {
   const meta = respons?.meta ?? data.meta ?? {};
   const keh = data.kehadiran ?? {};
   const rk = keh.ringkasan ?? {};
-  const tl = data.tindak_lanjut ?? {};
-  const zona = meta.zona;
   return {
     murid: {
       siswaId: Number.isInteger(data.murid?.siswa_id) ? data.murid.siswa_id : null,
@@ -425,7 +421,8 @@ export function susunRincianMurid(respons) {
       sampai: typeof keh.sampai === 'string' ? keh.sampai : null,
       hari: (Array.isArray(keh.hari) ? keh.hari : [])
         .filter((h) => typeof h?.tanggal === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(h.tanggal) && STATUS_HARI_RINCIAN.includes(h.status))
-        .map((h) => ({ tanggal: h.tanggal, status: h.status })),
+        // Izin yang masih menunggu keputusan bukan tanpa keterangan: statusnya sendiri di layar.
+        .map((h) => ({ tanggal: h.tanggal, status: h.izin_menunggu === true ? 'izin_menunggu' : h.status })),
       ringkasan: {
         hariSekolah: angkaAtauNull(rk.hari_sekolah),
         hadir: angkaAtauNull(rk.hadir),
@@ -434,24 +431,12 @@ export function susunRincianMurid(respons) {
         izin: angkaAtauNull(rk.izin),
         tanpaKeterangan: angkaAtauNull(rk.tanpa_keterangan),
         belumAdaCatatan: angkaAtauNull(rk.belum_ada_catatan),
+        ...(angkaAtauNull(rk.izin_menunggu) !== null && { izinMenunggu: angkaAtauNull(rk.izin_menunggu) }),
       },
     },
     tugas: susunTugasMurid(data.tugas),
     nilai: susunNilaiMurid(data.nilai),
     memenuhi: susunMemenuhiBatas(data.memenuhi_batas),
-    tindakLanjut: {
-      status: tl.status ?? 'BELUM',
-      statusLabel: labelStatusTindakLanjut(tl.status),
-      statusWarna: warnaStatusTindakLanjut(tl.status),
-      pada: tl.pada ? tanggalDariWaktu(tl.pada, zona) : null,
-      riwayat: (Array.isArray(tl.riwayat) ? tl.riwayat : []).slice(0, 10).map((b, urut) => ({
-        kunci: b?.id ?? `r-${urut}`,
-        statusLabel: labelStatusTindakLanjut(b?.status),
-        catatanLabel: labelKodeCatatan(b?.catatan),
-        tanggal: b?.created_at ? tanggalDariWaktu(b.created_at, zona) : null,
-      })),
-      adaLebih: tl.ada_lebih === true,
-    },
     ambang: meta.ambang ?? null,
   };
 }
@@ -608,7 +593,7 @@ export function susunPerluPerhatian({ ringkasan, perKelas } = {}) {
 
   butir.push({
     kunci: 'beruntun',
-    teks: 'Periksa murid yang absen beruntun dan catat tindak lanjutnya.',
+    teks: 'Periksa murid yang absen beruntun bersama wali kelas dan BK.',
     tautan: `${URL_KEPSEK.perhatian}?jenis=beruntun`,
     labelTautan: 'Buka murid perlu perhatian',
   });
@@ -663,7 +648,9 @@ export function susunTren(data) {
       const angka = Object.fromEntries(kunci.map((k) => [k, angkaAtauNull(k === 'alpa' ? t.tanpa_keterangan ?? t.alpa : t[k])]));
       const semuaNull = kunci.every((k) => angka[k] === null);
       const libur = adalahHariLibur(t.sifat_hari);
-      const belumAda = belumAdaCatatan(angkaAtauNull(t.murid_wajib), angkaAtauNull(t.belum_tercatat));
+      // Murid wajib 0 (mis. hari sekolah tanpa pemindaian) juga tanpa data, bukan nol murid absen.
+      const belumAda = angkaAtauNull(t.murid_wajib) === 0
+        || belumAdaCatatan(angkaAtauNull(t.murid_wajib), angkaAtauNull(t.belum_tercatat));
       return {
         tanggal: t.tanggal,
         label: formatTanggal(t.tanggal, { denganHari: false }),
@@ -677,6 +664,9 @@ export function susunTren(data) {
         alpa: libur ? null : angka.alpa,
         total: libur ? null : angkaAtauNull(t.murid_wajib ?? t.total),
         terlambat: libur ? null : angkaAtauNull(t.terlambat),
+        ...(t.persen_hadir !== undefined && { persenServer: libur ? null : angkaAtauNull(t.persen_hadir) }),
+        // Titik yang belum selesai (hari ini): tetap digambar, tidak masuk ringkasan. Server lama tidak mengirim kuncinya.
+        ...(t.sementara === true && { sementara: true }),
       };
     })
     .sort((a, b) => a.tanggal.localeCompare(b.tanggal));
@@ -714,6 +704,8 @@ const tercatatKelas = (k) => {
   return wajib !== null && belum !== null ? wajib - belum : angkaAtauNull(k?.tercatat);
 };
 
+const ANGKA_KELAS = Object.freeze(['alpa', 'tercatat', 'wajib', 'hadir', 'terlambat', 'sakit', 'izin', 'belum', 'persen']);
+
 export function susunPerKelas(respons) {
   const meta = respons?.meta ?? {};
   const data = Array.isArray(respons?.data) ? respons.data : [];
@@ -738,13 +730,19 @@ export function susunPerKelas(respons) {
     murid: angkaAtauNull(k?.murid_berjalan),
   }));
   const masuk = baris.filter((b) => !b.libur);
-  const tanpaData = masuk.length > 0 && masuk.every((b) => (b.alpa === null && b.tercatat === null) || belumAdaCatatan(b.wajib, b.belum));
+  // Tidak satu pun murid wajib di seluruh kelas yang masuk: angkanya dikosongkan supaya nol tidak terbaca "tidak ada yang absen".
+  const tanpaWajib = masuk.length > 0 && masuk.every((b) => b.wajib === 0);
+  const tanpaData = tanpaWajib
+    || (masuk.length > 0 && masuk.every((b) => (b.alpa === null && b.tercatat === null) || belumAdaCatatan(b.wajib, b.belum)));
+  const tampil = tanpaWajib
+    ? baris.map((b) => (b.libur ? b : { ...b, ...Object.fromEntries(ANGKA_KELAS.map((kunci) => [kunci, null])) }))
+    : baris;
   return {
     libur,
     tanpaData: !libur && tanpaData,
     sifat: meta.sifat_hari ?? null,
     tanggal: typeof meta.tanggal === 'string' ? meta.tanggal : null,
-    baris: libur ? [] : baris,
+    baris: libur ? [] : tampil,
   };
 }
 

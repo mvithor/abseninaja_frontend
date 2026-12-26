@@ -34,6 +34,14 @@ test('tanda tangan pada URL dihapus, parameter lain dibiarkan', () => {
   );
 });
 
+test('kredensial di alamat dihapus, email biasa dibiarkan', () => {
+  assert.equal(
+    saringTeks('lihat http://user:pass@localhost:5136/a.pdf dan https://u@cdn.example.com/b'),
+    'lihat http://localhost:5136/a.pdf dan https://cdn.example.com/b',
+  );
+  assert.equal(saringTeks('g@demo.example.com http://x.example.com/?e=g@demo.example.com'), 'g@demo.example.com http://x.example.com/?e=g@demo.example.com');
+});
+
 test('klaim rekaman tanpa exp dan iat', () => {
   assert.deepEqual(klaimRekaman(JWT), { userId: 7, email: 'a@demo.example.com' });
   assert.deepEqual(klaimRekaman('bukan-jwt'), {});

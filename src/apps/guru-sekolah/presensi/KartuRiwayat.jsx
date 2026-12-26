@@ -2,16 +2,15 @@
 // rincian hari terpilih. Satu GET riwayat per bulan (dari pemanggil); memilih tanggal tidak meminta apa pun.
 import PropTypes from 'prop-types';
 import { geserBulan, labelBulan } from 'src/apps/agenda-akademik/aturanAgenda';
+import { TEKS_BULAN_KOSONG } from 'src/apps/presensi-pegawai/aturanPresensi';
 import IkonGuru from '../desain/IkonGuru';
 import KartuGuru from '../desain/KartuGuru';
 import { TagStatus } from '../dasbor/KartuPresensiDasbor';
-import { bulanPresensi, rincianHari, tanggalTerpilih } from './aturanPresensiGuru';
+import { cacahStatus } from './cacahStatus';
+import { bulanPresensi, rincianHari, tanggalTerpilih, tanpaAngkaBulan } from './aturanPresensiGuru';
 import GalatPresensi, { LuringPresensi } from './GalatPresensi';
 
 const HARI_PEKAN = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-const CACAH = [
-  ['hadir', 'Hadir', 'chk'], ['terlambat', 'Terlambat', 'clk'], ['izin', 'Izin', 'doc'], ['sakit', 'Sakit', 'pls'], ['belum', 'Belum presensi', 'dash'],
-];
 
 export const PemilihBulanPs = ({ bulan, bulanMaks, onUbah }) => (
   <div className="ps-mo" role="group" aria-label="Pilih bulan">
@@ -45,8 +44,7 @@ Rincian.propTypes = { rincian: PropTypes.object.isRequired };
 
 export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipilih, onPilih, jabatan }) => {
   const b = bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai);
-  // Tidak ada hari yang dinilai karena presensi belum dicatat: tanpa angka, bukan nol.
-  const tanpaAngka = Boolean(b.keterangan) && b.ringkas.hari === 0;
+  const tanpaAngka = tanpaAngkaBulan(b);
   const terpilih = tanggalTerpilih(b.sel, dipilih, hariIni);
   const rincian = terpilih && rincianHari(terpilih, daftar.find((x) => x.tanggal === terpilih), { zona, hariIni, jabatan });
   return (
@@ -54,6 +52,7 @@ export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipili
       <div className="ps-sm">
         {!tanpaAngka && <span><b>{b.ringkas.hadirTotal}</b> dari {b.ringkas.hari} hari sekolah hadir</span>}
         {b.keterangan && <span>{b.keterangan}</span>}
+        {!b.keterangan && b.kosong && <span role="status">{TEKS_BULAN_KOSONG}</span>}
       </div>
       <span className="pm-pb"><i className="a" style={{ width: `${b.persen}%` }} /></span>
       <div className="gr-cal ps-cal">
@@ -83,11 +82,7 @@ export const IsiRiwayat = ({ bulan, daftar, presensiMulai, hariIni, zona, dipili
           ))}
         </ul>
       </div>
-      <ul className="ps-cn">
-        {CACAH.map(([kunci, teks, ikon]) => (
-          <li key={kunci}><b>{tanpaAngka ? '-' : b.ringkas[kunci]}</b><span className="l"><IkonGuru nama={ikon} s={16} w={2} />{teks}</span></li>
-        ))}
-      </ul>
+      {cacahStatus(b.ringkas, tanpaAngka)}
       {rincian && <Rincian rincian={rincian} />}
     </>
   );

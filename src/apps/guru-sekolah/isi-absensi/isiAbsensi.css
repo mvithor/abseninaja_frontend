@@ -1,5 +1,5 @@
 /* Layar "Isi absensi" guru. Tidak ada rancangan khusus; susunan memakai komponen dan variabel desain guru, dibatasi ke .kp. */
-.kp .ia{display:flex;flex-direction:column;gap:20px;max-width:880px}
+.kp .ia{display:flex;flex-direction:column;gap:20px}
 .kp .ia-atas{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .kp .ia-atas .seg button:disabled{opacity:.55}
 .kp .ia-ringkas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
@@ -14,6 +14,7 @@
 .kp .ia-aksi{display:flex;align-items:center;gap:8px;justify-content:flex-end}
 .kp .ia-aksi .seg button{min-width:44px;min-height:40px}
 .kp .ia-aksi .seg button:disabled{opacity:.55}
+.kp .ia-ganjal{visibility:hidden}
 .kp .ia-aksi .seg button.ia-H[aria-pressed=true]{background:var(--hadir-l);color:var(--hadir-t)}
 .kp .ia-aksi .seg button.ia-I[aria-pressed=true]{background:var(--izin-l);color:var(--izin-t)}
 .kp .ia-aksi .seg button.ia-S[aria-pressed=true]{background:var(--sakit-l);color:var(--sakit-t)}
@@ -45,6 +46,21 @@
 .kp .ia-bab legend{font:600 14px/1.4 'Poppins',sans-serif;margin-bottom:6px}
 .kp .ia-bab label{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:8px 0;font-size:14px;line-height:1.55;cursor:pointer}
 .kp .ia-bab input{flex:0 0 auto;width:20px;height:20px;margin:1px 0 0;accent-color:var(--m500)}
+/* layar besar: daftar murid dan riwayat berjajar, materi dan catatan jurnal bersebelahan */
+@media (min-width:1600px){
+  .kp .ia-daftar,.kp .ia .gr-jd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;column-gap:40px}
+  .kp .ia-daftar li:nth-child(2){border-top:0}
+  .kp .ia .gr-jd li:nth-child(2){border-top:0;padding-top:4px}
+  /* flex, bukan grid: kaki "Simpan" yang lengket tetap bisa bergeser sepanjang kartu */
+  .kp .ia #gr-jur{flex-flow:row wrap;align-content:flex-start;column-gap:24px}
+  .kp .ia #gr-jur>*{flex:0 0 100%;min-width:0}
+  /* basis di bawah setengah: pembulatan saat zoom tidak menjatuhkan kolom kedua; flex-grow tetap membagi sama */
+  .kp .ia #gr-jur>.pg-fa{flex:1 1 40%}
+}
+/* isian cari tidak melar selebar halaman */
+@media (min-width:900px){
+  .kp .ia-alat .kq,.kp .ia .gp-tool .pg-q{max-width:360px}
+}
 @media (max-width:600px){
   .kp .ia-daftar li{grid-template-columns:minmax(0,1fr)}
   .kp .ia-aksi{justify-content:space-between}

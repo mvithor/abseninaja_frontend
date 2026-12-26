@@ -184,13 +184,14 @@ describe('kartu "Sesi mengajar hari ini"', () => {
 });
 
 describe('tabel sesi', () => {
-  const label = (status) => teksPohon(pasang(m.tabel.StatusSesi, { status }));
+  const label = (status, alasan) => teksPohon(pasang(m.tabel.StatusSesi, { status, alasan }));
 
   it('label status, termasuk guru berhalangan', () => {
     assert.deepEqual(
-      ['belum_diisi', 'berlangsung', 'belum_mulai', 'sudah_diisi', 'guru_nonaktif', 'guru_berhalangan'].map(label),
-      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru berhalangan'],
+      ['belum_diisi', 'berlangsung', 'belum_mulai', 'sudah_diisi', 'guru_nonaktif', 'guru_berhalangan'].map((s) => label(s)),
+      ['Belum diisi', 'Berlangsung', 'Belum mulai', 'Sudah diisi', 'Guru nonaktif', 'Guru izin atau sakit'],
     );
+    assert.equal(label('guru_berhalangan', 'sakit'), 'Guru sakit');
   });
 
   it('hanya baris belum diisi yang bisa diklik; guru kosong tampil "-"', () => {
@@ -200,6 +201,19 @@ describe('tabel sesi', () => {
     assert.equal(cariSemua(pohon, (el, n) => n === 'TableRow' && el.props.onClick).length, 1);
     assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Belum diisi, Matematika X RPL 1').length, 1);
     assert.equal(cariSemua(pohon, (el, n) => n === 'TableCell' && el.props.children === '-').length, 1);
+  });
+
+  it('blok sebagian digantikan yang sudah diisi tetapi masih bisa diingatkan juga bisa diklik', () => {
+    konteks();
+    const penggantian = { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi' }] };
+    const baris = susun([
+      mentah('a', { status: 'sudah_diisi', penggantian }),
+      mentah('b', { status: 'sudah_diisi', penggantian, bisa_diingatkan: false, kelas: { id: 2, nama: 'XI AKL' } }),
+      mentah('c', { status: 'sudah_diisi', kelas: { id: 3, nama: 'XII MM' } }),
+    ]);
+    const pohon = pasang(m.tabel.default, { baris, label: 'Sesi' });
+    assert.equal(cariSemua(pohon, (el, n) => n === 'TableRow' && el.props.onClick).length, 1);
+    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Sudah diisi, Matematika X RPL 1').length, 1);
   });
 });
 
@@ -239,6 +253,16 @@ describe('popover pengingat', () => {
     assert.deepEqual(globalThis.__toast.map((t) => [t.judul, t.teks]), [
       ['Pengingat diantrekan', 'Untuk Sri Wahyuni. Bisa diingatkan lagi 12.00 WIB.'],
     ]);
+    assert.equal(p.ditutup(), 1);
+  });
+
+  it('blok sebagian digantikan yang sudah diisi: "Ingatkan guru" mengikuti server dan terkirim', async () => {
+    m.cache.naikkanGenerasiSesi();
+    const penggantian = { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi' }] };
+    const p = popover(satu({ status: 'sudah_diisi', penggantian }), () => ({ data: { data: { diantrekan: true, dikirim_pada: '2027-01-25T04:30:00Z', boleh_lagi_pada: '2027-01-25T05:00:00Z' } } }));
+    p.tombol('Ingatkan guru').props.onClick();
+    await tunggu();
+    assert.deepEqual(p.kirim, [['/api/v1/admin-sekolah/monitoring/sesi/ingatkan', { jadwal_id: 'sesi-1' }]]);
     assert.equal(p.ditutup(), 1);
   });
 

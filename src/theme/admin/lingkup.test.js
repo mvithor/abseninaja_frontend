@@ -48,15 +48,40 @@ describe('aturan rute', () => {
     for (const [, jalur] of boleh) assert.equal(pakaiKerangkaAdmin(`/${jalur}`, 'admin sekolah'), true, jalur);
   });
 
-  it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, dan guru piket, persis', () => {
+  it('isi berdesain hanya di halaman dasbor, Pengumuman, Sesi Mengajar, guru piket, Beban mengajar, Data Sekolah, dan Izin Pegawai, persis', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-piket'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/guru-pengganti'), true);
+    assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/beban-mengajar'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/sesi'), true);
+    for (const layar of ['kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${layar}`), true, layar);
+    }
+    // Formulir dan rincian di bawah halaman itu belum berdesain.
+    for (const jalur of ['kelas/detail/a', 'kelas/tambah-kelas', 'jurusan/tambah-jurusan', 'perizinan-pegawai/edit/1', 'wali-kelas/edit/1']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${jalur}`), false, jalur);
+    }
     for (const jalur of ['/dashboard/admin-sekolah/pengumuman/lain', '/dashboard/admin-sekolah/sesi/lain', '/dashboard/admin-sekolah/siswa', '/dashboard/admin-sekolah/absensi', '/dashboard/kepala-sekolah']) {
       assert.equal(pakaiIsiDesain(jalur), false, jalur);
+    }
+  });
+
+  it('daftar Kalender dan Waktu berdesain, formulirnya belum', () => {
+    for (const ruas of ['hari', 'kategori-waktu', 'tahun-ajaran', 'semester-ajaran']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}`), true, ruas);
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}/edit/a1`), false, ruas);
+    }
+    for (const jalur of ['hari/tambah-hari', 'kategori-waktu/tambah-kategori', 'tahun-ajaran/tambah', 'semester-ajaran/tambah']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${jalur}`), false, jalur);
+    }
+  });
+
+  it('lima daftar Penyusunan Jadwal berdesain, halaman anaknya belum', () => {
+    for (const ruas of ['mata-pelajaran', 'guru-mapel', 'waktu', 'jadwal-mapel', 'agenda-akademik']) {
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}`), true, ruas);
+      assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${ruas}/edit/a1`), false, ruas);
     }
   });
 

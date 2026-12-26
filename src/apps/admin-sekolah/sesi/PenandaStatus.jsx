@@ -3,8 +3,9 @@ import PropTypes from 'prop-types';
 import { Box } from '@mui/material';
 import { IconCircleCheck, IconClock, IconUserX } from '@tabler/icons-react';
 import { HURUF_ISI } from '../../../theme/admin/token.js';
-import { rupaStatus } from './status.js';
+import { labelSesi, rupaStatus } from './status.js';
 import { IkonBerhalangan, IkonBerlangsung } from './Ikon.jsx';
+import { usePortalSesi } from './konteksPortal.js';
 
 const IKON = {
   diisi: IconCircleCheck, lewat: IconClock, berlangsung: IkonBerlangsung, menunggu: IconClock, nonaktif: IconUserX,
@@ -22,9 +23,10 @@ const warnaJenis = (t, jenis) => {
   }[jenis];
 };
 
-const PenandaStatus = ({ status, teks, ikon, kecil = false }) => {
-  const { label, jenis } = rupaStatus(status);
-  // "Guru berhalangan" sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
+const PenandaStatus = ({ status, alasan, teks, ikon, kecil = false }) => {
+  const { statusTanpaIkon = false } = usePortalSesi();
+  const { jenis } = rupaStatus(status);
+  // "Guru izin" dan "Guru sakit" (guru_berhalangan) sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
   const Ikon = ikon ?? (status === 'guru_berhalangan' ? IkonBerhalangan : IKON[jenis]);
   return (
     <Box
@@ -38,14 +40,14 @@ const PenandaStatus = ({ status, teks, ikon, kecil = false }) => {
         };
       }}
     >
-      <Ikon size={kecil ? 12 : 14} stroke={kecil ? 2 : 1.9} />
-      {teks ?? label}
+      {!statusTanpaIkon && <Ikon size={kecil ? 12 : 14} stroke={kecil ? 2 : 1.9} />}
+      {teks ?? labelSesi(status, alasan)}
     </Box>
   );
 };
 
 PenandaStatus.propTypes = {
-  status: PropTypes.string.isRequired, teks: PropTypes.string, ikon: PropTypes.elementType, kecil: PropTypes.bool,
+  status: PropTypes.string.isRequired, alasan: PropTypes.string, teks: PropTypes.string, ikon: PropTypes.elementType, kecil: PropTypes.bool,
 };
 
 export default PenandaStatus;

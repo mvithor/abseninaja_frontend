@@ -29,7 +29,8 @@ const WAKTU = [
 ];
 
 // Elemen tema yang diimpor default ditiru tanpa nama tampil yang terbaca `namaElemen`, jadi dicocokkan lewat `type.name`.
-const pilihan = (pohon) => cariSemua(pohon, (el) => el.type?.name === 'CustomSelect');
+// Bidang offering dan guru saja; hari dan waktu (pindah jam) punya pilihannya sendiri.
+const pilihan = (pohon) => cariSemua(pohon, (el) => el.type?.name === 'CustomSelect' && !['hari_id', 'waktu_id'].includes(el.props.name));
 const jumlahKeterangan = (pohon) => cariSemua(pohon, (_el, n) => n === 'KeteranganNonKbm').length;
 
 describe('KeteranganNonKbm', () => {

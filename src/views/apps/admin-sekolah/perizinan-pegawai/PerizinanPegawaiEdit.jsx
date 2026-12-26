@@ -10,6 +10,7 @@ import useKeputusanIzin, { analisisGalatKeputusan } from "src/hooks/useKeputusan
 import PerizinanPegawaiEditForm from "src/apps/admin-sekolah/perizinan-pegawai/Edit/PerizinanPegawaiEditForm";
 import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 import { catatanTerlaluPanjang } from 'src/apps/admin-sekolah/catatanIzin';
+import { useLayar } from 'src/portals/konteksLayar';
 
 const fetchPerizinanPegawaiById = async (id) => {
   try {
@@ -25,6 +26,7 @@ const fetchPerizinanPegawaiById = async (id) => {
 
 const IsiPerizinanPegawaiEdit = ({ id }) => {
   const navigate = useNavigate();
+  const layar = useLayar('perizinan-pegawai');
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -94,7 +96,7 @@ const IsiPerizinanPegawaiEdit = ({ id }) => {
       // Jawaban yang tiba sesudah halaman ditinggalkan tidak boleh menarik admin kembali ke daftar.
       if (!keputusan.terpasang()) return;
       timerPindahRef.current = setTimeout(() => {
-        navigate('/dashboard/admin-sekolah/perizinan-pegawai');
+        navigate(layar.alamat('perizinan-pegawai'));
       }, 3000);
     },
     onError: (err) => {

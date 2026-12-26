@@ -15,3 +15,6 @@
 .kp .gn-isi span.p{font-size:14px;line-height:1.6;color:var(--t7);white-space:pre-line}
 .kp .gn-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:13px;color:var(--t5)}
 .kp .gn-kaki{display:flex;justify-content:center;margin-top:8px;padding-top:16px;border-top:1px solid var(--garis-halus,#ECECF5)}
+/* Di ponsel `.tabs` melebar 16 px ke tiap sisi, sedikit lebih dari tepi halaman ini: ada gulir samping. */
+@media (max-width:720px){.kp .gn-alat .tabs{margin:0 -8px;padding:0}
+}

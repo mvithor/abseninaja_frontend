@@ -1,0 +1,43 @@
+/* Gaya portal Waka: susunan halaman dan kotak keterangan Tenggat. Komponen bersama ada di components/ui/ui.css.
+   Gaya yang hanya dipakai satu halaman ditaruh di folder halaman itu, juga berawalan .wk. */
+@import '../../../components/ui/ui.css';
+/* susunan halaman */
+.wk .wk-ct{display:flex;flex-direction:column;gap:32px;min-width:0}
+.wk .wkol{display:flex;flex-direction:column;gap:20px;min-width:0}
+.wk .wg2{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start}
+@media (max-width:1280px){.wk .wg2{grid-template-columns:minmax(0,1fr) 320px}}
+@media (max-width:1100px){.wk .wg2{grid-template-columns:minmax(0,1fr)}}
+
+/* kotak keterangan (Tenggat, Buka Kunci, validasi) */
+.wk .tg-bg{display:flex;flex-direction:column;gap:14px;min-width:0}
+.wk .tg-bg h3{margin:0;font:600 15px/1.45 'Poppins',sans-serif;color:var(--t9)}
+.wk .tg-bg h3 small{font:400 13px/1.45 'Open Sans',sans-serif;color:var(--t5)}
+.wk .tg-fl{display:flex;flex-direction:column;gap:8px;min-width:0}
+.wk .tg-lb{font:600 12.5px/1.4 'Open Sans',sans-serif;color:var(--t5)}
+.wk .tg-2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.wk .tg-hit{align-self:flex-end;font-size:12px;color:var(--t5)}
+.wk .tg-cepat{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--t5)}
+.wk .tg-cepat button{position:relative;min-height:32px;padding:0 12px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);font:600 12px/1 'Open Sans',sans-serif;color:var(--t7)}
+.wk .tg-cepat button::after{content:'';position:absolute;inset:-6px 0}
+.wk .tg-cepat button:hover{background:var(--kb)}
+.wk .tg-ut{display:flex;align-items:flex-start;gap:14px;padding:16px;border-radius:12px;background:var(--m50)}
+.wk .tg-ut-i{display:flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:var(--m500);color:var(--kp)}
+.wk .tg-ut>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wk .tg-ut small,.wk .tg-ut label{font:600 12px/1.5 'Open Sans',sans-serif;color:var(--m700)}
+.wk .tg-ut h3{margin:0;font:600 17px/1.45 'Poppins',sans-serif;color:var(--t9)}
+.wk .tg-ut p{margin:2px 0 0;font-size:13px;color:var(--t7)}
+.wk .tg-awas,.wk .tg-pra{display:flex;gap:12px;margin:0;padding:12px 16px;border-radius:10px;font-size:13px;line-height:1.7}
+.wk .tg-awas{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .tg-awas svg,.wk .tg-pra svg{flex:none;margin-top:2px}
+.wk .tg-awas p{margin:0}
+.wk .tg-pra{background:var(--kb);color:var(--t7)}
+.wk .tg-pra.awas{background:var(--terlambat-l);color:var(--terlambat-t)}
+.wk .tg-tny{margin:0;font-size:14px;line-height:1.7;color:var(--t7)}
+@media (max-width:720px){.wk .tg-cepat>span{flex-basis:100%}}
+@media (max-width:359px){.wk .tg-2{grid-template-columns:minmax(0,1fr)}}
+.wk .dabt.tg-garis{background:var(--kp);color:var(--alpa-t);box-shadow:inset 0 0 0 1px var(--gr)}
+.wk .dabt.tg-garis:hover{background:var(--alpa-l)}
+.wk .dabt.tg-bahaya{background:var(--alpa-t);color:var(--kp)}
+@media (max-width:720px){.wk .wk-ct{gap:24px}}
+.wk .dabt.lunak.wk-tutup{border:1px solid var(--gr);background:var(--kp)}
+.wk .dabt.lunak.wk-tutup:hover{background:var(--kb)}

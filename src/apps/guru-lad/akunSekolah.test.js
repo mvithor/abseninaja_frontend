@@ -19,7 +19,8 @@ let m;
 let pakaiKueri;
 
 before(async () => {
-  globalThis.window = { location: { pathname: '/dashboard', href: '' } };
+  globalThis.window = Object.assign(new EventTarget(), { location: { pathname: '/dashboard', href: '' } });
+  globalThis.document = new EventTarget(); // penahan navigasi halaman kelas
   m = await muatModulUji(
     {
       beranda: 'src/views/apps/guru-lad/LadBeranda.jsx',

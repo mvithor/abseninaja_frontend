@@ -1,5 +1,8 @@
 // Aturan murni layar Piket: susunan baris sesi, alasan, teks keadaan, dan galat. Data yang tidak ada ditulis "-".
 import { adalahEndpointBelumAda, PESAN_LAYANAN_BELUM_TERSEDIA, teksServerAman } from '../../../utils/hasilTidakPasti.js';
+import {
+  bandingkanKelas, kelasBesertaJam, kelasPenggantian, lewatBatas, mapelPenggantian,
+} from '../../admin-sekolah/guru-piket/aturan.js';
 import { titikJam } from '../dasbor/presensiDasbor.js';
 import { jamMenit } from '../isi-absensi/aturanRiwayat.js';
 
@@ -8,6 +11,13 @@ export const MAKS_ALASAN = 300;
 
 export const jamTampil = (nilai) => titikJam(jamMenit(nilai)) ?? '-';
 export const rentangJam = (baris) => `${jamTampil(baris.jamMulai)} sampai ${jamTampil(baris.jamSelesai)}`;
+
+/** Sesi yang sedang digantikan. Ganti dan Batalkan berlaku untuk seluruh penunjukan, jadi semua kelasnya disebut. */
+export function sesiGantiTeks(b) {
+  const penunjukan = { jam: b.jamGanti, mata_pelajaran: b.mapel };
+  const rinci = kelasBesertaJam(penunjukan, (j) => rentangJam({ jamMulai: j.jam_mulai, jamSelesai: j.jam_selesai }));
+  return rinci ? `${mapelPenggantian(penunjukan)} · ${rinci}` : `${b.mapel} · ${b.kelas}, ${rentangJam(b)}`;
+}
 
 const TUTUP = {
   BUKAN_JADWAL: ['Bukan jadwal piket hari ini', 'Halaman Piket hanya terbuka pada hari jadwal piket.'],
@@ -24,7 +34,7 @@ const KOSONG = {
 export const teksKosong = (alasan) => KOSONG[alasan] ?? null;
 
 export const TAG_KEBUTUHAN = Object.freeze({
-  IZIN: { nada: 'ms', ikon: 'alt', teks: 'Guru berizin' },
+  IZIN: { nada: 'ms', ikon: 'alt', teks: 'Izin' }, // teksnya diganti `b.izin` (Izin, Sakit, atau tanpa izin)
   BELUM_ISI: { nada: 'ms', ikon: 'clk', teks: 'Belum diisi' },
 });
 export const TAG_FASE = Object.freeze({
@@ -33,9 +43,14 @@ export const TAG_FASE = Object.freeze({
   TERISI: { nada: 'm', ikon: 'chk', teks: 'Terisi' },
   TIDAK_TERISI: { nada: 'ms', ikon: 'alt', teks: 'Tidak terisi' },
 });
-const PERAN_PEMILIH = { PIKET: 'guru piket', ADMIN: 'admin' };
+const PERAN_PEMILIH = { PIKET: 'guru piket', ADMIN: 'admin', WAKA: 'Waka Kurikulum' };
+// Nilai yang tidak dikenal diperlakukan seperti ADMIN (kontrak); tanpa nilai tidak ada peran yang ditulis.
+const peranPemilih = (nilai) => {
+  if (!nilai) return undefined;
+  return Object.hasOwn(PERAN_PEMILIH, nilai) ? PERAN_PEMILIH[nilai] : PERAN_PEMILIH.ADMIN;
+};
 export const dipilihOleh = (p) => {
-  const peran = PERAN_PEMILIH[p?.peran_pemilih];
+  const peran = peranPemilih(p?.peran_pemilih);
   if (!p?.dipilih_oleh) return peran ? `Dipilih oleh ${peran}` : '';
   return `Dipilih oleh ${p.dipilih_oleh}${peran ? ` (${peran})` : ''}`;
 };
@@ -43,7 +58,20 @@ export const dipilihOleh = (p) => {
 const aktif = (p) => (p && p.status !== 'DIBATALKAN' ? p : null);
 const terisiKelompok = (g) => Boolean(g.terisi ?? g.fase === 'TERISI');
 
-const baris = (s, penggantian, kunci, kebutuhan) => ({
+export const TANPA_IZIN = 'Tanpa izin (mendadak)';
+const jenisIzin = (nilai) => (nilai === 'Izin' || nilai === 'Sakit' ? nilai : null);
+
+// Keadaan izin guru asal satu baris: 'Izin', 'Sakit', 'Tanpa izin (mendadak)', atau null. `jenis_izin` (izin pegawai)
+// didahulukan; `rinci` = entri `penggantian[]` tingkat atas, pembawa `alasan_jenis` bagi penggantian yang menempel di sesi.
+const izinBaris = (s, penggantian, rinci, kebutuhan) => {
+  const jenis = jenisIzin(penggantian?.jenis_izin) ?? jenisIzin(rinci?.jenis_izin) ?? jenisIzin(s.jenis_izin);
+  if (jenis) return jenis;
+  const alasan = penggantian?.alasan_jenis ?? rinci?.alasan_jenis;
+  if (alasan === 'BERHALANGAN') return TANPA_IZIN;
+  return alasan === 'IZIN' || kebutuhan === 'IZIN' ? 'Izin' : null;
+};
+
+const baris = (s, penggantian, kunci, kebutuhan, rinci) => ({
   kunci,
   jadwalIds: s.jadwal_ids ?? [],
   kelas: s.kelas || '-',
@@ -52,8 +80,11 @@ const baris = (s, penggantian, kunci, kebutuhan) => ({
   jamSelesai: s.jam_selesai,
   guruAsal: s.guru_asal?.nama || '-',
   kebutuhan,
+  izin: izinBaris(s, penggantian, rinci, kebutuhan),
   terisi: Boolean(s.terisi),
   penggantian,
+  // Rincian per jam ada pada entri `penggantian[]` tingkat atas; yang menempel pada sesi tidak membawanya.
+  ...(penggantian && Array.isArray((rinci ?? penggantian).jam) ? { jamGanti: (rinci ?? penggantian).jam } : {}),
 });
 
 const menit = (nilai) => {
@@ -159,13 +190,16 @@ function pecahSesi(s, kelompok, kunci, kebutuhan, ragu = false) {
 }
 
 /**
- * Baris daftar sesi. Penggantian aktif yang tidak menempel pada sesi mana pun tetap ditampilkan sebagai baris sendiri,
+ * Baris daftar sesi. Sesi diurutkan menurut jam, lalu kelas (tingkat, rombel); server mengurutkan jam yang sama menurut id jadwal. Penggantian aktif yang tidak menempel pada sesi mana pun tetap ditampilkan sebagai baris sendiri,
  * supaya masih dapat diganti atau dibatalkan. Angka ringkasan tidak dihitung ulang di sini: sumbernya satu, yaitu server.
  */
 export function susunBarisPiket(dasbor) {
   const atas = (dasbor?.penggantian ?? []).filter((e) => e && typeof e === 'object');
   const tercakup = new Set();
-  const sesi = (dasbor?.sesi ?? []).flatMap((s) => {
+  const perKelompok = new Map(atas.filter((e) => e.kelompok_id && aktifAtas(e)).map((e) => [e.kelompok_id, e]));
+  const terurut = [...(dasbor?.sesi ?? [])]
+    .sort((x, y) => String(x.jam_mulai).localeCompare(String(y.jam_mulai)) || bandingkanKelas(x.kelas, y.kelas));
+  const sesi = terurut.flatMap((s) => {
     const kunci = s.kelompok_kunci ?? (s.jadwal_ids ?? []).join();
     const kebutuhan = s.kebutuhan ?? null;
     const sendiri = aktif(s.penggantian);
@@ -182,11 +216,11 @@ export function susunBarisPiket(dasbor) {
       }
     }
     if (sendiri?.kelompok_id) tercakup.add(sendiri.kelompok_id);
-    return [baris(s, sendiri, kunci, kebutuhan)];
+    return [baris(s, sendiri, kunci, kebutuhan, perKelompok.get(sendiri?.kelompok_id))];
   });
   const lain = atas
     .filter((p) => p.kelompok_id && aktifAtas(p) && !tercakup.has(p.kelompok_id))
-    .map((p) => baris(p, p, `ganti-${p.kelompok_id}`, null));
+    .map((p) => baris({ ...p, kelas: kelasPenggantian(p), mata_pelajaran: mapelPenggantian(p) }, p, `ganti-${p.kelompok_id}`, null));
   return [...sesi, ...lain];
 }
 
@@ -203,22 +237,33 @@ export const bolehUbah = (b) => Boolean(b.penggantian) && b.penggantian.fase !==
 // Mengganti memuat kandidat menurut jam baris; tanpa jam tombol Ganti tidak ditawarkan (Batalkan hanya butuh kelompok).
 export const bolehGanti = (b) => bolehUbah(b) && b.jadwalIds.length > 0;
 
-export const jenisAlasan = (b) => (b.kebutuhan === 'IZIN' ? 'IZIN' : 'BERHALANGAN');
-
-/** '' = sah. Guru berizin boleh tanpa alasan; selain itu wajib 5 sampai 300 karakter. */
-export function periksaAlasan(jenis, teks) {
-  const n = teks.trim().length;
-  if (n > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
-  if (jenis === 'BERHALANGAN' && n < MIN_ALASAN) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
-  return '';
+/** Jam server saat ini: `meta.server_time` ditambah lamanya data dipegang; tanpa itu jam perangkat. */
+export function jamServer(dasbor, diterimaPada, jamPerangkat = Date.now()) {
+  const server = Date.parse(dasbor?.meta?.server_time);
+  return new Date(Number.isFinite(server) && diterimaPada ? server + (jamPerangkat - diterimaPada) : jamPerangkat);
 }
 
+/** Baris yang batas menunjuk dan menggantinya sudah lewat (`lewatBatas`, sama dengan layar admin). */
+export const lewatBatasTunjuk = (b, { tanggal, zona, sekarang }) => lewatBatas(tanggal, b.jamSelesai, zona, sekarang);
+
+/** `guru_asal` dari jawaban kandidat menentukan; server lama tidak mengirimnya, jadi dipakai kebutuhan baris. */
+export const guruBerizin = (b, guruAsal) => (typeof guruAsal?.berizin === 'boolean' ? guruAsal.berizin : b.kebutuhan === 'IZIN');
+
+/** '' = sah. Guru berizin boleh tanpa alasan; alasan yang diisi, dan wajib bagi guru tanpa izin, 5 sampai 300 karakter. */
+export function periksaAlasan(berizin, teks) {
+  const n = teks.trim().length;
+  if (n > MAKS_ALASAN) return `Alasan paling banyak ${MAKS_ALASAN} karakter.`;
+  if (n >= MIN_ALASAN) return '';
+  if (!berizin) return `Alasan wajib diisi, ${MIN_ALASAN} sampai ${MAKS_ALASAN} karakter.`;
+  return n ? `Alasan paling sedikit ${MIN_ALASAN} karakter, atau dikosongkan.` : '';
+}
+
+// `alasan_jenis` tidak dikirim: server menentukannya dari izin guru asal.
 export function badanTunjuk(b, penggantiId, teks) {
   const alasan = teks.trim();
   return {
     jadwal_pelajaran_ids: b.jadwalIds,
     pengganti_pegawai_id: penggantiId,
-    alasan_jenis: jenisAlasan(b),
     ...(alasan ? { alasan } : {}),
   };
 }

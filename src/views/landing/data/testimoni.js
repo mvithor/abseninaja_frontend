@@ -15,7 +15,7 @@ import { JUMLAH_SEKOLAH } from './sekolahMitra';
 // DUMMY wajib diganti sebelum main: klaim izin ("sudah memberi izin") di
 // description dan HERO.sub; pastikan izin tertulis narasumber memang ada.
 export const META = {
-  title: 'Testimoni | Absenin Aja',
+  title: 'Testimoni | Abseninaja',
   description: 'Pengalaman pengguna yang sudah memberi izin.',
 };
 
@@ -23,7 +23,7 @@ export const META = {
 // penanda, bukan kontrol, jadi bukan tab.
 export const HERO = {
   eyebrow: 'Bukti · Testimoni',
-  judul: 'Kata mereka *tentang Absenin Aja.*',
+  judul: 'Kata mereka *tentang Abseninaja.*',
   sub: {
     web: 'Pengalaman pengguna yang sudah memberi izin.',
     mobile: 'Dari pengguna yang memberi izin.',

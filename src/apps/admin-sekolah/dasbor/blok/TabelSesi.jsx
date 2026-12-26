@@ -1,5 +1,5 @@
-// Tabel padat sesi (hal 9): lima kolom; di wadah sempit (ponsel) menjadi daftar kartu. Hanya baris "Belum diisi" yang
-// bisa diklik, membuka popover "Ingatkan guru" dan "Lihat sesi".
+// Tabel padat sesi (hal 9): lima kolom; di wadah sempit (ponsel) menjadi daftar kartu. Hanya baris yang perlu tindakan
+// (`bisaDitindak`) yang bisa diklik, membuka popover "Ingatkan guru" dan "Lihat sesi".
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
@@ -8,7 +8,7 @@ import { IconCircle, IconCircleCheck, IconCircleDot, IconClock, IconUserOff } fr
 import { useSchoolTimezone } from '../../../../hooks/useSchoolTimezone.js';
 import { ambilGenerasiSesi } from '../../../../utils/cacheSesi.js';
 import { tujuanSesi } from '../../../../theme/admin/rute.js';
-import { keadaanIngatkan, rupaStatus } from '../../sesi/aturan.js';
+import { keadaanIngatkan, labelSesi, rupaStatus } from '../../sesi/aturan.js';
 import { pesanDiantrekan, pesanGalatIngatkan } from '../../sesi/api.js';
 import { useIngatkan } from '../../sesi/kueri.js';
 import { jamBerzona, jamTampil, teksDurasi } from '../aturan/waktu.js';
@@ -18,14 +18,14 @@ import { useToast } from '../umum/konteksToast.js';
 import { hurufJudul, tombolKecil } from '../umum/rancangan.js';
 import { Galat } from '../umum/Isian.jsx';
 
-// Menurut `jenis` dari rupaStatus; "Guru berhalangan" berupa sama dengan "Guru nonaktif".
+// Menurut `jenis` dari rupaStatus; "Guru izin" dan "Guru sakit" berupa sama dengan "Guru nonaktif".
 const IKON = { lewat: IconClock, berlangsung: IconCircleDot, menunggu: IconCircle, diisi: IconCircleCheck, nonaktif: IconUserOff };
 const SEMPIT = '@container (max-width: 480px)';
 // Jeda dari 429 per sesi (ms), supaya tombol tetap mati saat popover dibuka lagi. Hanya di memori, per sesi masuk.
 const tahanan = new Map();
 
-export const StatusSesi = ({ status }) => {
-  const { label, jenis } = rupaStatus(status);
+export const StatusSesi = ({ status, alasan }) => {
+  const { jenis } = rupaStatus(status);
   const Ikon = IKON[jenis];
   return (
     <Box
@@ -37,13 +37,17 @@ export const StatusSesi = ({ status }) => {
       })}
     >
       <Ikon size={16} stroke={1.8} aria-hidden />
-      {label}
+      {labelSesi(status, alasan)}
     </Box>
   );
 };
-StatusSesi.propTypes = { status: PropTypes.string.isRequired };
+StatusSesi.propTypes = { status: PropTypes.string.isRequired, alasan: PropTypes.string };
 
 const namaGuru = (sesi) => sesi.guru?.nama ?? '-';
+
+// Baris yang bisa diklik: "Belum diisi" yang wajib, atau blok "Sudah diisi" yang menurut server jam guru asalnya masih
+// bisa diingatkan (atau sedang dalam jeda pengingat).
+const bisaDitindak = (sesi) => perluDiingatkan(sesi) || (sesi.status === 'sudah_diisi' && keadaanIngatkan(sesi).jenis !== 'tanpa');
 
 const teksGalat = (galat) => {
   const { judul, teks } = pesanGalatIngatkan(galat);
@@ -81,10 +85,10 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
   const batas = [keadaan.jenis === 'tunggu' ? Date.parse(keadaan.bolehLagiPada) : 0, tahanan.get(kunciTahan) ?? 0]
     .filter((waktu) => waktu > kini);
   const tungguSampai = batas.length ? Math.max(...batas) : null;
-  const adaTombol = perluDiingatkan(sesi) && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
+  const adaTombol = bisaDitindak(sesi) && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
-    ['Status', rupaStatus(sesi.status).label],
+    ['Status', labelSesi(sesi.status, sesi.guru?.alasan)],
     ...(sesi.lewatMenit === null ? [] : [['Terlambat', teksDurasi(sesi.lewatMenit)]]),
     ...(diingatkan ? [['Diingatkan', diingatkan]] : []),
   ];
@@ -153,7 +157,7 @@ const TabelSesi = ({ baris, meta, label }) => {
   const [pilihan, setPilihan] = useState(null);
   const sesiPilihan = pilihan && baris.find((s) => s.kunci === pilihan.kunci);
   // Sesi lain hanya tampil: tidak disorot dan tidak bisa diingatkan.
-  const bisaDiklik = perluDiingatkan;
+  const bisaDiklik = bisaDitindak;
   useEffect(() => {
     if (pilihan && !sesiPilihan) setPilihan(null);
   }, [pilihan, sesiPilihan]);
@@ -188,11 +192,11 @@ const TabelSesi = ({ baris, meta, label }) => {
                 <TableCell align="center" sx={(t) => ({ color: t.admin.warna.tinta700 })}>{namaGuru(s)}</TableCell>
                 <TableCell align="center">
                   {bisaDiklik(s) ? (
-                    <ButtonBase aria-haspopup="dialog" aria-label={`Belum diisi, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
-                      <StatusSesi status={s.status} />
+                    <ButtonBase aria-haspopup="dialog" aria-label={`${labelSesi(s.status)}, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
+                      <StatusSesi status={s.status} alasan={s.guru?.alasan} />
                     </ButtonBase>
                   ) : (
-                    <Tooltip title={rentangJam(s)} describeChild><span tabIndex={0}><StatusSesi status={s.status} /></span></Tooltip>
+                    <Tooltip title={rentangJam(s)} describeChild><span tabIndex={0}><StatusSesi status={s.status} alasan={s.guru?.alasan} /></span></Tooltip>
                   )}
                 </TableCell>
               </TableRow>
@@ -218,7 +222,7 @@ const TabelSesi = ({ baris, meta, label }) => {
                 <Typography variant="subtitle2" component="span" sx={{ display: 'block' }}>{`${s.kelas.nama} · ${s.mapel.nama}`}</Typography>
                 <Typography variant="body2" component="span" color="text.secondary" sx={{ display: 'block' }}>{namaGuru(s)}</Typography>
               </Box>
-              <StatusSesi status={s.status} />
+              <StatusSesi status={s.status} alasan={s.guru?.alasan} />
             </Box>
           </Box>
         ))}

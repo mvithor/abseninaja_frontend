@@ -3,21 +3,27 @@ import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 
+/** Opsi kueri daftar semester; dipakai juga lencana menu Waka supaya permintaannya satu. */
+export const opsiSemester = (apiBase) => ({
+  queryKey: ['perangkat-ajar-semester-options', apiBase],
+  queryFn: async () => {
+    const res = await axiosInstance.get(`${apiBase}/referensi/semester`);
+    return Array.isArray(res.data?.data) ? res.data.data : [];
+  },
+  staleTime: 5 * 60_000,
+  refetchOnWindowFocus: false,
+});
+
 // Opsi semester ajaran + semester terpilih yang disimpan di query string (?semester=<id>),
 // supaya pilihan bertahan saat refresh dan bisa dibagikan. Default: semester aktif dari server.
 // `apiBase` = WAKA_API atau GURU_API (endpoint referensi disediakan per portal).
 export const useSemesterTerpilih = (apiBase) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const { data: options = [], isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['perangkat-ajar-semester-options', apiBase],
-    queryFn: async () => {
-      const res = await axiosInstance.get(`${apiBase}/referensi/semester`);
-      return Array.isArray(res.data?.data) ? res.data.data : [];
-    },
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError, error, refetch, fetchStatus } = useQuery(opsiSemester(apiBase));
+  const options = data ?? [];
+  // Luring: kueri ditahan tanpa galat. Tanpa tanda ini layar terbaca "belum ada semester".
+  const luring = fetchStatus === 'paused' && !data;
 
   const dariUrl = searchParams.get('semester');
   // Default = semester ber-is_aktif, bukan elemen pertama: urutan "terbaru dulu" bisa menaruh
@@ -43,7 +49,7 @@ export const useSemesterTerpilih = (apiBase) => {
     [setSearchParams],
   );
 
-  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError, error, refetch };
+  return { options, semesterId, semesterTerpilih, isArsip, setSemesterId, isLoading, isError, error, refetch, luring };
 };
 
 /** "Ganjil 2026/2027". Server mengirim `label` bila ada; selain itu dirakit dari field mentah. */

@@ -31,9 +31,12 @@ export function bulanPresensi(bulan, daftar, hariIni, zona, presensiMulai) {
   ringkas.hadirTotal = ringkas.hadir + ringkas.terlambat;
   return {
     kosongAwal: dasar.kosongAwal, sel, ringkas, persen: ringkas.hari ? Math.round((ringkas.hadirTotal / ringkas.hari) * 100) : 0,
-    keterangan: dasar.keterangan,
+    keterangan: dasar.keterangan, kosong: dasar.kosong,
   };
 }
+
+/** Bulan tanpa baris, atau tanpa hari yang dinilai karena presensi belum dicatat: angkanya tidak ditampilkan, bukan nol. */
+export const tanpaAngkaBulan = (b) => b.kosong || (Boolean(b.keterangan) && b.ringkas.hari === 0);
 
 /** Pilihan pengguna bila sah, kalau tidak hari ini, kalau tidak hari sekolah terakhir bulan itu. */
 export function tanggalTerpilih(sel, dipilih, hariIni) {

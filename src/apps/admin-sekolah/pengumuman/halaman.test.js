@@ -152,6 +152,17 @@ describe('layar', () => {
   const satu = (layar, nama) => cariNama(layar.render(), nama);
   const tombol = (layar, teks) => cariSemua(layar.render(), (el, n) => n === 'Button' && teksPohon(el) === teks)[0];
 
+  it('?rincian= dari lonceng membuka rincian itu lalu dibuang dari alamat; isian tidak sah tidak membuka apa pun', () => {
+    param.nilai = new URLSearchParams('status=terkirim&rincian=a1');
+    const layar = buka();
+    assert.equal(satu(layar, 'DialogRincianPengumuman').props.id, 'a1');
+    assert.equal(satu(layar, 'DialogRincianPengumuman').props.open, true);
+    assert.equal(param.nilai.toString(), 'status=terkirim');
+    param.nilai = new URLSearchParams('rincian=../1');
+    assert.equal(satu(buka(), 'DialogRincianPengumuman'), null);
+    assert.equal(param.nilai.toString(), '');
+  });
+
   it('404: "belum tersedia", buat dan saringan nonaktif', () => {
     kueri = { isError: true, isPending: false, error: galatHttp(404, { error: 'Endpoint not found' }), data: undefined };
     const layar = buka();

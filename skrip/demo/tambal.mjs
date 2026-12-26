@@ -22,7 +22,7 @@ const API = 'http://localhost:5135';
 const context = {
   request: {
     get: async (alamat, { headers, timeout = 30_000 } = {}) => {
-      const r = await fetch(alamat, { headers, signal: AbortSignal.timeout(timeout) });
+      const r = await fetch(alamat, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeout) });
       const isi = Buffer.from(await r.arrayBuffer());
       return { status: () => r.status, headers: () => Object.fromEntries(r.headers), body: async () => isi };
     },
@@ -33,7 +33,9 @@ async function masuk(jalur, email, sandi) {
   const r = await fetch(`${API}${jalur}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: ORIGIN_CORS },
-    body: JSON.stringify({ email, password: sandi, deviceId: 'perekam-demo' }),
+    body: JSON.stringify({ email, password: sandi, deviceId: jalur.includes('/mobile/') ? 'perekam-demo-mobile' : 'perekam-demo' }),
+    // Pengalihan tidak diikuti: badan berisi sandi tidak boleh dikirim ulang ke alamat lain.
+    redirect: 'manual',
     signal: AbortSignal.timeout(30_000),
   });
   const badan = await r.json().catch(() => ({}));
@@ -50,7 +52,7 @@ try {
   const log = (teks) => console.log(sunting(teks));
   const daftar = await bacaBerkasDemo(AKAR, 'peran.json');
   const cerita = await bacaBerkasDemo(AKAR, 'cerita.json');
-  const ruteTambahan = values.rute ? (await readFile(values.rute, 'utf8')).split('\n').map((b) => b.trim()).filter((b) => b.startsWith('/api/v1/')) : [];
+  const ruteTambahan = values.rute ? (await readFile(values.rute, 'utf8')).split('\n').map((b) => b.trim()).filter((b) => /^\/api\/v\d+\//.test(b)) : [];
   const dirKeluar = path.join(AKAR, 'src/demo');
 
   for (const entri of susunPeran(daftar.isi, values.peran.split(','), new Map())) {

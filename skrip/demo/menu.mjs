@@ -10,7 +10,10 @@ export const TAMBAHAN = {
     ['Riwayat jurnal', '/dashboard/guru-sekolah/riwayat-jurnal'],
     ['Notifikasi', '/dashboard/guru-sekolah/notifikasi'],
     ['Piket', '/dashboard/guru-sekolah/piket'],
+    ['Buat tugas', '/dashboard/guru-sekolah/tugas/form'],
+    ['Buat penilaian', '/dashboard/guru-sekolah/penilaian/buat'],
   ],
+  'guru-bk': [['Catat penanganan', '/dashboard/guru-bk/jurnal/tambah']],
   'guru-arsip': [['Notifikasi', '/dashboard/guru-arsip/notifikasi']],
   wali: [
     ['Notifikasi', '/dashboard/wali/notifikasi'],
@@ -43,9 +46,12 @@ export function susunLayar({ portals, menuByPortal, susun, menuWali, menuLad = [
   return [...unik.values()];
 }
 
+/** Profil yang dijelajahi penuh; data murid lain di daftar Perlu Perhatian direkam lewat `wajib.mjs`. */
+const MAKS_PROFIL_BK = 3;
+
 /**
- * Layar yang alamatnya dibentuk dari data: tiap sesi mengajar hari ini (absensi dan jurnal disimulasikan di demo) dan
- * kehadiran tiap anak wali.
+ * Layar yang alamatnya dibentuk dari data: tiap sesi mengajar hari ini (absensi dan jurnal disimulasikan di demo),
+ * kehadiran tiap anak wali, dan profil murid yang perlu perhatian di portal BK.
  */
 export function layarTurunan(jawaban) {
   const daftar = (pola) => jawaban
@@ -60,5 +66,18 @@ export function layarTurunan(jawaban) {
     }));
   const anak = [...new Set(daftar(/\/profile\/nama-anak$/).map((a) => a?.siswa_id).filter(Boolean))]
     .map((id) => ({ portal: 'wali', judul: `Kehadiran anak ${id}`, jalur: `/dashboard/wali/kehadiran?anak=${encodeURIComponent(id)}` }));
-  return [...sesi, ...anak];
+  const profil = [...new Set(jawaban
+    .filter((j) => j.status === 200 && /\/guru-bk\/perlu-perhatian$/.test(j.jalur))
+    .flatMap((j) => j.data?.data?.murid ?? [])
+    .map((m) => m?.siswa_id)
+    .filter(Boolean))]
+    .slice(0, MAKS_PROFIL_BK)
+    .flatMap((id) => {
+      const jalur = `/dashboard/guru-bk/murid/${encodeURIComponent(id)}`;
+      return [
+        { portal: 'guru-bk', judul: `Profil murid ${id}`, jalur },
+        { portal: 'guru-bk', judul: `Riwayat penanganan ${id}`, jalur: `${jalur}?tab=riwayat` },
+      ];
+    });
+  return [...sesi, ...anak, ...profil];
 }

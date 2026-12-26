@@ -28,11 +28,13 @@ describe('KONFIG_DAFTAR_UNGGAH (H3)', () => {
       ['perangkat-ajar-riwayat'],
     ]);
     assert.deepEqual(KONFIG_DAFTAR_UNGGAH.imporBlankoLad.kunciDaftar, [['lad', 'kelas']]);
+    assert.deepEqual(KONFIG_DAFTAR_UNGGAH.menuKantin.kunciDaftar, [['kantin-menu']]);
   });
 
   it('membedakan layar dengan daftar aktif di halaman dan layar terpisah tanpa daftar aktif', () => {
     assert.equal(KONFIG_DAFTAR_UNGGAH.perangkatAjar.daftarAktifDiHalaman, true);
     assert.equal(KONFIG_DAFTAR_UNGGAH.imporBlankoLad.daftarAktifDiHalaman, true);
+    assert.equal(KONFIG_DAFTAR_UNGGAH.menuKantin.daftarAktifDiHalaman, true);
 
     const tanpaDaftarAktif = [
       'imporSiswa',
