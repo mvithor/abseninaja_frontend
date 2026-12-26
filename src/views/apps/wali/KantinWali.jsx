@@ -9,6 +9,7 @@ import { Galat, Rangka } from 'src/apps/wali/data-anak/Keadaan';
 import { JudulHalaman, KartuWali, Kosong } from 'src/apps/wali/pantau/komponen';
 import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
 import IsiKantin from 'src/apps/wali/kantin/IsiKantin';
+import PengembalianSaldoWali from 'src/apps/wali/kantin/PengembalianSaldoWali';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/kehadiran/kehadiran.css';
 import 'src/apps/wali/kantin/kantin.css';
@@ -39,6 +40,7 @@ const KantinWali = () => {
             <IsiKantin key={anak.id} anak={anak} muatAnak={refetch} />
           </>
         )}
+        <PengembalianSaldoWali />
       </div>
     </PageContainer>
   );

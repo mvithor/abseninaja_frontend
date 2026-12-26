@@ -14,6 +14,7 @@ before(async () => {
     batas: 'src/apps/wali/kantin/DialogBatas.jsx',
     topup: 'src/apps/wali/kantin/DialogTopup.jsx',
     tagihan: 'src/apps/wali/kantin/DaftarTagihanTopup.jsx',
+    refund: 'src/apps/wali/kantin/PengembalianSaldoWali.jsx',
     riwayat: 'src/apps/wali/kantin/Riwayat.jsx',
     rincian: 'src/apps/wali/kantin/RincianTransaksi.jsx',
     halaman: 'src/views/apps/wali/KantinWali.jsx',
@@ -664,6 +665,7 @@ describe('halaman, menu, dan rute', () => {
       'DialogBatas.jsx',
       'DialogTopup.jsx',
       'DaftarTagihanTopup.jsx',
+      'PengembalianSaldoWali.jsx',
       'Riwayat.jsx',
       'RincianTransaksi.jsx',
       'IsiKantin.jsx',
@@ -827,5 +829,45 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.match(teks(baris), /Rp 50\.000/);
     baris.props.onClick();
     assert.deepEqual(dipilih, [11]);
+  });
+
+  it('PengembalianSaldoWali tersembunyi bila tidak ada murid lulus/pindah dan tampilkan tombol ajukan untuk wali utama', () => {
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({ data: { items: [] }, isPending: false, isError: false }),
+      useMutation: () => ({ mutate: () => {}, isPending: false }),
+    };
+    assert.equal(renderDangkal(m.refund.default).render(), null);
+
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({
+        data: {
+          nama_wali: 'Wali Utama',
+          biaya_transfer: 2500,
+          daftar_bank: [{ kode: 'BCA', nama: 'BCA' }],
+          items: [
+            {
+              siswa_id: 's-lulus',
+              nama: 'Raka Alumni',
+              status: 'alumni',
+              nama_sekolah: 'SMAN 1',
+              nis: '1001',
+              is_wali_utama: true,
+              saldo: 30000,
+              bisa_ajukan: true,
+              pengembalian_terakhir: null,
+            },
+          ],
+        },
+        isPending: false,
+        isError: false,
+      }),
+      useMutation: () => ({ mutate: () => {}, isPending: false }),
+    };
+    const pohon = renderDangkal(m.refund.default).render();
+    assert.match(teks(pohon), /Raka Alumni/);
+    assert.match(teks(pohon), /Rp 30\.000/);
+    assert.equal(tombol(pohon, /Ajukan pengembalian/).length, 1);
   });
 });
