@@ -76,6 +76,8 @@ const LiburNasionalList = Loadable(lazy(() => import('../views/apps/super-admin/
 const LiburNasionalTempel = Loadable(lazy(() => import('../views/apps/super-admin/libur-nasional/LiburNasionalTempel')));
 /* Versi Aplikasi Mobile */
 const VersiAplikasi = Loadable(lazy(() => import('../views/apps/super-admin/versi-aplikasi/VersiAplikasi')));
+/* Persetujuan Keuangan Kantin EduPay */
+const PersetujuanKantinSuperAdmin = Loadable(lazy(() => import('../views/apps/super-admin/kantin/PersetujuanKantinPage')));
 
 
 
@@ -849,6 +851,8 @@ const Router = [
                     { path: 'libur-nasional/edit/:id', element: <Navigate to="/dashboard/super-admin/libur-nasional" replace /> },
                     // Versi Aplikasi Mobile
                     { path: 'versi-aplikasi', element: <VersiAplikasi /> },
+                    // Persetujuan Keuangan Kantin EduPay
+                    { path: 'kantin-persetujuan', element: <PersetujuanKantinSuperAdmin /> },
                 ]
         
               },
