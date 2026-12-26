@@ -1,0 +1,188 @@
+// Uji halaman PersetujuanKantinPage Super Admin: galat API tidak boleh tampil sebagai "tidak ada antrean" (Web #2),
+// pengajuan ditahan chargeback menonaktifkan tombol setujui, serta tab PERLU_REFUND dan penutupan tunai saldo kecil.
+import { before, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+
+let m;
+
+before(async () => {
+  globalThis.__uji = {};
+  m = await muatModulUji(
+    {
+      halaman: 'src/views/apps/super-admin/kantin/PersetujuanKantinPage.jsx',
+    },
+    {
+      tiruan: {
+        'utils/axiosInstance$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
+        'components/alerts/Alerts$': 'export default function Alerts() { return null; }',
+        'components/container/PageContainer$': 'export default function PageContainer({ children }) { return children; }',
+        'components/forms/theme-elements/CustomSelect$': 'export default function CustomSelect(props) { return null; }',
+        'components/shared/ParentCard$': 'export default function ParentCard({ children }) { return children; }',
+      },
+    },
+  );
+});
+
+const siapkanHalaman = (hasilPerKunci) => {
+  const refetchLog = [];
+  globalThis.__uji = {
+    state: { user: { userId: 1, role: 'super admin' } },
+    queryClient: { invalidateQueries: () => {} },
+    useMutation: () => ({ mutate: () => {}, isPending: false }),
+    useQuery: (opsi) => {
+      const kunci = opsi.queryKey[0];
+      const base = hasilPerKunci[kunci] || { data: { items: [] }, isLoading: false, isError: false };
+      return { ...base, refetch: () => refetchLog.push(kunci) };
+    },
+  };
+  const r = renderDangkal(m.halaman.default, {});
+  return { r, refetchLog };
+};
+
+const pindahTab = (r, indeks) => {
+  const tabs = cariSemua(r.render(), (_el, n) => n === 'Tabs')[0];
+  tabs.props.onChange(null, indeks);
+};
+
+describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
+  it('Web #2: kegagalan API pada tiap tab menampilkan Alert error + tombol Coba lagi, bukan "tidak ada antrean"', () => {
+    const err = { response: { status: 500, data: { msg: 'Layanan database sedang sibuk' } } };
+    const { r, refetchLog } = siapkanHalaman({
+      'sa-kantin-pencairan': { isLoading: false, isError: true, error: err, data: undefined },
+      'sa-kantin-refund': { isLoading: false, isError: true, error: err, data: undefined },
+      'sa-kantin-perlu-refund': { isLoading: false, isError: true, error: err, data: undefined },
+      'sa-kantin-saldo-kecil': { isLoading: false, isError: true, error: err, data: undefined },
+    });
+
+    const kasus = [
+      [0, 'sa-kantin-pencairan', /Tidak ada antrean pencairan/],
+      [1, 'sa-kantin-refund', /Tidak ada antrean pengembalian saldo/],
+      [2, 'sa-kantin-perlu-refund', /Tidak ada dana top-up dalam antrean ini/],
+      [3, 'sa-kantin-saldo-kecil', /Tidak ada murid lulus\/pindah dengan saldo kecil/],
+    ];
+
+    for (const [indeks, kunci, polaKosong] of kasus) {
+      pindahTab(r, indeks);
+      const pohon = r.render();
+      const teks = teksPohon(pohon);
+      assert.doesNotMatch(teks, polaKosong, `tab ${indeks} tidak boleh menampilkan teks kosong saat galat`);
+
+      const barisGalat = cariSemua(pohon, (_el, n) => n === 'BarisGalatTabel');
+      assert.equal(barisGalat.length, 1, `tab ${indeks} harus merender BarisGalatTabel`);
+      const alertNode = renderDangkal(barisGalat[0].type, barisGalat[0].props).render();
+      const alerts = cariSemua(alertNode, (_el, n) => n === 'Alert');
+      assert.equal(alerts.length, 1);
+      assert.equal(alerts[0].props.severity, 'error');
+      assert.match(teksPohon(alerts[0]), /Layanan database sedang sibuk/);
+
+      const tombolCobaLagi = alerts[0].props.action;
+      assert.match(teksPohon(tombolCobaLagi), /Coba lagi/);
+      tombolCobaLagi.props.onClick();
+      assert.equal(refetchLog.at(-1), kunci);
+    }
+  });
+
+  it('tab refund menonaktifkan tombol Setujui & Cairkan saat ditahan_chargeback = true dan menampilkan Selesaikan Manual untuk DIPROSES', () => {
+    const { r } = siapkanHalaman({
+      'sa-kantin-refund': {
+        isLoading: false,
+        isError: false,
+        data: {
+          items: [
+            {
+              id: 10,
+              kode_pengembalian: 'RFD-CB-01',
+              status: 'MENUNGGU_SUPER_ADMIN',
+              ditahan_chargeback: true,
+              alasan_tahan_chargeback: 'Chargeback top-up pada dompet',
+              nominal: 40000,
+              nominal_diterima: 37500,
+              nama_pemohon_snapshot: 'Budi Wali',
+              nama_bank: 'BCA',
+              nomor_rekening: '1234567890',
+              nama_pemilik_rekening: 'Budi Wali',
+              sekolah: { nama: 'SMAN 1' },
+              siswa: { nama: 'Raka', status: 'alumni' },
+            },
+            {
+              id: 11,
+              kode_pengembalian: 'RFD-PROC-02',
+              status: 'DIPROSES',
+              ditahan_chargeback: false,
+              nominal: 50000,
+              nominal_diterima: 47500,
+              nama_pemohon_snapshot: 'Siti Wali',
+              nama_bank: 'BNI',
+              nomor_rekening: '9876543210',
+              nama_pemilik_rekening: 'Siti Wali',
+              sekolah: { nama: 'SMAN 1' },
+              siswa: { nama: 'Salsa', status: 'alumni' },
+            },
+          ],
+        },
+      },
+    });
+
+    pindahTab(r, 1);
+    const pohon = r.render();
+    assert.match(teksPohon(pohon), /Chargeback top-up pada dompet/);
+    const tombolSetujui = cariSemua(pohon, (el, n) => n === 'Button' && /Setujui & Cairkan/.test(teksPohon(el)))[0];
+    assert.equal(tombolSetujui.props.disabled, true);
+    const tombolTolak = cariSemua(pohon, (el, n) => n === 'Button' && /^Tolak$/.test(teksPohon(el).trim()))[0];
+    assert.equal(tombolTolak.props.disabled, false);
+    const tombolManual = cariSemua(pohon, (el, n) => n === 'Button' && /Selesaikan Manual/.test(teksPohon(el)));
+    assert.equal(tombolManual.length, 1);
+  });
+
+  it('tab PERLU_REFUND dan Penutupan Tunai Saldo Kecil menampilkan baris dan tombol aksi', () => {
+    const { r } = siapkanHalaman({
+      'sa-kantin-perlu-refund': {
+        isLoading: false,
+        isError: false,
+        data: {
+          items: [
+            {
+              id: 31,
+              kode_tagihan: 'TPG-PR-01',
+              nama_sekolah: 'SMAN 1',
+              nama_siswa: 'Raka Alumni',
+              status_siswa: 'alumni',
+              nama_wali: 'Budi Wali',
+              alasan_gagal: 'Murid sudah keluar',
+              nominal: 50000,
+              status: 'PERLU_REFUND',
+            },
+          ],
+        },
+      },
+      'sa-kantin-saldo-kecil': {
+        isLoading: false,
+        isError: false,
+        data: {
+          biaya_transfer: 2500,
+          items: [
+            {
+              siswa_id: 's-kecil-1',
+              nama_sekolah: 'SMAN 1',
+              nama_siswa: 'Salsa Alumni',
+              status: 'alumni',
+              nis: '1009',
+              saldo: 2000,
+            },
+          ],
+        },
+      },
+    });
+
+    pindahTab(r, 2);
+    const pohonPerluRefund = r.render();
+    assert.match(teksPohon(pohonPerluRefund), /TPG-PR-01/);
+    assert.equal(cariSemua(pohonPerluRefund, (el, n) => n === 'Button' && /Catat Dikembalikan/.test(teksPohon(el))).length, 1);
+
+    pindahTab(r, 3);
+    const pohonTunai = r.render();
+    assert.match(teksPohon(pohonTunai), /Salsa Alumni/);
+    assert.equal(cariSemua(pohonTunai, (el, n) => n === 'Button' && /Catat Penutupan Tunai/.test(teksPohon(el))).length, 1);
+  });
+});

@@ -1,5 +1,6 @@
 // Sambungan halaman Kantin orang tua: kueri per anak (tanpa jawaban basi), simpan batas yang selalu memuat ulang dompet,
 // keadaan kartu dompet, formulir batas, riwayat, rincian, serta menu dan rute.
+import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +21,12 @@ before(async () => {
     halaman: 'src/views/apps/wali/KantinWali.jsx',
     isi: 'src/apps/wali/kantin/IsiKantin.jsx',
     nav: 'src/apps/wali/navWali.js',
+    menuWali: 'src/layouts/wali/useMenuWali.js',
+    layoutWali: 'src/layouts/wali/LayoutWali.jsx',
+    bilahWali: 'src/layouts/wali/BilahAtasWali.jsx',
+    sesiLogin: 'src/apps/auth/sesiLogin.js',
+    userSlice: 'src/store/apps/user/userSlice.js',
+    persistensi: 'src/store/persistensi.js',
   }, {
     tiruan: {
       'utils/axiosInstance$': `export default {
@@ -27,7 +34,8 @@ before(async () => {
         put: async (url, badan) => { globalThis.__uji.panggilan.push(['PUT', url, badan]); return { data: { data: {} } }; },
         post: async (url, badan, opsi) => { globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
       };`,
-      'wali-data/useAnakWali$': "export const KUNCI_ANAK = ['wali-anak']; export const useAnakTerpilih = () => globalThis.__uji.anak;",
+      'wali-data/useAnakWali$': "export const KUNCI_ANAK = ['wali-anak']; export const kunciData = (s, u) => ['wali-data', s, u]; export const useDaftarAnak = () => ({ data: [] }); export const useAnakTerpilih = (opsi) => { globalThis.__uji.opsiAnak = opsi; return globalThis.__uji.anak; };",
+      'useLogout$': 'export default () => () => {};',
     },
   });
 });
@@ -869,5 +877,150 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.match(teks(pohon), /Raka Alumni/);
     assert.match(teks(pohon), /Rp 30\.000/);
     assert.equal(tombol(pohon, /Ajukan pengembalian/).length, 1);
+  });
+});
+
+const buatJwtTiruan = (payload) => {
+  const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64(payload)}.sig`;
+};
+
+describe('perbaikan tinjauan web (#1 mode terbatas wali alumni & #3 responsif 390px)', () => {
+  it('Web #1: sesiDariResponsLogin, userSlice, dan persistensi mempertahankan aksesTerbatasRefund', () => {
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const token = buatJwtTiruan({
+      userId: 99,
+      name: 'Ibu Alumni',
+      email: 'alumni@sekolah.test',
+      role: 'wali siswa',
+      aksesTerbatasRefund: true,
+      exp,
+    });
+    const hasilLogin = m.sesiLogin.sesiDariResponsLogin({ accessToken: token, aksesTerbatasRefund: true }, 'dev-1');
+    assert.equal(hasilLogin.user.aksesTerbatasRefund, true);
+
+    const stateMasuk = m.userSlice.default(undefined, m.userSlice.setUser(hasilLogin.user));
+    assert.equal(stateMasuk.aksesTerbatasRefund, true);
+
+    // Transform rehidrasi membaca ulang klaim JWT tanpa menambah kunci baru ke BIDANG_USER_DISIMPAN
+    assert.equal(m.persistensi.BIDANG_USER_DISIMPAN.includes('aksesTerbatasRefund'), false);
+    const tersimpan = m.persistensi.transformSesi.in(stateMasuk, 'user');
+    assert.equal(Object.hasOwn(tersimpan, 'aksesTerbatasRefund'), false);
+    const pulih = m.persistensi.transformSesi.out(tersimpan, 'user');
+    assert.equal(pulih.aksesTerbatasRefund, true);
+
+    const stateKeluar = m.userSlice.default(stateMasuk, m.userSlice.clearUser());
+    assert.equal(stateKeluar.aksesTerbatasRefund, false);
+  });
+
+  it('Web #1: useMenuWali menutup menu lain, LayoutWali mengalihkan rute non-kantin, BilahAtasWali menyembunyikan lonceng & profil', () => {
+    const akunTerbatas = { user: { userId: 99, name: 'Ibu Alumni', role: 'wali siswa', aksesTerbatasRefund: true }, customizer: {} };
+    globalThis.__uji = {
+      state: akunTerbatas,
+      location: { pathname: '/dashboard/wali', search: '' },
+      useQuery: () => ({ data: undefined }),
+    };
+
+    let menu;
+    let hitungan;
+    renderDangkal(() => {
+      menu = m.menuWali.useMenuWali();
+      hitungan = m.menuWali.useHitunganWali();
+      return null;
+    });
+    const tautanMenu = menu.filter((i) => i.href).map((i) => i.href);
+    assert.deepEqual(tautanMenu, ['/dashboard/wali/kantin']);
+    assert.deepEqual(hitungan, {});
+
+    // Rute selain /dashboard/wali/kantin dialihkan lewat <Navigate replace />
+    const alih = renderDangkal(m.layoutWali.default, {}).render();
+    assert.equal(namaElemen(alih), 'Navigate');
+    assert.equal(alih.props.to, '/dashboard/wali/kantin');
+    assert.equal(alih.props.replace, true);
+
+    // Di /dashboard/wali/kantin sendiri, layout merender KerangkaAdmin
+    globalThis.__uji.location = { pathname: '/dashboard/wali/kantin', search: '' };
+    const diKantin = renderDangkal(m.layoutWali.default, {}).render();
+    assert.equal(namaElemen(diKantin), 'KerangkaAdmin');
+
+    // Bilah atas menyembunyikan LoncengWali dan pilihan menu Profil
+    const bilah = renderDangkal(m.bilahWali.default, { desktop: false }).render();
+    assert.equal(cariSemua(bilah, (_el, n) => n === 'LoncengWali').length, 0);
+    const menuProfil = cariSemua(bilah, (_el, n) => n === 'ProfileMenu')[0];
+    assert.deepEqual(menuProfil.props.pilihan, []);
+    const linkLogo = cariSemua(bilah, (el) => typeof el.props.to === 'string')[0];
+    assert.equal(linkLogo.props.to, '/dashboard/wali/kantin');
+
+    // KantinWali tidak memanggil GET /wali/anak dan menampilkan keterangan mode terbatas
+    globalThis.__uji.anak = { list: [], anak: null, isLoading: false, isError: false, error: null, refetch: () => {} };
+    const halKantin = renderDangkal(m.halaman.default).render();
+    assert.deepEqual(globalThis.__uji.opsiAnak, { ambil: false });
+    assert.match(teks(halKantin), /Pengembalian Saldo Kantin/);
+    assert.match(teks(halKantin), /mode terbatas/i);
+  });
+
+  it('Web #3: baris pengembalian saldo memakai kelas vertikal responsif <=720px, tampilkan penutupan tunai & antrean PERLU_REFUND', () => {
+    const css = readFileSync(new URL('./kantin.css', import.meta.url), 'utf8');
+    assert.match(css, /@media \(max-width:720px\)[\s\S]*\.bw \.row\.knrfd-row\{flex-direction:column;align-items:stretch/);
+    assert.match(css, /\.bw \.row\.knrfd-row \.knjml\.knrfd-aksi small\{display:block;white-space:normal\}/);
+    assert.match(css, /\.bw \.row\.knrfd-row \.knjml\.knrfd-aksi \.btn-p\{width:100%\}/);
+
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: (o) => {
+        if (o.queryKey[1] === 'topup-perlu-refund') {
+          return {
+            data: {
+              items: [
+                {
+                  id: 77,
+                  kode_tagihan: 'TPG-REF-01',
+                  nama_siswa: 'Raka Alumni',
+                  nama_sekolah: 'SMAN 1',
+                  metode: 'VA',
+                  kanal: 'VA_BCA',
+                  nominal: 50000,
+                  status: 'PERLU_REFUND',
+                },
+              ],
+            },
+            isPending: false,
+            isError: false,
+          };
+        }
+        return {
+          data: {
+            nama_wali: 'Wali Utama',
+            biaya_transfer: 2500,
+            items: [
+              {
+                siswa_id: 's-kecil',
+                nama: 'Salsa Alumni',
+                status: 'alumni',
+                nama_sekolah: 'SMAN 1',
+                nis: '1002',
+                is_wali_utama: true,
+                saldo: 2000,
+                bisa_ajukan: false,
+                perlu_penutupan_tunai: true,
+                pengembalian_terakhir: null,
+              },
+            ],
+          },
+          isPending: false,
+          isError: false,
+        };
+      },
+      useMutation: () => ({ mutate: () => {}, isPending: false }),
+    };
+
+    const pohon = renderDangkal(m.refund.default).render();
+    const baris = cariSemua(pohon, (el, n) => n === 'li' && String(el.props.className || '').includes('knrfd-row'));
+    assert.equal(baris.length, 2);
+    const semuaTeks = teks(pohon);
+    assert.match(semuaTeks, /Salsa Alumni/);
+    assert.match(semuaTeks, /tunai oleh sekolah dan dicatat Super Admin/);
+    assert.match(semuaTeks, /TPG-REF-01/);
+    assert.match(semuaTeks, /Menunggu Pengembalian Super Admin/);
   });
 });
