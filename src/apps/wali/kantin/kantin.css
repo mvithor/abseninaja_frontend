@@ -1,4 +1,7 @@
 /* Kantin orang tua. Menumpang gaya dasar apps/wali/dasbor/beranda.css (kartu, baris, tombol) dan variabel rancangan. */
+.bw .btn-p{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:var(--r-btn);background:var(--m500);color:var(--kp,#fff);font:600 14px/1 'Open Sans',sans-serif;white-space:nowrap;cursor:pointer;text-decoration:none}
+.bw .btn-p:hover{background:var(--m600)}
+.bw .btn-p:disabled{background:var(--m500);color:var(--kp,#fff);opacity:.55;cursor:not-allowed}
 .bw .kndompet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:32px;align-items:start}
 .bw .knsaldo{display:flex;flex-direction:column;gap:6px;min-width:0}
 .bw .knsaldo .big3{overflow-wrap:anywhere}
