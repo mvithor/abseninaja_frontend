@@ -66,5 +66,17 @@ export const prosesReversalTransaksi = async ({ id, payload }) =>
 export const ambilDaftarPencairan = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/pencairan`, { params })).data.data;
 
+export const ambilRingkasanPencairan = async () =>
+  (await axiosInstance.get(`${KANTIN_API}/pencairan/ringkasan`)).data.data;
+
+export const ajukanPencairanMandiri = async (payload) =>
+  (await axiosInstance.post(`${KANTIN_API}/pencairan/mandiri`, payload)).data;
+
+export const ambilRekeningKantin = async () =>
+  (await axiosInstance.get(`${KANTIN_API}/rekening`)).data.data;
+
+export const ajukanRekeningKantin = async (payload) =>
+  (await axiosInstance.post(`${KANTIN_API}/rekening`, payload)).data;
+
 export const ambilRekonsiliasiKantin = async () =>
   (await axiosInstance.get(`${KANTIN_API}/rekonsiliasi`)).data.data;

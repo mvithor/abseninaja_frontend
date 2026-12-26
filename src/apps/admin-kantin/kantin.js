@@ -23,6 +23,8 @@ export const KUNCI_KANTIN = Object.freeze({
   transaksi: 'kantin-transaksi',
   detailTransaksi: 'kantin-transaksi-detail',
   pencairan: 'kantin-pencairan',
+  ringkasanPencairan: 'kantin-pencairan-ringkasan',
+  rekening: 'kantin-rekening',
   rekonsiliasi: 'kantin-rekonsiliasi',
 });
 
@@ -111,13 +113,32 @@ export const metaJenisTransaksi = (jenis) => {
   if (jenis === 'BELANJA') return { label: 'Belanja Kasir', color: 'primary', tanda: '-' };
   if (jenis === 'TOPUP') return { label: 'Top-Up Saldo', color: 'success', tanda: '+' };
   if (jenis === 'REVERSAL') return { label: 'Reversal / Refund', color: 'warning', tanda: '+' };
+  if (jenis === 'REFUND') return { label: 'Pengembalian Saldo', color: 'info', tanda: '-' };
   return { label: jenis || '-', color: 'default', tanda: '' };
 };
 
 export const metaStatusPencairan = (status) => {
   if (status === 'SELESAI') return { label: 'Selesai', color: 'success' };
+  if (status === 'MENUNGGU_SUPER_ADMIN') return { label: 'Menunggu Super Admin', color: 'info' };
   if (status === 'MENUNGGU') return { label: 'Menunggu', color: 'warning' };
   if (status === 'DIBATALKAN') return { label: 'Dibatalkan', color: 'error' };
+  return { label: status || '-', color: 'default' };
+};
+
+export const metaStatusRekening = (status) => {
+  if (status === 'DISETUJUI') return { label: 'Disetujui', color: 'success' };
+  if (status === 'MENUNGGU_PERSETUJUAN') return { label: 'Menunggu Persetujuan', color: 'warning' };
+  if (status === 'DITOLAK') return { label: 'Ditolak', color: 'error' };
+  if (status === 'DIGANTI') return { label: 'Diganti', color: 'default' };
+  return { label: status || '-', color: 'default' };
+};
+
+export const metaStatusPengembalian = (status) => {
+  if (status === 'SELESAI') return { label: 'Selesai Dicairkan', color: 'success' };
+  if (status === 'MENUNGGU_SUPER_ADMIN') return { label: 'Menunggu Super Admin', color: 'warning' };
+  if (status === 'DIPROSES') return { label: 'Sedang Diproses', color: 'info' };
+  if (status === 'DITOLAK') return { label: 'Ditolak', color: 'error' };
+  if (status === 'GAGAL') return { label: 'Gagal Transfer', color: 'error' };
   return { label: status || '-', color: 'default' };
 };
 
