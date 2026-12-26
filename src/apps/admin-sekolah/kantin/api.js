@@ -55,5 +55,14 @@ export const buatPencairanSekolah = async ({ kantinId, payload }) =>
 export const ubahStatusPencairanSekolah = async ({ id, payload }) =>
   (await axiosInstance.patch(`${KANTIN_SEKOLAH_API}/pencairan/${id}/status`, payload)).data;
 
+export const ambilDaftarRekeningSekolah = async (params = {}) =>
+  (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/rekening`, { params })).data.data;
+
+export const putuskanRekeningSekolah = async ({ id, payload }) =>
+  (await axiosInstance.patch(`${KANTIN_SEKOLAH_API}/rekening/${id}/keputusan`, payload)).data;
+
+export const ambilDaftarPengembalianSekolah = async (params = {}) =>
+  (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/pengembalian-saldo`, { params })).data.data;
+
 export const ambilRekonsiliasiSekolah = async () =>
   (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/rekonsiliasi`)).data.data;
