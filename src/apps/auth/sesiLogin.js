@@ -9,17 +9,19 @@ import { getDefaultPortal, normalisasiDaftarPersona } from 'src/portals/registry
  * kurikulum, guru BK. Bila server lama tidak mengirimnya, jatuh ke klaim token.
  */
 export const sesiDariResponsLogin = (data, deviceId) => {
-  const { accessToken, daftarPersona, sekolahNama, bentukPendidikan, fiturAktif } = data || {};
-  const { userId, name, role, isKepalaJurusan, isGuruMapel, personas } = jwtDecode(accessToken);
+  const { accessToken, daftarPersona, sekolahNama, bentukPendidikan, fiturAktif, aksesTerbatasRefund } = data || {};
+  const decoded = jwtDecode(accessToken);
+  const { userId, name, role, isKepalaJurusan, isGuruMapel, personas } = decoded;
   const daftar = normalisasiDaftarPersona(daftarPersona);
   const portal = getDefaultPortal({ role, personas, isKepalaJurusan, isGuruMapel, daftarPersona: daftar });
+  const terbatasRefund = Boolean(aksesTerbatasRefund ?? decoded?.aksesTerbatasRefund);
   return {
     role,
     portal,
     // Data sekolah diteruskan apa adanya: reducer `setUser` yang menormalkan, dan membedakan larik fitur yang tidak dikirim.
     user: {
       name, role, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona: daftar,
-      sekolahNama, bentukPendidikan, fiturAktif,
+      sekolahNama, bentukPendidikan, fiturAktif, aksesTerbatasRefund: terbatasRefund,
     },
   };
 };

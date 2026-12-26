@@ -1,6 +1,7 @@
 // Menu samping portal orang tua: butirnya dari navWali, pengelompokannya dari rancangan. Lencana hanya membaca cache yang
 // diisi halaman, sehingga lencana tidak menambah permintaan.
 import { useMemo } from 'react';
+import { useSelector } from 'react-redux';
 import {
   IconCalendarCheck, IconChartBar, IconClipboardList, IconClock, IconFileText, IconHome, IconPencil, IconSpeakerphone,
   IconToolsKitchen2, IconTrophy, IconUserCircle, IconUsers,
@@ -57,18 +58,30 @@ const susunMenu = (anak) => KELOMPOK.flatMap(([judul, kode], i) => {
   return [{ subheader: judul }, ...[...isi, ...sisa].map((m) => butir(m, anak))];
 });
 
+const MENU_TERBATAS_REFUND = Object.freeze([
+  { subheader: 'Pengembalian Saldo' },
+  { id: 'wali-kantin', title: 'Pengembalian Saldo Kantin', icon: IconToolsKitchen2, href: `${URL_WALI}/kantin` },
+]);
+
 // Daftar anak dengan kunci cache bersama halaman: di halaman yang sudah memintanya tidak ada permintaan tambahan, dan di
 // halaman lain (mis. Isi Data Anak atau Notifikasi) satu permintaan supaya submenu Ujian dan Piket tetap muncul.
+// Web #1: untuk akun wali alumni mode akses terbatas refund, tutup seluruh menu lain dan hanya tampilkan menu pengembalian saldo.
 export const useMenuWali = () => {
-  const { ujian, piket } = fiturJadwal(useNamaAnakBeranda().data);
-  return useMemo(() => susunMenu(anakMenu({ ujian, piket })), [ujian, piket]);
+  const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
+  const { ujian, piket } = fiturJadwal(useNamaAnakBeranda({ enabled: !terbatasRefund }).data);
+  return useMemo(
+    () => (terbatasRefund ? MENU_TERBATAS_REFUND : susunMenu(anakMenu({ ujian, piket }))),
+    [terbatasRefund, ujian, piket],
+  );
 };
 
 export const useHitunganWali = () => {
+  const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
   const nama = useNamaAnakBeranda({ enabled: false });
   const isian = useIsianBeranda({ ambil: false });
-  const anak = susunAnak(nama.data);
+  const anak = terbatasRefund ? [] : susunAnak(nama.data);
   const sumber = useTugasIzin({ nama, anak, isian, ambil: false });
+  if (terbatasRefund) return {};
   const hitungan = {};
   if (anak.length && anak.every((a) => sumber.perAnak[a.id])) {
     hitungan[`${URL_WALI}/tugas`] = anak.reduce((n, a) => n + sumber.perAnak[a.id].tertunda, 0);

@@ -30,6 +30,7 @@ const initialState = {
   // (bidang hilang, null, atau bukan larik); `fiturAktif` lalu [] dan tidak boleh dibaca sebagai "semua fitur mati".
   fiturAktifDiketahui: false,
   timezone_sekolah: 'Asia/Jakarta',
+  aksesTerbatasRefund: false,
 };
 
 const normalisasiSekolahId = (nilai) => {
@@ -94,7 +95,7 @@ const userSlice = createSlice({
   reducers: {
     setUser(state, action) {
       const { name, role, email, userId, accessToken, deviceId, isKepalaJurusan, isGuruMapel, personas, daftarPersona,
-        sekolahNama, bentukPendidikan, fiturAktif } = action.payload;
+        sekolahNama, bentukPendidikan, fiturAktif, aksesTerbatasRefund } = action.payload;
       try {
         const decodedToken = jwtDecode(accessToken);
         const currentTime = Math.floor(Date.now() / 1000);
@@ -128,6 +129,7 @@ const userSlice = createSlice({
         state.fiturAktif = normalisasiFiturAktif(fiturAktif);
         state.fiturAktifDiketahui = Array.isArray(fiturAktif);
         state.timezone_sekolah = decodedToken.timezone_sekolah || 'Asia/Jakarta';
+        state.aksesTerbatasRefund = Boolean(aksesTerbatasRefund ?? decodedToken.aksesTerbatasRefund);
       } catch (error) {
         console.error('Error saat decode atau validasi token:', error.message);
       }
@@ -169,6 +171,7 @@ const userSlice = createSlice({
       state.fiturAktif = [];
       state.fiturAktifDiketahui = false;
       state.timezone_sekolah = 'Asia/Jakarta';
+      state.aksesTerbatasRefund = false;
     },
   },
 });

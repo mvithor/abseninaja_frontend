@@ -37,11 +37,13 @@ const Bilah = styled('header')(({ theme }) => ({
 const Ruang = styled('div')({ flex: 1 });
 
 const PILIHAN_AKUN = [{ href: `${URL_WALI}/profil`, title: 'Profil saya', ikon: IconUserCircle }];
+const URL_KANTIN_WALI = `${URL_WALI}/kantin`;
 
 const BilahAtasWali = ({ desktop }) => {
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const dispatch = useDispatch();
+  const terbatasRefund = Boolean(user?.aksesTerbatasRefund);
   const nama = user?.name || 'Orang tua';
   // Anak di lebih dari satu sekolah: satu nama sekolah akan menyesatkan. Hanya membaca cache yang diisi Beranda.
   const anak = useNamaAnakBeranda({ enabled: false }).data?.data;
@@ -58,15 +60,22 @@ const BilahAtasWali = ({ desktop }) => {
         <IconMenu2 size={20} stroke={1.6} aria-hidden="true" />
       </IconButton>
       {!desktop && (
-        <Link to={URL_WALI} aria-label="Abseninaja, ke beranda" style={{ display: 'flex', minWidth: 0, marginLeft: 8 }}>
+        <Link
+          to={terbatasRefund ? URL_KANTIN_WALI : URL_WALI}
+          aria-label={terbatasRefund ? 'Abseninaja, pengembalian saldo kantin' : 'Abseninaja, ke beranda'}
+          style={{ display: 'flex', minWidth: 0, marginLeft: 8 }}
+        >
           <LogoAbseninaja diBilah />
         </Link>
       )}
       <Ruang />
-      <LoncengWali />
+      {!terbatasRefund && <LoncengWali />}
       <ProfileMenu
-        pilihan={PILIHAN_AKUN}
-        keteranganAkun={['Orang tua', !banyakSekolah && pilihNamaSekolah({ user })].filter(Boolean).join(', ')}
+        pilihan={terbatasRefund ? [] : PILIHAN_AKUN}
+        keteranganAkun={[
+          terbatasRefund ? 'Orang tua (mode pengembalian saldo)' : 'Orang tua',
+          !banyakSekolah && pilihNamaSekolah({ user }),
+        ].filter(Boolean).join(', ')}
         avatar={(
           <Avatar
             sx={(theme) => ({

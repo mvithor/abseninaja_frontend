@@ -1,6 +1,7 @@
 // Kantin orang tua: saldo dan batas harian anak, serta riwayat dompet. Daftar dan pilihan anak (?anak=) sama dengan halaman
 // wali lain yang memakai sesi web.
 import { IconToolsKitchen2 } from '@tabler/icons-react';
+import { useSelector } from 'react-redux';
 import PageContainer from 'src/components/container/PageContainer';
 import { pesanBaca } from 'src/apps/wali/kantin/dataKantin';
 import { useAnakTerpilih } from 'src/components/wali-data/useAnakWali';
@@ -15,21 +16,31 @@ import 'src/apps/wali/kehadiran/kehadiran.css';
 import 'src/apps/wali/kantin/kantin.css';
 
 const KantinWali = () => {
-  const { list, anak, anakId, setAnakId, isLoading, isError, error, refetch } = useAnakTerpilih();
-  const modeTerbatasRefund = error?.response?.status === 403 && error?.response?.data?.kode === 'AKSES_TERBATAS_REFUND';
+  const terbatasDariSesi = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
+  const { list, anak, anakId, setAnakId, isLoading, isError, error, refetch } = useAnakTerpilih({ ambil: !terbatasDariSesi });
+  const modeTerbatasRefund =
+    terbatasDariSesi ||
+    (error?.response?.status === 403 && error?.response?.data?.kode === 'AKSES_TERBATAS_REFUND');
 
   return (
     <PageContainer title="Kantin · Orang Tua / Wali" description="Dompet kantin anak">
       <div className="bw hal" style={VARIABEL}>
-        <JudulHalaman judul="Kantin" sub="Saldo jajan, riwayat belanja, dan batas harian anak." />
-        {isLoading ? (
-          <Rangka tinggi={[56, 190, 280]} />
-        ) : modeTerbatasRefund ? (
+        <JudulHalaman
+          judul={modeTerbatasRefund ? 'Pengembalian Saldo Kantin' : 'Kantin'}
+          sub={
+            modeTerbatasRefund
+              ? 'Mode akses terbatas khusus pengembalian saldo murid lulus atau pindah.'
+              : 'Saldo jajan, riwayat belanja, dan batas harian anak.'
+          }
+        />
+        {modeTerbatasRefund ? (
           <KartuWali>
             <Kosong ikon={IconToolsKitchen2}>
               Akun ini dibuka dalam mode terbatas khusus untuk mengurus pengembalian saldo kantin murid yang sudah lulus atau pindah.
             </Kosong>
           </KartuWali>
+        ) : isLoading ? (
+          <Rangka tinggi={[56, 190, 280]} />
         ) : isError && !anak ? (
           <Galat pesan={pesanBaca(error, 'Data anak gagal dimuat.')} onAksi={() => refetch()} />
         ) : !anak ? (

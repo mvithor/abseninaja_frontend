@@ -68,6 +68,7 @@ export const transformSesi = createTransform(
       let klaim = {};
       try { klaim = jwtDecode(hasil.accessToken) ?? {}; } catch { /* token tak terbaca: nilai bawaan */ }
       hasil.email = typeof klaim.email === 'string' ? klaim.email : '';
+      hasil.aksesTerbatasRefund = Boolean(klaim.aksesTerbatasRefund);
       // Zona disimpan (kompatibilitas rollback, lihat di atas); snapshot tanpa zona dibaca ulang dari token.
       if (!user.timezone_sekolah) hasil.timezone_sekolah = klaim.timezone_sekolah || 'Asia/Jakarta';
     }

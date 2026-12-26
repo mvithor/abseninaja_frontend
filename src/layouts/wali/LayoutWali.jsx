@@ -1,14 +1,17 @@
 // Kerangka portal Orang Tua / Wali: memakai kerangka admin (sidebar 270 px, bilah atas, laci di bawah 1101 px) dengan menu,
 // lencana, dan bilah atas milik orang tua. Semua halaman memakai tema desain (terang, huruf, latar kertas) dan jarak isi
 // rancangan, selebar ruang yang ada.
-import { Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import { URL_WALI } from 'src/apps/wali/navWali';
+import { rapikanJalur } from 'src/theme/admin/rute';
 import BilahAtasWali from './BilahAtasWali.jsx';
 import { jalurMenuWali, useHitunganWali, useMenuWali } from './useMenuWali';
 
 const semuaHalaman = () => true;
 const labelAkun = () => 'Orang tua';
+const URL_KANTIN_WALI = `${URL_WALI}/kantin`;
 
 // Jarak isi menurut rancangan (berbeda dari portal pegawai).
 const JARAK_WALI = {
@@ -30,6 +33,14 @@ const PORTAL_WALI = Object.freeze({
   Bilah: BilahAtasWali,
 });
 
-const LayoutWali = () => <KerangkaAdmin portal={PORTAL_WALI} halaman={<Outlet />} />;
+const LayoutWali = () => {
+  const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
+  const { pathname } = useLocation();
+  // Web #1: akun wali alumni mode akses terbatas hanya boleh mengakses halaman Pengembalian Saldo Kantin.
+  if (terbatasRefund && rapikanJalur(pathname) !== URL_KANTIN_WALI) {
+    return <Navigate to={URL_KANTIN_WALI} replace />;
+  }
+  return <KerangkaAdmin portal={PORTAL_WALI} halaman={<Outlet />} />;
+};
 
 export default LayoutWali;
