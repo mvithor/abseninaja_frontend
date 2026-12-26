@@ -12,6 +12,8 @@ before(async () => {
     kait: 'src/apps/wali/kantin/useKantinWali.js',
     ringkasan: 'src/apps/wali/kantin/RingkasanDompet.jsx',
     batas: 'src/apps/wali/kantin/DialogBatas.jsx',
+    topup: 'src/apps/wali/kantin/DialogTopup.jsx',
+    tagihan: 'src/apps/wali/kantin/DaftarTagihanTopup.jsx',
     riwayat: 'src/apps/wali/kantin/Riwayat.jsx',
     rincian: 'src/apps/wali/kantin/RincianTransaksi.jsx',
     halaman: 'src/views/apps/wali/KantinWali.jsx',
@@ -22,6 +24,7 @@ before(async () => {
       'utils/axiosInstance$': `export default {
         get: async (url, opsi) => { globalThis.__uji.panggilan.push(['GET', url, opsi?.params]); return { data: { data: globalThis.__uji.jawab } }; },
         put: async (url, badan) => { globalThis.__uji.panggilan.push(['PUT', url, badan]); return { data: { data: {} } }; },
+        post: async (url, badan, opsi) => { globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
       };`,
       'wali-data/useAnakWali$': "export const KUNCI_ANAK = ['wali-anak']; export const useAnakTerpilih = () => globalThis.__uji.anak;",
     },
@@ -654,13 +657,175 @@ describe('halaman, menu, dan rute', () => {
     assert.match(router, /\{ path: 'kantin', element: <KantinWali \/> \}/);
   });
 
-  it('teks layar tanpa "Anda", tanpa em dash, dan tanpa isi saldo dari web', () => {
-    const berkas = ['dataKantin.js', 'RingkasanDompet.jsx', 'DialogBatas.jsx', 'Riwayat.jsx', 'RincianTransaksi.jsx', 'IsiKantin.jsx', '../../../views/apps/wali/KantinWali.jsx'];
+  it('teks layar tanpa "Anda" dan tanpa em dash', () => {
+    const berkas = [
+      'dataKantin.js',
+      'RingkasanDompet.jsx',
+      'DialogBatas.jsx',
+      'DialogTopup.jsx',
+      'DaftarTagihanTopup.jsx',
+      'Riwayat.jsx',
+      'RincianTransaksi.jsx',
+      'IsiKantin.jsx',
+      '../../../views/apps/wali/KantinWali.jsx',
+    ];
     for (const nama of berkas) {
       const isi = readFileSync(new URL(nama, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
       assert.doesNotMatch(isi, /\bAnda\b|\banda\b|—/, nama);
-      assert.doesNotMatch(isi, /topup\b.*(onClick|to=)|Isi saldo sekarang/i, nama);
     }
     assert.equal(namaElemen({ type: 'button' }), 'button');
+  });
+});
+
+describe('top-up Payment Gateway di portal wali', () => {
+  const TAGIHAN_VA = {
+    id: 11,
+    kode_tagihan: 'TPG-20261226-ABC123',
+    referensi_unik: 'EDP-PG-20261226-XYZ',
+    siswa_id: 's1',
+    metode: 'VA',
+    kanal: 'VA_BCA',
+    nominal: 50000,
+    biaya_layanan: 0,
+    total_bayar: 50000,
+    status: 'MENUNGGU',
+    kode_bayar: '8801099887766',
+    kedaluwarsa_pada: '2026-12-27T05:00:00.000Z',
+  };
+
+  it('hook buat tagihan dan sinkron mengirim POST dengan header Idempotency-Key dan memuat ulang cache terkait', async () => {
+    let opsiBuat;
+    let opsiSinkron;
+    const dibatalkan = [];
+    globalThis.__uji = {
+      state: AKUN,
+      panggilan: [],
+      jawabPost: { tagihan: TAGIHAN_VA, idempotent_replay: false },
+      queryClient: { invalidateQueries: (s) => { dibatalkan.push(s.queryKey); } },
+      useMutation: (o) => {
+        if (o.mutationKey[1] === 'buat-tagihan-topup') opsiBuat = o;
+        if (o.mutationKey[1] === 'sinkron-tagihan-topup') opsiSinkron = o;
+        return {};
+      },
+    };
+    renderDangkal(() => {
+      m.kait.useBuatTagihanTopup('s1');
+      m.kait.useSinkronTagihanTopup('s1');
+      return null;
+    });
+
+    const badan = { nominal: 50000, metode: 'VA', kanal: 'VA_BCA', idempotency_key: 'wali-pg-1' };
+    const ctxBuat = await opsiBuat.onMutate(badan);
+    await opsiBuat.mutationFn(badan);
+    await opsiBuat.onSuccess({}, badan, ctxBuat);
+    assert.deepEqual(globalThis.__uji.panggilan[0], [
+      'POST',
+      '/api/v1/wali/kantin/anak/s1/topup/tagihan',
+      badan,
+      { 'Idempotency-Key': 'wali-pg-1' },
+    ]);
+    assert.deepEqual(dibatalkan.slice(0, 2), [['wali-kantin', 'tagihan-topup', 's1'], ['wali-kantin', 'dompet', 's1']]);
+
+    dibatalkan.length = 0;
+    const ctxSink = await opsiSinkron.onMutate(11);
+    await opsiSinkron.mutationFn(11);
+    await opsiSinkron.onSuccess({}, 11, ctxSink);
+    assert.deepEqual(globalThis.__uji.panggilan[1], [
+      'POST',
+      '/api/v1/wali/kantin/anak/s1/topup/tagihan/11/sinkron',
+      {},
+      undefined,
+    ]);
+    assert.deepEqual(dibatalkan, [
+      ['wali-kantin', 'tagihan-topup', 's1'],
+      ['wali-kantin', 'dompet', 's1'],
+      ['wali-kantin', 'riwayat', 's1'],
+    ]);
+  });
+
+  it('RingkasanDompet menampilkan tombol Isi saldo saat onTopup diberikan dan sembunyi bila dompet dibekukan', () => {
+    const ada = tombol(
+      renderDangkal(m.ringkasan.default, { data: DOMPET, onUbah: () => {}, onTopup: () => {} }).render(),
+      /^Isi saldo$/
+    );
+    assert.equal(ada.length, 1);
+
+    const beku = tombol(
+      renderDangkal(m.ringkasan.default, {
+        data: { ...DOMPET, dompet: { ...DOMPET.dompet, is_aktif: false } },
+        onUbah: () => {},
+        onTopup: () => {},
+      }).render(),
+      /^Isi saldo$/
+    );
+    assert.equal(beku.length, 0);
+  });
+
+  it('DialogTopup membuat tagihan VA, menampilkan nomor VA, dan memanggil sinkron saat Periksa status', () => {
+    const kirimBuat = [];
+    const kirimSinkron = [];
+    const lunasDipanggil = [];
+    globalThis.__uji = {
+      state: AKUN,
+      queryClient: {},
+      useMutation: (o) => {
+        if (o.mutationKey[1] === 'buat-tagihan-topup') {
+          return { mutate: (badan, opsi) => kirimBuat.push({ badan, opsi }), isPending: false };
+        }
+        return { mutate: (id, opsi) => kirimSinkron.push({ id, opsi }), isPending: false };
+      },
+    };
+    const r = renderDangkal(m.topup.default, {
+      siswaId: 's1',
+      namaAnak: 'Raka',
+      zona: 'Asia/Jakarta',
+      onTutup: () => {},
+      onLunas: (t) => lunasDipanggil.push(t.id),
+    });
+
+    // Pilih metode Virtual Account lalu kirim
+    cariSemua(r.render(), (_el, n) => n === 'PilihanKartu')[0].props.onChange('VA');
+    cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
+    assert.equal(kirimBuat.length, 1);
+    assert.equal(kirimBuat[0].badan.metode, 'VA');
+    assert.equal(kirimBuat[0].badan.kanal, 'VA_BCA');
+    assert.equal(kirimBuat[0].badan.nominal, 50000);
+    assert.match(kirimBuat[0].badan.idempotency_key, /^wali-pg-/);
+
+    // Terima respons tagihan -> masuk tampilan instruksi pembayaran dengan nomor VA
+    kirimBuat[0].opsi.onSuccess({ tagihan: TAGIHAN_VA });
+    kirimBuat[0].opsi.onSettled();
+    const teksInstruksi = teks(r.render());
+    assert.match(teksInstruksi, /8801099887766/);
+    assert.match(teksInstruksi, /VA BCA/);
+
+    // Klik Periksa status -> panggil sinkron dan terima status DIBAYAR
+    tombol(r.render(), /Periksa status/)[0].props.onClick();
+    assert.equal(kirimSinkron.length, 1);
+    assert.equal(kirimSinkron[0].id, 11);
+    kirimSinkron[0].opsi.onSuccess({ tagihan: { ...TAGIHAN_VA, status: 'DIBAYAR', dibayar_pada: '2026-12-26T05:10:00.000Z' } });
+    assert.deepEqual(lunasDipanggil, [11]);
+    assert.match(teks(r.render()), /Pembayaran diterima/);
+  });
+
+  it('DaftarTagihanTopup tersembunyi bila belum ada tagihan menunggu dan tampilkan baris saat ada tagihan', () => {
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({ data: { items: [] }, isPending: false, isError: false }),
+    };
+    const kosong = renderDangkal(m.tagihan.default, { siswaId: 's1', onPilih: () => {} }).render();
+    assert.equal(kosong, null);
+
+    const dipilih = [];
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: () => ({ data: { items: [TAGIHAN_VA] }, isPending: false, isError: false }),
+    };
+    const r = renderDangkal(m.tagihan.default, { siswaId: 's1', zona: 'Asia/Jakarta', onPilih: (t) => dipilih.push(t.id) });
+    const baris = cariSemua(r.render(), (el, n) => n === 'button' && el.props.className === 'row')[0];
+    assert.match(teks(baris), /VA BCA/);
+    assert.match(teks(baris), /Rp 50\.000/);
+    baris.props.onClick();
+    assert.deepEqual(dipilih, [11]);
   });
 });

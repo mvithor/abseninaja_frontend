@@ -3,8 +3,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  badanBatas, barisTransaksi, galatIsianBatas, galatRentang, hasilSimpan, isianDariBatas, jumlahBarang, keadaanHarian,
-  keadaanKantin, milikAnak, parameterRiwayat, pesanBaca, tanggalSah, terapkanTanggal,
+  badanBatas, badanTagihanTopup, barisTransaksi, bisaIsiSaldo, buatIdempotencyKeyTopup, galatIsianBatas,
+  galatIsianTopup, galatRentang, hasilBuatTagihan, hasilSimpan, hasilSinkronTagihan, infoStatusTagihan,
+  isianDariBatas, jumlahBarang, keadaanHarian, keadaanKantin, labelKanalPg, milikAnak, milikTagihanAnak,
+  parameterRiwayat, pesanBaca, rincianKodeBayar, tanggalSah, terapkanTanggal,
 } from './dataKantin.js';
 
 const galat = (status, data) => ({ response: { status, data } });
@@ -161,5 +163,87 @@ describe('pesan galat', () => {
       assert.match(h.pesan, /Belum dapat dipastikan/);
       assert.doesNotMatch(h.pesan, /gagal|berhasil/i);
     }
+  });
+});
+
+describe('top-up Payment Gateway (VA & QRIS)', () => {
+  const buka = { id: 1, nama_kantin: 'Kantin Sehat', is_aktif: true };
+  const tutup = { id: 2, nama_kantin: 'Kantin Lama', is_aktif: false };
+
+  it('bisaIsiSaldo menolak dompet dibekukan dan sekolah tanpa kantin aktif', () => {
+    assert.equal(bisaIsiSaldo(null), false);
+    assert.equal(bisaIsiSaldo({ dompet: { is_aktif: false }, daftar_kantin: [buka] }), false);
+    assert.equal(bisaIsiSaldo({ dompet: null, daftar_kantin: [] }), false);
+    assert.equal(bisaIsiSaldo({ dompet: null, daftar_kantin: [tutup] }), false);
+    assert.equal(bisaIsiSaldo({ dompet: null, daftar_kantin: [buka] }), true);
+    assert.equal(bisaIsiSaldo({ dompet: { is_aktif: true }, daftar_kantin: [tutup] }), true);
+  });
+
+  it('validasi isian top-up memeriksa batas nominal, angka bulat, dan kanal VA', () => {
+    assert.equal(galatIsianTopup({ nominal: '50000', metode: 'QRIS', kanal: 'QRIS' }), '');
+    assert.equal(galatIsianTopup({ nominal: '1000', metode: 'VA', kanal: 'VA_BCA' }), '');
+    assert.match(galatIsianTopup({ nominal: '', metode: 'QRIS', kanal: 'QRIS' }), /Isi nominal/);
+    assert.match(galatIsianTopup({ nominal: '999', metode: 'QRIS', kanal: 'QRIS' }), /minimal/);
+    assert.match(galatIsianTopup({ nominal: '10000001', metode: 'QRIS', kanal: 'QRIS' }), /maksimal/);
+    assert.match(galatIsianTopup({ nominal: '50000', metode: 'VA', kanal: 'VA_ASING' }), /Pilih bank/);
+    assert.deepEqual(
+      badanTagihanTopup({ nominal: '25000', metode: 'QRIS', kanal: 'VA_BCA', idempotencyKey: 'k1' }),
+      { nominal: 25000, metode: 'QRIS', kanal: 'QRIS', idempotency_key: 'k1' }
+    );
+    assert.match(buatIdempotencyKeyTopup(), /^wali-pg-/);
+  });
+
+  it('rincianKodeBayar memecah VA, Mandiri biller:billkey, dan QRIS dengan daftar putih origin Midtrans', () => {
+    assert.deepEqual(rincianKodeBayar({ metode: 'VA', kanal: 'VA_BCA', kode_bayar: '88010123456' }), {
+      jenis: 'va', nomor: '88010123456', teksSalin: '88010123456',
+    });
+    assert.deepEqual(rincianKodeBayar({ metode: 'VA', kanal: 'VA_MANDIRI', kode_bayar: '70012:99001122' }), {
+      jenis: 'mandiri', kodePerusahaan: '70012', kodeBayar: '99001122', teksSalin: '99001122',
+    });
+    assert.deepEqual(
+      rincianKodeBayar({
+        metode: 'QRIS',
+        kanal: 'QRIS',
+        kode_tagihan: 'TPG-2026-001',
+        kode_bayar: '00020101021226340014ID.EDUPAY',
+        qr_image_url: 'data:image/png;base64,iVBORw0KGgo=',
+      }),
+      {
+        jenis: 'qris_gambar',
+        url: 'data:image/png;base64,iVBORw0KGgo=',
+        dapatDiunduh: true,
+        namaBerkas: 'qris-TPG-2026-001.png',
+      }
+    );
+    assert.equal(
+      rincianKodeBayar({ metode: 'QRIS', kanal: 'QRIS', kode_bayar: 'https://api.sandbox.midtrans.com/v2/qris/x/qr-code' }).jenis,
+      'qris_url'
+    );
+    // Tautan situs luar yang bukan origin Midtrans maupun data PNG tidak pernah dirender sebagai <img>
+    assert.equal(
+      rincianKodeBayar({
+        metode: 'QRIS',
+        kanal: 'QRIS',
+        kode_bayar: 'https://evil.example/qr.png',
+        qr_image_url: 'https://evil.example/qr.png',
+      }).jenis,
+      'qris_kode'
+    );
+    assert.equal(labelKanalPg('VA', 'VA_MANDIRI'), 'VA Mandiri');
+    assert.equal(labelKanalPg('QRIS', 'QRIS'), 'QRIS');
+    assert.equal(infoStatusTagihan('DIBAYAR').label, 'Lunas');
+  });
+
+  it('milikTagihanAnak menolak tagihan anak lain dan galat top-up / sinkron bebas kata "Anda"', () => {
+    const t = { id: 1, siswa_id: 's1' };
+    assert.equal(milikTagihanAnak(t, 'S1'), t);
+    assert.throws(() => milikTagihanAnak(t, 's2'), /anak yang dipilih/);
+
+    assert.match(hasilBuatTagihan(galat(403, { kode: 'DOMPET_NONAKTIF' })).pesan, /dinonaktifkan sekolah/);
+    assert.match(hasilBuatTagihan(galat(409, { kode: 'KANTIN_BELUM_TERSEDIA' })).pesan, /kantin yang buka/);
+    assert.match(hasilBuatTagihan(galat(503, { kode: 'PENYEDIA_PG_GALAT' })).pesan, /Penyedia pembayaran/);
+    assert.equal(hasilBuatTagihan({ request: {} }).takPasti, true);
+    assert.match(hasilSinkronTagihan(galat(409, { kode: 'NOMINAL_TIDAK_COCOK' })), /Nominal pembayaran/);
+    assert.match(hasilSinkronTagihan(galat(429, {})), /Tunggu sebentar/);
   });
 });
