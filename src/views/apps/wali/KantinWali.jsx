@@ -16,6 +16,7 @@ import 'src/apps/wali/kantin/kantin.css';
 
 const KantinWali = () => {
   const { list, anak, anakId, setAnakId, isLoading, isError, error, refetch } = useAnakTerpilih();
+  const modeTerbatasRefund = error?.response?.status === 403 && error?.response?.data?.kode === 'AKSES_TERBATAS_REFUND';
 
   return (
     <PageContainer title="Kantin · Orang Tua / Wali" description="Dompet kantin anak">
@@ -23,6 +24,12 @@ const KantinWali = () => {
         <JudulHalaman judul="Kantin" sub="Saldo jajan, riwayat belanja, dan batas harian anak." />
         {isLoading ? (
           <Rangka tinggi={[56, 190, 280]} />
+        ) : modeTerbatasRefund ? (
+          <KartuWali>
+            <Kosong ikon={IconToolsKitchen2}>
+              Akun ini dibuka dalam mode terbatas khusus untuk mengurus pengembalian saldo kantin murid yang sudah lulus atau pindah.
+            </Kosong>
+          </KartuWali>
         ) : isError && !anak ? (
           <Galat pesan={pesanBaca(error, 'Data anak gagal dimuat.')} onAksi={() => refetch()} />
         ) : !anak ? (

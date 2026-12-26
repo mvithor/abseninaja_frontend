@@ -206,11 +206,9 @@ const PengembalianSaldoWali = () => {
               <div className="note" role="status">
                 <span className="ico"><IconInfoCircle size={20} stroke={1.8} aria-hidden="true" /></span>
                 <div className="tx">
-                  <b>{namaCocok ? 'Nama cocok dengan akun wali' : 'Nama berbeda dengan akun wali'}</b>
+                  <b>{namaCocok ? 'Nama cocok dengan akun wali (verifikasi Super Admin)' : 'Nama berbeda dengan akun wali (verifikasi Super Admin)'}</b>
                   <span>
-                    {namaCocok
-                      ? 'Pengembalian akan diproses otomatis melalui penyedia pembayaran.'
-                      : 'Karena nama pemilik rekening berbeda dengan nama akun wali, pengajuan akan diverifikasi Super Admin terlebih dahulu.'}
+                    Saldo murid akan langsung diamankan saat pengajuan dikirim, lalu diverifikasi oleh Super Admin sebelum dana ditransfer ke rekening tujuan.
                   </span>
                 </div>
               </div>
