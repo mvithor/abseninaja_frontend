@@ -1,5 +1,6 @@
 // Uji halaman PersetujuanKantinPage Super Admin: galat API tidak boleh tampil sebagai "tidak ada antrean" (Web #2),
 // pengajuan ditahan chargeback menonaktifkan tombol setujui, serta tab PERLU_REFUND dan penutupan tunai saldo kecil.
+import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
@@ -184,5 +185,53 @@ describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
     const pohonTunai = r.render();
     assert.match(teksPohon(pohonTunai), /Salsa Alumni/);
     assert.equal(cariSemua(pohonTunai, (el, n) => n === 'Button' && /Catat Penutupan Tunai/.test(teksPohon(el))).length, 1);
+  });
+
+  it('Web #1 & #2 (putaran 3): rumus dana penampung menyebut koreksi isi saldo & pengembalian saldo, galat dialog tampil di dalam Dialog, dan segarkan dipanggil saat mutasi gagal', () => {
+    const sumberKeuangan = readFileSync(
+      new URL('../../../views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx', import.meta.url),
+      'utf8',
+    );
+    assert.match(sumberKeuangan, /Persamaan penampung:[\s\S]*Koreksi Isi Saldo[\s\S]*Pengembalian Saldo/);
+
+    const diinvalidasi = [];
+    const opsiMutasi = [];
+    globalThis.__uji = {
+      state: { user: { userId: 1, role: 'super admin' } },
+      queryClient: { invalidateQueries: (q) => diinvalidasi.push(q.queryKey[0]) },
+      useMutation: (opsi) => {
+        opsiMutasi.push(opsi);
+        return { mutate: () => {}, isPending: false };
+      },
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] === 'sa-kantin-perlu-refund') {
+          return {
+            isLoading: false,
+            isError: false,
+            data: {
+              items: [{ id: 31, kode_tagihan: 'TPG-PR-ERR', nominal: 50000, status: 'PERLU_REFUND' }],
+            },
+            refetch: () => {},
+          };
+        }
+        return { isLoading: false, isError: false, data: { items: [] }, refetch: () => {} };
+      },
+    };
+    const r = renderDangkal(m.halaman.default, {});
+    pindahTab(r, 2);
+    // Buka dialog Catat Dikembalikan
+    const btnBuka = cariSemua(r.render(), (el, n) => n === 'Button' && /Catat Dikembalikan/.test(teksPohon(el)))[0];
+    btnBuka.props.onClick();
+    // Simulasikan mutasi selesaikanPerluRefund gagal (indeks mutasi ke-4)
+    const mutasiPerluRefund = opsiMutasi.at(-2);
+    mutasiPerluRefund.onError({ response: { status: 409, data: { msg: 'Tagihan sudah diselesaikan petugas lain' } } });
+
+    assert.ok(diinvalidasi.includes('sa-kantin-perlu-refund'), 'data wajib disegarkan ulang saat mutasi gagal');
+    const pohonSesudah = r.render();
+    const dialogsTerbuka = cariSemua(pohonSesudah, (el, n) => n === 'Dialog' && el.props.open === true);
+    assert.equal(dialogsTerbuka.length, 1);
+    const alertDalamDialog = cariSemua(dialogsTerbuka[0], (_el, n) => n === 'Alert');
+    assert.equal(alertDalamDialog.length, 1, 'galat wajib tampil di dalam Dialog, bukan tertutup Dialog');
+    assert.match(teksPohon(alertDalamDialog[0]), /Tagihan sudah diselesaikan petugas lain/);
   });
 });

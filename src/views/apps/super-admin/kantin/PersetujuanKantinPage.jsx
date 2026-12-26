@@ -77,6 +77,7 @@ const PersetujuanKantinPage = () => {
   const [statusPerluRefund, setStatusPerluRefund] = useState('PERLU_REFUND');
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [dialogError, setDialogError] = useState('');
 
   const [dialogTolak, setDialogTolak] = useState(null);
   const [alasanTolak, setAlasanTolak] = useState('');
@@ -127,10 +128,16 @@ const PersetujuanKantinPage = () => {
       segarkan();
       setDialogTolak(null);
       setAlasanTolak('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Keputusan pencairan kantin berhasil disimpan.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal memproses keputusan pencairan.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal memproses keputusan pencairan.');
+      if (dialogTolak) setDialogError(pesan);
+      else setErrorMsg(pesan);
+    },
   });
 
   const keputusanRefundMutation = useMutation({
@@ -139,10 +146,16 @@ const PersetujuanKantinPage = () => {
       segarkan();
       setDialogTolak(null);
       setAlasanTolak('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Keputusan pengembalian saldo murid berhasil disimpan.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal memproses keputusan pengembalian saldo.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal memproses keputusan pengembalian saldo.');
+      if (dialogTolak) setDialogError(pesan);
+      else setErrorMsg(pesan);
+    },
   });
 
   const manualPencairanMutation = useMutation({
@@ -152,10 +165,15 @@ const PersetujuanKantinPage = () => {
       setDialogManual(null);
       setBuktiManual('');
       setCatatanManual('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Penyelesaian manual pencairan berhasil dicatat.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pencairan.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pencairan.');
+      setDialogError(pesan);
+    },
   });
 
   const manualRefundMutation = useMutation({
@@ -165,10 +183,15 @@ const PersetujuanKantinPage = () => {
       setDialogManual(null);
       setBuktiManual('');
       setCatatanManual('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Penyelesaian manual pengembalian saldo berhasil dicatat.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pengembalian saldo.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal mencatat penyelesaian manual pengembalian saldo.');
+      setDialogError(pesan);
+    },
   });
 
   const selesaikanPerluRefundMutation = useMutation({
@@ -178,10 +201,15 @@ const PersetujuanKantinPage = () => {
       setDialogPerluRefund(null);
       setBuktiPerluRefund('');
       setCatatanPerluRefund('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Pengembalian dana top-up berhasil dicatat selesai.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal menyelesaikan antrean PERLU_REFUND.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal menyelesaikan antrean PERLU_REFUND.');
+      setDialogError(pesan);
+    },
   });
 
   const catatTunaiKecilMutation = useMutation({
@@ -191,10 +219,15 @@ const PersetujuanKantinPage = () => {
       setDialogTunaiKecil(null);
       setBuktiTunaiKecil('');
       setCatatanTunaiKecil('');
+      setDialogError('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Penutupan tunai saldo kecil berhasil dicatat.');
     },
-    onError: (err) => setErrorMsg(pesanGalatKantin(err, 'Gagal mencatat penutupan tunai saldo kecil.')),
+    onError: (err) => {
+      segarkan();
+      const pesan = pesanGalatKantin(err, 'Gagal mencatat penutupan tunai saldo kecil.');
+      setDialogError(pesan);
+    },
   });
 
   const sibuk =
@@ -314,7 +347,7 @@ const PersetujuanKantinPage = () => {
                                       variant="outlined"
                                       color="error"
                                       disabled={sibuk}
-                                      onClick={() => { setDialogTolak({ jenis: 'pencairan', id: item.id }); setAlasanTolak(''); }}
+                                      onClick={() => { setDialogTolak({ jenis: 'pencairan', id: item.id }); setAlasanTolak(''); setDialogError(''); }}
                                     >
                                       Tolak
                                     </Button>
@@ -329,6 +362,7 @@ const PersetujuanKantinPage = () => {
                                       setKeputusanManual('SELESAI');
                                       setBuktiManual('');
                                       setCatatanManual('');
+                                      setDialogError('');
                                     }}
                                   >
                                     Selesaikan Manual
@@ -438,7 +472,7 @@ const PersetujuanKantinPage = () => {
                                       variant="outlined"
                                       color="error"
                                       disabled={sibuk}
-                                      onClick={() => { setDialogTolak({ jenis: 'refund', id: item.id }); setAlasanTolak(''); }}
+                                      onClick={() => { setDialogTolak({ jenis: 'refund', id: item.id }); setAlasanTolak(''); setDialogError(''); }}
                                     >
                                       Tolak
                                     </Button>
@@ -453,6 +487,7 @@ const PersetujuanKantinPage = () => {
                                       setKeputusanManual('SELESAI');
                                       setBuktiManual('');
                                       setCatatanManual('');
+                                      setDialogError('');
                                     }}
                                   >
                                     Selesaikan Manual
@@ -544,6 +579,7 @@ const PersetujuanKantinPage = () => {
                                     setDialogPerluRefund(item);
                                     setBuktiPerluRefund('');
                                     setCatatanPerluRefund('');
+                                    setDialogError('');
                                   }}
                                 >
                                   Catat Dikembalikan
@@ -611,6 +647,7 @@ const PersetujuanKantinPage = () => {
                                   setDialogTunaiKecil(item);
                                   setBuktiTunaiKecil('');
                                   setCatatanTunaiKecil('');
+                                  setDialogError('');
                                 }}
                               >
                                 Catat Penutupan Tunai
@@ -628,9 +665,10 @@ const PersetujuanKantinPage = () => {
         </ParentCard>
       </Stack>
 
-      <Dialog open={Boolean(dialogTolak)} onClose={() => !sibuk && setDialogTolak(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(dialogTolak)} onClose={() => { if (!sibuk) { setDialogTolak(null); setDialogError(''); } }} maxWidth="xs" fullWidth>
         <DialogTitle>Tolak Pengajuan</DialogTitle>
         <DialogContent>
+          {dialogError && <Alert severity="error" sx={{ mb: 1.5 }}>{dialogError}</Alert>}
           <TextField
             autoFocus
             margin="dense"
@@ -644,13 +682,14 @@ const PersetujuanKantinPage = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogTolak(null)} disabled={sibuk}>Batal</Button>
+          <Button onClick={() => { setDialogTolak(null); setDialogError(''); }} disabled={sibuk}>Batal</Button>
           <Button
             color="error"
             variant="contained"
             disabled={sibuk || alasanTolak.trim().length < 5}
             onClick={() => {
               if (!dialogTolak) return;
+              setDialogError('');
               const payload = { keputusan: 'TOLAK', alasan_tolak: alasanTolak.trim() };
               if (dialogTolak.jenis === 'pencairan') {
                 keputusanPencairanMutation.mutate({ id: dialogTolak.id, payload });
@@ -664,10 +703,11 @@ const PersetujuanKantinPage = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(dialogManual)} onClose={() => !sibuk && setDialogManual(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(dialogManual)} onClose={() => { if (!sibuk) { setDialogManual(null); setDialogError(''); } }} maxWidth="xs" fullWidth>
         <DialogTitle>Penyelesaian Manual Berbukti ({dialogManual?.kode})</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && <Alert severity="error">{dialogError}</Alert>}
             <CustomSelect size="small" value={keputusanManual} onChange={(e) => setKeputusanManual(e.target.value)}>
               <MenuItem value="SELESAI">Tandai SELESAI (Dana sudah terkirim di dashboard PG)</MenuItem>
               <MenuItem value="GAGAL">Tandai GAGAL (Dana tidak terkirim, pulihkan saldo)</MenuItem>
@@ -690,12 +730,13 @@ const PersetujuanKantinPage = () => {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogManual(null)} disabled={sibuk}>Batal</Button>
+          <Button onClick={() => { setDialogManual(null); setDialogError(''); }} disabled={sibuk}>Batal</Button>
           <Button
             variant="contained"
             disabled={sibuk || buktiManual.trim().length < 3}
             onClick={() => {
               if (!dialogManual) return;
+              setDialogError('');
               const payload = {
                 keputusan: keputusanManual,
                 bukti_manual: buktiManual.trim(),
@@ -713,10 +754,11 @@ const PersetujuanKantinPage = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(dialogPerluRefund)} onClose={() => !sibuk && setDialogPerluRefund(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(dialogPerluRefund)} onClose={() => { if (!sibuk) { setDialogPerluRefund(null); setDialogError(''); } }} maxWidth="xs" fullWidth>
         <DialogTitle>Catat Pengembalian Dana Top-Up</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && <Alert severity="error">{dialogError}</Alert>}
             <Typography variant="body2">
               {dialogPerluRefund ? `${dialogPerluRefund.kode_tagihan} · ${formatRupiah(dialogPerluRefund.nominal)}` : ''}
             </Typography>
@@ -739,13 +781,14 @@ const PersetujuanKantinPage = () => {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogPerluRefund(null)} disabled={sibuk}>Batal</Button>
+          <Button onClick={() => { setDialogPerluRefund(null); setDialogError(''); }} disabled={sibuk}>Batal</Button>
           <Button
             variant="contained"
             color="success"
             disabled={sibuk || buktiPerluRefund.trim().length < 3}
             onClick={() => {
               if (!dialogPerluRefund) return;
+              setDialogError('');
               selesaikanPerluRefundMutation.mutate({
                 id: dialogPerluRefund.id,
                 payload: {
@@ -760,10 +803,11 @@ const PersetujuanKantinPage = () => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(dialogTunaiKecil)} onClose={() => !sibuk && setDialogTunaiKecil(null)} maxWidth="xs" fullWidth>
+      <Dialog open={Boolean(dialogTunaiKecil)} onClose={() => { if (!sibuk) { setDialogTunaiKecil(null); setDialogError(''); } }} maxWidth="xs" fullWidth>
         <DialogTitle>Catat Penutupan Tunai Saldo Kecil</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>
+            {dialogError && <Alert severity="error">{dialogError}</Alert>}
             <Typography variant="body2">
               {dialogTunaiKecil ? `${dialogTunaiKecil.nama_siswa} · ${formatRupiah(dialogTunaiKecil.saldo)}` : ''}
             </Typography>
@@ -786,13 +830,14 @@ const PersetujuanKantinPage = () => {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDialogTunaiKecil(null)} disabled={sibuk}>Batal</Button>
+          <Button onClick={() => { setDialogTunaiKecil(null); setDialogError(''); }} disabled={sibuk}>Batal</Button>
           <Button
             variant="contained"
             color="success"
             disabled={sibuk || buktiTunaiKecil.trim().length < 3}
             onClick={() => {
               if (!dialogTunaiKecil) return;
+              setDialogError('');
               catatTunaiKecilMutation.mutate({
                 siswa_id: dialogTunaiKecil.siswa_id,
                 bukti_penyerahan: buktiTunaiKecil.trim(),

@@ -281,7 +281,7 @@ const KeuanganSekolahPage = () => {
               <Stack spacing={2.5}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Total Pencairan Aktif
+                    Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo − Total Pencairan Aktif
                   </Typography>
                   <Chip
                     icon={rekon?.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
