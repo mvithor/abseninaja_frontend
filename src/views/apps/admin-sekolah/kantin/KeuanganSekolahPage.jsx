@@ -12,9 +12,11 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -42,9 +44,11 @@ import {
   ambilDaftarPengembalianSekolah,
   ambilDaftarRekeningSekolah,
   ambilDaftarUnitKantin,
+  ambilPengaturanKantinSekolah,
   ambilRekonsiliasiSekolah,
   buatPencairanSekolah,
   putuskanRekeningSekolah,
+  simpanPengaturanKantinSekolah,
   ubahStatusPencairanSekolah,
 } from 'src/apps/admin-sekolah/kantin/api';
 import {
@@ -122,6 +126,11 @@ const KeuanganSekolahPage = () => {
     queryFn: ambilRekonsiliasiSekolah,
   });
 
+  const pengaturanQuery = useQuery({
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId],
+    queryFn: ambilPengaturanKantinSekolah,
+  });
+
   const rekeningSekolahQuery = useQuery({
     queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'rekening-sekolah'],
     queryFn: () => ambilDaftarRekeningSekolah({ page: 1, limit: 50 }),
@@ -149,7 +158,19 @@ const KeuanganSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId] });
   };
+
+  const pengaturanMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationFn: simpanPengaturanKantinSekolah,
+    onSuccess: (res) => {
+      segarkanKeuangan();
+      setError('');
+      setSuccess(res?.msg || 'Pengaturan isi saldo tunai sekolah berhasil diperbarui.');
+    },
+    onError: (err) => setError(pesanGalatKantin(err, 'Gagal memperbarui pengaturan kantin sekolah.')),
+  });
 
   const buatMutation = useMutasiUang({
     jenis: 'pencairan',
@@ -215,6 +236,30 @@ const KeuanganSekolahPage = () => {
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
+          {/* Pengaturan Isi Saldo Tunai Per Sekolah */}
+          <ParentCard title="Pengaturan Jalur Isi Saldo Tunai Sekolah">
+            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700}>
+                  Tutup Isi Saldo Tunai (Kasir & Admin Sekolah)
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup terlebih dahulu sebelum pedagang kantin diizinkan menarik dana mandiri via Payment Gateway.
+                </Typography>
+              </Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={Boolean(pengaturanQuery.data?.topup_tunai_ditutup)}
+                    disabled={pengaturanQuery.isLoading || pengaturanMutation.isPending}
+                    onChange={(e) => pengaturanMutation.mutate({ topup_tunai_ditutup: e.target.checked })}
+                  />
+                )}
+                label={pengaturanQuery.data?.topup_tunai_ditutup ? 'Tunai Ditutup (PG Aktif)' : 'Tunai Masih Dibuka'}
+              />
+            </Stack>
+          </ParentCard>
+
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">
             {rekonQuery.isLoading ? (
@@ -275,10 +320,20 @@ const KeuanganSekolahPage = () => {
                     <TileRekon
                       label="Total Pencairan Aktif"
                       nilai={formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
-                      keterangan={`Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`}
+                      keterangan={
+                        (rekon?.total_pencairan_diproses_pg ?? 0) > 0
+                          ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
+                          : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
+                      }
                     />
                   </Grid>
                 </Grid>
+
+                {rekon?.ada_dana_dalam_proses_pg && (
+                  <Alert severity="info">
+                    Sedang ada transfer dalam proses di Payment Gateway: pencairan kantin {formatRupiah(rekon?.total_pencairan_diproses_pg ?? 0)} ({rekon?.jumlah_pencairan_diproses_pg ?? 0} transaksi) dan pengembalian saldo murid {formatRupiah(rekon?.total_refund_diproses_pg ?? 0)} ({rekon?.jumlah_refund_diproses_pg ?? 0} transaksi). Status diperbarui otomatis oleh webhook dan rekonsiliasi berkala.
+                  </Alert>
+                )}
 
                 {/* Rincian Saldo Mengendap per Unit Kantin */}
                 {rincianKantin.length > 0 && (
@@ -412,6 +467,7 @@ const KeuanganSekolahPage = () => {
                   <MenuItem value="">Semua Status</MenuItem>
                   <MenuItem value="MENUNGGU">Menunggu</MenuItem>
                   <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
                   <MenuItem value="SELESAI">Selesai</MenuItem>
                   <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
                 </CustomSelect>
@@ -534,7 +590,7 @@ const KeuanganSekolahPage = () => {
                               )}
                             </TableCell>
                             <TableCell align="center">
-                              {item.status === 'MENUNGGU' ? (
+                              {item.status === 'MENUNGGU' && item.metode_pencairan !== 'DISBURSEMENT_PG' ? (
                                 <Button
                                   size="small"
                                   variant="outlined"
@@ -546,6 +602,10 @@ const KeuanganSekolahPage = () => {
                                 >
                                   Proses
                                 </Button>
+                              ) : item.metode_pencairan === 'DISBURSEMENT_PG' && (item.status === 'DIPROSES' || item.status === 'MENUNGGU_SUPER_ADMIN') ? (
+                                <Typography variant="caption" color="text.secondary">
+                                  Dikelola PG
+                                </Typography>
                               ) : (
                                 <Typography variant="caption" color="text.secondary">
                                   Final
@@ -694,8 +754,8 @@ const KeuanganSekolahPage = () => {
                             <TableCell align="center">
                               <Chip
                                 size="small"
-                                label={rfd.nama_cocok ? 'Cocok' : 'Beda Nama (Super Admin)'}
-                                color={rfd.nama_cocok ? 'success' : 'warning'}
+                                label={rfd.nama_cocok ? 'Nama Cocok (Verif. Super Admin)' : 'Beda Nama (Verif. Super Admin)'}
+                                color={rfd.nama_cocok ? 'info' : 'warning'}
                                 variant="outlined"
                               />
                             </TableCell>

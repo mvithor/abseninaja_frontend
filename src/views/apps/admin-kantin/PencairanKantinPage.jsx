@@ -266,7 +266,7 @@ const PencairanKantinPage = () => {
                 <Stack spacing={2}>
                   {ringkas && !ringkas.topup_tunai_ditutup && (
                     <Alert severity="warning">
-                      Tarik dana mandiri lewat Payment Gateway baru aktif setelah isi saldo tunai ditutup di konfigurasi sistem (`KANTIN_TOPUP_TUNAI_DITUTUP=1`).
+                      Tarik dana mandiri lewat Payment Gateway baru aktif setelah Admin Sekolah menutup isi saldo tunai untuk sekolah ini.
                     </Alert>
                   )}
 
@@ -385,6 +385,9 @@ const PencairanKantinPage = () => {
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                       Menunggu: {formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}
+                      {(rekon?.total_pencairan_diproses_pg ?? 0) > 0
+                        ? ` · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
+                        : ''}
                     </Typography>
                   </Paper>
                 </Grid>
@@ -412,6 +415,7 @@ const PencairanKantinPage = () => {
               <MenuItem value="">Semua Status</MenuItem>
               <MenuItem value="MENUNGGU">Menunggu</MenuItem>
               <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+              <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
               <MenuItem value="SELESAI">Selesai</MenuItem>
               <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
             </CustomSelect>

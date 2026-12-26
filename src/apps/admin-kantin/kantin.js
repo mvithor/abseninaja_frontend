@@ -119,6 +119,7 @@ export const metaJenisTransaksi = (jenis) => {
 
 export const metaStatusPencairan = (status) => {
   if (status === 'SELESAI') return { label: 'Selesai', color: 'success' };
+  if (status === 'DIPROSES') return { label: 'Sedang Diproses Bank/PG', color: 'info' };
   if (status === 'MENUNGGU_SUPER_ADMIN') return { label: 'Menunggu Super Admin', color: 'info' };
   if (status === 'MENUNGGU') return { label: 'Menunggu', color: 'warning' };
   if (status === 'DIBATALKAN') return { label: 'Dibatalkan', color: 'error' };
@@ -239,7 +240,7 @@ export const muridTidakAktif = (siswa) => Boolean(siswa?.status) && siswa.status
 export const BATAS_REVERSAL_KASIR_JAM = 24;
 
 export const lewatBatasBatalKasir = (dibuatPada, now = new Date()) =>
-  Boolean(dibuatPada) && now.getTime() - new Date(dibuatPada).getTime() > BATAS_REVERSAL_KASIR_JAM * 3600 * 1000;
+  Boolean(dibuatPada) && now.getTime() - new Date(dibuatPada).getTime() >= BATAS_REVERSAL_KASIR_JAM * 3600 * 1000;
 
 // ---------------- Validasi & Payload Builders ----------------
 

@@ -105,7 +105,7 @@ const PersetujuanKantinPage = () => {
         <ParentCard title="Antrean Persetujuan Keuangan Kantin (EduPay)">
           <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
             <Tab label="Pencairan Kantin (> Rp5 Juta/Hari)" />
-            <Tab label="Pengembalian Saldo Murid (Beda Nama)" />
+            <Tab label="Pengembalian Saldo Murid" />
           </Tabs>
 
           {tab === 0 && (
@@ -116,6 +116,7 @@ const PersetujuanKantinPage = () => {
                 </Typography>
                 <CustomSelect size="small" displayEmpty value={statusPencairan} onChange={(e) => setStatusPencairan(e.target.value)} sx={{ minWidth: 210 }}>
                   <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
                   <MenuItem value="">Semua Status</MenuItem>
                   <MenuItem value="SELESAI">Selesai</MenuItem>
                   <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
@@ -203,13 +204,15 @@ const PersetujuanKantinPage = () => {
             <Stack spacing={2}>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
                 <Typography variant="body2" color="text.secondary">
-                  Pengembalian saldo murid lulus/pindah dengan nama pemilik rekening berbeda dari nama akun wali perlu verifikasi Super Admin.
+                  Seluruh pengajuan pengembalian saldo murid lulus/pindah diverifikasi Super Admin sebelum transfer keluar dikirim ke Payment Gateway.
                 </Typography>
                 <CustomSelect size="small" displayEmpty value={statusRefund} onChange={(e) => setStatusRefund(e.target.value)} sx={{ minWidth: 210 }}>
                   <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
                   <MenuItem value="">Semua Status</MenuItem>
                   <MenuItem value="SELESAI">Selesai</MenuItem>
                   <MenuItem value="DITOLAK">Ditolak</MenuItem>
+                  <MenuItem value="GAGAL">Gagal Transfer</MenuItem>
                 </CustomSelect>
               </Box>
 

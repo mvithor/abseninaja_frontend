@@ -66,3 +66,9 @@ export const ambilDaftarPengembalianSekolah = async (params = {}) =>
 
 export const ambilRekonsiliasiSekolah = async () =>
   (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/rekonsiliasi`)).data.data;
+
+export const ambilPengaturanKantinSekolah = async () =>
+  (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/pengaturan`)).data.data;
+
+export const simpanPengaturanKantinSekolah = async (payload) =>
+  (await axiosInstance.put(`${KANTIN_SEKOLAH_API}/pengaturan`, payload)).data;
