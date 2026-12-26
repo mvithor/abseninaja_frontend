@@ -6,6 +6,8 @@
 # agar mengalahkan NODE_VERSION lama pada pengaturan situs.
 [build.environment]
   NODE_VERSION = "24"
+  # Khusus cabang demo, jangan dibawa ke dev atau main: data contoh membesar sehingga build kehabisan memori heap (exit 134).
+  NODE_OPTIONS = "--max-old-space-size=4096"
 
 [[redirects]]
   from = "/*"

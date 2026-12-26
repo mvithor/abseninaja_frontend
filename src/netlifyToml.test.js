@@ -102,6 +102,13 @@ const periksaYangTetap = (teks) => {
   assert.deepEqual(toml.redirects, [{ from: '/*', to: '/index.html', status: 200 }]);
 };
 
+// Khusus cabang demo: batas heap build. Hanya boleh sekali (di luar komentar), di [build.environment], dengan nilai ini.
+const periksaMemori = (teks) => {
+  const tanpaKomentar = teks.split(/\r?\n/).filter((b) => !/^\s*#/.test(b)).join('\n');
+  assert.equal(tanpaKomentar.match(/NODE_OPTIONS/g)?.length, 1, 'NODE_OPTIONS harus muncul tepat sekali');
+  assert.equal(bacaToml(teks).build.environment.NODE_OPTIONS, '--max-old-space-size=4096');
+};
+
 const teksAsli = readFileSync(jalurToml, 'utf8');
 
 describe('netlify.toml: header keamanan', () => {
@@ -113,9 +120,9 @@ describe('netlify.toml: header keamanan', () => {
     periksaYangTetap(teksAsli);
   });
 
-  it('tidak ada public/_headers (satu sumber saja) dan NODE_OPTIONS tidak diatur di repo', () => {
+  it('tidak ada public/_headers (satu sumber saja) dan NODE_OPTIONS hanya batas 4096 di build.environment', () => {
     assert.equal(existsSync(new URL('../public/_headers', import.meta.url)), false);
-    assert.doesNotMatch(teksAsli, /NODE_OPTIONS/);
+    periksaMemori(teksAsli);
   });
 
   it('noindex berlaku untuk semua jalur: tidak ada blok lain yang melonggarkannya dan robots.txt tidak memblokir', () => {
@@ -215,6 +222,17 @@ describe('netlify.toml: header keamanan', () => {
         assert.throws(() => periksaHeader(ubah));
       });
     }
+    it('gagal bila NODE_OPTIONS hilang, bernilai lain, atau muncul di tempat lain', () => {
+      const baris = 'NODE_OPTIONS = "--max-old-space-size=4096"';
+      assert.ok(teksAsli.includes(baris));
+      assert.throws(() => periksaMemori(teksAsli.replace(baris, '')));
+      for (const nilai of ['--max-old-space-size=2048', '--max-old-space-size=8192', '--max-old-space-size=4096 --inspect']) {
+        assert.throws(() => periksaMemori(teksAsli.replace(baris, `NODE_OPTIONS = "${nilai}"`)), nilai);
+      }
+      assert.throws(() => periksaMemori(teksAsli.replace(baris, `${baris}\n  ${baris}`)));
+      assert.throws(() => periksaMemori(`${teksAsli.trimEnd()}\n\n[context.production.environment]\n  ${baris}\n`));
+      assert.throws(() => periksaMemori(`${teksAsli.replace(baris, '').trimEnd()}\n\n[context.production.environment]\n  ${baris}\n`));
+    });
     it('gagal bila blok headers hilang seluruhnya', () => {
       assert.throws(() => periksaHeader(teksAsli.slice(0, teksAsli.indexOf('[[headers]]'))));
     });
