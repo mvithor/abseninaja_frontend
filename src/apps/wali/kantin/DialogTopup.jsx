@@ -136,6 +136,7 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
     const statusInfo = infoStatusTagihan(tagihan.status);
     const rincian = rincianKodeBayar(tagihan);
     const menunggu = tagihan.status === 'MENUNGGU';
+    const bisaPeriksa = menunggu || tagihan.status === 'KEDALUWARSA';
     return (
       <DialogWali
         buka
@@ -146,7 +147,7 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
         kaki={(
           <>
             <button type="button" className="btn-t" onClick={tutup} disabled={sibuk}>Tutup</button>
-            {menunggu && (
+            {bisaPeriksa && (
               <button type="button" className="btn-p" onClick={periksaStatus} disabled={sibuk}>
                 <IconRefresh size={16} stroke={1.9} aria-hidden="true" />
                 <span>{sinkron.isPending ? 'Memeriksa...' : 'Periksa status'}</span>

@@ -197,6 +197,8 @@ const KANAL_VA_SAH = new Set(KANAL_VA_PG.map((k) => k.kode));
 export const STATUS_TAGIHAN_PG = Object.freeze({
   MENUNGGU: { label: 'Menunggu pembayaran', kelas: 'kntag-tunggu' },
   DIBAYAR: { label: 'Lunas', kelas: 'hadir' },
+  PERLU_REFUND: { label: 'Perlu pengembalian dana', kelas: 'kntag-tunggu' },
+  DIKEMBALIKAN: { label: 'Dikembalikan', kelas: 'alpa' },
   KEDALUWARSA: { label: 'Kedaluwarsa', kelas: '' },
   GAGAL: { label: 'Gagal', kelas: 'alpa' },
 });
