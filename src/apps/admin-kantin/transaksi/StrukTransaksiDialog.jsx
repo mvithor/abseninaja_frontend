@@ -46,7 +46,7 @@ const StrukTransaksiDialog = ({
   aksiTambahan = null,
   onTutup,
 }) => {
-  const jenis = metaJenisTransaksi(transaksi?.jenis_transaksi);
+  const jenis = metaJenisTransaksi(transaksi?.jenis_transaksi, transaksi?.tipe_mutasi);
   const items = Array.isArray(transaksi?.items) ? transaksi.items : [];
 
   return (
@@ -85,7 +85,7 @@ const StrukTransaksiDialog = ({
             <Paper variant="outlined" sx={{ p: 2 }}>
               {transaksi.siswa && (
                 <BarisInfo
-                  label="Siswa"
+                  label="Murid"
                   nilai={`${transaksi.siswa.nama || '-'}${transaksi.siswa.nis ? ` (NISN ${transaksi.siswa.nis})` : ''}`}
                 />
               )}

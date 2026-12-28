@@ -77,6 +77,10 @@ const KeuanganSekolahPage = () => {
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [pageRekening, setPageRekening] = useState(0);
+  const [rowsPerPageRekening, setRowsPerPageRekening] = useState(10);
+  const [pageRefund, setPageRefund] = useState(0);
+  const [rowsPerPageRefund, setRowsPerPageRefund] = useState(10);
   const [kantinFilter, setKantinFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
@@ -103,13 +107,15 @@ const KeuanganSekolahPage = () => {
   });
 
   const rekeningSekolahQuery = useQuery({
-    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'rekening-sekolah'],
-    queryFn: () => ambilDaftarRekeningSekolah({ page: 1, limit: 50 }),
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'rekening-sekolah', pageRekening, rowsPerPageRekening],
+    queryFn: () => ambilDaftarRekeningSekolah({ page: pageRekening + 1, limit: rowsPerPageRekening }),
+    placeholderData: keepPreviousData,
   });
 
   const refundSekolahQuery = useQuery({
-    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'refund-sekolah'],
-    queryFn: () => ambilDaftarPengembalianSekolah({ page: 1, limit: 30 }),
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'refund-sekolah', pageRefund, rowsPerPageRefund],
+    queryFn: () => ambilDaftarPengembalianSekolah({ page: pageRefund + 1, limit: rowsPerPageRefund }),
+    placeholderData: keepPreviousData,
   });
 
   const paramsQuery = {
@@ -194,7 +200,9 @@ const KeuanganSekolahPage = () => {
 
   const unitList = unitQuery.data?.items || [];
   const rekeningItems = rekeningSekolahQuery.data?.items || [];
+  const totalRekening = rekeningSekolahQuery.data?.pagination?.total ?? rekeningItems.length;
   const refundItems = refundSekolahQuery.data?.items || [];
+  const totalRefund = refundSekolahQuery.data?.pagination?.total ?? refundItems.length;
   const rekon = rekonQuery.data;
   const rincianKantin = rekon?.rincian_kantin || [];
   const items = pencairanQuery.data?.items || [];
@@ -227,17 +235,37 @@ const KeuanganSekolahPage = () => {
                 <h2>Pengaturan jalur isi saldo tunai</h2>
                 <p>Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup sebelum pedagang menarik dana mandiri via Payment Gateway.</p>
               </div>
-              <FormControlLabel
-                control={(
-                  <Switch
-                    checked={Boolean(pengaturanQuery.data?.topup_tunai_ditutup)}
-                    disabled={pengaturanQuery.isLoading || pengaturanMutation.isPending}
-                    onChange={(e) => pengaturanMutation.mutate({ topup_tunai_ditutup: e.target.checked })}
-                  />
-                )}
-                label={pengaturanQuery.data?.topup_tunai_ditutup ? 'Tunai Ditutup (PG Aktif)' : 'Tunai Masih Dibuka'}
-              />
+              {!pengaturanQuery.isError && (
+                <FormControlLabel
+                  control={(
+                    <Switch
+                      checked={pengaturanQuery.data?.topup_tunai_ditutup === true}
+                      disabled={pengaturanQuery.isLoading || !pengaturanQuery.isSuccess || pengaturanMutation.isPending}
+                      onChange={(e) => pengaturanMutation.mutate({ topup_tunai_ditutup: e.target.checked })}
+                    />
+                  )}
+                  label={
+                    pengaturanQuery.isLoading
+                      ? 'Memuat status...'
+                      : pengaturanQuery.data?.topup_tunai_ditutup === true
+                        ? 'Tunai Ditutup (PG Aktif)'
+                        : 'Tunai Masih Dibuka'
+                  }
+                />
+              )}
             </div>
+            {pengaturanQuery.isError && (
+              <Alert
+                severity="error"
+                action={(
+                  <Button color="inherit" size="small" onClick={() => pengaturanQuery.refetch()}>
+                    Coba lagi
+                  </Button>
+                )}
+              >
+                {pesanGalatKantin(pengaturanQuery.error, 'Gagal memuat pengaturan jalur isi saldo tunai sekolah.')}
+              </Alert>
+            )}
           </section>
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
@@ -245,7 +273,7 @@ const KeuanganSekolahPage = () => {
             <div className="ktn-kartu-judul">
               <div>
                 <h2>Rekonsiliasi dana penampung kantin</h2>
-                <p>Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo − Total Pencairan Aktif</p>
+                <p>Persamaan penampung: Total Saldo Dompet Murid + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo + Pemulihan Pengembalian Saldo − Total Pencairan Aktif</p>
               </div>
               {rekon && (
                 <Chip
@@ -283,7 +311,7 @@ const KeuanganSekolahPage = () => {
                     keterangan={`Seharusnya: ${formatRupiah(rekon?.dana_penampung_seharusnya ?? 0)}`}
                   />
                   <KartuAngka
-                    label="Total saldo dompet siswa"
+                    label="Total saldo dompet murid"
                     angka={formatRupiah(rekon?.dompet_saldo_tercatat ?? 0)}
                     keterangan={`Total Top-Up: ${formatRupiah(rekon?.total_topup ?? 0)}`}
                   />
@@ -443,10 +471,17 @@ const KeuanganSekolahPage = () => {
                       </TableRow>
                     ) : pencairanQuery.isError ? (
                       <TableRow>
-                        <TableCell colSpan={KOLOM_PENCAIRAN} align="center" sx={{ py: 4 }}>
-                          <Typography color="error">
+                        <TableCell colSpan={KOLOM_PENCAIRAN} sx={{ py: 3 }}>
+                          <Alert
+                            severity="error"
+                            action={(
+                              <Button color="inherit" size="small" onClick={() => pencairanQuery.refetch()}>
+                                Coba lagi
+                              </Button>
+                            )}
+                          >
                             {pesanGalatKantin(pencairanQuery.error, 'Gagal memuat riwayat pencairan.')}
-                          </Typography>
+                          </Alert>
                         </TableCell>
                       </TableRow>
                     ) : items.length === 0 ? (
@@ -558,6 +593,21 @@ const KeuanganSekolahPage = () => {
                   <TableBody>
                     {rekeningSekolahQuery.isLoading ? (
                       <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}><CircularProgress size={24} /></TableCell></TableRow>
+                    ) : rekeningSekolahQuery.isError ? (
+                      <TableRow>
+                        <TableCell colSpan={5} sx={{ py: 3 }}>
+                          <Alert
+                            severity="error"
+                            action={(
+                              <Button color="inherit" size="small" onClick={() => rekeningSekolahQuery.refetch()}>
+                                Coba lagi
+                              </Button>
+                            )}
+                          >
+                            {pesanGalatKantin(rekeningSekolahQuery.error, 'Gagal memuat daftar pengajuan rekening pedagang.')}
+                          </Alert>
+                        </TableCell>
+                      </TableRow>
                     ) : rekeningItems.length === 0 ? (
                       <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}><Typography color="text.secondary">Belum ada pengajuan rekening pedagang.</Typography></TableCell></TableRow>
                     ) : (
@@ -603,6 +653,23 @@ const KeuanganSekolahPage = () => {
                       })
                     )}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TablePagination
+                        rowsPerPageOptions={[10, 25, 50]}
+                        colSpan={5}
+                        count={totalRekening}
+                        rowsPerPage={rowsPerPageRekening}
+                        page={pageRekening}
+                        onPageChange={(_, p) => setPageRekening(p)}
+                        onRowsPerPageChange={(e) => {
+                          setRowsPerPageRekening(parseInt(e.target.value, 10));
+                          setPageRekening(0);
+                        }}
+                        ActionsComponent={TablePaginationActions}
+                      />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </TableContainer>
           </section>
@@ -630,6 +697,21 @@ const KeuanganSekolahPage = () => {
                   <TableBody>
                     {refundSekolahQuery.isLoading ? (
                       <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}><CircularProgress size={24} /></TableCell></TableRow>
+                    ) : refundSekolahQuery.isError ? (
+                      <TableRow>
+                        <TableCell colSpan={6} sx={{ py: 3 }}>
+                          <Alert
+                            severity="error"
+                            action={(
+                              <Button color="inherit" size="small" onClick={() => refundSekolahQuery.refetch()}>
+                                Coba lagi
+                              </Button>
+                            )}
+                          >
+                            {pesanGalatKantin(refundSekolahQuery.error, 'Gagal memuat daftar pengembalian saldo murid.')}
+                          </Alert>
+                        </TableCell>
+                      </TableRow>
                     ) : refundItems.length === 0 ? (
                       <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}><Typography color="text.secondary">Belum ada pengajuan pengembalian saldo murid.</Typography></TableCell></TableRow>
                     ) : (
@@ -666,6 +748,23 @@ const KeuanganSekolahPage = () => {
                       })
                     )}
                   </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TablePagination
+                        rowsPerPageOptions={[10, 25, 50]}
+                        colSpan={6}
+                        count={totalRefund}
+                        rowsPerPage={rowsPerPageRefund}
+                        page={pageRefund}
+                        onPageChange={(_, p) => setPageRefund(p)}
+                        onRowsPerPageChange={(e) => {
+                          setRowsPerPageRefund(parseInt(e.target.value, 10));
+                          setPageRefund(0);
+                        }}
+                        ActionsComponent={TablePaginationActions}
+                      />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </TableContainer>
           </section>

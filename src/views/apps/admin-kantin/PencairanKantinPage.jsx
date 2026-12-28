@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
@@ -29,12 +30,20 @@ import Grid from '@mui/material/Grid';
 import { IconAlertTriangle, IconBuildingBank, IconCashBanknote, IconCheck } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
+import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import Bingkai from 'src/components/ui/Bingkai';
 import KepalaHalaman from 'src/components/ui/KepalaHalaman';
 import KartuAngka from 'src/components/ui/KartuAngka';
 import 'src/apps/admin-kantin/kantinDesain.css';
+import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
+import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
+import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { PESAN_SUDAH_TERCATAT, sasaranPencairanMandiri } from 'src/apps/admin-kantin/kunciKirim';
+import { OPSI_MUTASI_TANPA_JEDA, klasifikasiHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ajukanPencairanMandiri,
@@ -58,14 +67,17 @@ const KOLOM = 7;
 
 const PencairanKantinPage = () => {
   const userId = useSelector((state) => state.user.userId);
+  const { profil, unitAktif = true } = useOutletContext() || {};
   const timeZone = useSchoolTimezone();
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(20);
   const [statusFilter, setStatusFilter] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const {
+    success: successMsg, setSuccess: setSuccessMsg, error: errorMsg, setError: setErrorMsg, tercatat, setTercatat, kunci: kunciPesan,
+  } = usePesanUang();
+  const [pesanTakPasti, setPesanTakPasti] = useState('');
 
   // Dialog rekening bank
   const [bukaRekening, setBukaRekening] = useState(false);
@@ -73,6 +85,7 @@ const PencairanKantinPage = () => {
   const [nomorRekening, setNomorRekening] = useState('');
   const [namaPemilik, setNamaPemilik] = useState('');
   const [galatRekening, setGalatRekening] = useState('');
+  const [infoTakPastiRekening, setInfoTakPastiRekening] = useState('');
 
   // Dialog tarik dana mandiri
   const [bukaTarik, setBukaTarik] = useState(false);
@@ -80,6 +93,7 @@ const PencairanKantinPage = () => {
   const [catatanTarik, setCatatanTarik] = useState('');
   const [kunciIdemTarik, setKunciIdemTarik] = useState(() => buatKunciIdempotensi('pcr'));
   const [galatTarik, setGalatTarik] = useState('');
+  const [infoTakPastiTarik, setInfoTakPastiTarik] = useState('');
 
   const paramsQuery = {
     page: page + 1,
@@ -115,7 +129,8 @@ const PencairanKantinPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
   };
 
-  const rekeningMutation = useMutation({
+  const rekeningMutation = useKirimSekali(jagaMutasiSesi({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationFn: ajukanRekeningKantin,
     onSuccess: (res) => {
       segarkanSemua();
@@ -123,25 +138,53 @@ const PencairanKantinPage = () => {
       setNomorRekening('');
       setNamaPemilik('');
       setGalatRekening('');
+      setInfoTakPastiRekening('');
+      setPesanTakPasti('');
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Pengajuan rekening bank dikirim ke Admin Sekolah.');
     },
-    onError: (err) => setGalatRekening(pesanGalatKantin(err, 'Gagal mengajukan rekening bank.')),
-  });
+    onError: (err) => {
+      segarkanSemua();
+      if (klasifikasiHasilTidakPasti(err).hasilTidakPasti) {
+        const teks = 'Belum dapat dipastikan apakah pengajuan rekening sudah tersimpan karena jawaban server tidak diterima. Periksa status rekening sebelum mengajukan ulang.';
+        setGalatRekening('');
+        setInfoTakPastiRekening(teks);
+        setPesanTakPasti(teks);
+        return;
+      }
+      setInfoTakPastiRekening('');
+      setGalatRekening(pesanGalatKantin(err, 'Pengajuan rekening bank belum dapat diproses.'));
+    },
+  }));
 
-  const tarikMutation = useMutation({
-    mutationFn: ajukanPencairanMandiri,
-    onSuccess: (res) => {
+  const tarikMutation = useMutasiUang({
+    jenis: 'pencairanMandiri',
+    kirim: ajukanPencairanMandiri,
+    sasaranDari: ({ nominal }) => sasaranPencairanMandiri(profil?.kantin?.id, nominal),
+    onBerhasil: (res, { sudahTercatat }) => {
       segarkanSemua();
       setBukaTarik(false);
       setNominalTarik('');
       setCatatanTarik('');
       setGalatTarik('');
+      setInfoTakPastiTarik('');
+      setPesanTakPasti('');
       setKunciIdemTarik(buatKunciIdempotensi('pcr'));
       setErrorMsg('');
-      setSuccessMsg(res?.msg || 'Penarikan dana kantin berhasil diproses.');
+      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairanMandiri);
+      else setSuccessMsg(res?.msg || 'Penarikan dana kantin berhasil diproses.');
     },
-    onError: (err) => setGalatTarik(pesanGalatKantin(err, 'Gagal memproses penarikan dana.')),
+    onGagal: (err, { belumPasti, pesan }) => {
+      segarkanSemua();
+      if (belumPasti) {
+        setGalatTarik('');
+        setInfoTakPastiTarik(pesan);
+        setPesanTakPasti(pesan);
+        return;
+      }
+      setInfoTakPastiTarik('');
+      setGalatTarik(pesanGalatKantin(err, 'Penarikan dana belum dapat diproses.'));
+    },
   });
 
   const rekon = rekonQuery.data;
@@ -158,7 +201,9 @@ const PencairanKantinPage = () => {
     ringkas && nominalAngka > 0 && (ringkas.total_tarik_hari_ini || 0) + nominalAngka > (ringkas.batas_harian_otomatis || 5000000);
 
   const bisaTarikMandiri = Boolean(
-    ringkas?.topup_tunai_ditutup &&
+    unitAktif &&
+    ringkasanQuery.isSuccess &&
+    ringkas?.topup_tunai_ditutup === true &&
     ringkas?.punya_rekening_disetujui &&
     (ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000)
   );
@@ -166,9 +211,10 @@ const PencairanKantinPage = () => {
   const kirimRekening = (e) => {
     e.preventDefault();
     setGalatRekening('');
+    setInfoTakPastiRekening('');
     const nomorBersih = nomorRekening.replace(/[\s-]+/g, '').trim();
-    if (!/^\d{6,30}$/.test(nomorBersih)) {
-      setGalatRekening('Nomor rekening harus berisi 6 sampai 30 digit angka.');
+    if (!/^\d{6,25}$/.test(nomorBersih)) {
+      setGalatRekening('Nomor rekening harus berisi 6 sampai 25 digit angka.');
       return;
     }
     if (namaPemilik.trim().length < 3) {
@@ -185,6 +231,7 @@ const PencairanKantinPage = () => {
   const kirimTarik = (e) => {
     e.preventDefault();
     setGalatTarik('');
+    setInfoTakPastiTarik('');
     const minTarik = ringkas?.minimal_tarik ?? 50000;
     if (nominalAngka < minTarik) {
       setGalatTarik(`Minimal penarikan dana kantin adalah ${formatRupiah(minTarik)}.`);
@@ -194,7 +241,7 @@ const PencairanKantinPage = () => {
       setGalatTarik(`Nominal melebihi saldo siap cair (>24 jam) sebesar ${formatRupiah(ringkas.saldo_siap_cair)}.`);
       return;
     }
-    tarikMutation.mutate({
+    tarikMutation.ajukan({
       nominal: nominalAngka,
       idempotency_key: kunciIdemTarik,
       ...(catatanTarik.trim() ? { catatan: catatanTarik.trim() } : {}),
@@ -224,7 +271,18 @@ const PencairanKantinPage = () => {
             </Button>
           </KepalaHalaman>
 
-          <Alerts error={errorMsg} success={successMsg} />
+          <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {pesanTakPasti && (
+            <Alert severity="warning" onClose={() => setPesanTakPasti('')}>
+              {pesanTakPasti}
+            </Alert>
+          )}
+          {!unitAktif && (
+            <Alert severity="warning">
+              Unit kantin sedang nonaktif. Pengajuan rekening bank dan penarikan dana mandiri dikunci sementara.
+            </Alert>
+          )}
 
           {/* Rekening Bank & Tarik Dana Mandiri (PG Outbound) */}
           <Grid container spacing={2.5}>
@@ -238,6 +296,17 @@ const PencairanKantinPage = () => {
                 </div>
                 {rekeningQuery.isLoading ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
+                ) : rekeningQuery.isError ? (
+                  <Alert
+                    severity="error"
+                    action={(
+                      <Button color="inherit" size="small" onClick={() => rekeningQuery.refetch()}>
+                        Coba lagi
+                      </Button>
+                    )}
+                  >
+                    {pesanGalatKantin(rekeningQuery.error, 'Gagal memuat data rekening bank kantin.')}
+                  </Alert>
                 ) : (
                   <Stack spacing={2}>
                     {rekData?.rekening_aktif ? (
@@ -274,9 +343,10 @@ const PencairanKantinPage = () => {
                     <Button
                       variant="outlined"
                       startIcon={<IconBuildingBank size={18} />}
-                      disabled={Boolean(rekData?.pengajuan_menunggu)}
+                      disabled={!unitAktif || Boolean(rekData?.pengajuan_menunggu)}
                       onClick={() => {
                         setGalatRekening('');
+                        setInfoTakPastiRekening('');
                         setBukaRekening(true);
                       }}
                     >
@@ -297,6 +367,17 @@ const PencairanKantinPage = () => {
                 </div>
                 {ringkasanQuery.isLoading ? (
                   <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
+                ) : ringkasanQuery.isError ? (
+                  <Alert
+                    severity="error"
+                    action={(
+                      <Button color="inherit" size="small" onClick={() => ringkasanQuery.refetch()}>
+                        Coba lagi
+                      </Button>
+                    )}
+                  >
+                    {pesanGalatKantin(ringkasanQuery.error, 'Gagal memuat ringkasan saldo siap cair.')}
+                  </Alert>
                 ) : (
                   <Stack spacing={2}>
                     {ringkas && !ringkas.topup_tunai_ditutup && (
@@ -447,8 +528,17 @@ const PencairanKantinPage = () => {
                     </TableRow>
                   ) : pencairanQuery.isError ? (
                     <TableRow>
-                      <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                        <Typography color="error">{pesanGalatKantin(pencairanQuery.error, 'Gagal memuat riwayat pencairan.')}</Typography>
+                      <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                        <Alert
+                          severity="error"
+                          action={(
+                            <Button color="inherit" size="small" onClick={() => pencairanQuery.refetch()}>
+                              Coba lagi
+                            </Button>
+                          )}
+                        >
+                          {pesanGalatKantin(pencairanQuery.error, 'Gagal memuat riwayat pencairan.')}
+                        </Alert>
                       </TableCell>
                     </TableRow>
                   ) : items.length === 0 ? (
@@ -518,33 +608,40 @@ const PencairanKantinPage = () => {
           <DialogTitle>{rekData?.rekening_aktif ? 'Ajukan Ganti Rekening Kantin' : 'Daftarkan Rekening Bank Kantin'}</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
+              {infoTakPastiRekening && <Alert severity="warning">{infoTakPastiRekening}</Alert>}
               {galatRekening && <Alert severity="error">{galatRekening}</Alert>}
               <Alert severity="info">
                 Rekening baru akan aktif setelah diperiksa dan disetujui oleh Admin Sekolah.
               </Alert>
-              <TextField
-                select
-                label="Bank Tujuan"
-                value={kodeBank}
-                onChange={(e) => setKodeBank(e.target.value)}
-                fullWidth
-              >
-                {(rekData?.daftar_bank || [
-                  { kode: 'BCA', nama: 'Bank Central Asia (BCA)' },
-                  { kode: 'BNI', nama: 'Bank Negara Indonesia (BNI)' },
-                  { kode: 'BRI', nama: 'Bank Rakyat Indonesia (BRI)' },
-                  { kode: 'MANDIRI', nama: 'Bank Mandiri' },
-                  { kode: 'BSI', nama: 'Bank Syariah Indonesia (BSI)' },
-                  { kode: 'PERMATA', nama: 'Bank Permata' },
-                ]).map((b) => (
-                  <MenuItem key={b.kode} value={b.kode}>{b.nama}</MenuItem>
-                ))}
-              </TextField>
+              <Box>
+                <CustomFormLabel htmlFor="bank-rekening-kantin" sx={{ mt: 0 }}>
+                  Bank Tujuan
+                </CustomFormLabel>
+                <CustomSelect
+                  id="bank-rekening-kantin"
+                  size="small"
+                  value={kodeBank}
+                  onChange={(e) => setKodeBank(e.target.value)}
+                  fullWidth
+                >
+                  {(rekData?.daftar_bank || [
+                    { kode: 'BCA', nama: 'Bank Central Asia (BCA)' },
+                    { kode: 'BNI', nama: 'Bank Negara Indonesia (BNI)' },
+                    { kode: 'BRI', nama: 'Bank Rakyat Indonesia (BRI)' },
+                    { kode: 'MANDIRI', nama: 'Bank Mandiri' },
+                    { kode: 'BSI', nama: 'Bank Syariah Indonesia (BSI)' },
+                    { kode: 'PERMATA', nama: 'Bank Permata' },
+                  ]).map((b) => (
+                    <MenuItem key={b.kode} value={b.kode}>{b.nama}</MenuItem>
+                  ))}
+                </CustomSelect>
+              </Box>
               <TextField
                 label="Nomor Rekening"
                 value={nomorRekening}
                 onChange={(e) => setNomorRekening(e.target.value)}
                 placeholder="Contoh: 1234567890"
+                helperText="Isi 6 sampai 25 digit angka."
                 fullWidth
                 required
               />
@@ -573,6 +670,7 @@ const PencairanKantinPage = () => {
           <DialogTitle>Tarik Dana Mandiri ke Rekening</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
+              {infoTakPastiTarik && <Alert severity="warning">{infoTakPastiTarik}</Alert>}
               {galatTarik && <Alert severity="error">{galatTarik}</Alert>}
               {ringkas?.rekening_aktif && (
                 <Paper variant="outlined" sx={{ p: 1.5 }}>

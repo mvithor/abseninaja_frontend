@@ -92,7 +92,12 @@ const DompetSiswaPage = () => {
     queryKey: [KUNCI_KANTIN.ringkasanPencairan, userId],
     queryFn: ambilRingkasanPencairan,
   });
-  const topupTunaiDitutup = Boolean(ringkasanPencairanQuery.data?.topup_tunai_ditutup);
+  const topupTunaiDitutup = ringkasanPencairanQuery.data?.topup_tunai_ditutup === true;
+  // Tombol Top-Up tunai hanya tampil bila status sekolah sudah pasti terbuka (topup_tunai_ditutup === false).
+  const bolehTopupTunai =
+    !ringkasanPencairanQuery.isLoading &&
+    !ringkasanPencairanQuery.isError &&
+    ringkasanPencairanQuery.data?.topup_tunai_ditutup === false;
 
   const segarkanCacheDompet = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
@@ -175,6 +180,18 @@ const DompetSiswaPage = () => {
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {ringkasanPencairanQuery.isError && (
+            <Alert
+              severity="error"
+              action={(
+                <Button color="inherit" size="small" onClick={() => ringkasanPencairanQuery.refetch()}>
+                  Coba lagi
+                </Button>
+              )}
+            >
+              {pesanGalatKantin(ringkasanPencairanQuery.error, 'Gagal memeriksa status jalur isi saldo tunai sekolah.')}
+            </Alert>
+          )}
           {topupTunaiDitutup && (
             <Alert severity="info">
               Isi saldo tunai ditutup untuk sekolah ini karena Payment Gateway aktif. Pengisian saldo murid dilakukan oleh Wali melalui Portal atau Aplikasi Wali.
@@ -233,10 +250,17 @@ const DompetSiswaPage = () => {
                   </TableRow>
                 ) : siswaQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="error">
+                    <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                      <Alert
+                        severity="error"
+                        action={(
+                          <Button color="inherit" size="small" onClick={() => siswaQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        )}
+                      >
                         {pesanGalatKantin(siswaQuery.error, 'Gagal memuat daftar murid.')}
-                      </Typography>
+                      </Alert>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
@@ -283,7 +307,7 @@ const DompetSiswaPage = () => {
                             >
                               Detail
                             </Button>
-                            {!topupTunaiDitutup && (
+                            {bolehTopupTunai && (
                               <Button
                                 size="small"
                                 variant="outlined"

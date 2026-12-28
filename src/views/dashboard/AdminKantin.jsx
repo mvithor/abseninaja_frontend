@@ -174,7 +174,7 @@ const DashboardAdminKantin = () => {
                     <TableCell>Waktu</TableCell>
                     <TableCell>Kode Transaksi</TableCell>
                     <TableCell>Jenis</TableCell>
-                    <TableCell>Siswa</TableCell>
+                    <TableCell>Murid</TableCell>
                     <TableCell align="right">Nominal</TableCell>
                     <TableCell align="center">Detail</TableCell>
                   </TableRow>
@@ -189,7 +189,14 @@ const DashboardAdminKantin = () => {
                   ) : transaksiTerbaruQuery.isError ? (
                     <TableRow>
                       <TableCell colSpan={6}>
-                        <Alert severity="error">
+                        <Alert
+                          severity="error"
+                          action={(
+                            <Button color="inherit" size="small" onClick={() => transaksiTerbaruQuery.refetch()}>
+                              Coba lagi
+                            </Button>
+                          )}
+                        >
                           {pesanGalatKantin(transaksiTerbaruQuery.error, 'Gagal memuat transaksi terbaru.')}
                         </Alert>
                       </TableCell>
@@ -204,7 +211,7 @@ const DashboardAdminKantin = () => {
                     </TableRow>
                   ) : (
                     transaksiTerbaru.map((trx) => {
-                      const jenis = metaJenisTransaksi(trx.jenis_transaksi);
+                      const jenis = metaJenisTransaksi(trx.jenis_transaksi, trx.tipe_mutasi);
                       return (
                         <TableRow key={trx.id} hover>
                           <TableCell>{formatWaktu(trx.dibuat_pada, timeZone)}</TableCell>

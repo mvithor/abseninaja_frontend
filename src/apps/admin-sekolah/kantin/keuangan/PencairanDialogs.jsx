@@ -126,7 +126,7 @@ export const BuatPencairanDialog = ({
                 <MenuItem value="">Pilih unit kantin...</MenuItem>
                 {unitList.map((u) => (
                   <MenuItem key={u.id} value={String(u.id)}>
-                    {u.nama_kantin} — Mengendap: {formatRupiah(u.saldo_mengendap)}
+                    {u.nama_kantin} · Mengendap: {formatRupiah(u.saldo_mengendap)}
                   </MenuItem>
                 ))}
               </CustomSelect>

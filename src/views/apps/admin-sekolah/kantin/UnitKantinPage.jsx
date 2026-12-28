@@ -3,13 +3,13 @@ import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Button,
   Chip,
   CircularProgress,
   IconButton,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -158,15 +158,45 @@ const UnitKantinPage = () => {
           <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
 
           <div className="ktn-kpi">
-            <KartuAngka label="Jumlah unit" angka={semuaUnit.length} keterangan={`${jumlahAktif} unit aktif`} />
-            <KartuAngka label="Unit aktif" angka={jumlahAktif} keterangan={`${Math.max(0, semuaUnit.length - jumlahAktif)} nonaktif`} />
-            <KartuAngka label="Total saldo mengendap" angka={formatRupiah(totalMengendap)} keterangan="Di seluruh unit kantin" />
+            <KartuAngka
+              label="Jumlah unit"
+              angka={semuaUnitQuery.isError ? '-' : semuaUnit.length}
+              keterangan={semuaUnitQuery.isError ? 'Gagal memuat ringkasan' : `${jumlahAktif} unit aktif`}
+            />
+            <KartuAngka
+              label="Unit aktif"
+              angka={semuaUnitQuery.isError ? '-' : jumlahAktif}
+              keterangan={semuaUnitQuery.isError ? 'Muat ulang untuk cek' : `${Math.max(0, semuaUnit.length - jumlahAktif)} nonaktif`}
+            />
+            <KartuAngka
+              label="Total saldo mengendap"
+              angka={semuaUnitQuery.isError ? '-' : formatRupiah(totalMengendap)}
+              keterangan="Di seluruh unit kantin"
+            />
             <KartuAngka
               label="Belum ada pengelola"
-              angka={jumlahTanpaPengelola}
-              keterangan={jumlahTanpaPengelola === 0 ? 'Semua unit sudah tertaut' : 'Perlu ditautkan akun admin kantin'}
+              angka={semuaUnitQuery.isError ? '-' : jumlahTanpaPengelola}
+              keterangan={
+                semuaUnitQuery.isError
+                  ? 'Gagal memuat data tautan'
+                  : jumlahTanpaPengelola === 0
+                    ? 'Semua unit sudah tertaut'
+                    : 'Perlu ditautkan akun admin kantin'
+              }
             />
           </div>
+          {semuaUnitQuery.isError && (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={() => semuaUnitQuery.refetch()}>
+                  Coba lagi
+                </Button>
+              }
+            >
+              {pesanGalatKantin(semuaUnitQuery.error, 'Gagal memuat ringkasan unit kantin.')}
+            </Alert>
+          )}
 
           <section className="ktn-kartu">
             <div className="ktn-kartu-judul">
@@ -226,10 +256,17 @@ const UnitKantinPage = () => {
                   </TableRow>
                 ) : unitQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="error">
+                    <TableCell colSpan={KOLOM} sx={{ py: 2.5 }}>
+                      <Alert
+                        severity="error"
+                        action={
+                          <Button color="inherit" size="small" onClick={() => unitQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        }
+                      >
                         {pesanGalatKantin(unitQuery.error, 'Gagal memuat daftar unit kantin.')}
-                      </Typography>
+                      </Alert>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (

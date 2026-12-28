@@ -97,7 +97,12 @@ const DompetSekolahPage = () => {
     queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId],
     queryFn: ambilPengaturanKantinSekolah,
   });
-  const topupTunaiDitutup = Boolean(pengaturanQuery.data?.topup_tunai_ditutup);
+  const topupTunaiDitutup = pengaturanQuery.data?.topup_tunai_ditutup === true;
+  // Tombol Top-Up tunai hanya tampil bila pengaturan sekolah sudah pasti terbuka (topup_tunai_ditutup === false).
+  const bolehTopupTunai =
+    !pengaturanQuery.isLoading &&
+    !pengaturanQuery.isError &&
+    pengaturanQuery.data?.topup_tunai_ditutup === false;
 
   const segarkanCache = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.siswa, userId] });
@@ -128,7 +133,7 @@ const DompetSekolahPage = () => {
       setErrorDialog('');
       setError('');
       if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.topup);
-      else setSuccess(res?.msg || 'Top-up saldo siswa berhasil dicatat.');
+      else setSuccess(res?.msg || 'Top-up saldo murid berhasil dicatat.');
       setAksi({ jenis: null, item: null });
     },
     onGagal: (err, { belumPasti, pesan }) => {
@@ -142,10 +147,10 @@ const DompetSekolahPage = () => {
     },
   });
   const pinMutation = useKirimSekali(
-    buatMutasi(simpanPinSekolah, 'PIN dompet siswa berhasil disimpan.', 'Gagal menyimpan PIN dompet murid.'),
+    buatMutasi(simpanPinSekolah, 'PIN dompet murid berhasil disimpan.', 'Gagal menyimpan PIN dompet murid.'),
   );
   const resetPinMutation = useKirimSekali(
-    buatMutasi(resetPinSekolah, 'PIN dompet siswa berhasil direset.', 'Gagal mereset PIN dompet murid.'),
+    buatMutasi(resetPinSekolah, 'PIN dompet murid berhasil direset.', 'Gagal mereset PIN dompet murid.'),
   );
   const limitMutation = useKirimSekali(
     buatMutasi(simpanLimitSekolah, 'Limit harian dompet berhasil diperbarui.', 'Gagal menyimpan limit belanja harian.'),
@@ -161,16 +166,28 @@ const DompetSekolahPage = () => {
   const baseIndex = page * rowsPerPage;
 
   return (
-    <PageContainer title="Dompet & Reset PIN Siswa" description="Kelola saldo dompet, limit harian, dan reset PIN siswa">
+    <PageContainer title="Dompet & Reset PIN Murid" description="Kelola saldo dompet, limit harian, dan reset PIN murid">
       <Bingkai kelas="ktn">
         <div className="ktn-badan">
           <KepalaHalaman
-            judul="Dompet & PIN Siswa"
+            judul="Dompet & PIN Murid"
             sub={['Kelola saldo dompet, batas belanja harian, serta reset PIN murid yang lupa.']}
           />
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {pengaturanQuery.isError && (
+            <Alert
+              severity="error"
+              action={(
+                <Button color="inherit" size="small" onClick={() => pengaturanQuery.refetch()}>
+                  Coba lagi
+                </Button>
+              )}
+            >
+              {pesanGalatKantin(pengaturanQuery.error, 'Gagal memuat pengaturan jalur isi saldo tunai sekolah.')}
+            </Alert>
+          )}
           {topupTunaiDitutup && (
             <Alert severity="info">
               Isi saldo tunai sekolah ini sedang ditutup karena Payment Gateway aktif. Pengisian saldo dilakukan oleh Wali melalui Portal atau Aplikasi Wali.
@@ -207,7 +224,7 @@ const DompetSekolahPage = () => {
                   sx={{ minWidth: 168 }}
                 >
                   <MenuItem value="">Semua Status</MenuItem>
-                  <MenuItem value="aktif">Siswa Aktif</MenuItem>
+                  <MenuItem value="aktif">Murid Aktif</MenuItem>
                   <MenuItem value="nonaktif">Nonaktif</MenuItem>
                   <MenuItem value="mutasi_keluar">Mutasi Keluar</MenuItem>
                   <MenuItem value="alumni">Alumni</MenuItem>
@@ -220,7 +237,7 @@ const DompetSekolahPage = () => {
                 <TableHead>
                   <TableRow>
                     <TableCell>No</TableCell>
-                    <TableCell>Siswa</TableCell>
+                    <TableCell>Murid</TableCell>
                     <TableCell align="right">Saldo</TableCell>
                     <TableCell align="right">Limit Harian</TableCell>
                     <TableCell align="center">Status Dompet</TableCell>
@@ -236,16 +253,23 @@ const DompetSekolahPage = () => {
                   </TableRow>
                 ) : siswaQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="error">
-                        {pesanGalatKantin(siswaQuery.error, 'Gagal memuat daftar siswa.')}
-                      </Typography>
+                    <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                      <Alert
+                        severity="error"
+                        action={(
+                          <Button color="inherit" size="small" onClick={() => siswaQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        )}
+                      >
+                        {pesanGalatKantin(siswaQuery.error, 'Gagal memuat daftar murid.')}
+                      </Alert>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="text.secondary">Siswa tidak ditemukan.</Typography>
+                      <Typography color="text.secondary">Murid tidak ditemukan.</Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -286,7 +310,7 @@ const DompetSekolahPage = () => {
                             >
                               Detail
                             </Button>
-                            {!topupTunaiDitutup && (
+                            {bolehTopupTunai && (
                               <Button
                                 size="small"
                                 variant="outlined"

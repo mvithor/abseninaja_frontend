@@ -271,12 +271,12 @@ const KasirPosPage = () => {
       : 0;
 
   return (
-    <PageContainer title="Kasir POS Kantin" description="Point of Sale pembayaran kartu & PIN siswa">
+    <PageContainer title="Kasir POS Kantin" description="Point of Sale pembayaran kartu & PIN murid">
       <Bingkai kelas="ktn">
         <div className="ktn-badan">
           <KepalaHalaman
             judul={`Kasir POS · ${profil?.kantin?.nama_kantin || 'Kantin'}`}
-            sub={['Scan kode QR kartu siswa, susun pesanan, lalu otorisasi dengan PIN 6 digit siswa.']}
+            sub={['Scan kode QR kartu murid, susun pesanan, lalu otorisasi dengan PIN 6 digit murid.']}
           >
             <div className="ktn-pil">
               <span>Saldo Mengendap:</span>
@@ -455,14 +455,14 @@ const KasirPosPage = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.5 }}>
                       <CircularProgress size={16} />
                       <Typography variant="caption" color="text.secondary">
-                        Memuat dompet siswa...
+                        Memuat dompet murid...
                       </Typography>
                     </Box>
                   )}
 
                   {dompetQuery.isError && (
                     <Alert severity="error" sx={{ mt: 1.5 }}>
-                      {pesanGalatKantin(dompetQuery.error, 'Siswa tidak ditemukan.')}
+                      {pesanGalatKantin(dompetQuery.error, 'Murid tidak ditemukan.')}
                     </Alert>
                   )}
 
@@ -512,7 +512,7 @@ const KasirPosPage = () => {
                   <div className="ktn-kartu-judul">
                     <div>
                       <h2>{`2. Keranjang belanja (${ringkas.jumlahQty})`}</h2>
-                      <p>Periksa daftar pesanan sebelum otorisasi PIN siswa.</p>
+                      <p>Periksa daftar pesanan sebelum otorisasi PIN murid.</p>
                     </div>
                     {keranjang.length > 0 && (
                       <Button size="small" color="error" onClick={() => setKeranjang([])}>
@@ -623,7 +623,7 @@ const KasirPosPage = () => {
         aria-labelledby="judul-checkout-pin"
       >
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
-          <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Siswa</DialogTitle>
+          <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Murid</DialogTitle>
           <DialogContent dividers>
             {kunciBelanja.entri && (
               <Alert severity="warning" sx={{ mb: 2 }}>
@@ -644,7 +644,7 @@ const KasirPosPage = () => {
               </Typography>
             </Paper>
             <CustomFormLabel htmlFor="pin_checkout" sx={{ mt: 0 }}>
-              Masukkan PIN 6 Digit Siswa
+              Masukkan PIN 6 Digit Murid
             </CustomFormLabel>
             <CustomOutlinedInput
               id="pin_checkout"

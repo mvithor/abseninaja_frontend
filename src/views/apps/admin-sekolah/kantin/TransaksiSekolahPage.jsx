@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Box,
+  Alert,
   Button,
   Chip,
   CircularProgress,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -243,7 +242,7 @@ const TransaksiSekolahPage = () => {
                     <TableCell>Kode Transaksi</TableCell>
                     <TableCell>Unit Kantin</TableCell>
                     <TableCell align="center">Jenis</TableCell>
-                    <TableCell>Siswa</TableCell>
+                    <TableCell>Murid</TableCell>
                     <TableCell align="right">Nominal</TableCell>
                     <TableCell align="right">Saldo Sesudah</TableCell>
                     <TableCell align="center">Aksi</TableCell>
@@ -258,10 +257,17 @@ const TransaksiSekolahPage = () => {
                   </TableRow>
                 ) : transaksiQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="error">
+                    <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                      <Alert
+                        severity="error"
+                        action={(
+                          <Button color="inherit" size="small" onClick={() => transaksiQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        )}
+                      >
                         {pesanGalatKantin(transaksiQuery.error, 'Gagal memuat riwayat transaksi.')}
-                      </Typography>
+                      </Alert>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
@@ -272,7 +278,7 @@ const TransaksiSekolahPage = () => {
                   </TableRow>
                 ) : (
                   items.map((trx) => {
-                    const jenis = metaJenisTransaksi(trx.jenis_transaksi);
+                    const jenis = metaJenisTransaksi(trx.jenis_transaksi, trx.tipe_mutasi);
                     const bisaReversal = trx.jenis_transaksi === 'BELANJA' && !trx.reversal;
                     return (
                       <TableRow key={trx.id} hover>
