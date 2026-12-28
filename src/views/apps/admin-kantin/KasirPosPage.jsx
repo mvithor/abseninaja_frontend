@@ -333,7 +333,16 @@ const KasirPosPage = () => {
                       <CircularProgress />
                     </Box>
                   ) : menuQuery.isError && menuTampil.length === 0 ? (
-                    <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
+                    <Alert
+                      severity="error"
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => menuQuery.refetch()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                    >
+                      {pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}
+                    </Alert>
                   ) : menuTampil.length === 0 ? (
                     <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 5 }}>
                       Tidak ada menu tersedia yang cocok.
@@ -388,7 +397,16 @@ const KasirPosPage = () => {
                   )}
 
                   {unitAktif && menuTampil.length > 0 && menuQuery.isError && (
-                    <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
+                    <Alert
+                      severity="error"
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => menuQuery.refetch()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                    >
+                      {pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}
+                    </Alert>
                   )}
                   {unitAktif && menuQuery.hasNextPage && (
                     <Button
@@ -461,7 +479,15 @@ const KasirPosPage = () => {
                   )}
 
                   {dompetQuery.isError && (
-                    <Alert severity="error" sx={{ mt: 1.5 }}>
+                    <Alert
+                      severity="error"
+                      sx={{ mt: 1.5 }}
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => dompetQuery.refetch()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                    >
                       {pesanGalatKantin(dompetQuery.error, 'Murid tidak ditemukan.')}
                     </Alert>
                   )}

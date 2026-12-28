@@ -171,7 +171,7 @@ const DompetSiswaPage = () => {
           <KepalaHalaman
             judul={topupTunaiDitutup ? 'Dompet Murid' : 'Dompet Murid & Top-Up'}
             sub={[
-              `${total} murid`,
+              ...(siswaQuery.data !== undefined && !siswaQuery.isError ? [`${total} murid`] : []),
               topupTunaiDitutup
                 ? 'Pantau saldo, status dompet, PIN transaksi, dan batas belanja harian murid.'
                 : 'Kelola saldo, top-up loket, PIN transaksi, dan batas belanja harian murid.',

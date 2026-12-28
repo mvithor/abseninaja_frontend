@@ -15,6 +15,7 @@ import {
   Table,
   TableBody,
   TableCell,
+  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -22,11 +23,25 @@ import {
 import { formatRupiah, formatWaktu, metaJenisTransaksi } from '../kantin';
 
 const BarisInfo = ({ label, nilai }) => (
-  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 2, py: 0.5 }}>
-    <Typography variant="body2" color="text.secondary">
+  <Box
+    sx={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
+      flexWrap: 'wrap',
+      gap: 1,
+      py: 0.5,
+      minWidth: 0,
+    }}
+  >
+    <Typography variant="body2" color="text.secondary" sx={{ flexShrink: 0 }}>
       {label}
     </Typography>
-    <Typography variant="body2" fontWeight={600} sx={{ textAlign: 'right' }}>
+    <Typography
+      variant="body2"
+      fontWeight={600}
+      sx={{ textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere', ml: 'auto' }}
+    >
       {nilai}
     </Typography>
   </Box>
@@ -63,9 +78,9 @@ const StrukTransaksiDialog = ({
           </Typography>
         ) : (
           <Stack spacing={2}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-              <Box>
-                <Typography variant="h6" fontWeight={700}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1, minWidth: 0 }}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="h6" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
                   {transaksi.kode_transaksi}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -103,23 +118,23 @@ const StrukTransaksiDialog = ({
                 <Typography variant="subtitle2" gutterBottom>
                   Rincian Pesanan ({items.length} item)
                 </Typography>
-                <Paper variant="outlined">
-                  <Table size="small">
+                <TableContainer component={Paper} variant="outlined" sx={{ overflowX: 'auto' }}>
+                  <Table size="small" sx={{ '& th, & td': { px: { xs: 1, sm: 2 } } }}>
                     <TableHead>
                       <TableRow>
                         <TableCell>Menu</TableCell>
-                        <TableCell align="right">Harga</TableCell>
-                        <TableCell align="center">Qty</TableCell>
-                        <TableCell align="right">Subtotal</TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>Harga</TableCell>
+                        <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>Qty</TableCell>
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>Subtotal</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {items.map((it) => (
                         <TableRow key={it.id || `${it.menu_id}-${it.nama_menu_snapshot}`}>
-                          <TableCell>{it.nama_menu_snapshot}</TableCell>
-                          <TableCell align="right">{formatRupiah(it.harga_satuan)}</TableCell>
-                          <TableCell align="center">{it.jumlah}</TableCell>
-                          <TableCell align="right">{formatRupiah(it.subtotal)}</TableCell>
+                          <TableCell sx={{ overflowWrap: 'anywhere' }}>{it.nama_menu_snapshot}</TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRupiah(it.harga_satuan)}</TableCell>
+                          <TableCell align="center" sx={{ whiteSpace: 'nowrap' }}>{it.jumlah}</TableCell>
+                          <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRupiah(it.subtotal)}</TableCell>
                         </TableRow>
                       ))}
                       <TableRow>
@@ -128,7 +143,7 @@ const StrukTransaksiDialog = ({
                             Total Belanja
                           </Typography>
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                           <Typography variant="subtitle2" fontWeight={700}>
                             {formatRupiah(transaksi.nominal)}
                           </Typography>
@@ -136,7 +151,7 @@ const StrukTransaksiDialog = ({
                       </TableRow>
                     </TableBody>
                   </Table>
-                </Paper>
+                </TableContainer>
               </Box>
             )}
           </Stack>

@@ -1,7 +1,9 @@
 import PropTypes from 'prop-types';
 import {
+  Alert,
   Avatar,
   Box,
+  Button,
   Chip,
   CircularProgress,
   IconButton,
@@ -48,6 +50,7 @@ const MenuTable = ({
   isLoading,
   isError,
   errorMessage,
+  onCobaLagi,
 }) => {
   const baseIndex = page * rowsPerPage;
 
@@ -70,11 +73,22 @@ const MenuTable = ({
                 <CircularProgress />
               </BarisTengah>
             ) : isError ? (
-              <BarisTengah>
-                <Typography color="error" variant="h6">
-                  {errorMessage}
-                </Typography>
-              </BarisTengah>
+              <TableRow>
+                <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                  <Alert
+                    severity="error"
+                    action={
+                      onCobaLagi ? (
+                        <Button color="inherit" size="small" onClick={onCobaLagi}>
+                          Coba lagi
+                        </Button>
+                      ) : null
+                    }
+                  >
+                    {errorMessage}
+                  </Alert>
+                </TableCell>
+              </TableRow>
             ) : items.length === 0 ? (
               <BarisTengah>
                 <Typography variant="h6" color="text.secondary">
@@ -176,6 +190,7 @@ MenuTable.propTypes = {
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
   errorMessage: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default MenuTable;

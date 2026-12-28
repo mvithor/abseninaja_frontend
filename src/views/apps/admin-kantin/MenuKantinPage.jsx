@@ -212,7 +212,10 @@ const MenuKantinPage = () => {
         <div className="ktn-badan">
           <KepalaHalaman
             judul="Katalog Menu Kantin"
-            sub={[`${total} menu terdaftar`, 'Kelola daftar makanan, minuman, harga, dan ketersediaan untuk kasir POS.']}
+            sub={[
+              ...(menuQuery.data !== undefined && !menuQuery.isError ? [`${total} menu terdaftar`] : []),
+              'Kelola daftar makanan, minuman, harga, dan ketersediaan untuk kasir POS.',
+            ]}
           >
             <TombolTambah
               label="Tambah menu"
@@ -271,6 +274,7 @@ const MenuKantinPage = () => {
               isLoading={menuQuery.isLoading}
               isError={menuQuery.isError}
               errorMessage={pesanGalatKantin(menuQuery.error, 'Gagal memuat daftar menu kantin.')}
+              onCobaLagi={() => menuQuery.refetch()}
             />
           </section>
         </div>

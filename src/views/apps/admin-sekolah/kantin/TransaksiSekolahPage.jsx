@@ -42,6 +42,7 @@ import {
   KUNCI_KANTIN_SEKOLAH,
   formatRupiah,
   formatWaktu,
+  labelSumberUnitTransaksi,
   metaJenisTransaksi,
   pesanGalatKantin,
   rentangTanggalQuery,
@@ -188,7 +189,8 @@ const TransaksiSekolahPage = () => {
                   <MenuItem value="">Semua Jenis Transaksi</MenuItem>
                   <MenuItem value="BELANJA">Belanja Kasir</MenuItem>
                   <MenuItem value="TOPUP">Top-Up Saldo</MenuItem>
-                  <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
+                  <MenuItem value="REVERSAL">Reversal / Koreksi</MenuItem>
+                  <MenuItem value="REFUND">Pengembalian Saldo</MenuItem>
                 </CustomSelect>
 
                 <IsianTanggalString
@@ -293,7 +295,7 @@ const TransaksiSekolahPage = () => {
                             </Typography>
                           )}
                         </TableCell>
-                        <TableCell>{trx.kantin?.nama_kantin || (trx.jenis_transaksi === 'TOPUP' ? 'Loket Sekolah' : '-')}</TableCell>
+                        <TableCell>{labelSumberUnitTransaksi(trx)}</TableCell>
                         <TableCell align="center">
                           <Chip size="small" label={jenis.label} color={jenis.color} variant="outlined" />
                         </TableCell>

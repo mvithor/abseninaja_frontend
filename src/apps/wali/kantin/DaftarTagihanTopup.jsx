@@ -57,7 +57,7 @@ const DaftarTagihanTopup = ({ siswaId, zona = 'Asia/Jakarta', muatAnak, onPilih 
             const st = infoStatusTagihan(t.status);
             return (
               <li key={t.id}>
-                <button type="button" className="row" onClick={() => onPilih(t)}>
+                <button type="button" className="row kntag-row" onClick={() => onPilih(t)}>
                   <span className="ico" aria-hidden="true"><Ikon size={18} stroke={1.8} /></span>
                   <span className="tx">
                     <span className="tt">{labelKanalPg(t.metode, t.kanal)}</span>

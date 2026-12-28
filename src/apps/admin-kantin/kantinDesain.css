@@ -72,6 +72,26 @@
   background: var(--m50);
 }
 
+/* Galat di dalam tabel lebar tetap menempel di tepi kiri layar agar tombol "Coba lagi" tidak keluar viewport 390px */
+.ui.ktn .MuiTableBody-root .MuiAlert-root {
+  position: sticky;
+  left: 0;
+  max-width: min(100%, calc(100vw - 64px));
+  box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+  .ui.ktn .MuiTableBody-root .MuiAlert-root {
+    max-width: calc(100vw - 48px);
+    flex-wrap: wrap;
+  }
+
+  .ui.ktn .MuiTableBody-root .MuiAlert-action {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}
+
 /* Bilah saringan di atas tabel */
 .ui.ktn .ktn-bilah {
   display: flex;

@@ -66,6 +66,9 @@
 .bw .kntgl input,.bw .kntgl select{width:100%;font-size:16px}
 .bw .kntgl label.knkantin{flex-basis:100%}
 .bw .row .knjml small{display:none}
+.bw .row.kntag-row{flex-wrap:wrap;align-items:flex-start}
+.bw .row.kntag-row .knjml{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;text-align:left;padding-top:6px;border-top:1px solid var(--gr)}
+.bw .row.kntag-row .knjml small{display:block;flex:1 1 100%;white-space:normal}
 .bw .row.knrfd-row{flex-direction:column;align-items:stretch;gap:10px}
 .bw .row.knrfd-row .knrfd-head{display:flex;align-items:flex-start;gap:12px;min-width:0}
 .bw .row.knrfd-row .knjml.knrfd-aksi{max-width:none;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:8px;text-align:left;padding-top:8px;border-top:1px solid var(--gr)}

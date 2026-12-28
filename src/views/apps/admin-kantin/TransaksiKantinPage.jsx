@@ -139,7 +139,10 @@ const TransaksiKantinPage = () => {
         <div className="ktn-badan">
           <KepalaHalaman
             judul="Riwayat Transaksi"
-            sub={[`${total} transaksi`, `Pembatalan kasir berlaku dalam ${BATAS_REVERSAL_KASIR_JAM} jam sejak transaksi.`]}
+            sub={[
+              ...(transaksiQuery.data !== undefined && !transaksiQuery.isError ? [`${total} transaksi`] : []),
+              `Pembatalan kasir berlaku dalam ${BATAS_REVERSAL_KASIR_JAM} jam sejak transaksi.`,
+            ]}
           />
 
           <Alerts key={kunciPesan} error={error} success={success} />
