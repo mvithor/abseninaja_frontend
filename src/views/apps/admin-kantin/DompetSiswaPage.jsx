@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   Button,
   Chip,
   CircularProgress,
@@ -32,6 +33,7 @@ import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import {
   ambilDetailDompet,
+  ambilRingkasanPencairan,
   cariSiswaDompet,
   prosesTopupSaldo,
   simpanLimitHarian,
@@ -85,6 +87,12 @@ const DompetSiswaPage = () => {
     queryFn: () => ambilDetailDompet({ siswa_id: siswaDetailId }),
     enabled: Boolean(siswaDetailId),
   });
+
+  const ringkasanPencairanQuery = useQuery({
+    queryKey: [KUNCI_KANTIN.ringkasanPencairan, userId],
+    queryFn: ambilRingkasanPencairan,
+  });
+  const topupTunaiDitutup = Boolean(ringkasanPencairanQuery.data?.topup_tunai_ditutup);
 
   const segarkanCacheDompet = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.siswa, userId] });
@@ -156,12 +164,22 @@ const DompetSiswaPage = () => {
       <Bingkai kelas="ktn">
         <div className="ktn-badan">
           <KepalaHalaman
-            judul="Dompet Murid & Top-Up"
-            sub={[`${total} murid`, 'Kelola saldo, top-up loket, PIN transaksi, dan batas belanja harian murid.']}
+            judul={topupTunaiDitutup ? 'Dompet Murid' : 'Dompet Murid & Top-Up'}
+            sub={[
+              `${total} murid`,
+              topupTunaiDitutup
+                ? 'Pantau saldo, status dompet, PIN transaksi, dan batas belanja harian murid.'
+                : 'Kelola saldo, top-up loket, PIN transaksi, dan batas belanja harian murid.',
+            ]}
           />
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {topupTunaiDitutup && (
+            <Alert severity="info">
+              Isi saldo tunai ditutup untuk sekolah ini karena Payment Gateway aktif. Pengisian saldo murid dilakukan oleh Wali melalui Portal atau Aplikasi Wali.
+            </Alert>
+          )}
 
           <section className="ktn-kartu">
             <div className="ktn-bilah">
@@ -265,16 +283,18 @@ const DompetSiswaPage = () => {
                             >
                               Detail
                             </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="success"
-                              startIcon={<IconCash size={16} />}
-                              disabled={!unitAktif}
-                              onClick={() => bukaAksi('topup', siswa)}
-                            >
-                              Top-Up
-                            </Button>
+                            {!topupTunaiDitutup && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="success"
+                                startIcon={<IconCash size={16} />}
+                                disabled={!unitAktif}
+                                onClick={() => bukaAksi('topup', siswa)}
+                              >
+                                Top-Up
+                              </Button>
+                            )}
                             <Button
                               size="small"
                               variant="outlined"

@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Box,
+  Alert,
   Button,
   Chip,
   CircularProgress,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -40,6 +39,7 @@ import {
 import ResetPinSekolahDialog from 'src/apps/admin-sekolah/kantin/dompet/ResetPinSekolahDialog';
 import {
   ambilDetailDompetSekolah,
+  ambilPengaturanKantinSekolah,
   cariSiswaDompetSekolah,
   prosesTopupSekolah,
   resetPinSekolah,
@@ -92,6 +92,12 @@ const DompetSekolahPage = () => {
     queryFn: () => ambilDetailDompetSekolah({ siswa_id: siswaDetailId }),
     enabled: Boolean(siswaDetailId),
   });
+
+  const pengaturanQuery = useQuery({
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId],
+    queryFn: ambilPengaturanKantinSekolah,
+  });
+  const topupTunaiDitutup = Boolean(pengaturanQuery.data?.topup_tunai_ditutup);
 
   const segarkanCache = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.siswa, userId] });
@@ -165,6 +171,11 @@ const DompetSekolahPage = () => {
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {topupTunaiDitutup && (
+            <Alert severity="info">
+              Isi saldo tunai sekolah ini sedang ditutup karena Payment Gateway aktif. Pengisian saldo dilakukan oleh Wali melalui Portal atau Aplikasi Wali.
+            </Alert>
+          )}
 
           <section className="ktn-kartu">
             <div className="ktn-kartu-judul">
@@ -275,15 +286,17 @@ const DompetSekolahPage = () => {
                             >
                               Detail
                             </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="success"
-                              startIcon={<IconCash size={16} />}
-                              onClick={() => bukaAksi('topup', siswa)}
-                            >
-                              Top-Up
-                            </Button>
+                            {!topupTunaiDitutup && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="success"
+                                startIcon={<IconCash size={16} />}
+                                onClick={() => bukaAksi('topup', siswa)}
+                              >
+                                Top-Up
+                              </Button>
+                            )}
                             {!sudahPunyaPin ? (
                               <Button
                                 size="small"
