@@ -13,6 +13,8 @@ import { INFO_SANDI_PRESENSI_SAJA, JALUR_PORTAL_PRESENSI } from 'src/apps/presen
  */
 export default function GerbangGantiSandiAkun({ children }) {
   const accessToken = useSelector((state) => state.user?.accessToken);
+  const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
+  if (terbatasRefund) return <Navigate to="/dashboard/wali/kantin" replace />;
   if (!sesiPresensiSaja(accessToken)) return children;
   return <Navigate to={JALUR_PORTAL_PRESENSI} replace state={{ info: INFO_SANDI_PRESENSI_SAJA }} />;
 }

@@ -3,7 +3,7 @@
 // menggandakan tagihan.
 import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import { IconCheck, IconCopy, IconDownload, IconRefresh, IconWallet } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconCopy, IconDownload, IconRefresh, IconWallet } from '@tabler/icons-react';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanKartu from 'src/apps/wali/masukan/PilihanKartu';
 import { formatRupiah, formatWaktu } from 'src/apps/admin-kantin/kantin';
@@ -20,7 +20,7 @@ import {
   PRESET_TOPUP_PG,
   rincianKodeBayar,
 } from './dataKantin';
-import { useBuatTagihanTopup, useSinkronTagihanTopup } from './useKantinWali';
+import { useBuatTagihanTopup, usePratinjauTopup, useSinkronTagihanTopup } from './useKantinWali';
 import 'src/apps/wali/data-anak/da.css';
 import 'src/apps/wali/prestasi/prestasi.css';
 import './kantin.css';
@@ -41,6 +41,14 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
   const [tagihan, setTagihan] = useState(tagihanAwal);
   const [disalin, setDisalin] = useState('');
   const [pesanSinkron, setPesanSinkron] = useState('');
+
+  const isianValidUntukPratinjau = !tagihan && !galatIsianTopup({ nominal, metode, kanal });
+  const pratinjauQuery = usePratinjauTopup(
+    siswaId,
+    { nominal, metode, kanal },
+    { aktif: isianValidUntukPratinjau },
+  );
+  const pratinjau = pratinjauQuery?.data || null;
 
   const sibuk = buat.isPending || sinkron.isPending;
   const tutup = () => { if (!sibuk) onTutup(); };
@@ -228,6 +236,18 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
             </div>
           )}
 
+          {menunggu && (tagihan.kode_bayar_ditahan || rincian.jenis === 'kosong') && (
+            <div className="warn" role="status">
+              <span className="ico"><IconAlertTriangle size={20} stroke={1.9} aria-hidden="true" /></span>
+              <div className="tx">
+                <b>Kode pembayaran belum tersedia / sedang ditahan</b>
+                <span>
+                  {tagihan.alasan_gagal || 'Kode pembayaran sedang disiapkan atau ditahan sementara oleh penyedia. Tekan Periksa status beberapa saat lagi sebelum melakukan transfer.'}
+                </span>
+              </div>
+            </div>
+          )}
+
           {menunggu && rincian.jenis === 'qris_kode' && (
             <div className="knkode knqris">
               <span className="mt-l">Gambar QRIS sedang disiapkan</span>
@@ -238,10 +258,10 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
           <dl className="prdl">
             <div><dt>Metode</dt><dd>{labelKanalPg(tagihan.metode, tagihan.kanal)}</dd></div>
             <div><dt>Nominal saldo</dt><dd>{formatRupiah(tagihan.nominal)}</dd></div>
-            {Number(tagihan.biaya_layanan) > 0 && (
+            {(tagihan.biaya_layanan !== undefined && tagihan.biaya_layanan !== null) && (
               <div><dt>Biaya layanan</dt><dd>{formatRupiah(tagihan.biaya_layanan)}</dd></div>
             )}
-            <div><dt>Total bayar</dt><dd>{formatRupiah(tagihan.total_bayar)}</dd></div>
+            <div><dt>Total bayar</dt><dd>{formatRupiah(tagihan.total_bayar ?? tagihan.nominal)}</dd></div>
             <div><dt>Batas bayar</dt><dd>{formatWaktu(tagihan.kedaluwarsa_pada, zona)}</dd></div>
             {tagihan.dibayar_pada && (
               <div><dt>Dibayar pada</dt><dd>{formatWaktu(tagihan.dibayar_pada, zona)}</dd></div>
@@ -327,6 +347,31 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {isianValidUntukPratinjau && (
+          <div className="knkode" aria-live="polite">
+            <span className="mt-l">Ringkasan pembayaran</span>
+            {pratinjauQuery?.isFetching && !pratinjau ? (
+              <small>Menghitung biaya layanan...</small>
+            ) : pratinjauQuery?.isError && pratinjauQuery.error?.response?.status !== 404 ? (
+              <div>
+                <small>Rincian biaya layanan belum dapat dimuat.</small>
+                {' '}
+                <button type="button" className="btn-t" onClick={() => pratinjauQuery.refetch?.()}>
+                  Coba lagi
+                </button>
+              </div>
+            ) : (
+              <>
+                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominal)}`}</span>
+                {pratinjau && (
+                  <span>{`Biaya layanan: ${formatRupiah(pratinjau.biaya_layanan ?? 0)}`}</span>
+                )}
+                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominal)}`}</b>
+              </>
+            )}
           </div>
         )}
 

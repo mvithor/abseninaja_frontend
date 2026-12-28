@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
 import { KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
@@ -101,6 +102,38 @@ export const useDetailTagihanTopup = (siswaId, id) => {
   });
 };
 
+/** Pratinjau rincian biaya layanan dan total bayar sebelum membuat tagihan top-up PG. */
+export const usePratinjauTopup = (siswaId, { nominal, metode, kanal }, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  const kanalEfektif = metode === 'QRIS' ? 'QRIS' : kanal;
+  const nominalAngka = Number(nominal);
+  const layak = Boolean(
+    aktif &&
+    wali &&
+    siswaId &&
+    Number.isInteger(nominalAngka) &&
+    nominalAngka >= 1000 &&
+    (metode === 'QRIS' || (metode === 'VA' && Boolean(kanalEfektif)))
+  );
+  return useQuery({
+    staleTime: 15_000,
+    retry: (n, err) => {
+      const s = err?.response?.status;
+      if (s === 404 || s === 422 || s === 403 || s === 400) return false;
+      return !err?.anakLain && bolehUlang(n, err);
+    },
+    retryDelay: jedaUlang,
+    queryKey: [AKAR, 'topup-pratinjau', siswaId, nominalAngka, metode, kanalEfektif, userId],
+    queryFn: async () => {
+      const r = await axiosInstance.get(`${KANTIN_WALI_API}/anak/${siswaId}/topup/pratinjau`, {
+        params: { nominal: nominalAngka, metode, kanal: kanalEfektif },
+      });
+      return r.data?.data ?? null;
+    },
+    enabled: layak,
+  });
+};
+
 /** Membuat tagihan top-up PG (VA/QRIS) secara idempoten. */
 export const useBuatTagihanTopup = (siswaId) => {
   const klien = useQueryClient();
@@ -179,6 +212,7 @@ export const useAjukanRefund = () => {
     klien.invalidateQueries({ queryKey: [AKAR, 'dompet'] });
   };
   return useMutation(jagaMutasiSesi({
+    ...OPSI_MUTASI_TANPA_JEDA,
     mutationKey: [AKAR, 'ajukan-refund'],
     mutationFn: async ({ siswaId, badan }) => {
       const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;

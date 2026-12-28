@@ -12,7 +12,7 @@ import 'src/apps/wali/prestasi/prestasi.css';
 import './kantin.css';
 
 const DaftarTagihanTopup = ({ siswaId, zona = 'Asia/Jakarta', muatAnak, onPilih }) => {
-  const [status, setStatus] = useState('MENUNGGU');
+  const [status, setStatus] = useState('');
   const params = status ? { status, page: 1, limit: 10 } : { page: 1, limit: 10 };
   const q = useTagihanTopupAnak(siswaId, params);
   const items = q.data?.items;
@@ -22,8 +22,9 @@ const DaftarTagihanTopup = ({ siswaId, zona = 'Asia/Jakarta', muatAnak, onPilih 
     q.refetch();
   };
 
-  // Saat saringan awal MENUNGGU kosong dan tidak galat, jangan penuhi layar jika memang belum ada tagihan aktif.
-  if (!q.isPending && !q.isError && status === 'MENUNGGU' && Array.isArray(items) && items.length === 0) {
+  // Sembunyikan bagian ini hanya jika seluruh riwayat tagihan (tanpa saringan) benar-benar kosong dan tanpa galat,
+  // sehingga tagihan KEDALUWARSA, GAGAL, maupun PERLU_REFUND tetap terlihat dan dapat dibuka rinciannya.
+  if (!q.isPending && !q.isError && status === '' && Array.isArray(items) && items.length === 0) {
     return null;
   }
 
@@ -66,7 +67,10 @@ const DaftarTagihanTopup = ({ siswaId, zona = 'Asia/Jakarta', muatAnak, onPilih 
                     </span>
                   </span>
                   <span className="knjml">
-                    <b>{formatRupiah(t.total_bayar)}</b>
+                    <b>{formatRupiah(t.total_bayar ?? t.nominal)}</b>
+                    {Number(t.biaya_layanan) > 0 && (
+                      <small>{`Saldo ${formatRupiah(t.nominal)} + biaya ${formatRupiah(t.biaya_layanan)}`}</small>
+                    )}
                     <span className={`tg ${st.kelas}`.trim()}>{st.label}</span>
                   </span>
                 </button>

@@ -21,6 +21,9 @@ export const sasaranReversal = (transaksiId) => `kantin:reversal:${transaksiId}`
 
 export const sasaranPencairan = (kantinId, nominal) => `kantin:pencairan:${Number(kantinId)}:${Number(nominal)}`;
 
+export const sasaranPencairanMandiri = (kantinId, nominal) =>
+  `kantin:pencairan-mandiri:${Number(kantinId || 0)}:${Number(nominal)}`;
+
 export const PESAN_BELUM_PASTI = Object.freeze({
   belanja:
     'Hasil pembayaran belum pasti karena jawaban server tidak diterima. Periksa Riwayat Transaksi sebelum menyerahkan pesanan. Selama halaman belum dimuat ulang, mengirim ulang pesanan yang sama tidak memotong saldo dua kali.',
@@ -30,6 +33,8 @@ export const PESAN_BELUM_PASTI = Object.freeze({
     'Hasil pembatalan belum pasti karena jawaban server tidak diterima. Periksa riwayat transaksi. Selama halaman belum dimuat ulang, mengirim ulang pembatalan ini tidak mengembalikan saldo dua kali.',
   pencairan:
     'Hasil pencairan belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum menyerahkan dana. Selama halaman belum dimuat ulang, mengirim ulang unit dan nominal yang sama tidak mencatat pencairan dua kali.',
+  pencairanMandiri:
+    'Hasil penarikan dana belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum mengajukan lagi. Selama halaman belum dimuat ulang, mengirim ulang nominal yang sama tidak menarik dana dua kali.',
 });
 
 export const PESAN_SUDAH_TERCATAT = Object.freeze({
@@ -41,6 +46,8 @@ export const PESAN_SUDAH_TERCATAT = Object.freeze({
     'Saldo murid tidak bertambah lagi: pembatalan ini sudah tercatat pada percobaan sebelumnya.',
   pencairan:
     'Saldo mengendap unit tidak berkurang lagi: pencairan ini sudah tercatat pada percobaan sebelumnya. Bila ada pencairan baru, kirim sekali lagi.',
+  pencairanMandiri:
+    'Penarikan dana ini sudah tercatat pada percobaan sebelumnya sehingga saldo tidak berkurang dua kali.',
 });
 
 // Jawaban yang dikirim sebelum server memeriksa kunci tidak menyatakan apa pun tentang percobaan terdahulu,
