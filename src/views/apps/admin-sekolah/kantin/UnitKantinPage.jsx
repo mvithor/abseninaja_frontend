@@ -22,14 +22,17 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { IconEdit, IconPlus, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
+import { IconEdit, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
-import AddButton from 'src/components/button-group/AddButton';
-import SearchButton from 'src/components/button-group/SearchButton';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import KartuAngka from 'src/components/ui/KartuAngka';
+import { KolomCari } from 'src/components/ui/Alat';
+import { TombolTambah } from 'src/apps/admin-sekolah/data-sekolah/bagian';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanAlert from 'src/hooks/usePesanAlert';
 import {
@@ -122,108 +125,98 @@ const UnitKantinPage = () => {
     kantinDieditId: dialogForm.mode === 'ubah' ? dialogForm.awal?.id : null,
   });
 
+  const semuaUnit = semuaUnitQuery.data?.items || items;
+  const jumlahAktif = semuaUnit.filter((u) => u.is_aktif).length;
+  const jumlahTanpaPengelola = semuaUnit.filter((u) => !u.admin_pengelola).length;
+  const totalMengendap = semuaUnit.reduce((acc, u) => acc + Number(u.saldo_mengendap || 0), 0);
+
   return (
     <PageContainer title="Unit Kantin Sekolah" description="Kelola unit kantin dan penautan akun pengelola">
-      <ParentCard title="Unit Kantin Sekolah">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 2,
-            mb: 2,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-            <SearchButton
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Cari nama unit kantin..."
-            />
-            <CustomSelect
-              size="small"
-              displayEmpty
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(0);
-              }}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value="">Semua Status</MenuItem>
-              <MenuItem value="aktif">Unit Aktif</MenuItem>
-              <MenuItem value="nonaktif">Unit Nonaktif</MenuItem>
-            </CustomSelect>
-          </Box>
-
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button
-              variant="outlined"
-              startIcon={<IconUsers size={18} />}
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Unit Kantin Sekolah"
+            sub={['Kelola unit kantin, penautan akun pengelola, dan pantau saldo mengendap.']}
+          >
+            <button
+              type="button"
+              className="btn"
               onClick={() => navigate('/dashboard/admin-sekolah/admin-kantin')}
             >
-              Kelola Akun Admin Kantin
-            </Button>
-            <AddButton
-              icon={<IconPlus size={20} color="white" />}
+              <IconUsers size={17} />
+              Kelola akun admin kantin
+            </button>
+            <TombolTambah
+              label="Tambah unit kantin"
               onClick={() => {
                 setErrorDialog('');
                 setDialogForm({ buka: true, mode: 'buat', awal: null });
               }}
-            >
-              Tambah Unit Kantin
-            </AddButton>
-          </Stack>
-        </Box>
+            />
+          </KepalaHalaman>
 
-        <Paper variant="outlined">
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      No
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Unit Kantin
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Admin Pengelola
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Penanggung Jawab
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Saldo Mengendap
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Status
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Aksi
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              </TableHead>
+          <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+
+          <div className="ktn-kpi">
+            <KartuAngka label="Jumlah unit" angka={semuaUnit.length} keterangan={`${jumlahAktif} unit aktif`} />
+            <KartuAngka label="Unit aktif" angka={jumlahAktif} keterangan={`${Math.max(0, semuaUnit.length - jumlahAktif)} nonaktif`} />
+            <KartuAngka label="Total saldo mengendap" angka={formatRupiah(totalMengendap)} keterangan="Di seluruh unit kantin" />
+            <KartuAngka
+              label="Belum ada pengelola"
+              angka={jumlahTanpaPengelola}
+              keterangan={jumlahTanpaPengelola === 0 ? 'Semua unit sudah tertaut' : 'Perlu ditautkan akun admin kantin'}
+            />
+          </div>
+
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Daftar unit kantin</h2>
+                <p>Klik ikon garpu untuk melihat katalog menu unit atau ikon pensil untuk mengubah data unit.</p>
+              </div>
+            </div>
+
+            <div className="ktn-bilah">
+              <div className="ktn-bilah-kiri">
+                <KolomCari
+                  nilai={searchQuery}
+                  onUbah={(q) => {
+                    setSearchQuery(q);
+                    setPage(0);
+                  }}
+                  petunjuk="Cari nama unit kantin..."
+                  label="Cari nama unit kantin"
+                />
+                <CustomSelect
+                  size="small"
+                  displayEmpty
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setPage(0);
+                  }}
+                  sx={{ minWidth: 168 }}
+                >
+                  <MenuItem value="">Semua Status</MenuItem>
+                  <MenuItem value="aktif">Unit Aktif</MenuItem>
+                  <MenuItem value="nonaktif">Unit Nonaktif</MenuItem>
+                </CustomSelect>
+              </div>
+            </div>
+
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>No</TableCell>
+                    <TableCell>Unit Kantin</TableCell>
+                    <TableCell>Admin Pengelola</TableCell>
+                    <TableCell>Penanggung Jawab</TableCell>
+                    <TableCell align="right">Saldo Mengendap</TableCell>
+                    <TableCell align="center">Status</TableCell>
+                    <TableCell align="center">Aksi</TableCell>
+                  </TableRow>
+                </TableHead>
               <TableBody>
                 {unitQuery.isLoading ? (
                   <TableRow>
@@ -337,8 +330,9 @@ const UnitKantinPage = () => {
               </TableFooter>
             </Table>
           </TableContainer>
-        </Paper>
-      </ParentCard>
+          </section>
+        </div>
+      </Bingkai>
 
       <UnitKantinFormDialog
         buka={dialogForm.buka}

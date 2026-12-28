@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,7 +13,6 @@ import {
   DialogTitle,
   FormControlLabel,
   MenuItem,
-  Paper,
   Stack,
   Switch,
   Table,
@@ -28,14 +26,16 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import { IconAlertTriangle, IconCheck, IconEdit, IconPlus } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconEdit } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
-import AddButton from 'src/components/button-group/AddButton';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import KartuAngka from 'src/components/ui/KartuAngka';
+import { TombolTambah } from 'src/apps/admin-sekolah/data-sekolah/bagian';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -69,35 +69,6 @@ import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/ku
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM_PENCAIRAN = 9;
-
-const TileRekon = ({ label, nilai, keterangan }) => (
-  <Box
-    sx={{
-      p: 2.5,
-      height: '100%',
-      borderRadius: 2,
-      border: 1,
-      borderColor: 'divider',
-      bgcolor: 'background.paper',
-    }}
-  >
-    <Typography variant="subtitle2" color="text.secondary">
-      {label}
-    </Typography>
-    <Typography variant="h3" sx={{ mt: 1, mb: 0.5, fontWeight: 700 }}>
-      {nilai}
-    </Typography>
-    <Typography variant="caption" color="text.secondary">
-      {keterangan}
-    </Typography>
-  </Box>
-);
-
-TileRekon.propTypes = {
-  label: PropTypes.string.isRequired,
-  nilai: PropTypes.node,
-  keterangan: PropTypes.string,
-};
 
 const KeuanganSekolahPage = () => {
   const userId = useSelector((state) => state.user.userId);
@@ -231,22 +202,31 @@ const KeuanganSekolahPage = () => {
 
   return (
     <PageContainer title="Pencairan & Rekonsiliasi Kantin" description="Audit rekening penampung dan settlement pencairan kantin">
-      <Box sx={{ pb: 5 }}>
-        <Stack spacing={3}>
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Pencairan & Rekonsiliasi"
+            sub={['Audit dana penampung sekolah, persetujuan rekening pedagang, dan riwayat pencairan kantin.']}
+          >
+            <TombolTambah
+              label="Buat pencairan"
+              onClick={() => {
+                setErrorDialog('');
+                setDialogBuat({ buka: true, kantinId: null });
+              }}
+            />
+          </KepalaHalaman>
+
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
           {/* Pengaturan Isi Saldo Tunai Per Sekolah */}
-          <ParentCard title="Pengaturan Jalur Isi Saldo Tunai Sekolah">
-            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
-              <Box>
-                <Typography variant="subtitle2" fontWeight={700}>
-                  Tutup Isi Saldo Tunai (Kasir & Admin Sekolah)
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup terlebih dahulu sebelum pedagang kantin diizinkan menarik dana mandiri via Payment Gateway.
-                </Typography>
-              </Box>
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Pengaturan jalur isi saldo tunai</h2>
+                <p>Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup sebelum pedagang menarik dana mandiri via Payment Gateway.</p>
+              </div>
               <FormControlLabel
                 control={(
                   <Switch
@@ -257,11 +237,28 @@ const KeuanganSekolahPage = () => {
                 )}
                 label={pengaturanQuery.data?.topup_tunai_ditutup ? 'Tunai Ditutup (PG Aktif)' : 'Tunai Masih Dibuka'}
               />
-            </Stack>
-          </ParentCard>
+            </div>
+          </section>
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
-          <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Rekonsiliasi dana penampung kantin</h2>
+                <p>Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo − Total Pencairan Aktif</p>
+              </div>
+              {rekon && (
+                <Chip
+                  icon={rekon.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
+                  label={
+                    rekon.seimbang
+                      ? 'Ledger Seimbang (0 Selisih)'
+                      : `Selisih Penampung ${formatRupiah(rekon.selisih_penampung ?? 0)}`
+                  }
+                  color={rekon.seimbang ? 'success' : 'error'}
+                />
+              )}
+            </div>
             {rekonQuery.isLoading ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
                 <CircularProgress />
@@ -279,55 +276,32 @@ const KeuanganSekolahPage = () => {
               </Alert>
             ) : (
               <Stack spacing={2.5}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-                  <Typography variant="body2" color="text.secondary">
-                    Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo − Total Pencairan Aktif
-                  </Typography>
-                  <Chip
-                    icon={rekon?.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
-                    label={
-                      rekon?.seimbang
-                        ? 'Ledger Seimbang (0 Selisih)'
-                        : `Selisih Penampung ${formatRupiah(rekon?.selisih_penampung ?? 0)}`
-                    }
-                    color={rekon?.seimbang ? 'success' : 'error'}
+                <div className="ktn-kpi">
+                  <KartuAngka
+                    label="Dana penampung sekolah"
+                    angka={formatRupiah(rekon?.dana_penampung_tercatat ?? 0)}
+                    keterangan={`Seharusnya: ${formatRupiah(rekon?.dana_penampung_seharusnya ?? 0)}`}
                   />
-                </Box>
-
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TileRekon
-                      label="Dana Penampung Sekolah"
-                      nilai={formatRupiah(rekon?.dana_penampung_tercatat ?? 0)}
-                      keterangan={`Seharusnya: ${formatRupiah(rekon?.dana_penampung_seharusnya ?? 0)}`}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TileRekon
-                      label="Total Saldo Dompet Siswa"
-                      nilai={formatRupiah(rekon?.dompet_saldo_tercatat ?? 0)}
-                      keterangan={`Total Top-Up: ${formatRupiah(rekon?.total_topup ?? 0)}`}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TileRekon
-                      label="Saldo Mengendap Kantin"
-                      nilai={formatRupiah(rekon?.kantin_saldo_mengendap_tercatat ?? 0)}
-                      keterangan={`Belanja Netto: ${formatRupiah((rekon?.total_belanja ?? 0) - (rekon?.total_reversal ?? 0))}`}
-                    />
-                  </Grid>
-                  <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                    <TileRekon
-                      label="Total Pencairan Aktif"
-                      nilai={formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
-                      keterangan={
-                        (rekon?.total_pencairan_diproses_pg ?? 0) > 0
-                          ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
-                          : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
-                      }
-                    />
-                  </Grid>
-                </Grid>
+                  <KartuAngka
+                    label="Total saldo dompet siswa"
+                    angka={formatRupiah(rekon?.dompet_saldo_tercatat ?? 0)}
+                    keterangan={`Total Top-Up: ${formatRupiah(rekon?.total_topup ?? 0)}`}
+                  />
+                  <KartuAngka
+                    label="Saldo mengendap kantin"
+                    angka={formatRupiah(rekon?.kantin_saldo_mengendap_tercatat ?? 0)}
+                    keterangan={`Belanja Netto: ${formatRupiah((rekon?.total_belanja ?? 0) - (rekon?.total_reversal ?? 0))}`}
+                  />
+                  <KartuAngka
+                    label="Total pencairan aktif"
+                    angka={formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
+                    keterangan={
+                      (rekon?.total_pencairan_diproses_pg ?? 0) > 0
+                        ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
+                        : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
+                    }
+                  />
+                </div>
 
                 {rekon?.ada_dana_dalam_proses_pg && (
                   <Alert severity="info">
@@ -337,105 +311,76 @@ const KeuanganSekolahPage = () => {
 
                 {/* Rincian Saldo Mengendap per Unit Kantin */}
                 {rincianKantin.length > 0 && (
-                  <Paper variant="outlined">
-                    <TableContainer>
-                      <Table>
-                        <TableHead>
-                          <TableRow>
+                  <TableContainer>
+                    <Table>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Unit Kantin</TableCell>
+                          <TableCell align="right">Belanja Netto</TableCell>
+                          <TableCell align="right">Dicairkan</TableCell>
+                          <TableCell align="right">Mengendap Tercatat</TableCell>
+                          <TableCell align="right">Selisih</TableCell>
+                          <TableCell align="center">Aksi</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {rincianKantin.map((row) => (
+                          <TableRow key={row.kantin_id} hover>
                             <TableCell>
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Unit Kantin
+                              <Typography variant="subtitle2" fontWeight={600}>
+                                {row.nama_kantin}
                               </Typography>
                             </TableCell>
                             <TableCell align="right">
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Belanja Netto
+                              {formatRupiah((row.total_belanja ?? 0) - (row.total_reversal ?? 0))}
+                            </TableCell>
+                            <TableCell align="right">{formatRupiah(row.total_pencairan_aktif ?? 0)}</TableCell>
+                            <TableCell align="right">
+                              <Typography variant="subtitle2" fontWeight={700} color="primary.main">
+                                {formatRupiah(row.saldo_mengendap_tercatat ?? 0)}
                               </Typography>
                             </TableCell>
                             <TableCell align="right">
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Dicairkan
-                              </Typography>
-                            </TableCell>
-                            <TableCell align="right">
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Mengendap Tercatat
-                              </Typography>
-                            </TableCell>
-                            <TableCell align="right">
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Selisih
-                              </Typography>
+                              <Chip
+                                size="small"
+                                label={formatRupiah(row.selisih ?? 0)}
+                                color={Number(row.selisih ?? 0) === 0 ? 'success' : 'error'}
+                                variant="outlined"
+                              />
                             </TableCell>
                             <TableCell align="center">
-                              <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                                Aksi
-                              </Typography>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                disabled={(row.saldo_mengendap_tercatat ?? 0) <= 0}
+                                onClick={() => {
+                                  setErrorDialog('');
+                                  setDialogBuat({ buka: true, kantinId: row.kantin_id });
+                                }}
+                              >
+                                Cairkan
+                              </Button>
                             </TableCell>
                           </TableRow>
-                        </TableHead>
-                        <TableBody>
-                          {rincianKantin.map((row) => (
-                            <TableRow key={row.kantin_id} hover>
-                              <TableCell>
-                                <Typography variant="subtitle2" fontWeight={600}>
-                                  {row.nama_kantin}
-                                </Typography>
-                              </TableCell>
-                              <TableCell align="right">
-                                {formatRupiah((row.total_belanja ?? 0) - (row.total_reversal ?? 0))}
-                              </TableCell>
-                              <TableCell align="right">{formatRupiah(row.total_pencairan_aktif ?? 0)}</TableCell>
-                              <TableCell align="right">
-                                <Typography variant="subtitle2" fontWeight={700} color="primary.main">
-                                  {formatRupiah(row.saldo_mengendap_tercatat ?? 0)}
-                                </Typography>
-                              </TableCell>
-                              <TableCell align="right">
-                                <Chip
-                                  size="small"
-                                  label={formatRupiah(row.selisih ?? 0)}
-                                  color={Number(row.selisih ?? 0) === 0 ? 'success' : 'error'}
-                                  variant="outlined"
-                                />
-                              </TableCell>
-                              <TableCell align="center">
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  disabled={(row.saldo_mengendap_tercatat ?? 0) <= 0}
-                                  onClick={() => {
-                                    setErrorDialog('');
-                                    setDialogBuat({ buka: true, kantinId: row.kantin_id });
-                                  }}
-                                >
-                                  Cairkan
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </TableContainer>
-                  </Paper>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
                 )}
               </Stack>
             )}
-          </ParentCard>
+          </section>
 
           {/* Daftar Riwayat Pencairan */}
-          <ParentCard title="Riwayat Pencairan Dana Kantin">
-            <Box
-              sx={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: 1.5,
-                mb: 2,
-              }}
-            >
-              <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Riwayat pencairan dana kantin</h2>
+                <p>Pencairan manual oleh sekolah maupun penarikan mandiri pedagang melalui Payment Gateway.</p>
+              </div>
+            </div>
+            <div className="ktn-bilah">
+              <div className="ktn-bilah-kiri">
                 <CustomSelect
                   size="small"
                   displayEmpty
@@ -471,71 +416,24 @@ const KeuanganSekolahPage = () => {
                   <MenuItem value="SELESAI">Selesai</MenuItem>
                   <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
                 </CustomSelect>
-              </Box>
+              </div>
+            </div>
 
-              <AddButton
-                icon={<IconPlus size={20} color="white" />}
-                onClick={() => {
-                  setErrorDialog('');
-                  setDialogBuat({ buka: true, kantinId: null });
-                }}
-              >
-                Buat Pencairan
-              </AddButton>
-            </Box>
-
-            <Paper variant="outlined">
-              <TableContainer>
-                <Table>
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Waktu
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Kode Pencairan
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Unit Kantin
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Metode
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Nominal
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Saldo Sesudah
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Status
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Catatan / Ref
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                          Aksi
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Waktu</TableCell>
+                    <TableCell>Kode Pencairan</TableCell>
+                    <TableCell>Unit Kantin</TableCell>
+                    <TableCell align="center">Metode</TableCell>
+                    <TableCell align="right">Nominal</TableCell>
+                    <TableCell align="right">Saldo Sesudah</TableCell>
+                    <TableCell align="center">Status</TableCell>
+                    <TableCell>Catatan / Ref</TableCell>
+                    <TableCell align="center">Aksi</TableCell>
+                  </TableRow>
+                </TableHead>
                   <TableBody>
                     {pencairanQuery.isLoading ? (
                       <TableRow>
@@ -636,16 +534,18 @@ const KeuanganSekolahPage = () => {
                   </TableFooter>
                 </Table>
               </TableContainer>
-            </Paper>
-          </ParentCard>
+          </section>
+
           {/* Persetujuan Rekening Bank Pedagang Kantin */}
-          <ParentCard title="Persetujuan Rekening Bank Pedagang Kantin">
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Setiap pendaftaran maupun pergantian rekening bank pedagang wajib disetujui Admin Sekolah sebelum bisa digunakan untuk penarikan mandiri.
-            </Typography>
-            <Paper variant="outlined">
-              <TableContainer>
-                <Table size="small">
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Persetujuan rekening bank pedagang</h2>
+                <p>Setiap pendaftaran maupun pergantian rekening bank pedagang wajib disetujui Admin Sekolah sebelum bisa digunakan untuk penarikan mandiri.</p>
+              </div>
+            </div>
+            <TableContainer>
+              <Table size="small">
                   <TableHead>
                     <TableRow>
                       <TableCell>Unit Kantin</TableCell>
@@ -705,17 +605,18 @@ const KeuanganSekolahPage = () => {
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Paper>
-          </ParentCard>
+          </section>
 
           {/* Pemantauan Pengembalian Saldo Murid Lulus / Pindah */}
-          <ParentCard title="Pengembalian Saldo Murid Lulus / Pindah">
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              Daftar pengajuan pengembalian sisa saldo murid oleh Wali Utama (notifikasi otomatis masuk saat wali mengajukan).
-            </Typography>
-            <Paper variant="outlined">
-              <TableContainer>
-                <Table size="small">
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Pengembalian saldo murid lulus / pindah</h2>
+                <p>Daftar pengajuan pengembalian sisa saldo murid oleh Wali Utama (notifikasi otomatis masuk saat wali mengajukan).</p>
+              </div>
+            </div>
+            <TableContainer>
+              <Table size="small">
                   <TableHead>
                     <TableRow>
                       <TableCell>Waktu / Kode</TableCell>
@@ -767,10 +668,9 @@ const KeuanganSekolahPage = () => {
                   </TableBody>
                 </Table>
               </TableContainer>
-            </Paper>
-          </ParentCard>
-        </Stack>
-      </Box>
+          </section>
+        </div>
+      </Bingkai>
 
       <Dialog open={Boolean(tolakRekeningTarget)} onClose={() => setTolakRekeningTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Tolak Pengajuan Rekening</DialogTitle>

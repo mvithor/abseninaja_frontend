@@ -341,7 +341,7 @@ test('pencairan: kunci bertahan untuk unit dan nominal sama, baru bila berubah, 
     dialog.render(satu(r, 'BuatPencairanDialog').props);
   };
   const baru = () => {
-    satu(r, 'AddButton').props.onClick();
+    satu(r, 'TombolTambah').props.onClick();
     return renderDangkal(m.cair.BuatPencairanDialog, satu(r, 'BuatPencairanDialog').props);
   };
   jawab = [gagal(PUTUS()), gagal(PUTUS()), gagal(PUTUS()), replay];

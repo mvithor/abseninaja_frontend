@@ -21,11 +21,13 @@ import {
 } from '@mui/material';
 import { IconAdjustmentsHorizontal, IconCash, IconEye, IconKey, IconLockOpen } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
-import SearchButton from 'src/components/button-group/SearchButton';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import { KolomCari } from 'src/components/ui/Alat';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
@@ -154,74 +156,66 @@ const DompetSekolahPage = () => {
 
   return (
     <PageContainer title="Dompet & Reset PIN Siswa" description="Kelola saldo dompet, limit harian, dan reset PIN siswa">
-      <ParentCard title="Dompet Siswa & Pengawasan Sekolah">
-        <Alerts key={kunciPesan} error={error} success={success} />
-        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
-
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-          <SearchButton
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(0);
-            }}
-            placeholder="Cari nama atau NISN..."
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Dompet & PIN Siswa"
+            sub={['Kelola saldo dompet, batas belanja harian, serta reset PIN murid yang lupa.']}
           />
-          <CustomSelect
-            size="small"
-            displayEmpty
-            value={statusSiswa}
-            onChange={(e) => {
-              setStatusSiswa(e.target.value);
-              setPage(0);
-            }}
-            sx={{ minWidth: 160 }}
-          >
-            <MenuItem value="">Semua Status</MenuItem>
-            <MenuItem value="aktif">Siswa Aktif</MenuItem>
-            <MenuItem value="nonaktif">Nonaktif</MenuItem>
-            <MenuItem value="mutasi_keluar">Mutasi Keluar</MenuItem>
-            <MenuItem value="alumni">Alumni</MenuItem>
-          </CustomSelect>
-        </Box>
 
-        <Paper variant="outlined">
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      No
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Siswa
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Saldo
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Limit Harian
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Status Dompet
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Aksi
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              </TableHead>
+          <Alerts key={kunciPesan} error={error} success={success} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Daftar dompet murid</h2>
+                <p>Gunakan pencarian nama atau NISN untuk melihat saldo, mengatur batas harian, atau mereset PIN.</p>
+              </div>
+            </div>
+
+            <div className="ktn-bilah">
+              <div className="ktn-bilah-kiri">
+                <KolomCari
+                  nilai={searchQuery}
+                  onUbah={(q) => {
+                    setSearchQuery(q);
+                    setPage(0);
+                  }}
+                  petunjuk="Cari nama atau NISN..."
+                  label="Cari nama atau NISN"
+                />
+                <CustomSelect
+                  size="small"
+                  displayEmpty
+                  value={statusSiswa}
+                  onChange={(e) => {
+                    setStatusSiswa(e.target.value);
+                    setPage(0);
+                  }}
+                  sx={{ minWidth: 168 }}
+                >
+                  <MenuItem value="">Semua Status</MenuItem>
+                  <MenuItem value="aktif">Siswa Aktif</MenuItem>
+                  <MenuItem value="nonaktif">Nonaktif</MenuItem>
+                  <MenuItem value="mutasi_keluar">Mutasi Keluar</MenuItem>
+                  <MenuItem value="alumni">Alumni</MenuItem>
+                </CustomSelect>
+              </div>
+            </div>
+
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>No</TableCell>
+                    <TableCell>Siswa</TableCell>
+                    <TableCell align="right">Saldo</TableCell>
+                    <TableCell align="right">Limit Harian</TableCell>
+                    <TableCell align="center">Status Dompet</TableCell>
+                    <TableCell align="center">Aksi</TableCell>
+                  </TableRow>
+                </TableHead>
               <TableBody>
                 {siswaQuery.isLoading ? (
                   <TableRow>
@@ -345,8 +339,9 @@ const DompetSekolahPage = () => {
               </TableFooter>
             </Table>
           </TableContainer>
-        </Paper>
-      </ParentCard>
+          </section>
+        </div>
+      </Bingkai>
 
       <TopupDompetDialog
         buka={aksi.jenis === 'topup'}
