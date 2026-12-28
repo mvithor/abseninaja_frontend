@@ -19,7 +19,10 @@ before(async () => {
         'components/alerts/Alerts$': 'export default function Alerts() { return null; }',
         'components/container/PageContainer$': 'export default function PageContainer({ children }) { return children; }',
         'components/forms/theme-elements/CustomSelect$': 'export default function CustomSelect(props) { return null; }',
-        'components/shared/ParentCard$': 'export default function ParentCard({ children }) { return children; }',
+        'components/ui/Bingkai$': 'export default function Bingkai({ children }) { return children; }',
+        'components/ui/KepalaHalaman$': 'export default function KepalaHalaman({ children }) { return children || null; }',
+        'components/ui/KartuAngka$': 'export default function KartuAngka() { return null; }',
+        'kantinDesain\\.css$': 'export default {};',
       },
     },
   );

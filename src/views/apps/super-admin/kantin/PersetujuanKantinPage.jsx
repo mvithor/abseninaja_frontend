@@ -3,7 +3,6 @@ import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
-  Box,
   Button,
   Chip,
   CircularProgress,
@@ -12,7 +11,6 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
-  Paper,
   Stack,
   Tab,
   Table,
@@ -28,7 +26,10 @@ import {
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import KartuAngka from 'src/components/ui/KartuAngka';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import {
   ambilPencairanSuperAdmin,
   ambilPengembalianSuperAdmin,
@@ -246,39 +247,82 @@ const PersetujuanKantinPage = () => {
 
   return (
     <PageContainer title="Persetujuan Kantin EduPay" description="Persetujuan dan rekonsiliasi keuangan kantin Super Admin">
-      <Stack spacing={3}>
-        <Alerts error={errorMsg} success={successMsg} />
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Persetujuan Kantin EduPay"
+            sub={['Verifikasi pencairan > Rp5 juta/hari, pengembalian saldo murid lulus/pindah, antrean PERLU_REFUND, dan penutupan tunai saldo kecil.']}
+          />
 
-        <ParentCard title="Antrean Persetujuan & Penanganan Keuangan Kantin (EduPay)">
-          <Tabs
-            value={tab}
-            onChange={(_, v) => setTab(v)}
-            variant="scrollable"
-            scrollButtons="auto"
-            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-          >
-            <Tab label="Pencairan Kantin (> Rp5 Juta/Hari)" />
-            <Tab label="Pengembalian Saldo Murid" />
-            <Tab label="Dana Top-Up Perlu Refund" />
-            <Tab label="Penutupan Tunai Saldo Kecil" />
-          </Tabs>
+          <Alerts error={errorMsg} success={successMsg} />
 
-          {tab === 0 && (
-            <Stack spacing={2}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi DIPROSES yang macet dapat diselesaikan manual berbukti.
-                </Typography>
-                <CustomSelect size="small" displayEmpty value={statusPencairan} onChange={(e) => setStatusPencairan(e.target.value)} sx={{ minWidth: 210 }}>
-                  <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
-                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
-                  <MenuItem value="">Semua Status</MenuItem>
-                  <MenuItem value="SELESAI">Selesai</MenuItem>
-                  <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
-                </CustomSelect>
-              </Box>
+          <div className="ktn-kpi">
+            <KartuAngka
+              label="Antrean pencairan"
+              angka={daftarPencairan.length}
+              keterangan={statusPencairan ? `Status: ${statusPencairan.replaceAll('_', ' ')}` : 'Semua status pencairan'}
+              onLihat={daftarPencairan.length > 0 ? () => setTab(0) : undefined}
+              tekan={tab === 0}
+            />
+            <KartuAngka
+              label="Pengembalian saldo"
+              angka={daftarRefund.length}
+              keterangan={statusRefund ? `Status: ${statusRefund.replaceAll('_', ' ')}` : 'Semua status pengembalian'}
+              onLihat={daftarRefund.length > 0 ? () => setTab(1) : undefined}
+              tekan={tab === 1}
+            />
+            <KartuAngka
+              label="Dana top-up perlu refund"
+              angka={daftarPerluRefund.length}
+              keterangan={statusPerluRefund === 'DIKEMBALIKAN' ? 'Sudah dikembalikan' : 'Menunggu pengembalian'}
+              onLihat={daftarPerluRefund.length > 0 ? () => setTab(2) : undefined}
+              tekan={tab === 2}
+            />
+            <KartuAngka
+              label="Saldo kecil tunai"
+              angka={daftarSaldoKecil.length}
+              keterangan={`Sisa saldo ≤ ${formatRupiah(biayaTransferKecil)}`}
+              onLihat={daftarSaldoKecil.length > 0 ? () => setTab(3) : undefined}
+              tekan={tab === 3}
+            />
+          </div>
 
-              <Paper variant="outlined">
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Antrean persetujuan & penanganan keuangan kantin</h2>
+                <p>Pilih tab antrean di bawah untuk meninjau, menyetujui, menolak, atau mencatat penyelesaian manual berbukti.</p>
+              </div>
+            </div>
+
+            <Tabs
+              value={tab}
+              onChange={(_, v) => setTab(v)}
+              variant="scrollable"
+              scrollButtons="auto"
+              sx={{ mb: 2 }}
+            >
+              <Tab label="Pencairan Kantin (> Rp5 Juta/Hari)" />
+              <Tab label="Pengembalian Saldo Murid" />
+              <Tab label="Dana Top-Up Perlu Refund" />
+              <Tab label="Penutupan Tunai Saldo Kecil" />
+            </Tabs>
+
+            {tab === 0 && (
+              <Stack spacing={2}>
+                <div className="ktn-bilah" style={{ marginBottom: 0 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 360px' }}>
+                    Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi DIPROSES yang macet dapat diselesaikan manual berbukti.
+                  </Typography>
+                  <CustomSelect size="small" displayEmpty value={statusPencairan} onChange={(e) => setStatusPencairan(e.target.value)} sx={{ minWidth: 210 }}>
+                    <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                    <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
+                    <MenuItem value="">Semua Status</MenuItem>
+                    <MenuItem value="SELESAI">Selesai</MenuItem>
+                    <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
+                  </CustomSelect>
+                </div>
+
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -378,27 +422,25 @@ const PersetujuanKantinPage = () => {
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Paper>
-            </Stack>
-          )}
+              </Stack>
+            )}
 
-          {tab === 1 && (
-            <Stack spacing={2}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Seluruh pengajuan pengembalian saldo murid lulus/pindah diverifikasi Super Admin sebelum transfer dikirim. Pengajuan yang ditahan chargeback hanya dapat ditolak untuk rekonsiliasi.
-                </Typography>
-                <CustomSelect size="small" displayEmpty value={statusRefund} onChange={(e) => setStatusRefund(e.target.value)} sx={{ minWidth: 210 }}>
-                  <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
-                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
-                  <MenuItem value="">Semua Status</MenuItem>
-                  <MenuItem value="SELESAI">Selesai</MenuItem>
-                  <MenuItem value="DITOLAK">Ditolak</MenuItem>
-                  <MenuItem value="GAGAL">Gagal Transfer</MenuItem>
-                </CustomSelect>
-              </Box>
+            {tab === 1 && (
+              <Stack spacing={2}>
+                <div className="ktn-bilah" style={{ marginBottom: 0 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 360px' }}>
+                    Seluruh pengajuan pengembalian saldo murid lulus/pindah diverifikasi Super Admin sebelum transfer dikirim. Pengajuan yang ditahan chargeback hanya dapat ditolak untuk rekonsiliasi.
+                  </Typography>
+                  <CustomSelect size="small" displayEmpty value={statusRefund} onChange={(e) => setStatusRefund(e.target.value)} sx={{ minWidth: 210 }}>
+                    <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                    <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
+                    <MenuItem value="">Semua Status</MenuItem>
+                    <MenuItem value="SELESAI">Selesai</MenuItem>
+                    <MenuItem value="DITOLAK">Ditolak</MenuItem>
+                    <MenuItem value="GAGAL">Gagal Transfer</MenuItem>
+                  </CustomSelect>
+                </div>
 
-              <Paper variant="outlined">
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -503,23 +545,21 @@ const PersetujuanKantinPage = () => {
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Paper>
-            </Stack>
-          )}
+              </Stack>
+            )}
 
-          {tab === 2 && (
-            <Stack spacing={2}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Antrean pembayaran top-up VA/QRIS yang diterima sesudah murid lulus/pindah atau dompet dinonaktifkan. Catat bukti pengembalian sesudah dana dikembalikan ke pembayar.
-                </Typography>
-                <CustomSelect size="small" displayEmpty value={statusPerluRefund} onChange={(e) => setStatusPerluRefund(e.target.value)} sx={{ minWidth: 210 }}>
-                  <MenuItem value="PERLU_REFUND">Menunggu Pengembalian</MenuItem>
-                  <MenuItem value="DIKEMBALIKAN">Sudah Dikembalikan</MenuItem>
-                </CustomSelect>
-              </Box>
+            {tab === 2 && (
+              <Stack spacing={2}>
+                <div className="ktn-bilah" style={{ marginBottom: 0 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 360px' }}>
+                    Antrean pembayaran top-up VA/QRIS yang diterima sesudah murid lulus/pindah atau dompet dinonaktifkan. Catat bukti pengembalian sesudah dana dikembalikan ke pembayar.
+                  </Typography>
+                  <CustomSelect size="small" displayEmpty value={statusPerluRefund} onChange={(e) => setStatusPerluRefund(e.target.value)} sx={{ minWidth: 210 }}>
+                    <MenuItem value="PERLU_REFUND">Menunggu Pengembalian</MenuItem>
+                    <MenuItem value="DIKEMBALIKAN">Sudah Dikembalikan</MenuItem>
+                  </CustomSelect>
+                </div>
 
-              <Paper variant="outlined">
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -594,17 +634,15 @@ const PersetujuanKantinPage = () => {
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Paper>
-            </Stack>
-          )}
+              </Stack>
+            )}
 
-          {tab === 3 && (
-            <Stack spacing={2}>
-              <Typography variant="body2" color="text.secondary">
-                Murid lulus/pindah dengan sisa saldo sama dengan atau di bawah biaya transfer ({formatRupiah(biayaTransferKecil)}) dibayarkan tunai oleh sekolah dan penutupannya dicatat oleh Super Admin.
-              </Typography>
+            {tab === 3 && (
+              <Stack spacing={2}>
+                <Typography variant="body2" color="text.secondary">
+                  Murid lulus/pindah dengan sisa saldo sama dengan atau di bawah biaya transfer ({formatRupiah(biayaTransferKecil)}) dibayarkan tunai oleh sekolah dan penutupannya dicatat oleh Super Admin.
+                </Typography>
 
-              <Paper variant="outlined">
                 <TableContainer>
                   <Table size="small">
                     <TableHead>
@@ -659,11 +697,11 @@ const PersetujuanKantinPage = () => {
                     </TableBody>
                   </Table>
                 </TableContainer>
-              </Paper>
-            </Stack>
-          )}
-        </ParentCard>
-      </Stack>
+              </Stack>
+            )}
+          </section>
+        </div>
+      </Bingkai>
 
       <Dialog open={Boolean(dialogTolak)} onClose={() => { if (!sibuk) { setDialogTolak(null); setDialogError(''); } }} maxWidth="xs" fullWidth>
         <DialogTitle>Tolak Pengajuan</DialogTitle>

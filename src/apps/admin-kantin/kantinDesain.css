@@ -136,3 +136,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Selaraskan MUI Tabs di dalam `.ui.ktn` dengan aksen merek */
+.ui.ktn .MuiTabs-root {
+  border-bottom: 1px solid var(--gr);
+}
+
+.ui.ktn .MuiTab-root {
+  text-transform: none;
+  font: 600 13.5px/1.4 'Open Sans', sans-serif;
+  color: var(--t7);
+}
+
+.ui.ktn .MuiTab-root.Mui-selected {
+  color: var(--m600);
+}
+
+.ui.ktn .MuiTabs-indicator {
+  background-color: var(--m500);
+}
