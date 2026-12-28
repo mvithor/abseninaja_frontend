@@ -42,7 +42,12 @@ import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranPencairanMandiri } from 'src/apps/admin-kantin/kunciKirim';
-import { OPSI_MUTASI_TANPA_JEDA, klasifikasiHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import {
+  OPSI_MUTASI_TANPA_JEDA,
+  klasifikasiHasilTidakPasti,
+  penyimpanKunciHasilTidakPasti,
+  useKunciHasilTidakPasti,
+} from 'src/utils/hasilTidakPasti';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
@@ -92,6 +97,7 @@ const PencairanKantinPage = () => {
   const [nominalTarik, setNominalTarik] = useState('');
   const [catatanTarik, setCatatanTarik] = useState('');
   const [kunciIdemTarik, setKunciIdemTarik] = useState(() => buatKunciIdempotensi('pcr'));
+  const [nominalTarikBelumPasti, setNominalTarikBelumPasti] = useState(null);
   const [galatTarik, setGalatTarik] = useState('');
   const [infoTakPastiTarik, setInfoTakPastiTarik] = useState('');
 
@@ -123,6 +129,7 @@ const PencairanKantinPage = () => {
   });
 
   const segarkanSemua = () => {
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.profil, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekening, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.ringkasanPencairan, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.pencairan, userId] });
@@ -166,6 +173,7 @@ const PencairanKantinPage = () => {
       setBukaTarik(false);
       setNominalTarik('');
       setCatatanTarik('');
+      setNominalTarikBelumPasti(null);
       setGalatTarik('');
       setInfoTakPastiTarik('');
       setPesanTakPasti('');
@@ -174,9 +182,10 @@ const PencairanKantinPage = () => {
       if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairanMandiri);
       else setSuccessMsg(res?.msg || 'Penarikan dana kantin berhasil diproses.');
     },
-    onGagal: (err, { belumPasti, pesan }) => {
+    onGagal: (err, { variabel, belumPasti, pesan }) => {
       segarkanSemua();
       if (belumPasti) {
+        setNominalTarikBelumPasti(variabel?.nominal ?? null);
         setGalatTarik('');
         setInfoTakPastiTarik(pesan);
         setPesanTakPasti(pesan);
@@ -200,12 +209,20 @@ const PencairanKantinPage = () => {
   const melewatiBatasHarian =
     ringkas && nominalAngka > 0 && (ringkas.total_tarik_hari_ini || 0) + nominalAngka > (ringkas.batas_harian_otomatis || 5000000);
 
+  const kunciTarik = useKunciHasilTidakPasti(
+    bukaTarik && nominalAngka > 0 ? sasaranPencairanMandiri(profil?.kantin?.id, nominalAngka) : null,
+  );
+  const punyaTarikBelumPasti = Boolean(
+    nominalTarikBelumPasti &&
+      penyimpanKunciHasilTidakPasti.ambil(sasaranPencairanMandiri(profil?.kantin?.id, nominalTarikBelumPasti)),
+  );
+
   const bisaTarikMandiri = Boolean(
     unitAktif &&
     ringkasanQuery.isSuccess &&
     ringkas?.topup_tunai_ditutup === true &&
     ringkas?.punya_rekening_disetujui &&
-    (ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000)
+    ((ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000) || punyaTarikBelumPasti)
   );
 
   const kirimRekening = (e) => {
@@ -237,7 +254,8 @@ const PencairanKantinPage = () => {
       setGalatTarik(`Minimal penarikan dana kantin adalah ${formatRupiah(minTarik)}.`);
       return;
     }
-    if (ringkas && nominalAngka > ringkas.saldo_siap_cair) {
+    // Percobaan sebelumnya yang belum pasti mungkin sudah mengurangi saldo siap cair; loloskan agar server memutus dengan kunci idempoten yang sama.
+    if (!kunciTarik.terkunci && ringkas && nominalAngka > ringkas.saldo_siap_cair) {
       setGalatTarik(`Nominal melebihi saldo siap cair (>24 jam) sebesar ${formatRupiah(ringkas.saldo_siap_cair)}.`);
       return;
     }
@@ -262,8 +280,11 @@ const PencairanKantinPage = () => {
               disabled={!bisaTarikMandiri}
               onClick={() => {
                 setGalatTarik('');
+                setInfoTakPastiTarik('');
                 setKunciIdemTarik(buatKunciIdempotensi('pcr'));
-                setNominalTarik(String(ringkas?.saldo_siap_cair || 50000));
+                setNominalTarik(
+                  String(punyaTarikBelumPasti ? nominalTarikBelumPasti : (ringkas?.saldo_siap_cair || 50000)),
+                );
                 setBukaTarik(true);
               }}
             >
@@ -670,7 +691,9 @@ const PencairanKantinPage = () => {
           <DialogTitle>Tarik Dana Mandiri ke Rekening</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
-              {infoTakPastiTarik && <Alert severity="warning">{infoTakPastiTarik}</Alert>}
+              {(kunciTarik.entri?.pesan || infoTakPastiTarik) && (
+                <Alert severity="warning">{kunciTarik.entri?.pesan || infoTakPastiTarik}</Alert>
+              )}
               {galatTarik && <Alert severity="error">{galatTarik}</Alert>}
               {ringkas?.rekening_aktif && (
                 <Paper variant="outlined" sx={{ p: 1.5 }}>

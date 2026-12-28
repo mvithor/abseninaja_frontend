@@ -55,6 +55,7 @@ import {
   KUNCI_KANTIN_SEKOLAH,
   formatRupiah,
   formatWaktu,
+  labelStatusMurid,
   metaStatusPencairan,
   pesanGalatKantin,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
@@ -66,7 +67,8 @@ import {
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
-import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import { OPSI_MUTASI_TANPA_JEDA, klasifikasiHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 
 const KOLOM_PENCAIRAN = 9;
 
@@ -85,11 +87,15 @@ const KeuanganSekolahPage = () => {
   const [statusFilter, setStatusFilter] = useState('');
 
   const { success, setSuccess, error, setError, tercatat, setTercatat, kunci: kunciPesan } = usePesanUang();
+  const [pesanTakPasti, setPesanTakPasti] = useState('');
   const [errorDialog, setErrorDialog] = useState('');
+  const [warningDialog, setWarningDialog] = useState('');
   const [dialogBuat, setDialogBuat] = useState({ buka: false, kantinId: null });
   const [targetStatus, setTargetStatus] = useState(null);
   const [tolakRekeningTarget, setTolakRekeningTarget] = useState(null);
   const [alasanTolakRek, setAlasanTolakRek] = useState('');
+  const [dialogTolakError, setDialogTolakError] = useState('');
+  const [dialogTolakTakPasti, setDialogTolakTakPasti] = useState('');
 
   const unitQuery = useQuery({
     queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId, 'keuangan-daftar'],
@@ -138,15 +144,31 @@ const KeuanganSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId] });
   };
 
+  const PESAN_KEUANGAN_BELUM_PASTI =
+    'Hasil tindakan belum dapat dipastikan karena jawaban server tidak diterima. Data keuangan sudah disegarkan; periksa status terbaru sebelum mengulangi.';
+
   const pengaturanMutation = useKirimSekali({
-    ...OPSI_MUTASI_TANPA_JEDA,
-    mutationFn: simpanPengaturanKantinSekolah,
-    onSuccess: (res) => {
-      segarkanKeuangan();
-      setError('');
-      setSuccess(res?.msg || 'Pengaturan isi saldo tunai sekolah berhasil diperbarui.');
-    },
-    onError: (err) => setError(pesanGalatKantin(err, 'Gagal memperbarui pengaturan kantin sekolah.')),
+    ...jagaMutasiSesi({
+      ...OPSI_MUTASI_TANPA_JEDA,
+      mutationFn: simpanPengaturanKantinSekolah,
+      onSuccess: (res) => {
+        segarkanKeuangan();
+        setPesanTakPasti('');
+        setError('');
+        setSuccess(res?.msg || 'Pengaturan isi saldo tunai sekolah berhasil diperbarui.');
+      },
+      onError: (err) => {
+        segarkanKeuangan();
+        if (klasifikasiHasilTidakPasti(err).hasilTidakPasti) {
+          setError('');
+          setPesanTakPasti(PESAN_KEUANGAN_BELUM_PASTI);
+          return;
+        }
+        setPesanTakPasti('');
+        setError(pesanGalatKantin(err, 'Pengaturan kantin sekolah belum dapat diperbarui.'));
+      },
+    }),
+    retry: false,
   });
 
   const buatMutation = useMutasiUang({
@@ -156,6 +178,8 @@ const KeuanganSekolahPage = () => {
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');
+      setWarningDialog('');
+      setPesanTakPasti('');
       setError('');
       if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairan);
       else setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
@@ -168,34 +192,76 @@ const KeuanganSekolahPage = () => {
         setError(pesan);
         return;
       }
-      setErrorDialog(pesanGalatKantin(err, 'Gagal mencatat pencairan dana kantin.'));
+      setErrorDialog(pesanGalatKantin(err, 'Pencairan dana kantin belum dapat dicatat.'));
     },
   });
 
   const ubahStatusMutation = useKirimSekali({
-    ...OPSI_MUTASI_TANPA_JEDA,
-    mutationFn: ubahStatusPencairanSekolah,
-    onSuccess: (res) => {
-      segarkanKeuangan();
-      setErrorDialog('');
-      setError('');
-      setSuccess(res?.msg || 'Status pencairan berhasil diperbarui.');
-      setTargetStatus(null);
-    },
-    onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal memperbarui status pencairan.')),
+    ...jagaMutasiSesi({
+      ...OPSI_MUTASI_TANPA_JEDA,
+      mutationFn: ubahStatusPencairanSekolah,
+      onSuccess: (res) => {
+        segarkanKeuangan();
+        setErrorDialog('');
+        setWarningDialog('');
+        setPesanTakPasti('');
+        setError('');
+        setSuccess(res?.msg || 'Status pencairan berhasil diperbarui.');
+        setTargetStatus(null);
+      },
+      onError: (err) => {
+        segarkanKeuangan();
+        if (klasifikasiHasilTidakPasti(err).hasilTidakPasti) {
+          setErrorDialog('');
+          setWarningDialog(PESAN_KEUANGAN_BELUM_PASTI);
+          setPesanTakPasti(PESAN_KEUANGAN_BELUM_PASTI);
+          return;
+        }
+        setWarningDialog('');
+        setErrorDialog(pesanGalatKantin(err, 'Status pencairan belum dapat diperbarui.'));
+      },
+    }),
+    retry: false,
   });
 
   const putuskanRekeningMutation = useKirimSekali({
-    ...OPSI_MUTASI_TANPA_JEDA,
-    mutationFn: putuskanRekeningSekolah,
-    onSuccess: (res) => {
-      segarkanKeuangan();
-      setTolakRekeningTarget(null);
-      setAlasanTolakRek('');
-      setError('');
-      setSuccess(res?.msg || 'Keputusan rekening pedagang berhasil disimpan.');
-    },
-    onError: (err) => setError(pesanGalatKantin(err, 'Gagal memproses keputusan rekening.')),
+    ...jagaMutasiSesi({
+      ...OPSI_MUTASI_TANPA_JEDA,
+      mutationFn: putuskanRekeningSekolah,
+      onSuccess: (res) => {
+        segarkanKeuangan();
+        setTolakRekeningTarget(null);
+        setAlasanTolakRek('');
+        setDialogTolakError('');
+        setDialogTolakTakPasti('');
+        setPesanTakPasti('');
+        setError('');
+        setSuccess(res?.msg || 'Keputusan rekening pedagang berhasil disimpan.');
+      },
+      onError: (err, variabel) => {
+        segarkanKeuangan();
+        const diDialogTolak = Boolean(tolakRekeningTarget) || variabel?.payload?.keputusan === 'TOLAK';
+        if (klasifikasiHasilTidakPasti(err).hasilTidakPasti) {
+          if (diDialogTolak) {
+            setDialogTolakError('');
+            setDialogTolakTakPasti(PESAN_KEUANGAN_BELUM_PASTI);
+          } else {
+            setError('');
+          }
+          setPesanTakPasti(PESAN_KEUANGAN_BELUM_PASTI);
+          return;
+        }
+        const pesan = pesanGalatKantin(err, 'Keputusan rekening belum dapat diproses.');
+        if (diDialogTolak) {
+          setDialogTolakTakPasti('');
+          setDialogTolakError(pesan);
+        } else {
+          setPesanTakPasti('');
+          setError(pesan);
+        }
+      },
+    }),
+    retry: false,
   });
 
   const unitList = unitQuery.data?.items || [];
@@ -227,6 +293,11 @@ const KeuanganSekolahPage = () => {
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          {pesanTakPasti && (
+            <Alert severity="warning" onClose={() => setPesanTakPasti('')}>
+              {pesanTakPasti}
+            </Alert>
+          )}
 
           {/* Pengaturan Isi Saldo Tunai Per Sekolah */}
           <section className="ktn-kartu">
@@ -328,6 +399,21 @@ const KeuanganSekolahPage = () => {
                         ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
                         : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
                     }
+                  />
+                  <KartuAngka
+                    label="Koreksi isi saldo"
+                    angka={formatRupiah(rekon?.total_koreksi_topup ?? 0)}
+                    keterangan="Refund / chargeback isi saldo PG"
+                  />
+                  <KartuAngka
+                    label="Pengembalian saldo murid"
+                    angka={formatRupiah(rekon?.total_refund ?? 0)}
+                    keterangan="Pengajuan saldo murid lulus / pindah"
+                  />
+                  <KartuAngka
+                    label="Pemulihan pengembalian"
+                    angka={formatRupiah(rekon?.total_pemulihan_refund ?? 0)}
+                    keterangan="Saldo pulih dari pengembalian ditolak / gagal"
                   />
                 </div>
 
@@ -530,6 +616,7 @@ const KeuanganSekolahPage = () => {
                                   startIcon={<IconEdit size={16} />}
                                   onClick={() => {
                                     setErrorDialog('');
+                                    setWarningDialog('');
                                     setTargetStatus(item);
                                   }}
                                 >
@@ -639,6 +726,8 @@ const KeuanganSekolahPage = () => {
                                     onClick={() => {
                                       setTolakRekeningTarget(rek);
                                       setAlasanTolakRek('');
+                                      setDialogTolakError('');
+                                      setDialogTolakTakPasti('');
                                     }}
                                   >
                                     Tolak
@@ -725,7 +814,7 @@ const KeuanganSekolahPage = () => {
                             </TableCell>
                             <TableCell>
                               <Typography variant="body2">{rfd.siswa?.nama || '-'}</Typography>
-                              <Typography variant="caption" color="text.secondary">NISN {rfd.siswa?.nis || '-'} · {rfd.siswa?.status}</Typography>
+                              <Typography variant="caption" color="text.secondary">NISN {rfd.siswa?.nis || '-'} · {labelStatusMurid(rfd.siswa?.status)}</Typography>
                             </TableCell>
                             <TableCell>
                               <Typography variant="body2">{rfd.nama_bank} · {rfd.nomor_rekening}</Typography>
@@ -771,9 +860,22 @@ const KeuanganSekolahPage = () => {
         </div>
       </Bingkai>
 
-      <Dialog open={Boolean(tolakRekeningTarget)} onClose={() => setTolakRekeningTarget(null)} maxWidth="xs" fullWidth>
+      <Dialog
+        open={Boolean(tolakRekeningTarget)}
+        onClose={() => {
+          if (!putuskanRekeningMutation.isPending) {
+            setTolakRekeningTarget(null);
+            setDialogTolakError('');
+            setDialogTolakTakPasti('');
+          }
+        }}
+        maxWidth="xs"
+        fullWidth
+      >
         <DialogTitle>Tolak Pengajuan Rekening</DialogTitle>
         <DialogContent>
+          {dialogTolakTakPasti && <Alert severity="warning" sx={{ mt: 1, mb: 1.5 }}>{dialogTolakTakPasti}</Alert>}
+          {dialogTolakError && <Alert severity="error" sx={{ mt: 1, mb: 1.5 }}>{dialogTolakError}</Alert>}
           <TextField
             label="Alasan Penolakan"
             value={alasanTolakRek}
@@ -786,17 +888,28 @@ const KeuanganSekolahPage = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setTolakRekeningTarget(null)}>Batal</Button>
+          <Button
+            disabled={putuskanRekeningMutation.isPending}
+            onClick={() => {
+              setTolakRekeningTarget(null);
+              setDialogTolakError('');
+              setDialogTolakTakPasti('');
+            }}
+          >
+            Batal
+          </Button>
           <Button
             variant="contained"
             color="error"
             disabled={alasanTolakRek.trim().length < 5 || putuskanRekeningMutation.isPending}
-            onClick={() =>
+            onClick={() => {
+              setDialogTolakError('');
+              setDialogTolakTakPasti('');
               putuskanRekeningMutation.mutate({
                 id: tolakRekeningTarget.id,
                 payload: { keputusan: 'TOLAK', alasan_tolak: alasanTolakRek.trim() },
-              })
-            }
+              });
+            }}
           >
             Tolak Rekening
           </Button>
@@ -818,8 +931,17 @@ const KeuanganSekolahPage = () => {
         pencairan={targetStatus}
         sibuk={ubahStatusMutation.isPending}
         errorServer={errorDialog}
-        onKirim={(payload) => ubahStatusMutation.mutate({ id: targetStatus.id, payload })}
-        onTutup={() => setTargetStatus(null)}
+        warningServer={warningDialog}
+        onKirim={(payload) => {
+          setErrorDialog('');
+          setWarningDialog('');
+          ubahStatusMutation.mutate({ id: targetStatus.id, payload });
+        }}
+        onTutup={() => {
+          setTargetStatus(null);
+          setErrorDialog('');
+          setWarningDialog('');
+        }}
       />
     </PageContainer>
   );

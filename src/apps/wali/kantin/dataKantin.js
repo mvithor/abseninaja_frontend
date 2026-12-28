@@ -332,7 +332,11 @@ export const hasilBuatTagihan = (err) => {
   }
   if (status === 409) return pasti('Permintaan tagihan masih diproses. Periksa daftar tagihan sesaat lagi.');
   if (status === 422) {
-    const pesan = data?.errors?.[0]?.message || data?.msg || 'Nominal atau metode pembayaran tidak diterima.';
+    const galatObjek =
+      data?.errors && !Array.isArray(data.errors) && typeof data.errors === 'object'
+        ? Object.values(data.errors)[0]
+        : '';
+    const pesan = data?.errors?.[0]?.message || galatObjek || data?.msg || 'Nominal atau metode pembayaran tidak diterima.';
     return pasti('Tagihan belum dibuat. Periksa isian.', String(pesan));
   }
   if (status === 429) return pasti('Terlalu banyak percobaan membuat tagihan. Tunggu sebentar lalu coba lagi.');

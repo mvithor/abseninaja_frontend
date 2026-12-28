@@ -24,6 +24,8 @@ export const sasaranPencairan = (kantinId, nominal) => `kantin:pencairan:${Numbe
 export const sasaranPencairanMandiri = (kantinId, nominal) =>
   `kantin:pencairan-mandiri:${Number(kantinId || 0)}:${Number(nominal)}`;
 
+export const sasaranRefundWali = (siswaId) => `wali:refund:${String(siswaId || '')}`;
+
 export const PESAN_BELUM_PASTI = Object.freeze({
   belanja:
     'Hasil pembayaran belum pasti karena jawaban server tidak diterima. Periksa Riwayat Transaksi sebelum menyerahkan pesanan. Selama halaman belum dimuat ulang, mengirim ulang pesanan yang sama tidak memotong saldo dua kali.',

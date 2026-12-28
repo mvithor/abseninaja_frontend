@@ -6,6 +6,7 @@ import PropTypes from 'prop-types';
 import { IconAlertTriangle, IconCheck, IconCopy, IconDownload, IconRefresh, IconWallet } from '@tabler/icons-react';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanKartu from 'src/apps/wali/masukan/PilihanKartu';
+import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { formatRupiah, formatWaktu } from 'src/apps/admin-kantin/kantin';
 import {
   badanTagihanTopup,
@@ -42,13 +43,29 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
   const [disalin, setDisalin] = useState('');
   const [pesanSinkron, setPesanSinkron] = useState('');
 
-  const isianValidUntukPratinjau = !tagihan && !galatIsianTopup({ nominal, metode, kanal });
+  const nominalPratinjau = useDebouncedValue(nominal, 350);
+  const isianValidUntukPratinjau = !tagihan && !galatIsianTopup({ nominal: nominalPratinjau, metode, kanal });
   const pratinjauQuery = usePratinjauTopup(
     siswaId,
-    { nominal, metode, kanal },
+    { nominal: nominalPratinjau, metode, kanal },
     { aktif: isianValidUntukPratinjau },
   );
   const pratinjau = pratinjauQuery?.data || null;
+  const statusPratinjau = pratinjauQuery?.error?.response?.status;
+  const dataPratinjauErr = pratinjauQuery?.error?.response?.data;
+  const galatObjekPratinjau =
+    dataPratinjauErr?.errors && !Array.isArray(dataPratinjauErr.errors) && typeof dataPratinjauErr.errors === 'object'
+      ? Object.values(dataPratinjauErr.errors)[0]
+      : '';
+  const pesan422Pratinjau =
+    pratinjauQuery?.isError && statusPratinjau === 422
+      ? String(
+          dataPratinjauErr?.errors?.[0]?.message ||
+            galatObjekPratinjau ||
+            dataPratinjauErr?.msg ||
+            'Nominal atau metode pembayaran melebihi batas yang diizinkan.',
+        )
+      : '';
 
   const sibuk = buat.isPending || sinkron.isPending;
   const tutup = () => { if (!sibuk) onTutup(); };
@@ -355,7 +372,9 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
             <span className="mt-l">Ringkasan pembayaran</span>
             {pratinjauQuery?.isFetching && !pratinjau ? (
               <small>Menghitung biaya layanan...</small>
-            ) : pratinjauQuery?.isError && pratinjauQuery.error?.response?.status !== 404 ? (
+            ) : pesan422Pratinjau ? (
+              <p className="kngalat" role="alert" style={{ margin: 0 }}>{pesan422Pratinjau}</p>
+            ) : pratinjauQuery?.isError && statusPratinjau !== 404 ? (
               <div>
                 <small>Rincian biaya layanan belum dapat dimuat.</small>
                 {' '}
@@ -365,11 +384,11 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
               </div>
             ) : (
               <>
-                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominal)}`}</span>
+                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominalPratinjau)}`}</span>
                 {pratinjau && (
                   <span>{`Biaya layanan: ${formatRupiah(pratinjau.biaya_layanan ?? 0)}`}</span>
                 )}
-                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominal)}`}</b>
+                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominalPratinjau)}`}</b>
               </>
             )}
           </div>

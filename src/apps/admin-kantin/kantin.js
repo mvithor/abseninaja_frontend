@@ -123,6 +123,44 @@ export const metaJenisTransaksi = (jenis, tipeMutasi = null) => {
   return { label: jenis || '-', color: 'default', tanda: '' };
 };
 
+export const labelStatusMurid = (status) => {
+  if (status === 'aktif') return 'Aktif';
+  if (status === 'nonaktif') return 'Nonaktif';
+  if (status === 'alumni') return 'Lulus';
+  if (status === 'mutasi_keluar') return 'Pindah / Keluar';
+  return status || '-';
+};
+
+export const labelTahapPg = (tahap) => {
+  if (!tahap) return '';
+  const peta = {
+    BELUM_DIKIRIM: 'Belum dikirim ke PG',
+    SEDANG_KIRIM_PG: 'Sedang mengirim ke PG',
+    MENUNGGU_APPROVE_PG: 'Menunggu persetujuan PG',
+    SEDANG_APPROVE_PG: 'Sedang menyetujui di PG',
+    TERKIRIM_PG: 'Terkirim ke PG',
+    DITAHAN_CHARGEBACK: 'Ditahan karena chargeback',
+    DITOLAK_AUTH_PG_401: 'Kredensial PG ditolak (401)',
+    DITOLAK_AUTH_PG_403: 'Akses PG ditolak (403)',
+  };
+  return peta[tahap] || tahap.replaceAll('_', ' ');
+};
+
+export const labelSumberUnitTransaksi = (trx) => {
+  if (trx?.kantin?.nama_kantin) return trx.kantin.nama_kantin;
+  if (trx?.jenis_transaksi === 'TOPUP') {
+    const kode = String(trx.kode_transaksi || '');
+    const kunci = String(trx.idempotency_key || '');
+    const catatan = String(trx.catatan || '');
+    if (kode.startsWith('TPG-') || kunci.startsWith('pg:') || /^Top-up\s+(QRIS|VA)\b/i.test(catatan)) {
+      return 'Isi Saldo Daring (PG)';
+    }
+    return 'Loket Sekolah';
+  }
+  if (trx?.jenis_transaksi === 'REFUND') return 'Pengembalian Saldo';
+  return '-';
+};
+
 export const metaStatusPencairan = (status) => {
   if (status === 'SELESAI') return { label: 'Selesai', color: 'success' };
   if (status === 'DIPROSES') return { label: 'Sedang Diproses Bank/PG', color: 'info' };

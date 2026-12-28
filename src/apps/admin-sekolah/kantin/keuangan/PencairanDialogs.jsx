@@ -252,6 +252,7 @@ BuatPencairanDialog.propTypes = {
   kantinAwalId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   sibuk: PropTypes.bool,
   errorServer: PropTypes.string,
+  warningServer: PropTypes.string,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };
@@ -261,6 +262,7 @@ export const UbahStatusPencairanDialog = ({
   pencairan,
   sibuk = false,
   errorServer = '',
+  warningServer = '',
   onKirim,
   onTutup,
 }) => {
@@ -305,6 +307,11 @@ export const UbahStatusPencairanDialog = ({
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-ubah-pencairan">Perbarui Status Settlement Pencairan</DialogTitle>
         <DialogContent dividers>
+          {warningServer && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              {warningServer}
+            </Alert>
+          )}
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
               {pesanError}
@@ -389,6 +396,7 @@ UbahStatusPencairanDialog.propTypes = {
   pencairan: PropTypes.object,
   sibuk: PropTypes.bool,
   errorServer: PropTypes.string,
+  warningServer: PropTypes.string,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };
