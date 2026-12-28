@@ -4,11 +4,9 @@ import { useSelector } from 'react-redux';
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
-  Box,
   Button,
   Chip,
   CircularProgress,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -27,7 +25,9 @@ import {
   IconWallet,
 } from '@tabler/icons-react';
 import PageContainer from 'src/components/container/PageContainer';
-import DashboardCard from 'src/components/shared/DashboardCard';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import KpiKantinRow from 'src/apps/admin-kantin/dashboard/KpiKantinRow';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
@@ -79,43 +79,21 @@ const DashboardAdminKantin = () => {
 
   return (
     <PageContainer title="Dashboard Admin Kantin" description="Ringkasan operasional dan keuangan kantin cashless">
-      <Box sx={{ pb: 5 }}>
-        <Stack spacing={3}>
-          {/* Header Identitas Unit Kantin */}
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
-          <Box>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
-              <Typography variant="h4">{kantin?.nama_kantin || 'Dashboard Admin Kantin'}</Typography>
-              <Chip size="small" label={statusUnit.label} color={statusUnit.color} />
-              {rekon && (
-                <Chip
-                  size="small"
-                  icon={rekon.seimbang ? <IconCheck size={14} /> : <IconAlertTriangle size={14} />}
-                  label={rekon.seimbang ? 'Ledger Seimbang' : 'Selisih Terdeteksi'}
-                  color={rekon.seimbang ? 'success' : 'error'}
-                  variant="outlined"
-                />
-              )}
-            </Box>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-              Pengelola: {user?.name || kantin?.admin_pengelola?.nama || 'Admin Kantin'}
-              {kantin?.lokasi ? ` · Lokasi: ${kantin.lokasi}` : ''}
-              {kantin?.penanggung_jawab ? ` · PJ: ${kantin.penanggung_jawab}` : ''}
-            </Typography>
-          </Box>
-
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <Button
-              variant="contained"
-              startIcon={<IconShoppingCart size={18} />}
-              disabled={!unitAktif}
-              onClick={() => navigate('/dashboard/admin-kantin/kasir')}
-            >
-              Buka Kasir POS
-            </Button>
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul={kantin?.nama_kantin || 'Dashboard Admin Kantin'}
+            sub={[
+              `Pengelola: ${user?.name || kantin?.admin_pengelola?.nama || 'Admin Kantin'}`,
+              kantin?.lokasi ? `Lokasi: ${kantin.lokasi}` : '',
+              kantin?.penanggung_jawab ? `PJ: ${kantin.penanggung_jawab}` : '',
+              statusUnit.label,
+              rekon ? (rekon.seimbang ? 'Ledger seimbang' : 'Selisih terdeteksi') : '',
+            ]}
+          >
             <Button
               variant="outlined"
-              startIcon={<IconWallet size={18} />}
+              startIcon={<IconWallet size={17} />}
               disabled={!unitAktif}
               onClick={() => navigate('/dashboard/admin-kantin/dompet')}
             >
@@ -123,89 +101,82 @@ const DashboardAdminKantin = () => {
             </Button>
             <Button
               variant="outlined"
-              color="secondary"
-              startIcon={<IconToolsKitchen2 size={18} />}
+              startIcon={<IconToolsKitchen2 size={17} />}
               disabled={!unitAktif}
               onClick={() => navigate('/dashboard/admin-kantin/menu')}
             >
               Kelola Menu
             </Button>
-          </Stack>
-        </Box>
-
-        {/* Kartu KPI Utama */}
-        {rekonQuery.isError ? (
-          <Alert
-            severity="error"
-            action={
-              <Button color="inherit" size="small" onClick={() => rekonQuery.refetch()}>
-                Coba lagi
-              </Button>
-            }
-          >
-            {pesanGalatKantin(rekonQuery.error, 'Gagal memuat ringkasan keuangan kantin.')}
-          </Alert>
-        ) : (
-          <KpiKantinRow
-            saldoMengendap={kantin?.saldo_mengendap ?? 0}
-            rekonsiliasi={rekon}
-            isLoading={rekonQuery.isLoading}
-            onBukaPencairan={() => navigate('/dashboard/admin-kantin/pencairan')}
-            onBukaTransaksi={() => navigate('/dashboard/admin-kantin/transaksi')}
-          />
-        )}
-
-        {/* Transaksi Terbaru */}
-        <DashboardCard
-          title="Transaksi Terbaru"
-          subtitle="5 mutasi terakhir pada unit kantin ini"
-          action={
             <Button
-              size="small"
-              variant="text"
-              startIcon={<IconReceipt size={16} />}
-              sx={{ textTransform: 'none' }}
-              onClick={() => navigate('/dashboard/admin-kantin/transaksi')}
+              variant="contained"
+              startIcon={<IconShoppingCart size={17} />}
+              disabled={!unitAktif}
+              onClick={() => navigate('/dashboard/admin-kantin/kasir')}
             >
-              Lihat semua
+              Buka Kasir POS
             </Button>
-          }
-        >
-          <Paper variant="outlined">
+          </KepalaHalaman>
+
+          {/* Kartu KPI Utama */}
+          {rekonQuery.isError ? (
+            <Alert
+              severity="error"
+              action={
+                <Button color="inherit" size="small" onClick={() => rekonQuery.refetch()}>
+                  Coba lagi
+                </Button>
+              }
+            >
+              {pesanGalatKantin(rekonQuery.error, 'Gagal memuat ringkasan keuangan kantin.')}
+            </Alert>
+          ) : (
+            <KpiKantinRow
+              saldoMengendap={kantin?.saldo_mengendap ?? 0}
+              rekonsiliasi={rekon}
+              isLoading={rekonQuery.isLoading}
+              onBukaPencairan={() => navigate('/dashboard/admin-kantin/pencairan')}
+              onBukaTransaksi={() => navigate('/dashboard/admin-kantin/transaksi')}
+            />
+          )}
+
+          {/* Transaksi Terbaru */}
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Transaksi terbaru</h2>
+                <p>5 mutasi terakhir pada unit kantin ini.</p>
+              </div>
+              <Stack direction="row" spacing={1} alignItems="center">
+                {rekon && (
+                  <Chip
+                    size="small"
+                    icon={rekon.seimbang ? <IconCheck size={14} /> : <IconAlertTriangle size={14} />}
+                    label={rekon.seimbang ? 'Ledger Seimbang' : 'Selisih Terdeteksi'}
+                    color={rekon.seimbang ? 'success' : 'error'}
+                    variant="outlined"
+                  />
+                )}
+                <Button
+                  size="small"
+                  variant="outlined"
+                  startIcon={<IconReceipt size={16} />}
+                  onClick={() => navigate('/dashboard/admin-kantin/transaksi')}
+                >
+                  Lihat semua
+                </Button>
+              </Stack>
+            </div>
+
             <TableContainer>
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell>
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Waktu
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Kode Transaksi
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Jenis
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Siswa
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="right">
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Nominal
-                      </Typography>
-                    </TableCell>
-                    <TableCell align="center">
-                      <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                        Detail
-                      </Typography>
-                    </TableCell>
+                    <TableCell>Waktu</TableCell>
+                    <TableCell>Kode Transaksi</TableCell>
+                    <TableCell>Jenis</TableCell>
+                    <TableCell>Siswa</TableCell>
+                    <TableCell align="right">Nominal</TableCell>
+                    <TableCell align="center">Detail</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -264,10 +235,9 @@ const DashboardAdminKantin = () => {
                 </TableBody>
               </Table>
             </TableContainer>
-          </Paper>
-        </DashboardCard>
-      </Stack>
-    </Box>
+          </section>
+        </div>
+      </Bingkai>
 
       <StrukTransaksiDialog
         buka={Boolean(trxDipilihId)}

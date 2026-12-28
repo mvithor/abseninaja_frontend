@@ -44,14 +44,14 @@ const pos = () => renderDangkal(m.pos.default, {});
 const namaKartu = (r) => semua(r.render(), 'CardActionArea')
   .map((kartu) => cariSemua(kartu, (el, n) => n === 'Typography' && el.props.variant === 'subtitle2').map(teksPohon).join(''));
 const tombolMuat = (r) => semua(r.render(), 'Button').find((el) => teksPohon(el).includes('Muat Menu Lainnya'));
-const keranjang = (r) => semua(r.render(), 'DashboardCard').map((el) => el.props.title).find((t) => t?.startsWith('2.'));
+const keranjang = (r) => cariSemua(r.render(), (el) => el.type === 'h2').map(teksPohon).find((t) => t?.startsWith('2.'));
 
 test('kata cari dan kategori dikirim ke server per halaman, satu permintaan per halaman', async () => {
   const r = pos();
   await opsiMenu.queryFn({ pageParam: opsiMenu.initialPageParam });
   assert.deepEqual(terkirim.at(-1).params, { is_tersedia: true, limit: 100, page: 1 });
 
-  cariSemua(r.render(), (_el, n) => n === 'SearchButton')[0].props.onChange({ target: { value: '  nasi  ' } });
+  cariSemua(r.render(), (_el, n) => n === 'KolomCari')[0].props.onUbah('  nasi  ');
   cariSemua(r.render(), (el) => el.props.label === 'Minuman' && el.props.clickable)[0].props.onClick();
   r.render();
   r.render();
@@ -85,7 +85,7 @@ test('menu ke-101 tampil sesudah dimuat, tanpa menu ganda, dan keranjang tidak h
 
   hasilMenu = { data: { pages: [halaman(1, 50, 51, 2)] }, hasNextPage: false };
   assert.deepEqual(namaKartu(r), ['Menu 50', 'Menu 51']);
-  assert.equal(keranjang(r), '2. Keranjang Belanja (1)');
+  assert.equal(keranjang(r), '2. Keranjang belanja (1)');
 });
 
 test('gagal memuat halaman berikutnya tidak menghilangkan menu yang sudah tampil', () => {

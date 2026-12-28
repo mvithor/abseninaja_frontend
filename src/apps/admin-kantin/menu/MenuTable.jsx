@@ -5,7 +5,6 @@ import {
   Chip,
   CircularProgress,
   IconButton,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -53,43 +52,18 @@ const MenuTable = ({
   const baseIndex = page * rowsPerPage;
 
   return (
-    <Paper variant="outlined">
-      <TableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  No
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Nama Menu
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Kategori
-                </Typography>
-              </TableCell>
-              <TableCell align="right">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Harga
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Aksi
-                </Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
+    <TableContainer>
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableCell>No</TableCell>
+            <TableCell>Nama Menu</TableCell>
+            <TableCell align="center">Kategori</TableCell>
+            <TableCell align="right">Harga</TableCell>
+            <TableCell align="center">Status</TableCell>
+            <TableCell align="center">Aksi</TableCell>
+          </TableRow>
+        </TableHead>
           <TableBody>
             {isLoading ? (
               <BarisTengah>
@@ -186,7 +160,6 @@ const MenuTable = ({
           </TableFooter>
         </Table>
       </TableContainer>
-    </Paper>
   );
 };
 

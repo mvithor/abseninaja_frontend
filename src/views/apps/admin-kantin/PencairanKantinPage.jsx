@@ -30,8 +30,11 @@ import { IconAlertTriangle, IconBuildingBank, IconCashBanknote, IconCheck } from
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import KartuAngka from 'src/components/ui/KartuAngka';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ajukanPencairanMandiri,
@@ -200,239 +203,241 @@ const PencairanKantinPage = () => {
 
   return (
     <PageContainer title="Pencairan & Rekonsiliasi Kantin" description="Tarik dana mandiri, rekening bank, dan rekonsiliasi saldo kantin">
-      <Stack spacing={3}>
-        <Alerts error={errorMsg} success={successMsg} />
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Pencairan & Rekonsiliasi"
+            sub={['Kelola rekening bank tujuan, tarik dana mandiri via Payment Gateway, dan pantau rekonsiliasi saldo kantin.']}
+          >
+            <Button
+              variant="contained"
+              startIcon={<IconCashBanknote size={18} />}
+              disabled={!bisaTarikMandiri}
+              onClick={() => {
+                setGalatTarik('');
+                setKunciIdemTarik(buatKunciIdempotensi('pcr'));
+                setNominalTarik(String(ringkas?.saldo_siap_cair || 50000));
+                setBukaTarik(true);
+              }}
+            >
+              Tarik Dana ke Rekening
+            </Button>
+          </KepalaHalaman>
 
-        {/* Rekening Bank & Tarik Dana Mandiri (PG Outbound) */}
-        <Grid container spacing={3}>
-          <Grid size={{ xs: 12, md: 5 }}>
-            <ParentCard title="Rekening Bank Kantin">
-              {rekeningQuery.isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
-              ) : (
-                <Stack spacing={2}>
-                  {rekData?.rekening_aktif ? (
-                    <Paper variant="outlined" sx={{ p: 2 }}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-                        <Typography variant="subtitle2" fontWeight={700}>{rekData.rekening_aktif.nama_bank}</Typography>
-                        <Chip size="small" label="Disetujui" color="success" />
-                      </Stack>
-                      <Typography variant="h5" fontWeight={700} sx={{ letterSpacing: 0.5 }}>
-                        {rekData.rekening_aktif.nomor_rekening}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                        a.n. {rekData.rekening_aktif.nama_pemilik}
-                      </Typography>
-                    </Paper>
-                  ) : (
-                    <Alert severity="warning">
-                      Belum ada rekening bank yang disetujui Admin Sekolah. Daftarkan rekening terlebih dahulu untuk menarik dana.
-                    </Alert>
-                  )}
+          <Alerts error={errorMsg} success={successMsg} />
 
-                  {rekData?.pengajuan_menunggu && (
-                    <Alert severity="info">
-                      Pengajuan rekening {rekData.pengajuan_menunggu.nama_bank} ({rekData.pengajuan_menunggu.nomor_rekening}) sedang menunggu persetujuan Admin Sekolah.
-                    </Alert>
-                  )}
-
-                  {rekData?.riwayat?.[0]?.status === 'DITOLAK' && !rekData?.pengajuan_menunggu && (
-                    <Alert severity="error">
-                      Pengajuan rekening terakhir ditolak: {rekData.riwayat[0].alasan_tolak || '-'}
-                    </Alert>
-                  )}
-
-                  <Button
-                    variant="outlined"
-                    startIcon={<IconBuildingBank size={18} />}
-                    disabled={Boolean(rekData?.pengajuan_menunggu)}
-                    onClick={() => {
-                      setGalatRekening('');
-                      setBukaRekening(true);
-                    }}
-                  >
-                    {rekData?.rekening_aktif ? 'Ajukan Ganti Rekening' : 'Daftarkan Rekening Bank'}
-                  </Button>
-                </Stack>
-              )}
-            </ParentCard>
-          </Grid>
-
-          <Grid size={{ xs: 12, md: 7 }}>
-            <ParentCard title="Tarik Dana Mandiri (Payment Gateway)">
-              {ringkasanQuery.isLoading ? (
-                <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
-              ) : (
-                <Stack spacing={2}>
-                  {ringkas && !ringkas.topup_tunai_ditutup && (
-                    <Alert severity="warning">
-                      Tarik dana mandiri lewat Payment Gateway baru aktif setelah Admin Sekolah menutup isi saldo tunai untuk sekolah ini.
-                    </Alert>
-                  )}
-
-                  <Grid container spacing={2}>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <Paper variant="outlined" sx={{ p: 1.5 }}>
-                        <Typography variant="caption" color="text.secondary">Saldo Siap Cair (&gt;24 jam)</Typography>
-                        <Typography variant="h4" fontWeight={700} color="success.main" sx={{ mt: 0.5 }}>
-                          {formatRupiah(ringkas?.saldo_siap_cair ?? 0)}
+          {/* Rekening Bank & Tarik Dana Mandiri (PG Outbound) */}
+          <Grid container spacing={2.5}>
+            <Grid size={{ xs: 12, md: 5 }}>
+              <section className="ktn-kartu" style={{ height: '100%' }}>
+                <div className="ktn-kartu-judul">
+                  <div>
+                    <h2>Rekening bank kantin</h2>
+                    <p>Rekening penerima pencairan yang telah disetujui Admin Sekolah.</p>
+                  </div>
+                </div>
+                {rekeningQuery.isLoading ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
+                ) : (
+                  <Stack spacing={2}>
+                    {rekData?.rekening_aktif ? (
+                      <Paper variant="outlined" sx={{ p: 2 }}>
+                        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
+                          <Typography variant="subtitle2" fontWeight={700}>{rekData.rekening_aktif.nama_bank}</Typography>
+                          <Chip size="small" label="Disetujui" color="success" />
+                        </Stack>
+                        <Typography variant="h5" fontWeight={700} sx={{ letterSpacing: 0.5 }}>
+                          {rekData.rekening_aktif.nomor_rekening}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                          a.n. {rekData.rekening_aktif.nama_pemilik}
                         </Typography>
                       </Paper>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <Paper variant="outlined" sx={{ p: 1.5 }}>
-                        <Typography variant="caption" color="text.secondary">Masa Tunggu (&lt;24 jam)</Typography>
-                        <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
-                          {formatRupiah(ringkas?.penjualan_belum_matang_24_jam ?? 0)}
-                        </Typography>
-                      </Paper>
-                    </Grid>
-                    <Grid size={{ xs: 12, sm: 4 }}>
-                      <Paper variant="outlined" sx={{ p: 1.5 }}>
-                        <Typography variant="caption" color="text.secondary">Sisa Kuota Otomatis Hari Ini</Typography>
-                        <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
-                          {formatRupiah(ringkas?.sisa_batas_harian_otomatis ?? 5000000)}
-                        </Typography>
-                      </Paper>
-                    </Grid>
-                  </Grid>
+                    ) : (
+                      <Alert severity="warning">
+                        Belum ada rekening bank yang disetujui Admin Sekolah. Daftarkan rekening terlebih dahulu untuk menarik dana.
+                      </Alert>
+                    )}
 
-                  <Typography variant="caption" color="text.secondary">
-                    Ketentuan: minimal {formatRupiah(ringkas?.minimal_tarik ?? 50000)}, biaya transfer {formatRupiah(biayaTransfer)} ditanggung pedagang, total penarikan &gt; {formatRupiah(ringkas?.batas_harian_otomatis ?? 5000000)}/hari menunggu persetujuan Super Admin.
-                  </Typography>
+                    {rekData?.pengajuan_menunggu && (
+                      <Alert severity="info">
+                        Pengajuan rekening {rekData.pengajuan_menunggu.nama_bank} ({rekData.pengajuan_menunggu.nomor_rekening}) sedang menunggu persetujuan Admin Sekolah.
+                      </Alert>
+                    )}
 
-                  <Box>
+                    {rekData?.riwayat?.[0]?.status === 'DITOLAK' && !rekData?.pengajuan_menunggu && (
+                      <Alert severity="error">
+                        Pengajuan rekening terakhir ditolak: {rekData.riwayat[0].alasan_tolak || '-'}
+                      </Alert>
+                    )}
+
                     <Button
-                      variant="contained"
-                      startIcon={<IconCashBanknote size={18} />}
-                      disabled={!bisaTarikMandiri}
+                      variant="outlined"
+                      startIcon={<IconBuildingBank size={18} />}
+                      disabled={Boolean(rekData?.pengajuan_menunggu)}
                       onClick={() => {
-                        setGalatTarik('');
-                        setKunciIdemTarik(buatKunciIdempotensi('pcr'));
-                        setNominalTarik(String(ringkas?.saldo_siap_cair || 50000));
-                        setBukaTarik(true);
+                        setGalatRekening('');
+                        setBukaRekening(true);
                       }}
                     >
-                      Tarik Dana ke Rekening
+                      {rekData?.rekening_aktif ? 'Ajukan Ganti Rekening' : 'Daftarkan Rekening Bank'}
                     </Button>
-                  </Box>
-                </Stack>
-              )}
-            </ParentCard>
-          </Grid>
-        </Grid>
+                  </Stack>
+                )}
+              </section>
+            </Grid>
 
-        {/* Panel Audit Rekonsiliasi Ledger Unit Kantin */}
-        <ParentCard title="Rekonsiliasi Ledger Kantin">
-          {rekonQuery.isLoading ? (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-              <CircularProgress />
-            </Box>
-          ) : rekonQuery.isError ? (
-            <Alert
-              severity="error"
-              action={
-                <Button color="inherit" size="small" onClick={() => rekonQuery.refetch()}>
-                  Coba lagi
-                </Button>
-              }
-            >
-              {pesanGalatKantin(rekonQuery.error, 'Gagal memuat laporan rekonsiliasi.')}
-            </Alert>
-          ) : (
-            <Stack spacing={2}>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-                <Typography variant="body2" color="text.secondary">
-                  Rumus audit: Total Belanja − Total Reversal − Total Pencairan Aktif = Saldo Mengendap Seharusnya
-                </Typography>
-                <Chip
-                  icon={rekon?.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
-                  label={rekon?.seimbang ? 'Ledger Seimbang (0 Selisih)' : `Selisih ${formatRupiah(rekon?.selisih_kantin ?? 0)}`}
-                  color={rekon?.seimbang ? 'success' : 'error'}
-                />
-              </Box>
+            <Grid size={{ xs: 12, md: 7 }}>
+              <section className="ktn-kartu" style={{ height: '100%' }}>
+                <div className="ktn-kartu-judul">
+                  <div>
+                    <h2>Tarik dana mandiri (Payment Gateway)</h2>
+                    <p>Penjualan yang sudah melewati 24 jam dapat ditarik langsung ke rekening disetujui.</p>
+                  </div>
+                </div>
+                {ringkasanQuery.isLoading ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}><CircularProgress size={28} /></Box>
+                ) : (
+                  <Stack spacing={2}>
+                    {ringkas && !ringkas.topup_tunai_ditutup && (
+                      <Alert severity="warning">
+                        Tarik dana mandiri lewat Payment Gateway baru aktif setelah Admin Sekolah menutup isi saldo tunai untuk sekolah ini.
+                      </Alert>
+                    )}
 
-              <Grid container spacing={2}>
-                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="caption" color="text.secondary">Saldo Mengendap Tercatat</Typography>
-                    <Typography variant="h4" fontWeight={700} color="primary.main" sx={{ mt: 0.5 }}>
-                      {formatRupiah(rincian?.saldo_mengendap_tercatat ?? rekon?.kantin_saldo_mengendap_tercatat ?? 0)}
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="caption" color="text.secondary">Saldo Mengendap Seharusnya</Typography>
-                    <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
-                      {formatRupiah(rincian?.saldo_mengendap_seharusnya ?? rekon?.kantin_saldo_mengendap_seharusnya ?? 0)}
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="caption" color="text.secondary">Belanja Netto (Belanja − Reversal)</Typography>
-                    <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
-                      {formatRupiah((rekon?.total_belanja ?? 0) - (rekon?.total_reversal ?? 0))}
-                    </Typography>
-                  </Paper>
-                </Grid>
-                <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-                  <Paper variant="outlined" sx={{ p: 2 }}>
-                    <Typography variant="caption" color="text.secondary">Total Pencairan Aktif</Typography>
-                    <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
-                      {formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
-                    </Typography>
+                    <Grid container spacing={2}>
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <Paper variant="outlined" sx={{ p: 1.75, height: '100%' }}>
+                          <Typography variant="caption" color="text.secondary">Saldo Siap Cair (&gt;24 jam)</Typography>
+                          <Typography variant="h4" fontWeight={700} color="success.main" sx={{ mt: 0.5 }}>
+                            {formatRupiah(ringkas?.saldo_siap_cair ?? 0)}
+                          </Typography>
+                        </Paper>
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <Paper variant="outlined" sx={{ p: 1.75, height: '100%' }}>
+                          <Typography variant="caption" color="text.secondary">Masa Tunggu (&lt;24 jam)</Typography>
+                          <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
+                            {formatRupiah(ringkas?.penjualan_belum_matang_24_jam ?? 0)}
+                          </Typography>
+                        </Paper>
+                      </Grid>
+                      <Grid size={{ xs: 12, sm: 4 }}>
+                        <Paper variant="outlined" sx={{ p: 1.75, height: '100%' }}>
+                          <Typography variant="caption" color="text.secondary">Kuota Otomatis Hari Ini</Typography>
+                          <Typography variant="h4" fontWeight={700} sx={{ mt: 0.5 }}>
+                            {formatRupiah(ringkas?.sisa_batas_harian_otomatis ?? 5000000)}
+                          </Typography>
+                        </Paper>
+                      </Grid>
+                    </Grid>
+
                     <Typography variant="caption" color="text.secondary">
-                      Menunggu: {formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}
-                      {(rekon?.total_pencairan_diproses_pg ?? 0) > 0
-                        ? ` · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
-                        : ''}
+                      Ketentuan: minimal {formatRupiah(ringkas?.minimal_tarik ?? 50000)}, biaya transfer {formatRupiah(biayaTransfer)} ditanggung pedagang, total penarikan &gt; {formatRupiah(ringkas?.batas_harian_otomatis ?? 5000000)}/hari menunggu persetujuan Super Admin.
                     </Typography>
-                  </Paper>
-                </Grid>
-              </Grid>
-            </Stack>
-          )}
-        </ParentCard>
+                  </Stack>
+                )}
+              </section>
+            </Grid>
+          </Grid>
 
-        {/* Tabel Riwayat Pencairan */}
-        <ParentCard title="Riwayat Pencairan Dana Kantin">
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, gap: 1.5, flexWrap: 'wrap' }}>
-            <Typography variant="body2" color="text.secondary">
-              Mencakup pencairan mandiri Payment Gateway maupun pencairan yang dicatat Bendahara / Admin Sekolah.
-            </Typography>
-            <CustomSelect
-              size="small"
-              displayEmpty
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(0);
-              }}
-              sx={{ minWidth: 200 }}
-            >
-              <MenuItem value="">Semua Status</MenuItem>
-              <MenuItem value="MENUNGGU">Menunggu</MenuItem>
-              <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
-              <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
-              <MenuItem value="SELESAI">Selesai</MenuItem>
-              <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
-            </CustomSelect>
-          </Box>
+          {/* Panel Audit Rekonsiliasi Ledger Unit Kantin */}
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Rekonsiliasi ledger kantin</h2>
+                <p>Rumus audit: Total Belanja − Total Reversal − Total Pencairan Aktif = Saldo Mengendap Seharusnya.</p>
+              </div>
+              {rekon && (
+                <Chip
+                  icon={rekon.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
+                  label={rekon.seimbang ? 'Ledger Seimbang (0 Selisih)' : `Selisih ${formatRupiah(rekon.selisih_kantin ?? 0)}`}
+                  color={rekon.seimbang ? 'success' : 'error'}
+                />
+              )}
+            </div>
+            {rekonQuery.isLoading ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
+                <CircularProgress />
+              </Box>
+            ) : rekonQuery.isError ? (
+              <Alert
+                severity="error"
+                action={
+                  <Button color="inherit" size="small" onClick={() => rekonQuery.refetch()}>
+                    Coba lagi
+                  </Button>
+                }
+              >
+                {pesanGalatKantin(rekonQuery.error, 'Gagal memuat laporan rekonsiliasi.')}
+              </Alert>
+            ) : (
+              <div className="ktn-kpi">
+                <KartuAngka
+                  label="Saldo mengendap tercatat"
+                  angka={formatRupiah(rincian?.saldo_mengendap_tercatat ?? rekon?.kantin_saldo_mengendap_tercatat ?? 0)}
+                  keterangan="Hak penjualan tersimpan di buku besar"
+                />
+                <KartuAngka
+                  label="Saldo mengendap seharusnya"
+                  angka={formatRupiah(rincian?.saldo_mengendap_seharusnya ?? rekon?.kantin_saldo_mengendap_seharusnya ?? 0)}
+                  keterangan="Hasil hitung rumus rekonsiliasi"
+                />
+                <KartuAngka
+                  label="Belanja netto"
+                  angka={formatRupiah((rekon?.total_belanja ?? 0) - (rekon?.total_reversal ?? 0))}
+                  keterangan="Total belanja dikurangi reversal"
+                />
+                <KartuAngka
+                  label="Total pencairan aktif"
+                  angka={formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
+                  keterangan={
+                    (rekon?.total_pencairan_diproses_pg ?? 0) > 0
+                      ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
+                      : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
+                  }
+                />
+              </div>
+            )}
+          </section>
 
-          <Paper variant="outlined">
+          {/* Tabel Riwayat Pencairan */}
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Riwayat pencairan dana kantin</h2>
+                <p>Mencakup pencairan mandiri Payment Gateway maupun pencairan yang dicatat Bendahara / Admin Sekolah.</p>
+              </div>
+              <CustomSelect
+                size="small"
+                displayEmpty
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(0);
+                }}
+                sx={{ minWidth: 200 }}
+              >
+                <MenuItem value="">Semua Status</MenuItem>
+                <MenuItem value="MENUNGGU">Menunggu</MenuItem>
+                <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
+                <MenuItem value="SELESAI">Selesai</MenuItem>
+                <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
+              </CustomSelect>
+            </div>
+
             <TableContainer>
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Waktu</Typography></TableCell>
-                    <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Kode Pencairan</Typography></TableCell>
-                    <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Metode</Typography></TableCell>
-                    <TableCell align="right"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Nominal / Diterima</Typography></TableCell>
-                    <TableCell align="right"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Saldo Sesudah</Typography></TableCell>
-                    <TableCell align="center"><Typography variant="h6" sx={{ fontSize: '1rem' }}>Status</Typography></TableCell>
-                    <TableCell><Typography variant="h6" sx={{ fontSize: '1rem' }}>Rekening / Ref</Typography></TableCell>
+                    <TableCell>Waktu</TableCell>
+                    <TableCell>Kode Pencairan</TableCell>
+                    <TableCell align="center">Metode</TableCell>
+                    <TableCell align="right">Nominal / Diterima</TableCell>
+                    <TableCell align="right">Saldo Sesudah</TableCell>
+                    <TableCell align="center">Status</TableCell>
+                    <TableCell>Rekening / Ref</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -503,9 +508,9 @@ const PencairanKantinPage = () => {
                 </TableFooter>
               </Table>
             </TableContainer>
-          </Paper>
-        </ParentCard>
-      </Stack>
+          </section>
+        </div>
+      </Bingkai>
 
       {/* Dialog Daftarkan / Ganti Rekening Bank */}
       <Dialog open={bukaRekening} onClose={() => !rekeningMutation.isPending && setBukaRekening(false)} maxWidth="sm" fullWidth>
