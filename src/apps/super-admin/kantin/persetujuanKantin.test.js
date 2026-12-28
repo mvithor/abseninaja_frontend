@@ -319,4 +319,97 @@ describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
     assert.equal(dikirim[0].v.payload.referensi_eksternal, 'IRIS-REF-991');
     assert.equal(dikirim[0].v.payload.bukti_manual, 'Dashboard IRIS #991');
   });
+
+  it('referensi_eksternal dibatasi 3-100 karakter, dikunci jika sudah terisi, status mentah tidak tampil, dan dialogTakPasti tidak bocor antar dialog', async () => {
+    const opsiMutasi = [];
+    globalThis.__uji = {
+      state: { user: { userId: 1, role: 'super admin' } },
+      queryClient: { invalidateQueries: () => {} },
+      useMutation: (opsi) => {
+        opsiMutasi.push(opsi);
+        return { mutate: () => {}, isPending: false };
+      },
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] === 'sa-kantin-pencairan') {
+          return {
+            isLoading: false,
+            isError: false,
+            data: {
+              items: [
+                {
+                  id: 81,
+                  kode_pencairan: 'DISB-81',
+                  status: 'DIPROSES',
+                  nominal: 100000,
+                  nominal_diterima: 97500,
+                  kantin: { nama_kantin: 'Kantin A' },
+                  sekolah: { nama: 'SMAN 1' },
+                  referensi_eksternal: 'IRIS-SUDAH-ADA',
+                },
+                {
+                  id: 82,
+                  kode_pencairan: 'DISB-82',
+                  status: 'DIPROSES',
+                  nominal: 100000,
+                  nominal_diterima: 97500,
+                  kantin: { nama_kantin: 'Kantin B' },
+                  sekolah: { nama: 'SMAN 1' },
+                  referensi_eksternal: '',
+                },
+              ],
+            },
+            refetch: () => {},
+          };
+        }
+        if (opsi.queryKey[0] === 'sa-kantin-saldo-kecil') {
+          return {
+            isLoading: false,
+            isError: false,
+            data: {
+              biaya_transfer: 2500,
+              items: [{ siswa_id: 's-1', nama_sekolah: 'SMAN 1', nama_siswa: 'Budi', status: 'mutasi_keluar', nis: '123', saldo: 1000 }],
+            },
+            refetch: () => {},
+          };
+        }
+        return { isLoading: false, isError: false, data: { items: [] }, refetch: () => {} };
+      },
+    };
+    const r = renderDangkal(m.halaman.default, {});
+
+    // 1) Baris dengan referensi_eksternal tersimpan: field dikunci (disabled)
+    const btnsManual = cariSemua(r.render(), (el, n) => n === 'Button' && /Selesaikan Manual/.test(teksPohon(el)));
+    btnsManual[0].props.onClick();
+    let dialog = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    let inputRef = cariSemua(dialog, (el, n) => n === 'TextField' && /Nomor Referensi Penyedia \/ IRIS/i.test(el.props.label || ''))[0];
+    assert.equal(inputRef.props.disabled, true);
+
+    // Simulasikan hasil tak pasti pada dialog 1, lalu tutup lewat Batal dan buka dialog baris 2 -> peringatan tidak bocor
+    const mutasiManualPencairan = opsiMutasi[2];
+    const ctx = await mutasiManualPencairan.onMutate({});
+    mutasiManualPencairan.onError({ response: { status: 504 } }, {}, ctx);
+    dialog = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    assert.equal(cariSemua(dialog, (el, n) => n === 'Alert' && el.props.severity === 'warning').length, 1);
+    cariSemua(dialog, (el, n) => n === 'Button' && /^Batal$/.test(teksPohon(el).trim()))[0].props.onClick();
+
+    // 2) Buka baris 2 tanpa referensi: peringatan bersih, input aktif, <3 karakter menonaktifkan tombol Simpan
+    cariSemua(r.render(), (el, n) => n === 'Button' && /Selesaikan Manual/.test(teksPohon(el)))[1].props.onClick();
+    dialog = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    assert.equal(cariSemua(dialog, (el, n) => n === 'Alert' && el.props.severity === 'warning').length, 0);
+    inputRef = cariSemua(dialog, (el, n) => n === 'TextField' && /Nomor Referensi Penyedia \/ IRIS/i.test(el.props.label || ''))[0];
+    const inputBukti = cariSemua(dialog, (el, n) => n === 'TextField' && /Nomor Bukti/i.test(el.props.label || ''))[0];
+    assert.equal(inputRef.props.disabled, false);
+    assert.equal(inputRef.props.inputProps.maxLength, 100);
+    inputBukti.props.onChange({ target: { value: 'Bukti sah' } });
+    inputRef.props.onChange({ target: { value: 'ab' } }); // < 3 karakter
+    dialog = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    const btnSimpan = cariSemua(dialog, (el, n) => n === 'Button' && /Simpan Keputusan Manual/.test(teksPohon(el)))[0];
+    assert.equal(btnSimpan.props.disabled, true);
+
+    // 3) Tab saldo kecil memetakan mutasi_keluar -> Pindah / Keluar, tanpa status mentah
+    pindahTab(r, 3);
+    const teksTab3 = teksPohon(r.render());
+    assert.match(teksTab3, /Pindah \/ Keluar/);
+    assert.doesNotMatch(teksTab3, /mutasi_keluar/);
+  });
 });

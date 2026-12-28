@@ -10,8 +10,12 @@ let m;
 before(async () => {
   m = await muatModulUji({
     rq: '@tanstack/react-query',
+    hasil: 'src/utils/hasilTidakPasti.js',
     dompetKantin: 'src/views/apps/admin-kantin/DompetSiswaPage.jsx',
     dompetSekolah: 'src/views/apps/admin-sekolah/kantin/DompetSekolahPage.jsx',
+    pencairanKantin: 'src/views/apps/admin-kantin/PencairanKantinPage.jsx',
+    keuanganSekolah: 'src/views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx',
+    menuKantin: 'src/views/apps/admin-kantin/MenuKantinPage.jsx',
   }, { tiruan: TIRUAN_KANTIN });
 });
 
@@ -126,4 +130,152 @@ test('Admin Kantin & Admin Sekolah: tombol Top-Up sembunyi selama pengaturan mas
     };
     assert.equal(tombolTopup(renderDangkal(m.dompetSekolah.default, {}).render()).length, 0);
   }
+});
+
+test('PencairanKantinPage: kirim ulang nominal sama sesudah timeout tetap lolos meski saldo siap cair tersegar jadi Rp 0, dan profil ikut diinvalidasi', async () => {
+  m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+  const diinvalidasi = [];
+  const panggilan = [];
+  let saldoSiapCair = 100000;
+  let tanggapan = () => Promise.reject(Object.assign(new Error('504'), { response: { status: 504 } }));
+
+  const qc = new m.rq.QueryClient();
+  qc.invalidateQueries = (arg) => diinvalidasi.push(arg.queryKey[0]);
+
+  globalThis.__uji = {
+    state: { user: { userId: 1 } },
+    outlet: { profil: { kantin: { id: 9, nama_kantin: 'Kantin A' } }, unitAktif: true },
+    queryClient: qc,
+    useMutation: mutasiTiruan,
+    useQuery: (opsi) => {
+      if (opsi.queryKey[0] === 'kantin-pencairan-ringkasan') {
+        return {
+          isSuccess: true,
+          isLoading: false,
+          isError: false,
+          data: {
+            topup_tunai_ditutup: true,
+            punya_rekening_disetujui: true,
+            saldo_siap_cair: saldoSiapCair,
+            minimal_tarik: 50000,
+            biaya_transfer: 2500,
+            batas_harian_otomatis: 5000000,
+          },
+        };
+      }
+      return { data: { items: [] }, isLoading: false, isError: false, isSuccess: true };
+    },
+    http: async ({ data }) => {
+      panggilan.push(data);
+      return tanggapan();
+    },
+  };
+
+  const r = renderDangkal(m.pencairanKantin.default, {});
+  // Buka dialog tarik dana lalu kirim 100.000 -> kena 504 (belum pasti)
+  cariSemua(r.render(), (el, n) => n === 'Button' && /Tarik Dana ke Rekening/.test(teksPohon(el)))[0].props.onClick();
+  const dialog1 = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+  cariSemua(dialog1, (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
+  await new Promise((res) => setTimeout(res, 15));
+
+  assert.equal(panggilan.length, 1);
+  assert.ok(diinvalidasi.includes('kantin-profil'), 'segarkanSemua harus menginvalidasi kantin-profil');
+
+  // Simulasikan saldo_siap_cair tersegar jadi Rp 0 sesudah timeout, lalu kirim ulang nominal yang sama
+  saldoSiapCair = 0;
+  tanggapan = () => Promise.resolve({ data: { msg: 'Sudah tercatat', data: { idempotent_replay: true } } });
+  const dialog2 = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+  cariSemua(dialog2, (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
+  await new Promise((res) => setTimeout(res, 15));
+
+  assert.equal(panggilan.length, 2, 'kirim ulang dengan kunci terkunci tidak boleh diblokir validasi klien');
+  assert.equal(panggilan[1].idempotency_key, panggilan[0].idempotency_key);
+  m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+});
+
+test('KeuanganSekolahPage: tampilkan kartu koreksi/pengembalian/pemulihan dan dialog tolak rekening menampilkan galat di dalam dialog + segarkan data', async () => {
+  const diinvalidasi = [];
+  const opsiMutasi = [];
+  globalThis.__uji = {
+    state: { user: { userId: 2 } },
+    queryClient: { invalidateQueries: (q) => diinvalidasi.push(q.queryKey[0]) },
+    useMutation: (opsi) => {
+      opsiMutasi.push(opsi);
+      return { mutate: () => {}, isPending: false };
+    },
+    useQuery: (opsi) => {
+      if (opsi.queryKey[0] === 'admin-sekolah-kantin-rekonsiliasi') {
+        return {
+          isLoading: false,
+          isError: false,
+          data: {
+            seimbang: true,
+            dana_penampung_tercatat: 100000,
+            dana_penampung_seharusnya: 100000,
+            dompet_saldo_tercatat: 60000,
+            kantin_saldo_mengendap_tercatat: 40000,
+            total_topup: 150000,
+            total_koreksi_topup: 10000,
+            total_refund: 30000,
+            total_pemulihan_refund: 5000,
+            total_pencairan_aktif: 15000,
+          },
+        };
+      }
+      if (opsi.queryKey[2] === 'rekening-sekolah') {
+        return {
+          isLoading: false,
+          isError: false,
+          data: {
+            items: [{ id: 5, kantin_id: 1, nama_bank: 'BCA', nomor_rekening: '123456', nama_pemilik: 'Budi', status: 'MENUNGGU_PERSETUJUAN' }],
+          },
+        };
+      }
+      return { isLoading: false, isError: false, data: { items: [] } };
+    },
+  };
+
+  const r = renderDangkal(m.keuanganSekolah.default, {});
+  const kartu = cariSemua(r.render(), (_el, n) => n === 'KartuAngka').map((el) => `${el.props.label}: ${el.props.angka}`);
+  assert.ok(kartu.some((t) => /Koreksi isi saldo: Rp 10\.000/.test(t)));
+  assert.ok(kartu.some((t) => /Pengembalian saldo murid: Rp 30\.000/.test(t)));
+  assert.ok(kartu.some((t) => /Pemulihan pengembalian: Rp 5\.000/.test(t)));
+
+  // Buka dialog tolak rekening lalu simulasikan galat API -> galat tampil di dalam dialog & segarkan dipanggil
+  cariSemua(r.render(), (el, n) => n === 'Button' && /^Tolak$/.test(teksPohon(el).trim()))[0].props.onClick();
+  r.render();
+  const mutasiRekening = opsiMutasi.at(-1);
+  const ctx = await mutasiRekening.onMutate({});
+  mutasiRekening.onError(
+    { response: { status: 409, data: { msg: 'Rekening sudah diputuskan petugas lain' } } },
+    { id: 5, payload: { keputusan: 'TOLAK', alasan_tolak: 'Tidak sesuai' } },
+    ctx,
+  );
+  assert.ok(diinvalidasi.includes('admin-sekolah-kantin-pencairan'));
+  const dialogTolak = cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+  assert.match(teksPohon(dialogTolak), /Rekening sudah diputuskan petugas lain/);
+});
+
+test('MenuKantinPage: tidak menampilkan "0 menu terdaftar" saat galat dan meneruskan onCobaLagi ke MenuTable', () => {
+  let refetchDipanggil = 0;
+  globalThis.__uji = {
+    state: { user: { userId: 1 } },
+    outlet: { unitAktif: true },
+    queryClient: new m.rq.QueryClient(),
+    useMutation: mutasiTiruan,
+    useQuery: () => ({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { response: { status: 500, data: { msg: 'Server sibuk' } } },
+      refetch: () => { refetchDipanggil += 1; },
+    }),
+  };
+
+  const pohon = renderDangkal(m.menuKantin.default, {}).render();
+  const kepala = cariSemua(pohon, (_el, n) => n === 'KepalaHalaman')[0];
+  assert.doesNotMatch(kepala.props.sub.join(' '), /0 menu terdaftar/);
+  const tabel = cariSemua(pohon, (_el, n) => n === 'MenuTable')[0];
+  tabel.props.onCobaLagi();
+  assert.equal(refetchDipanggil, 1);
 });

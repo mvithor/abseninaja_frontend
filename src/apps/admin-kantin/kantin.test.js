@@ -20,6 +20,9 @@ import {
   hitungRingkasanKeranjang,
   konteksKirimMenu,
   kunciSasaranMenu,
+  labelStatusMurid,
+  labelSumberUnitTransaksi,
+  labelTahapPg,
   metaJenisTransaksi,
   metaKategoriMenu,
   metaStatusDompet,
@@ -275,4 +278,31 @@ test('bandingkanKirimanMenu membaca daftar sesudah muat ulang tanpa mengklaim le
   const hapusFoto = kirim('ubah', { hapus_foto: true });
   assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000 }]), /tidak sama dengan isian/);
   assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000, foto_url: null }]), /sudah sama dengan isian/);
+});
+
+test('labelStatusMurid, labelTahapPg, dan labelSumberUnitTransaksi memetakan status baku & isi saldo daring PG', () => {
+  assert.equal(labelStatusMurid('alumni'), 'Lulus');
+  assert.equal(labelStatusMurid('mutasi_keluar'), 'Pindah / Keluar');
+  assert.equal(labelStatusMurid('aktif'), 'Aktif');
+  assert.equal(labelStatusMurid('nonaktif'), 'Nonaktif');
+
+  assert.equal(labelTahapPg('MENUNGGU_APPROVE_PG'), 'Menunggu persetujuan PG');
+  assert.equal(labelTahapPg('DITAHAN_CHARGEBACK'), 'Ditahan karena chargeback');
+
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'TOPUP', kode_transaksi: 'TPG-20261228-ABC123', kantin: null }),
+    'Isi Saldo Daring (PG)',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'TOPUP', kode_transaksi: 'TOP-20261228-ABC123', kantin: null }),
+    'Loket Sekolah',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'BELANJA', kantin: { nama_kantin: 'Kantin A' } }),
+    'Kantin A',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'REFUND', kantin: null }),
+    'Pengembalian Saldo',
+  );
 });
