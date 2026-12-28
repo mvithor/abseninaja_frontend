@@ -91,3 +91,39 @@ test('Admin Sekolah (DompetSekolahPage): tombol Top-Up hilang dan banner muncul 
   const alerts = cariSemua(pohon, (el, n) => n === 'Alert' && el.props.severity === 'info');
   assert.ok(alerts.some((a) => /Isi saldo tunai sekolah ini sedang ditutup/i.test(teksPohon(a))));
 });
+
+test('Admin Kantin & Admin Sekolah: tombol Top-Up sembunyi selama pengaturan masih memuat atau gagal dimuat', () => {
+  for (const statusPengaturan of [
+    { data: undefined, isLoading: true, isError: false },
+    { data: undefined, isLoading: false, isError: true, error: { response: { status: 500 } }, refetch: () => {} },
+  ]) {
+    globalThis.__uji = {
+      state: { user: { userId: 1 } },
+      outlet: { unitAktif: true },
+      queryClient: new m.rq.QueryClient(),
+      useMutation: mutasiTiruan,
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] === 'kantin-pencairan-ringkasan') return statusPengaturan;
+        if (opsi.queryKey[0] === 'kantin-siswa') {
+          return { data: { items: [SATU_SISWA], pagination: { total: 1 } }, isLoading: false, isError: false };
+        }
+        return { data: undefined, isLoading: false, isError: false };
+      },
+    };
+    assert.equal(tombolTopup(renderDangkal(m.dompetKantin.default, {}).render()).length, 0);
+
+    globalThis.__uji = {
+      state: { user: { userId: 2 } },
+      queryClient: new m.rq.QueryClient(),
+      useMutation: mutasiTiruan,
+      useQuery: (opsi) => {
+        if (opsi.queryKey[0] === 'admin-sekolah-kantin-pengaturan') return statusPengaturan;
+        if (opsi.queryKey[0] === 'admin-sekolah-kantin-siswa') {
+          return { data: { items: [SATU_SISWA], pagination: { total: 1 } }, isLoading: false, isError: false };
+        }
+        return { data: undefined, isLoading: false, isError: false };
+      },
+    };
+    assert.equal(tombolTopup(renderDangkal(m.dompetSekolah.default, {}).render()).length, 0);
+  }
+});

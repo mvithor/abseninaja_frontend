@@ -54,7 +54,7 @@ describe('teks tampil baku', () => {
       ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Pengaduan Anonim Murid', 'Murid mengirim pengaduan tanpa nama']],
       ['views/apps/guru-bk/pengaduan/PengaduanHalaman.jsx', ['Pengaduan anonim murid']],
       ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['judulPeramban="Pemetaan Murid"', 'Akun ini belum memiliki kelas tanggung jawab', 'Tidak ada murid yang cocok']],
-      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.', '                      Murid\n']],
+      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['Dompet Murid & Top-Up', 'Murid Aktif', 'Murid tidak ditemukan.', 'Gagal memuat daftar murid.', '<TableCell>Murid</TableCell>']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['>Nama Murid</Typography>', "headerName: 'Nama Murid'", 'absensi murid berdasarkan kelas']],
       ['views/apps/admin-sekolah/guru-mapel/GuruMapelList.jsx', ['Saring mata pelajaran']],
       ['components/dashboard-kepala-jurusan/detail/TindakLanjutGuruCard.jsx', ['Kekuatan Murid', 'kekurangan murid', 'bekal utama murid', 'komponen murid ini']],
@@ -69,7 +69,7 @@ describe('teks tampil baku', () => {
     const TIDAK_ADA = [
       ['views/apps/guru-bk/pengaduan/PengaduanList.jsx', ['Anonim Siswa', 'anonim siswa', 'dikirim siswa']],
       ['views/apps/guru-bk/pemetaan-siswa/PemetaanSiswaList.jsx', ['Pemetaan Siswa', 'ada siswa yang']],
-      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['                      Siswa\n', 'Dompet Siswa &', 'Siswa Aktif', 'Siswa tidak ditemukan', 'saldo siswa', 'dompet siswa', 'daftar siswa']],
+      ['views/apps/admin-kantin/DompetSiswaPage.jsx', ['<TableCell>Siswa</TableCell>', 'Dompet Siswa &', 'Siswa Aktif', 'Siswa tidak ditemukan', 'saldo siswa', 'dompet siswa', 'daftar siswa']],
       ['views/apps/admin-sekolah/rekap-absensi-global/RekapAbsensiGlobalList.jsx', ['Nama Siswa']],
       ['apps/guru-bk/jurnal/JurnalForm.jsx', ['>Siswa</CustomFormLabel>', 'satu siswa:']],
       ['layouts/full/vertical/sidebar/MenuItemsKepalaJurusan.jsx', ["title: 'Profil Siswa'", "title: 'Siswa PKL'"]],

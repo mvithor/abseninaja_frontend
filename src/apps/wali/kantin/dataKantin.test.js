@@ -247,13 +247,27 @@ describe('top-up Payment Gateway (VA & QRIS)', () => {
     assert.match(hasilSinkronTagihan(galat(429, {})), /Tunggu sebentar/);
   });
 
-  it('pengembalian saldo murid lulus/pindah: cocok nama, validasi rekening, dan pesan galat', () => {
+  it('pengembalian saldo murid lulus/pindah: cocok nama, validasi rekening 6-25 digit, dan hasil belum pasti', () => {
     assert.equal(cocokNamaWali('Budi  Santoso', 'budi santoso'), true);
     assert.equal(cocokNamaWali('Siti Aminah', 'Budi Santoso'), false);
     assert.equal(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '12345678', namaPemilik: 'Budi' }), '');
-    assert.match(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '123', namaPemilik: 'Budi' }), /6 sampai 30/);
+    assert.match(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '123', namaPemilik: 'Budi' }), /6 sampai 25/);
+    assert.match(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '1'.repeat(26), namaPemilik: 'Budi' }), /6 sampai 25/);
     assert.equal(infoStatusRefund('MENUNGGU_SUPER_ADMIN').label, 'Menunggu persetujuan Super Admin');
-    assert.match(hasilAjukanRefund(galat(403, { kode: 'BUKAN_WALI_UTAMA' })), /wali utama/);
-    assert.match(hasilAjukanRefund(galat(422, { kode: 'MURID_MASIH_AKTIF' })), /lulus atau pindah/);
+
+    const bukanUtama = hasilAjukanRefund(galat(403, { kode: 'BUKAN_WALI_UTAMA' }));
+    assert.equal(bukanUtama.takPasti, false);
+    assert.match(bukanUtama.pesan, /wali utama/);
+
+    const masihAktif = hasilAjukanRefund(galat(422, { kode: 'MURID_MASIH_AKTIF' }));
+    assert.equal(masihAktif.takPasti, false);
+    assert.match(masihAktif.pesan, /lulus atau pindah/);
+
+    for (const err of [{ request: {} }, galat(502, '<html>'), galat(504, '<html>')]) {
+      const h = hasilAjukanRefund(err);
+      assert.equal(h.takPasti, true);
+      assert.match(h.pesan, /Belum dapat dipastikan/);
+      assert.doesNotMatch(h.pesan, /gagal/i);
+    }
   });
 });

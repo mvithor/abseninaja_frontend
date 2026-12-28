@@ -771,13 +771,18 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.equal(beku.length, 0);
   });
 
-  it('DialogTopup membuat tagihan VA, menampilkan nomor VA, dan memanggil sinkron saat Periksa status', () => {
+  it('DialogTopup menampilkan pratinjau biaya layanan, membuat tagihan VA, memberi peringatan kode bayar ditahan, dan memanggil sinkron', () => {
     const kirimBuat = [];
     const kirimSinkron = [];
     const lunasDipanggil = [];
     globalThis.__uji = {
       state: AKUN,
       queryClient: {},
+      useQuery: () => ({
+        data: { nominal: 50000, biaya_layanan: 4000, total_bayar: 54000 },
+        isFetching: false,
+        isError: false,
+      }),
       useMutation: (o) => {
         if (o.mutationKey[1] === 'buat-tagihan-topup') {
           return { mutate: (badan, opsi) => kirimBuat.push({ badan, opsi }), isPending: false };
@@ -792,6 +797,12 @@ describe('top-up Payment Gateway di portal wali', () => {
       onTutup: () => {},
       onLunas: (t) => lunasDipanggil.push(t.id),
     });
+
+    // Sebelum tagihan dibuat, pratinjau biaya layanan dan total bayar sudah terlihat
+    const teksPratinjau = teks(r.render());
+    assert.match(teksPratinjau, /Biaya layanan/);
+    assert.match(teksPratinjau, /Rp 4\.000/);
+    assert.match(teksPratinjau, /Rp 54\.000/);
 
     // Pilih metode Virtual Account lalu kirim
     cariSemua(r.render(), (_el, n) => n === 'PilihanKartu')[0].props.onChange('VA');
@@ -816,9 +827,19 @@ describe('top-up Payment Gateway di portal wali', () => {
     kirimSinkron[0].opsi.onSuccess({ tagihan: { ...TAGIHAN_VA, status: 'DIBAYAR', dibayar_pada: '2026-12-26T05:10:00.000Z' } });
     assert.deepEqual(lunasDipanggil, [11]);
     assert.match(teks(r.render()), /Pembayaran diterima/);
+
+    // Peringatan saat kode_bayar ditahan dari server
+    const rDitahan = renderDangkal(m.topup.default, {
+      siswaId: 's1',
+      namaAnak: 'Raka',
+      zona: 'Asia/Jakarta',
+      tagihanAwal: { ...TAGIHAN_VA, kode_bayar: null, kode_bayar_ditahan: true },
+      onTutup: () => {},
+    });
+    assert.match(teks(rDitahan.render()), /Kode pembayaran belum tersedia \/ sedang ditahan/);
   });
 
-  it('DaftarTagihanTopup tersembunyi bila belum ada tagihan menunggu dan tampilkan baris saat ada tagihan', () => {
+  it('DaftarTagihanTopup tetap membuka tagihan KEDALUWARSA/PERLU_REFUND walau tidak ada MENUNGGU', () => {
     globalThis.__uji = {
       state: AKUN,
       useQuery: () => ({ data: { items: [] }, isPending: false, isError: false }),
@@ -827,19 +848,20 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.equal(kosong, null);
 
     const dipilih = [];
+    const tagihanPerluRefund = { ...TAGIHAN_VA, id: 22, status: 'PERLU_REFUND', biaya_layanan: 4000, total_bayar: 54000 };
     globalThis.__uji = {
       state: AKUN,
-      useQuery: () => ({ data: { items: [TAGIHAN_VA] }, isPending: false, isError: false }),
+      useQuery: () => ({ data: { items: [tagihanPerluRefund] }, isPending: false, isError: false }),
     };
     const r = renderDangkal(m.tagihan.default, { siswaId: 's1', zona: 'Asia/Jakarta', onPilih: (t) => dipilih.push(t.id) });
     const baris = cariSemua(r.render(), (el, n) => n === 'button' && el.props.className === 'row')[0];
     assert.match(teks(baris), /VA BCA/);
-    assert.match(teks(baris), /Rp 50\.000/);
+    assert.match(teks(baris), /Rp 54\.000/);
     baris.props.onClick();
-    assert.deepEqual(dipilih, [11]);
+    assert.deepEqual(dipilih, [22]);
   });
 
-  it('PengembalianSaldoWali tersembunyi bila tidak ada murid lulus/pindah dan tampilkan tombol ajukan untuk wali utama', () => {
+  it('PengembalianSaldoWali menampilkan Galat + Coba lagi saat API error, rincian PERLU_REFUND, dan hasil belum pasti', () => {
     globalThis.__uji = {
       state: AKUN,
       useQuery: () => ({ data: { items: [] }, isPending: false, isError: false }),
@@ -847,35 +869,78 @@ describe('top-up Payment Gateway di portal wali', () => {
     };
     assert.equal(renderDangkal(m.refund.default).render(), null);
 
+    // Galat API tidak boleh hilang / tampak kosong
+    let refetchDipanggil = 0;
     globalThis.__uji = {
       state: AKUN,
       useQuery: () => ({
-        data: {
-          nama_wali: 'Wali Utama',
-          biaya_transfer: 2500,
-          daftar_bank: [{ kode: 'BCA', nama: 'BCA' }],
-          items: [
-            {
-              siswa_id: 's-lulus',
-              nama: 'Raka Alumni',
-              status: 'alumni',
-              nama_sekolah: 'SMAN 1',
-              nis: '1001',
-              is_wali_utama: true,
-              saldo: 30000,
-              bisa_ajukan: true,
-              pengembalian_terakhir: null,
-            },
-          ],
-        },
+        data: undefined,
         isPending: false,
-        isError: false,
+        isError: true,
+        error: { response: { status: 500, data: { msg: 'Gangguan server pengembalian' } } },
+        refetch: () => { refetchDipanggil += 1; },
       }),
       useMutation: () => ({ mutate: () => {}, isPending: false }),
     };
+    const pohonGalat = renderDangkal(m.refund.default).render();
+    const galatNode = cariSemua(pohonGalat, (_el, n) => n === 'Galat');
+    assert.equal(galatNode.length, 2);
+    galatNode[0].props.onAksi();
+    galatNode[1].props.onAksi();
+    assert.equal(refetchDipanggil, 2);
+
+    // Tampilan murid lulus/pindah + dana PERLU_REFUND lengkap dengan biaya layanan & total bayar
+    globalThis.__uji = {
+      state: AKUN,
+      useQuery: (opsi) => {
+        if (opsi.queryKey?.[1] === 'topup-perlu-refund') {
+          return {
+            data: {
+              items: [{
+                id: 9,
+                kode_tagihan: 'TPG-09',
+                nama_siswa: 'Raka Alumni',
+                nominal: 50000,
+                biaya_layanan: 4000,
+                total_bayar: 54000,
+                status: 'PERLU_REFUND',
+              }],
+            },
+            isPending: false,
+            isError: false,
+          };
+        }
+        return {
+          data: {
+            nama_wali: 'Wali Utama',
+            biaya_transfer: 2500,
+            daftar_bank: [{ kode: 'BCA', nama: 'BCA' }],
+            items: [
+              {
+                siswa_id: 's-lulus',
+                nama: 'Raka Alumni',
+                status: 'alumni',
+                nama_sekolah: 'SMAN 1',
+                nis: '1001',
+                is_wali_utama: true,
+                saldo: 30000,
+                bisa_ajukan: true,
+                pengembalian_terakhir: null,
+              },
+            ],
+          },
+          isPending: false,
+          isError: false,
+        };
+      },
+      useMutation: () => ({ mutate: () => {}, isPending: false }),
+    };
     const pohon = renderDangkal(m.refund.default).render();
-    assert.match(teks(pohon), /Raka Alumni/);
-    assert.match(teks(pohon), /Rp 30\.000/);
+    const teksSemua = teks(pohon);
+    assert.match(teksSemua, /Raka Alumni/);
+    assert.match(teksSemua, /Rp 30\.000/);
+    assert.match(teksSemua, /Rp 54\.000/);
+    assert.match(teksSemua, /Rp 4\.000/);
     assert.equal(tombol(pohon, /Ajukan pengembalian/).length, 1);
   });
 });
@@ -1022,5 +1087,25 @@ describe('perbaikan tinjauan web (#1 mode terbatas wali alumni & #3 responsif 39
     assert.match(semuaTeks, /tunai oleh sekolah dan dicatat Super Admin/);
     assert.match(semuaTeks, /TPG-REF-01/);
     assert.match(semuaTeks, /Menunggu Pengembalian Super Admin/);
+  });
+
+  it('Wali alumni terbatas: melewati login mobile (tanpa 403) dan menutup /akun/ganti-password', () => {
+    const apiMobileSrc = readFileSync(
+      new URL('../../../components/wali-mobile/apiMobile.js', import.meta.url),
+      'utf8',
+    );
+    assert.match(apiMobileSrc, /if\s*\(aksesTerbatasRefund\)\s*return\s*false/);
+
+    const authLoginSrc = readFileSync(
+      new URL('../../../views/authentication/authForms/AuthLogin.jsx', import.meta.url),
+      'utf8',
+    );
+    assert.match(authLoginSrc, /aksesTerbatasRefund:\s*Boolean\(sesi\?\.aksesTerbatasRefund\)/);
+
+    const gerbangSandiSrc = readFileSync(
+      new URL('../../auth/GerbangGantiSandiAkun.jsx', import.meta.url),
+      'utf8',
+    );
+    assert.match(gerbangSandiSrc, /aksesTerbatasRefund[\s\S]*\/dashboard\/wali\/kantin/);
   });
 });

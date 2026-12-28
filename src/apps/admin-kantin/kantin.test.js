@@ -75,6 +75,8 @@ test('metadata chip status unit, kategori, jenis transaksi, dan pencairan memeta
   assert.equal(KATEGORI_MENU.length, 4);
   assert.deepEqual(metaJenisTransaksi('BELANJA'), { label: 'Belanja Kasir', color: 'primary', tanda: '-' });
   assert.deepEqual(metaJenisTransaksi('TOPUP'), { label: 'Top-Up Saldo', color: 'success', tanda: '+' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'KREDIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '+' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'DEBIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '-' });
   assert.deepEqual(metaStatusPencairan('DIBATALKAN'), { label: 'Dibatalkan', color: 'error' });
 });
 
@@ -164,7 +166,7 @@ test('validasiLimitForm & bangunPayloadLimit mendukung null untuk Tanpa Batas', 
 
 test('validasiTopup & bangunPayloadTopup menolak nominal <= 0 dan memangkas catatan', () => {
   const siswa = { id: '550e8400-e29b-41d4-a716-446655440001' };
-  assert.match(validasiTopup({ siswa: null, nominal: 10000 }), /Pilih siswa/);
+  assert.match(validasiTopup({ siswa: null, nominal: 10000 }), /Pilih murid/);
   assert.match(validasiTopup({ siswa, nominal: 0 }), /lebih dari 0/);
   assert.equal(validasiTopup({ siswa, nominal: 50000, catatan: ' Titipan wali ' }), '');
   assert.deepEqual(
