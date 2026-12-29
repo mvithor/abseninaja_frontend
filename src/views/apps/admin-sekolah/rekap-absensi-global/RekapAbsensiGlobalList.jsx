@@ -23,7 +23,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import Grid from "@mui/material/Grid";
 import { muatPustakaPdf, galatMuatPdf, galatBuatPdf } from 'src/utils/pustakaPdf';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { JALUR_KOP, ambilKop, ambilKopPdf, htmlKop, siapGambar, tempelKop } from 'src/utils/kopLaporan';
+import { JALUR_KOP, amankanHtml, ambilKop, ambilKopPdf, htmlKop, siapGambar, tempelKop } from 'src/utils/kopLaporan';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -339,14 +339,12 @@ const RekapAbsensiList = () => {
       const sakit = siswa.sakit ?? 0;
       const izin = siswa.izin ?? 0;
       const tk = siswa.tanpa_keterangan ?? siswa.alpa ?? 0;
+      // Semua isian dari server di-escape: jendela cetak berjalan di dalam sesi admin.
+      const [nama, ...angka] = [siswa.nama_siswa, hadir, terlambat, sakit, izin, tk].map(amankanHtml);
       printWindow.document.write(`<tr>
         <td>${index + 1}</td>
-        <td>${siswa.nama_siswa}</td>
-        <td>${hadir}</td>
-        <td>${terlambat}</td>
-        <td>${sakit}</td>
-        <td>${izin}</td>
-        <td>${tk}</td>
+        <td>${nama}</td>
+        ${angka.map((n) => `<td>${n}</td>`).join('\n        ')}
       </tr>`);
     });
 

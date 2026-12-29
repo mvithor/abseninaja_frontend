@@ -544,6 +544,20 @@ describe('kop surat pada PDF dan cetak', () => {
     assert.doesNotMatch(jendela.html, /<b>SMA/);
   });
 
+  it('cetak: teks dari server di-escape, nama berisi tag tidak menjadi elemen', async () => {
+    const ambilLain = u.ambil;
+    const jahat = { nama_siswa: '<img src=x onerror="a()"> & \'B\'', hadir: '<i>1</i>', terlambat: '<i>2</i>', sakit: '<i>3</i>', izin: '<i>4</i>', tanpa_keterangan: '<i>5</i>' };
+    u.ambil = (url, opsi) => (url.includes('/rekap/laporan')
+      ? Promise.resolve({ data: { data: [jahat], namaSekolah: 'SMA Lama' } })
+      : ambilLain(url, opsi));
+    const { jendela } = await cetak();
+    await tunggu();
+    assert.equal(jendela.dicetak, 1);
+    assert.doesNotMatch(jendela.html, /<img|<i>/);
+    assert.ok(jendela.html.includes('<td>&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; &#39;B&#39;</td>'), jendela.html);
+    for (const n of [1, 2, 3, 4, 5]) assert.ok(jendela.html.includes(`<td>&lt;i&gt;${n}&lt;/i&gt;</td>`), String(n));
+  });
+
   it('cetak: akun berganti selagi menunggu kop, jendela ditutup tanpa data', async () => {
     let selesaikan;
     jawabKop = () => new Promise((selesai) => { selesaikan = selesai; });
