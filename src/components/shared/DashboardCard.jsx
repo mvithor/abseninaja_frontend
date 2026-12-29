@@ -2,6 +2,7 @@ import React from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Card, CardContent, Typography, Stack, Box } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../store/customizer/tampilanPeran.js';
 
 const DashboardCard = ({
   title,
@@ -14,7 +15,7 @@ const DashboardCard = ({
   headsubtitle,
   middlecontent,
 }) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
 
   const theme = useTheme();
   const borderColor = theme.palette.grey[100];

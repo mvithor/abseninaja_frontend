@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saringMenuWhatsapp } from './menuWhatsapp.js';
+import {
+  HREF_MENU_WHATSAPP, TAMPILKAN_MENU_WHATSAPP, saringMenuWhatsapp, susunMenuAdminSekolah,
+} from './menuWhatsapp.js';
 
 const CONTOH_MENU = [
   { id: '1', title: 'Dashboard', href: '/dashboard/admin-sekolah' },
@@ -43,4 +45,19 @@ test('saringMenuWhatsapp mempertahankan seluruh menu saat WhatsApp aktif atau ba
   const utuh = saringMenuWhatsapp(CONTOH_MENU, { sembunyikanWhatsapp: false });
   assert.equal(utuh, CONTOH_MENU);
   assert.equal(utuh[1].children.length, 2);
+});
+
+const alamat = (menu) => menu.flatMap((i) => (i.children ? alamat(i.children) : [i.href]));
+
+test('sakelar menu WhatsApp mati: tidak ada pintu masuk walau layanan aktif; rute lain tetap', () => {
+  assert.equal(TAMPILKAN_MENU_WHATSAPP, false);
+  const hasil = alamat(susunMenuAdminSekolah(CONTOH_MENU));
+  assert.deepEqual(hasil, ['/dashboard/admin-sekolah', '/dashboard/admin-sekolah/notifikasi-template']);
+});
+
+test('sakelar menu WhatsApp nyala: menu kembali, dan tetap tersembunyi saat layanan nonaktif', () => {
+  const nyala = alamat(susunMenuAdminSekolah(CONTOH_MENU, { tampilkanWhatsapp: true }));
+  for (const href of HREF_MENU_WHATSAPP) assert.ok(nyala.includes(href), href);
+  const nonaktif = alamat(susunMenuAdminSekolah(CONTOH_MENU, { tampilkanWhatsapp: true, whatsappNonaktif: true }));
+  for (const href of HREF_MENU_WHATSAPP) assert.ok(!nonaktif.includes(href), href);
 });

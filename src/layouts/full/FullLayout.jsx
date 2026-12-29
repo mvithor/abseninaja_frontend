@@ -19,6 +19,7 @@ import KerangkaPegawai from 'src/layouts/guru-sekolah/KerangkaPegawai';
 import KerangkaWaka from 'src/layouts/waka-kurikulum/KerangkaWaka';
 import KerangkaBk from 'src/layouts/guru-bk/KerangkaBk';
 import pilihKerangka from './pilihKerangka';
+import { peranDirapikan, pilihTampilan } from '../../store/customizer/tampilanPeran.js';
 
 const MainWrapper = styled('div')(() => ({
   display: 'flex',
@@ -41,7 +42,9 @@ const PageWrapper = styled('div')(({ theme }) => ({
 
 
 const FullLayout = () => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
+  // Admin kantin dan Super Admin tanpa panel pengaturan tampilan.
+  const tanpaPanel = useSelector((state) => peranDirapikan(state.user?.role));
   const theme = useTheme();
   // Menyegarkan persona dari server agar pemberian/pencabutan berlaku tanpa login ulang.
   useKonteks();
@@ -105,7 +108,7 @@ const FullLayout = () => {
             {halaman}
           </Box>
         </Container>
-        <Customizer />
+        {!tanpaPanel && <Customizer />}
       </PageWrapper>
     </MainWrapper>
   );

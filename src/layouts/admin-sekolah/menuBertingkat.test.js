@@ -5,6 +5,7 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { susunMenuPortal } from '../full/vertical/sidebar/menuSekolah.js';
+import { HREF_MENU_WHATSAPP } from '../full/vertical/sidebar/menuWhatsapp.js';
 import { kelompokkanMenu } from './kelompokMenu.js';
 import { alihBuka, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
 import { menuDatar } from './pencarian.js';
@@ -47,9 +48,11 @@ const cari = (menu, nama) => rata(menu).find((i) => i.title === nama);
 const kedalaman = (menu) => Math.max(0, ...menu.filter((i) => !i.subheader).map((i) => 1 + (i.children ? kedalaman(i.children) : 0)));
 
 describe('susunan yang disetujui', () => {
-  it('82 halaman masing-masing tampil tepat sekali dengan alamat lama', () => {
+  it('79 halaman masing-masing tampil tepat sekali dengan alamat lama; tiga halaman WhatsApp tanpa menu', () => {
     assert.equal(ALAMAT.length, 82);
-    assert.deepEqual(alamat(tampil()).toSorted(), ALAMAT.toSorted());
+    const tanpaWa = ALAMAT.filter((href) => !HREF_MENU_WHATSAPP.has(href));
+    assert.equal(tanpaWa.length, 79);
+    assert.deepEqual(alamat(tampil()).toSorted(), tanpaWa.toSorted());
   });
 
   it('setiap alamat menu punya rute admin', () => {
@@ -74,7 +77,7 @@ describe('susunan yang disetujui', () => {
     assert.deepEqual(anak('Penerimaan murid baru'), ['Ringkasan', 'Gelombang dan jalur', 'Tahapan dan petugas', 'Pendaftar', 'Pelaksanaan tes', 'Penilaian']);
     assert.deepEqual(anak('Laporan'), ['Rekap absensi harian', 'Unduh data murid', 'Unduh data wali']);
     assert.deepEqual(anak('Pengaturan'), ['Identitas sekolah', 'Jam dan kehadiran', 'Akun dan akses', 'Notifikasi']);
-    assert.deepEqual(anak('Notifikasi'), ['Koneksi WhatsApp', 'Template WhatsApp', 'Kategori template', 'Template aplikasi']);
+    assert.deepEqual(anak('Notifikasi'), ['Template aplikasi']);
   });
 
   it('menu tanpa halaman tersembunyi, induk kosong ikut hilang, dan muncul lagi begitu punya rute', () => {
@@ -105,14 +108,14 @@ describe('susunan yang disetujui', () => {
     assert.ok(!judul(tanpa).includes('Jurusan'));
     assert.ok(judul(tanpa).includes('Presensi pegawai'));
     assert.deepEqual(cari(tanpa, 'Notifikasi').children.map((i) => i.title), ['Template aplikasi']);
-    // Empat karena jurusan dan WhatsApp, satu karena fitur LAD (Salin nilai SAS).
+    // Tiga karena WhatsApp, satu karena jurusan, satu karena fitur LAD (Salin nilai SAS).
     assert.ok(!judul(tanpa).includes('Salin nilai SAS'));
     assert.equal(alamat(tanpa).length, ALAMAT.length - 5);
     assert.ok(judul(tampil()).includes('Kelas dan jurusan'));
   });
 
   it('pencarian menu menemukan semua halaman', () => {
-    assert.deepEqual(menuDatar(tampil()).map((i) => i.href).toSorted(), ALAMAT.toSorted());
+    assert.deepEqual(menuDatar(tampil()).map((i) => i.href).toSorted(), ALAMAT.filter((href) => !HREF_MENU_WHATSAPP.has(href)).toSorted());
   });
 });
 

@@ -11,6 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../../../../store/customizer/tampilanPeran.js';
 import React from 'react';
 
 // Komponen gaya dan pembungkus tautan SENGAJA berada di luar render: tipe komponen yang dibuat ulang di dalam render
@@ -65,7 +66,7 @@ const CustomNavLink = React.forwardRef(({ className, ...props }, ref) => (
 CustomNavLink.displayName = 'CustomNavLink';
 
 const NavItem = ({ item, level, pathDirect, onClick, hideMenu }) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
   const Icon = item.icon;
   const theme = useTheme();
 

@@ -143,9 +143,11 @@ describe('pencarian header lama (halaman akun)', () => {
   it('memuat halaman tingkat ketiga, tanpa induk, menu tak berhalaman, atau tautan ganda', () => {
     const { hasil, ketik } = buka({ jurusan: { enabled: true }, wa: { status: 'success', data: { aktif: true, data: [] } } });
     const semua = hasil();
-    for (const ekor of ['pengaturan-jam', 'ppdb-period', 'user-admin', 'notifikasi-template', 'jurusan', 'whatsapp']) {
+    for (const ekor of ['pengaturan-jam', 'ppdb-period', 'user-admin', 'notifikasi-template', 'jurusan']) {
       assert.ok(semua.includes(`/dashboard/admin-sekolah/${ekor}`), ekor);
     }
+    // Sakelar menu WhatsApp mati (29 Des): tidak ditemukan walau layanannya aktif.
+    assert.ok(!semua.includes('/dashboard/admin-sekolah/whatsapp'));
     assert.ok(semua.every((href) => href.startsWith('/dashboard/admin-sekolah') && !href.includes('#')));
     assert.equal(new Set(semua).size, semua.length);
     ketik('jam sekolah');
