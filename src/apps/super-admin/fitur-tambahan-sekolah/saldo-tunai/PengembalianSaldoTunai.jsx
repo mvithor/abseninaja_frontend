@@ -10,11 +10,11 @@ import DialogPengembalianTunai from './DialogPengembalianTunai';
 import TabelSaldoTunai from './TabelSaldoTunai';
 import { formatRupiah } from '../../../admin-kantin/kantin';
 import {
-  KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, hasilGalat, hasilPeriksa, hasilPeriksaGagal, hasilTercatat,
-  parameterPeriksa, pesanGalatDaftar, susunBadan, tandaPersetujuan,
+  KUNCI_RIWAYAT_TUNAI, KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, galatPeriksaKwitansi, hasilGalat,
+  hasilPeriksa, hasilPeriksaGagal, hasilTercatat, parameterPeriksa, pastikanKwitansiBaru, pesanGalatDaftar, susunBadan, tandaPersetujuan,
 } from './saldoTunai';
 import {
-  akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, mulaiPeriksa, selesaiPeriksa, tutupHasil, useKeadaanKiriman,
+  akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, mulaiPeriksa, nomorKirimanBaru, selesaiPeriksa, tutupHasil, useKeadaanKiriman,
 } from './simpananKiriman';
 
 /**
@@ -23,7 +23,7 @@ import {
  * (`simpananKiriman.js`), jadi tetap ada saat halaman dibuka lagi.
  *
  * `saklar` (`bacaSaklarKantin`): 'mati' menampilkan bagian ini; 'tanpa_baris' tetap meminta daftar, tetapi bagiannya hanya tampil
- * bila ada murid bersaldo; selain itu tidak ada GET. Hasil dan kiriman berjalan tetap tampil pada semua keadaan.
+ * bila ada murid bersaldo atau daftarnya gagal dimuat; selain itu tidak ada GET. Hasil dan kiriman berjalan tetap tampil pada semua keadaan.
  *
  * `versiSaklar` (waktu saklar terakhir diubah) ikut di kunci kueri: daftar dari masa mati sebelumnya tidak dipakai ulang.
  */
@@ -68,6 +68,8 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
 
   const segarkanDaftar = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_SALDO_TUNAI, sekolahId] });
+    // Riwayat yang sedang terbuka kembali ke halaman pertama: satu GET, bukan satu per halaman yang sudah dimuat.
+    queryClient.resetQueries({ queryKey: [KUNCI_RIWAYAT_TUNAI, sekolahId] });
   };
   const segarkanSaklar = () => {
     queryClient.invalidateQueries({ queryKey: ['fitur-sekolah', sekolahId] });
@@ -89,11 +91,19 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     if (!jawaban.isError && !jawaban.data?.some((item) => item.siswa_id === siswaId)) segarkanSaklar();
   };
 
+  const ambilPengembalianMurid = async (untuk, masihSah) => {
+    const response = await axiosInstance.get(URL_PENGEMBALIAN, { params: parameterPeriksa(untuk), sesiMasihSama: masihSah });
+    return response.data;
+  };
+
   const mutasi = useMutation({
     // Callback di luar penjaga (seperti halaman saklar) supaya kiriman selalu diakhiri. Callback opsi tetap dipanggil TanStack
     // sesudah komponen dilepas, jadi hasilnya sampai ke simpanan walau halaman sudah ditinggalkan.
     ...jagaMutasiSesi({
-      mutationFn: async ({ badan, masihSah }) => {
+      mutationFn: async (dikirim) => {
+        const { badan, masihSah } = dikirim;
+        const tercatatDulu = await ambilPengembalianMurid(dikirim, masihSah).catch(() => { throw galatPeriksaKwitansi(); });
+        pastikanKwitansiBaru(tercatatDulu, dikirim);
         const response = await axiosInstance.post(URL_SALDO_TUNAI, badan, { sesiMasihSama: masihSah });
         return response.data;
       },
@@ -169,6 +179,9 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     const murid = kini.data.find((item) => item.siswa_id === terpilih.siswaId);
     if (tandaPersetujuan(murid) !== terpilih.disetujui) return;
     const baru = {
+      nomor: nomorKirimanBaru(),
+      dikirimPada: Date.now(),
+      sekolahId,
       badan: susunBadan({ siswaId: murid.siswa_id, sekolahId, nominal: murid.saldo, bukti, catatan }),
       siswaId: murid.siswa_id,
       nama: murid.nama_siswa || 'murid ini',
@@ -192,11 +205,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     const masihSah = rekamSesi();
     let baru;
     try {
-      const response = await axiosInstance.get(URL_PENGEMBALIAN, {
-        params: parameterPeriksa(diperiksa, sekolahId),
-        sesiMasihSama: masihSah,
-      });
-      baru = hasilPeriksa(response.data, diperiksa, sekolahId);
+      baru = hasilPeriksa(await ambilPengembalianMurid(diperiksa, masihSah), diperiksa);
     } catch {
       baru = hasilPeriksaGagal(diperiksa);
     }
@@ -205,14 +214,16 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     segarkanDaftar();
   };
 
-  const tampil = saklar === 'mati' || (saklar === 'tanpa_baris' && daftar.data?.length > 0);
+  // `errorUpdateCount`: galatnya hilang selama "Coba lagi" berjalan, tetapi bagiannya tidak boleh ikut hilang.
+  const pernahGagal = !daftar.isSuccess && daftar.errorUpdateCount > 0;
+  const tampil = saklar === 'mati' || (saklar === 'tanpa_baris' && (daftar.data?.length > 0 || pernahGagal));
   if (!tampil && hasil.length === 0 && berjalan.length === 0 && !terpilih) return null;
 
   return (
     <Box ref={kotak} sx={{ mt: 3, scrollMarginTop: '96px' }}>
-      {hasil.map((catatan, i) => (
+      {hasil.map((catatan) => (
         <Alert
-          key={`${hasil.length - i}-${catatan.siswaId}`}
+          key={catatan.nomor}
           severity={catatan.warna}
           variant={catatan.jenis === 'tercatat' ? 'filled' : 'standard'}
           closeText="Tutup"

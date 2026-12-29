@@ -17,6 +17,7 @@ import Alerts from "src/components/alerts/Alerts";
 import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
 import PengembalianSaldoTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/PengembalianSaldoTunai";
+import RiwayatPengembalianTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/RiwayatPengembalianTunai";
 import { bacaSaklarKantin } from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/saldoTunai";
 import {
   KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
@@ -257,6 +258,8 @@ const FiturTambahanEdit = () => {
     return null;
   }
 
+  const saklarKantin = bacaSaklarKantin(data?.data, Boolean(pesanSekolahMandiri(queryError)));
+
   return (
     <PageContainer title="Kelola Fitur Sekolah" description="Kelola Fitur Tambahan Sekolah">
       <ParentCard title="Kelola Fitur Tambahan">
@@ -279,9 +282,10 @@ const FiturTambahanEdit = () => {
       <PengembalianSaldoTunai
         key={safeId}
         sekolahId={safeId}
-        saklar={bacaSaklarKantin(data?.data, Boolean(pesanSekolahMandiri(queryError)))}
+        saklar={saklarKantin}
         versiSaklar={kantin?.updated_at}
       />
+      {saklarKantin && <RiwayatPengembalianTunai key={`riwayat-${safeId}`} sekolahId={safeId} />}
 
       <Dialog open={Boolean(dialog)} onClose={handleCancelDialog} fullWidth maxWidth="sm">
         <DialogTitle>Konfirmasi Nonaktifkan Fitur</DialogTitle>

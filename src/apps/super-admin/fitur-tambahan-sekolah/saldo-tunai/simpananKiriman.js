@@ -20,6 +20,10 @@ export const ambilKeadaan = (sekolahId) => perSekolah.get(sekolahId) ?? KOSONG;
 
 export const kirimanMurid = (sekolahId, siswaId) => ambilKeadaan(sekolahId).berjalan.find((k) => k.siswaId === siswaId) ?? null;
 
+let nomorTerakhir = 0;
+/** Pengenal kiriman di tab ini: hasil disimpan per kiriman, bukan per murid. */
+export const nomorKirimanBaru = () => { nomorTerakhir += 1; return nomorTerakhir; };
+
 /** Menandai kiriman berjalan. @returns false bila murid itu masih punya kiriman yang belum dijawab. */
 export function mulaiKiriman(sekolahId, kiriman) {
   if (kirimanMurid(sekolahId, kiriman.siswaId)) return false;
