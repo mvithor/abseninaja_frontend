@@ -232,7 +232,7 @@ describe('halaman Unduh', () => {
     assert.deepEqual(aktif(), ['["presensi-pegawai",7,"riwayat","2026-11"]']);
   });
 
-  it('menekan tombol tidak meminta ulang: PDF dibuat dari data yang ada', async () => {
+  it('menekan tombol tidak meminta ulang riwayat: hanya satu kop sekolah, PDF dari data yang ada', async () => {
     const doc = { output: () => new Blob(['pdf']) };
     let dipakai = 0;
     const s = isiUnduh({
@@ -246,7 +246,7 @@ describe('halaman Unduh', () => {
     assert.equal(s.tombol('Unduh CSV'), undefined);
     await s.tombol('Unduh PDF').props.onClick();
     await tunggu();
-    assert.equal(s.u.panggilan.length, sebelum);
+    assert.deepEqual(s.u.panggilan.slice(sebelum), ['/api/v1/presensi-pegawai/kop-sekolah']);
     assert.equal(dipakai, 1);
     assert.deepEqual(s.u.berkas.map((b) => b.nama.replace(/\d{4}-\d{2}/, 'B')), ['presensi-sari-anggraini-B.pdf']);
   });

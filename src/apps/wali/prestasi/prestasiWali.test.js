@@ -1,5 +1,6 @@
 // Prestasi orang tua: label kode, pembentukan data, dan sambungan galeri, rincian, serta rekap dengan server tiruan.
-import { before, describe, it } from 'node:test';
+import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
 import { anakTerlibat, kataCari, label, tautanAman, tingkatTertinggi } from './dataPrestasi.js';
@@ -45,6 +46,7 @@ before(async () => {
     rekap: 'src/apps/wali/prestasi/DialogRekap.jsx',
   }, {
     tiruan: {
+      '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__uji.ambil(...a) };',
       'wali-mobile/sesiMobile$': "export const useSesiMobile = () => ({ status: 'aktif' });",
       'wali-mobile/apiMobile$': 'export const masukMobile = async () => {};',
       'wali-mobile/useMobileWali$': `
@@ -108,5 +110,74 @@ describe('galeri dan rincian', () => {
     globalThis.__uji = { param: [] };
     renderDangkal(m.halaman.default);
     assert.deepEqual(globalThis.__uji.param[0], globalThis.__uji.param[1]);
+  });
+});
+
+describe('cetak rekap dengan kop sekolah', () => {
+  const jendelaAsli = globalThis.window;
+  let dicetak;
+  let diminta;
+  beforeEach(() => {
+    dicetak = 0;
+    diminta = [];
+    globalThis.window = { print: () => { dicetak += 1; } };
+  });
+  afterEach(() => {
+    if (jendelaAsli === undefined) delete globalThis.window; else globalThis.window = jendelaAsli;
+  });
+
+  const tunggu = async () => { for (let i = 0; i < 4; i += 1) await giliranBerikut(); };
+  const pasang = (props, jawab) => {
+    globalThis.__uji = { param: [], ambil: async (url) => { diminta.push(url); return jawab(); } };
+    const h = renderDangkal(m.rekap.default, { onTutup: () => {}, ...props });
+    const tekan = () => cariSemua(h.render(), (el) => el.type === 'button' && el.props.className === 'btn-p')[0].props.onClick();
+    const kop = () => cariSemua(h.render(), (el) => el.props.className === 'kopc')[0];
+    return { h, tekan, kop };
+  };
+  const satuAnak = { anak: { fitur: true, siswaId: 's-1' }, daftarAnak: [{ siswa_id: 's-1', nama_siswa: 'Raka' }] };
+
+  it('membuka dialog tidak meminta kop; satu cetak satu permintaan, lalu dicetak dengan kop', async () => {
+    const d = pasang(satuAnak, () => ({ data: { data: { baris: ['SMA UJI', 'SMA UJI'], logo: null } } }));
+    assert.deepEqual(diminta, []);
+    d.tekan();
+    await tunggu();
+    assert.equal(teksPohon(d.kop()), 'SMA UJISMA UJI');
+    await tunggu();
+    assert.equal(dicetak, 1);
+    assert.deepEqual(diminta, ['/api/v1/wali/anak/s-1/kop-sekolah']);
+  });
+
+  it('gagal ambil kop: tetap dicetak, tanpa kop', async () => {
+    const d = pasang(satuAnak, () => { throw new Error('putus'); });
+    d.tekan();
+    await tunggu();
+    assert.equal(d.kop(), undefined);
+    await tunggu();
+    assert.equal(dicetak, 1);
+  });
+
+  it('server lama dengan satu anak memakai id anak itu; beberapa anak sekaligus dicetak tanpa permintaan', async () => {
+    const lama = { fitur: false, siswaId: null };
+    const satu = pasang({ anak: lama, daftarAnak: [{ siswa_id: 'r', nama_siswa: 'Raka' }] }, () => ({ data: {} }));
+    satu.tekan();
+    await tunggu();
+    assert.deepEqual(diminta, ['/api/v1/wali/anak/r/kop-sekolah']);
+    diminta = [];
+    dicetak = 0;
+    const dua = pasang({ anak: lama, daftarAnak: [{ siswa_id: 'r' }, { siswa_id: 's' }] }, () => ({ data: {} }));
+    dua.tekan();
+    assert.equal(dicetak, 1);
+    assert.deepEqual(diminta, []);
+  });
+
+  it('dialog ditutup selagi menunggu kop: tidak mencetak', async () => {
+    let selesaikan;
+    const d = pasang(satuAnak, () => new Promise((selesai) => { selesaikan = selesai; }));
+    d.tekan();
+    await tunggu();
+    d.h.bongkar();
+    selesaikan({ data: {} });
+    await tunggu();
+    assert.equal(dicetak, 0);
   });
 });

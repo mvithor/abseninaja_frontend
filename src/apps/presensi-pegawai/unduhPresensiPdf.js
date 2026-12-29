@@ -1,7 +1,9 @@
 // Membuat dan mengunduh satu PDF presensi (bulan atau semester) di peramban, satu unduhan pada satu waktu.
 import { useRef, useState } from 'react';
-import { susunPdf } from './unduhPresensi';
+import { LEBAR_KOP_PDF, susunPdf } from './unduhPresensi';
+import axiosInstance from 'src/utils/axiosInstance';
 import { rekamSesi } from 'src/utils/cacheSesi';
+import { JALUR_KOP, ambilKopPdf } from 'src/utils/kopLaporan';
 import { galatBuatPdf, galatMuatPdf, muatPustakaPdf } from 'src/utils/pustakaPdf';
 import { picuUnduhBlob } from 'src/utils/unduhBerkas';
 import { MEREK } from 'src/theme/admin/token';
@@ -23,6 +25,8 @@ const useUnduhPdfPresensi = () => {
     try {
       const isi = susunIsi();
       setMemuat(true);
+      // Satu permintaan kop per berkas, bersamaan dengan pustaka; gagal atau lambat berarti PDF tanpa kop.
+      const janjiKop = ambilKopPdf(axiosInstance, JALUR_KOP.pegawai, LEBAR_KOP_PDF);
       let pustaka;
       try {
         pustaka = await muatPustakaPdf();
@@ -30,8 +34,9 @@ const useUnduhPdfPresensi = () => {
         if (sesiMasihSah()) setGalat(galatMuatPdf(e));
         return false;
       }
+      const kopSurat = await janjiKop;
       if (!sesiMasihSah()) return false;
-      const blob = susunPdf(pustaka.jsPDF, pustaka.autoTable, isi, MEREK[600]).output('blob');
+      const blob = susunPdf(pustaka.jsPDF, pustaka.autoTable, isi, MEREK[600], kopSurat).output('blob');
       if (!sesiMasihSah()) return false;
       picuUnduhBlob(blob, nama);
       setHasil(`Berkas ${nama} diunduh.`);

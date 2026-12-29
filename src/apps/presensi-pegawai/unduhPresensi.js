@@ -8,6 +8,7 @@ import {
 import { formatTanggal, labelBulan } from '../agenda-akademik/aturanAgenda.js';
 import { bulanPresensi, tanpaAngkaBulan } from '../guru-sekolah/presensi/aturanPresensiGuru.js';
 import { titikJam } from '../guru-sekolah/dasbor/presensiDasbor.js';
+import { tempelKop } from '../../utils/kopLaporan.js';
 
 export const KOLOM_BERKAS = Object.freeze(['Tanggal', 'Hari', 'Jam masuk', 'Jam pulang', 'Status', 'Keterangan']);
 const LABEL_KELAS = Object.freeze({
@@ -183,12 +184,21 @@ export function susunBerkasSemester({
 }
 
 const TEPI = 14;
+/** Lebar kop surat pada PDF (mm): lebar A4 dikurangi tepi. */
+export const LEBAR_KOP_PDF = 210 - TEPI * 2;
 
-/** Dokumen jsPDF dari isi yang sama. `jsPDF` dan `autoTable` dari `muatPustakaPdf`. */
-export function susunPdf(jsPDF, autoTable, { judul, kop, catatan, baris, rekap }, warnaKepala) {
+/**
+ * Dokumen jsPDF dari isi yang sama. `jsPDF` dan `autoTable` dari `muatPustakaPdf`. `kopSurat` (dari `gambarKop`) ditaruh di
+ * atas judul halaman pertama; tanpa itu dokumennya tidak berubah.
+ */
+export function susunPdf(jsPDF, autoTable, { judul, kop, catatan, baris, rekap }, warnaKepala, kopSurat = null) {
   const doc = new jsPDF();
   const lebar = doc.internal.pageSize.getWidth() - TEPI * 2;
   let y = 18;
+  if (kopSurat) {
+    tempelKop(doc, kopSurat, TEPI, 10);
+    y += kopSurat.tinggi + 2;
+  }
   doc.setFontSize(15);
   doc.text(judul, TEPI, y);
   y += 8;

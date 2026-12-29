@@ -23,6 +23,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import Grid from "@mui/material/Grid";
 import { muatPustakaPdf, galatMuatPdf, galatBuatPdf } from 'src/utils/pustakaPdf';
 import { rekamSesi } from 'src/utils/cacheSesi';
+import { JALUR_KOP, ambilKop, ambilKopPdf, htmlKop, siapGambar, tempelKop } from 'src/utils/kopLaporan';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -58,6 +59,9 @@ const JALUR_MUAT = {
 const LAPORAN_KOSONG = { siswa: [], namaSekolah: '', menunggu: false };
 const ABSENSI_KOSONG = { tanggalArray: [], rekap: [], menunggu: false };
 const catatanMenunggu = <Alert severity="info" sx={{ mb: 2 }}>{KETERANGAN_HARI_INI_MENUNGGU}</Alert>;
+
+// Lebar kop pada PDF (mm): lebar A4 dikurangi tepi 15 mm kiri dan kanan.
+const LEBAR_KOP_PDF = 180;
 
 const statusColor = (v) => {
   if (v === '✔') return 'green';     // Hadir
@@ -215,6 +219,8 @@ const RekapAbsensiList = () => {
     setGalatEkspor(null);
     setIsMemuatPdf(true);
     try {
+      // Kop diambil bersamaan dengan pustaka; gagal atau lambat berarti PDF tanpa kop.
+      const janjiKop = ambilKopPdf(axiosInstance, JALUR_KOP.admin, LEBAR_KOP_PDF);
       let pustaka;
       try {
         pustaka = await muatPustakaPdf();
@@ -225,9 +231,10 @@ const RekapAbsensiList = () => {
         }
         return;
       }
+      const kopSurat = await janjiKop;
       if (!berlaku()) return;
       try {
-        downloadPDF(pustaka.jsPDF, pustaka.autoTable, potret, berlaku);
+        downloadPDF(pustaka.jsPDF, pustaka.autoTable, potret, berlaku, kopSurat);
       } catch (err) {
         console.error(err);
         if (berlaku()) setGalatEkspor(galatBuatPdf());
@@ -240,21 +247,25 @@ const RekapAbsensiList = () => {
     }
   };
 
-  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, menunggu, startDate, endDate, adminName: namaAdmin }, berlaku) => {
+  const downloadPDF = (jsPDF, autoTable, { siswaData, namaSekolah, menunggu, startDate, endDate, adminName: namaAdmin }, berlaku, kopSurat) => {
     const doc = new jsPDF();
     const adminName = namaAdmin || "Admin Tidak Diketahui";
     const formatTanggalPdf = (tanggal, pola) => format(tanggal, pola, { locale: localeIndonesia });
     const tanggalRekap = `${formatTanggalPdf(startDate, "dd MMMM yyyy")} - ${formatTanggalPdf(endDate, "dd MMMM yyyy")}`;
     const currentDate = formatTanggalPdf(sekarangSekolah(zona), "dd MMMM yyyy HH:mm");
 
+    // Kop hanya di halaman pertama; judul dan isi di bawahnya turun setinggi kop. Tanpa kop geserannya 0.
+    const geser = kopSurat ? kopSurat.tinggi + 4 : 0;
+    if (kopSurat) tempelKop(doc, kopSurat, 15, 10);
+
     doc.setFontSize(16);
-    doc.text("Laporan Absensi", 105, 15, { align: "center" });
+    doc.text("Laporan Absensi", 105, 15 + geser, { align: "center" });
 
     doc.setFontSize(12);
-    doc.text(`Nama Sekolah: ${namaSekolah}`, 15, 25);
-    doc.text(`Admin: ${adminName}`, 15, 32);
-    doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39);
-    if (menunggu) doc.text(KETERANGAN_HARI_INI_MENUNGGU, 15, 46);
+    doc.text(`Nama Sekolah: ${namaSekolah}`, 15, 25 + geser);
+    doc.text(`Admin: ${adminName}`, 15, 32 + geser);
+    doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39 + geser);
+    if (menunggu) doc.text(KETERANGAN_HARI_INI_MENUNGGU, 15, 46 + geser);
 
     const tableColumn = ["No", "Nama Murid", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
     const tableRows = siswaData.map((siswa, index) => {
@@ -276,7 +287,7 @@ const RekapAbsensiList = () => {
     autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
-      startY: menunggu ? 52 : 45,
+      startY: (menunggu ? 52 : 45) + geser,
       theme: "striped",
       headStyles: { fillColor: [0, 102, 204], textColor: [255, 255, 255], halign: "center" },
       alternateRowStyles: { fillColor: [240, 240, 240] },
@@ -303,9 +314,20 @@ const RekapAbsensiList = () => {
   };
 
   // Print
-  const printReport = () => {
+  const printReport = async () => {
+    // Jendela dibuka selagi masih di dalam klik (sebelum menunggu kop) supaya tidak diblokir peramban.
     const printWindow = window.open('', '', 'width=800,height=600');
+    if (!printWindow) return;
+    const masihSahSesi = rekamSesi();
+    const kop = await ambilKop(axiosInstance, JALUR_KOP.admin);
+    if (printWindow.closed) return;
+    // Akun berganti selagi menunggu: data akun lama tidak ditulis.
+    if (!masihSahSesi()) {
+      printWindow.close();
+      return;
+    }
     printWindow.document.write('<html><head><title>Laporan Absensi</title></head><body>');
+    printWindow.document.write(htmlKop(kop));
     printWindow.document.write('<h2>Laporan Absensi</h2>');
     if (laporan.menunggu) printWindow.document.write(`<p>${KETERANGAN_HARI_INI_MENUNGGU}</p>`);
     printWindow.document.write('<table border="1" cellspacing="0" cellpadding="5">');
@@ -330,6 +352,8 @@ const RekapAbsensiList = () => {
 
     printWindow.document.write('</table></body></html>');
     printWindow.document.close();
+    // Logo harus sudah terurai sebelum dialog cetak dibuka.
+    if (kop?.logo) await siapGambar(printWindow.document.querySelector('img'));
     printWindow.print();
   };
 

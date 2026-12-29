@@ -7,9 +7,9 @@ import 'src/apps/wali/prestasi/dialog.css';
 
 /**
  * Dialog rancangan orang tua (juga dipakai Ekskul): tengah layar di desktop, lembar dari bawah di ponsel. Fokus, Esc, dan
- * kunci gulir dari Dialog MUI. `kepala` mengganti kepala bawaan (ikon, judul, keterangan).
+ * kunci gulir dari Dialog MUI. `kepala` mengganti kepala bawaan (ikon, judul, keterangan); `atas` tampil di atas kepala.
  */
-const DialogWali = ({ buka, onTutup, ikon, judul, sub = [], kepala, kaki, kelas = '', lebar = 560, children }) => {
+const DialogWali = ({ buka, onTutup, ikon, judul, sub = [], atas = null, kepala, kaki, kelas = '', lebar = 560, children }) => {
   const id = useId();
   const Ikon = ikon;
   return (
@@ -32,6 +32,7 @@ const DialogWali = ({ buka, onTutup, ikon, judul, sub = [], kepala, kaki, kelas 
         },
       }}
     >
+      {atas}
       {kepala ? (
         kepala(id)
       ) : (
@@ -68,6 +69,7 @@ DialogWali.propTypes = {
   ikon: PropTypes.elementType,
   judul: PropTypes.string,
   sub: PropTypes.array,
+  atas: PropTypes.node,
   kepala: PropTypes.func,
   kaki: PropTypes.node,
   kelas: PropTypes.string,
