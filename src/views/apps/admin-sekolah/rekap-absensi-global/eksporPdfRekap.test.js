@@ -378,7 +378,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
     assert.equal(keterangan(h)[0].props.severity, 'info');
     await unduh(h, pustaka);
     assert.ok(tulisan.includes(KALIMAT));
-    assert.equal(tabel[0].opsi.startY, 52, 'tabel turun supaya tidak menimpa keterangan');
+    assert.equal(tabel[0].opsi.startY, 59, 'tabel turun supaya tidak menimpa keterangan');
     assert.deepEqual(tabel[0].opsi.body[0], [1, 'Ani Lama', 3, 0, 0, 0, 0]);
   });
 
@@ -391,7 +391,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
       assert.equal(keterangan(h).length, 0);
       await unduh(h, pustaka);
       assert.equal(tulisan.includes(KALIMAT), false);
-      assert.equal(tabel[0].opsi.startY, 45);
+      assert.equal(tabel[0].opsi.startY, 52);
       h.bongkar();
     }
   });
@@ -447,7 +447,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
 // Kop surat: hanya pelengkap. Tanpa kop (atau gagal diambil) hasilnya sama persis seperti sebelum ada kop.
 describe('kop surat pada PDF dan cetak', () => {
   const HTML_LAMA = '<html><head><title>Laporan Absensi</title></head><body><h2>Laporan Absensi</h2>'
-    + '<table border="1" cellspacing="0" cellpadding="5">';
+    + '<p>Kelas: X-1</p><table border="1" cellspacing="0" cellpadding="5">';
   let jalurKop;
   let jawabKop;
   const dokumenAsli = globalThis.document;
@@ -479,7 +479,7 @@ describe('kop surat pada PDF dan cetak', () => {
     await tunggu();
     return hasil;
   };
-  const letak = ({ posisi }) => posisi.slice(0, 4).map(([, y]) => y);
+  const letak = ({ posisi }) => posisi.slice(0, 5).map(([, y]) => y);
 
   for (const [nama, atur] of [
     ['server belum punya rutenya (404)', () => {}],
@@ -490,8 +490,8 @@ describe('kop surat pada PDF dan cetak', () => {
       const hasil = await unduh();
       assert.equal(hasil.simpan.length, 1);
       assert.deepEqual(hasil.gambar, []);
-      assert.deepEqual(letak(hasil), [15, 25, 32, 39]);
-      assert.equal(hasil.tabel[0].opsi.startY, 45);
+      assert.deepEqual(letak(hasil), [15, 25, 32, 39, 46]);
+      assert.equal(hasil.tabel[0].opsi.startY, 52);
       assert.deepEqual(jalurKop, ['/api/v1/admin-sekolah/kop-sekolah']);
     });
   }
@@ -503,8 +503,8 @@ describe('kop surat pada PDF dan cetak', () => {
     assert.equal(hasil.gambar.length, 1);
     const [, , x, y, lebar, tinggi] = hasil.gambar[0];
     assert.deepEqual([x, y, lebar], [15, 10, 180]);
-    assert.deepEqual(letak(hasil), [15, 25, 32, 39].map((n) => n + tinggi + 4));
-    assert.equal(hasil.tabel[0].opsi.startY, 45 + tinggi + 4);
+    assert.deepEqual(letak(hasil), [15, 25, 32, 39, 46].map((n) => n + tinggi + 4));
+    assert.equal(hasil.tabel[0].opsi.startY, 52 + tinggi + 4);
     assert.ok(letak(hasil)[0] > y + tinggi);
     assert.equal(jalurKop.length, 1);
   });
@@ -516,10 +516,10 @@ describe('kop surat pada PDF dan cetak', () => {
     const hasil = await unduh();
     const geser = hasil.gambar[0][5] + 4;
     assert.equal(hasil.tulisan.includes(BARIS_NAMA), false);
-    assert.deepEqual(hasil.posisi.slice(0, 3).map(([teks, y]) => [teks.split(':')[0], y]), [
-      ['Laporan Absensi', 15 + geser], ['Admin', 25 + geser], ['Periode Rekap', 32 + geser],
+    assert.deepEqual(hasil.posisi.slice(0, 4).map(([teks, y]) => [teks.split(':')[0], y]), [
+      ['Laporan Absensi', 15 + geser], ['Kelas', 25 + geser], ['Admin', 32 + geser], ['Periode Rekap', 39 + geser],
     ]);
-    assert.equal(hasil.tabel[0].opsi.startY, 38 + geser);
+    assert.equal(hasil.tabel[0].opsi.startY, 45 + geser);
   });
 
   it('PDF, kop memuat nama dan hari ini menunggu: keterangan dan tabel ikut naik', async () => {
@@ -530,8 +530,8 @@ describe('kop surat pada PDF dan cetak', () => {
     denganKop({ baris: ['SMA Lama'], logo: null });
     const hasil = await unduh();
     const geser = hasil.gambar[0][5] + 4;
-    assert.ok(hasil.posisi.some(([teks, y]) => teks === 'Hari ini dihitung sesudah jam pulang.' && y === 39 + geser));
-    assert.equal(hasil.tabel[0].opsi.startY, 45 + geser);
+    assert.ok(hasil.posisi.some(([teks, y]) => teks === 'Hari ini dihitung sesudah jam pulang.' && y === 46 + geser));
+    assert.equal(hasil.tabel[0].opsi.startY, 52 + geser);
   });
 
   for (const [nama, atur] of [
@@ -595,6 +595,31 @@ describe('kop surat pada PDF dan cetak', () => {
     assert.doesNotMatch(jendela.html, /<img|<i>/);
     assert.ok(jendela.html.includes('<td>&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; &#39;B&#39;</td>'), jendela.html);
     for (const n of [1, 2, 3, 4, 5]) assert.ok(jendela.html.includes(`<td>&lt;i&gt;${n}&lt;/i&gt;</td>`), String(n));
+  });
+
+  it('PDF dan cetak menyebut kelas milik data yang termuat, bukan daftar kelas yang berubah sesudahnya, tanpa permintaan tambahan', async () => {
+    const diminta = [];
+    const ambilLain = u.ambil;
+    u.ambil = (url, opsi) => { diminta.push(url); return ambilLain(url, opsi); };
+    const hasil = siapkanPustaka();
+    const { jendela, h } = await cetak();
+    await tunggu();
+    u.useQuery = () => ({ data: [{ kelas_id: 11, nama_kelas: 'XII-9' }], isLoading: false, isError: false });
+    cariSemua(h.render(), (el) => typeof el.props.onChange === 'function' && el.props.value === 'print')[0].props.onChange({ target: { value: 'pdf' } });
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(hasil.pustaka);
+    await tunggu();
+    assert.ok(hasil.tulisan.includes('Kelas: X-1'), hasil.tulisan.join(' | '));
+    assert.ok(jendela.html.includes('<p>Kelas: X-1</p>'));
+    assert.deepEqual(diminta.map((url) => url.split('/').at(-1)), ['laporan', 'kop-sekolah', 'kop-sekolah']);
+  });
+
+  it('cetak: nama kelas dari server di-escape', async () => {
+    u.useQuery = () => ({ data: [{ kelas_id: 11, nama_kelas: '<img src=x>' }], isLoading: false, isError: false });
+    const { jendela } = await cetak();
+    await tunggu();
+    assert.ok(jendela.html.includes('<p>Kelas: &lt;img src=x&gt;</p>'), jendela.html);
+    assert.doesNotMatch(jendela.html, /<img/);
   });
 
   it('cetak: akun berganti selagi menunggu kop, jendela ditutup tanpa data', async () => {
