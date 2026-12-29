@@ -16,6 +16,7 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
+import PengembalianSaldoTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/PengembalianSaldoTunai";
 import {
   KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
 } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
@@ -121,6 +122,9 @@ const FiturTambahanEdit = () => {
 
   const fiturList = data?.data || [];
   const meta = data?.meta || fallbackMeta;
+  // Keadaan kantin menurut server, bukan posisi sakelar. Sekolah mandiri dan sekolah yang tidak boleh punya kantin tidak
+  // punya barisnya, jadi pengembalian tunai tidak tampil di sana.
+  const kantin = pesanSekolahMandiri(queryError) ? undefined : fiturList.find((f) => f.fitur_key === KUNCI_FITUR_KANTIN);
 
   const toggleMutation = useMutation({
     // Penjaga mutasi bersama: tanpa antrean saat luring (PUT tidak terkirim sendiri ketika koneksi pulih), tanpa ulang
@@ -272,6 +276,13 @@ const FiturTambahanEdit = () => {
           isLoading={isLoading}
         />
       </ParentCard>
+
+      <PengembalianSaldoTunai
+        key={safeId}
+        sekolahId={safeId}
+        kantinMati={kantin?.enabled === false}
+        versiSaklar={kantin?.updated_at}
+      />
 
       <Dialog open={Boolean(dialog)} onClose={handleCancelDialog} fullWidth maxWidth="sm">
         <DialogTitle>Konfirmasi Nonaktifkan Fitur</DialogTitle>
