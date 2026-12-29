@@ -26,7 +26,8 @@ import {
   perbaruiStatusSesiDiCache,
 } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 import axiosInstance from 'src/utils/axiosInstance';
-import { rekamSesi } from 'src/utils/cacheSesi';
+import { daftarkanPendengarGenerasi, rekamSesi } from 'src/utils/cacheSesi';
+import { pesanPenolakanSoket } from './penolakanSoket';
 
 const WhatsAppList = () => {
   const [page, setPage] = useState(0);
@@ -38,7 +39,8 @@ const WhatsAppList = () => {
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [loadingConnect, setLoadingConnect] = useState(false);
   const [loadingLogout, setLoadingLogout] = useState(false);
-  // Terpisah dari `error` yang hilang sendiri: kegagalan memuat modul socket menetap sampai ditutup (A-L4).
+  // Terpisah dari `error` yang hilang sendiri: kegagalan memuat modul socket menetap sampai ditutup (A-L4). Penolakan soket oleh
+  // server juga di sini dan hilang saat sambungan berhasil.
   const [galatSocket, setGalatSocket] = useState('');
 
   const queryClient = useQueryClient();
@@ -57,6 +59,8 @@ const WhatsAppList = () => {
   // berpindah sesi tidak memutus dan menyambung ulang soket (QR yang dikirim server tepat sesudah GET tidak boleh terlewat).
   const sesiAktifRef = useRef(null);
   useEffect(() => { sesiAktifRef.current = currentSessionId; }, [currentSessionId]);
+  // Modul soket selama halaman ini menjadi konsumennya; null sebelum dimuat, sesudah dilepas, atau bila gagal dimuat.
+  const modulSoketRef = useRef(null);
 
   // Pendengar socket HANYA dipasang ketika layanan WhatsApp benar-benar aktif.
   // Saat `aktif === false` atau status belum diketahui, `src/utils/socket` tidak dimuat sama sekali.
@@ -112,6 +116,21 @@ const WhatsAppList = () => {
       }
     };
 
+    const handleTersambung = () => {
+      if (sesiMasihSah()) setGalatSocket('');
+    };
+
+    // Hanya penolakan server (membawa kode) yang diberitahukan; galat jaringan biasa dicoba ulang sendiri oleh socket.io.
+    const handleGagalSambung = (err) => {
+      const pesan = pesanPenolakanSoket(err);
+      if (!pesan || !sesiMasihSah()) return;
+      setGalatSocket(pesan);
+      setLoadingConnect(false);
+    };
+
+    // Pesan soket milik sesi lama tidak terbawa bila sesi berganti saat halaman masih terpasang.
+    const lepasGenerasi = daftarkanPendengarGenerasi(() => setGalatSocket(''));
+
     import('src/utils/socket')
       .then((mod) => {
         if (dibatalkan || !sesiMasihSah()) return;
@@ -120,7 +139,10 @@ const WhatsAppList = () => {
           sessionConnected: handleConnected,
           sessionDisconnected: handleDisconnected,
           sessionError: handleSessionError,
+          connect: handleTersambung,
+          connect_error: handleGagalSambung,
         });
+        modulSoketRef.current = mod;
         setGalatSocket('');
       })
       .catch(() => {
@@ -130,6 +152,8 @@ const WhatsAppList = () => {
 
     return () => {
       dibatalkan = true;
+      lepasGenerasi();
+      modulSoketRef.current = null;
       lepasSoket?.();
       lepasSoket = null;
     };
@@ -159,6 +183,13 @@ const WhatsAppList = () => {
       setLoadingConnect(true);
       setOpenQrDialog(true);
       setQrCode('');
+      // Soket yang ditolak atau diputus server disambungkan lagi SEBELUM GET: QR dikirim lewat soket selama GET berjalan.
+      await modulSoketRef.current?.sambungkanLagi();
+      if (!sesiMasihSah()) {
+        setLoadingConnect(false);
+        setOpenQrDialog(false);
+        return;
+      }
       await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
     } catch (err) {
       if (!sesiMasihSah()) return;
@@ -196,6 +227,8 @@ const WhatsAppList = () => {
     const sesiMasihSah = rekamSesi();
     try {
       setCurrentSessionId(String(sekolahId));
+      await modulSoketRef.current?.sambungkanLagi();
+      if (!sesiMasihSah()) return;
       const response = await axiosInstance.get(`/api/v1/admin-sekolah/wa/${sekolahId}/qr`);
       if (!sesiMasihSah()) return;
       if (response.data?.qr) {

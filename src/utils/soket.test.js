@@ -1,12 +1,13 @@
 // Soket WhatsApp (SES-W butir 6): tersambung hanya saat ada konsumen aktif, diputus saat konsumen terakhir lepas dan saat sesi
 // berakhir, tanpa sambung ulang sesudahnya. Uji dengan soket tiruan, socket.io-client NYATA (port lokal tertutup, tanpa jaringan
-// luar), dan layar WhatsAppList yang dijalankan dengan hook tiruan.
+// luar) dan ke server Socket.IO di memori (`soketServerUji.js`), dan layar WhatsAppList yang dijalankan dengan hook tiruan.
 import { Buffer } from 'node:buffer';
 import { readFileSync } from 'node:fs';
-import { afterEach, before, beforeEach, describe, it } from 'node:test';
+import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { io } from 'socket.io-client';
 import { QueryClient } from '@tanstack/react-query';
+import { TIRUAN_WS, pasangServerSoket } from '../views/apps/admin-sekolah/whatsApp/soketServerUji.js';
 import { cariSemua, muatModulUji, renderDangkal } from './ujiKomponen.js';
 import { BATAS_SAMBUNG_ULANG, buatPengelolaSoket, opsiSoket } from './soketKonsumen.js';
 import { daftarkanPemutusSoket, putuskanSoketSesi } from './soketSesi.js';
@@ -14,17 +15,28 @@ import { daftarkanPemutusSoket, putuskanSoketSesi } from './soketSesi.js';
 const mikro = () => new Promise((r) => { queueMicrotask(r); });
 const jeda = (ms = 10) => new Promise((r) => { setTimeout(r, ms); });
 
+const sampai = async (syarat, batasMs = 2000) => {
+  const akhir = Date.now() + batasMs;
+  while (!syarat()) {
+    if (Date.now() > akhir) assert.fail(`syarat tidak terpenuhi dalam ${batasMs} ms: ${syarat}`);
+    await jeda(5);
+  }
+};
+
 /** Soket tiruan: mencatat pemasangan pendengar, connect, dan disconnect. */
 function soketTiruan() {
   const pendengar = new Map();
   const s = {
     connected: false,
+    active: false,
     sambung: 0,
     putus: 0,
     on(peristiwa, fn) { if (!pendengar.has(peristiwa)) pendengar.set(peristiwa, new Set()); pendengar.get(peristiwa).add(fn); return s; },
     off(peristiwa, fn) { pendengar.get(peristiwa)?.delete(fn); return s; },
-    connect() { if (!s.connected) { s.connected = true; s.sambung += 1; } return s; },
-    disconnect() { s.connected = false; s.putus += 1; return s; },
+    connect() { if (!s.connected) { s.connected = true; s.active = true; s.sambung += 1; } return s; },
+    disconnect() { s.connected = false; s.active = false; s.putus += 1; return s; },
+    /** Server menolak jabat tangan: soket tidak aktif lagi dan socket.io tidak menyambung ulang. */
+    tolak(kode) { s.connected = false; s.active = false; s.pancarkan('connect_error', Object.assign(new Error('ditolak'), { data: { kode } })); },
     pancarkan(peristiwa, ...a) { [...(pendengar.get(peristiwa) ?? [])].forEach((fn) => fn(...a)); },
     jumlahPendengar: () => [...pendengar.values()].reduce((n, set) => n + set.size, 0),
   };
@@ -135,6 +147,68 @@ describe('pengelola soket (soket tiruan)', () => {
     assert.doesNotThrow(() => p.putuskanSemua());
   });
 
+  it('sambungkanLagi: soket ditolak disambungkan lagi dengan soket yang sama, tanpa pendengar ganda', async () => {
+    const log = [];
+    p.pakai(konsumen(log, 'a'));
+    s.tolak('SESI_TIDAK_SAH');
+    const pendengar = s.jumlahPendengar();
+    const janji = p.sambungkanLagi();
+    assert.equal(p.sambungkanLagi(), janji, 'panggilan kedua berbagi percobaan yang sama');
+    assert.equal(s.sambung, 2);
+    assert.equal(dibuat, 1, 'tidak ada soket kedua');
+    s.pancarkan('connect');
+    await janji;
+    assert.equal(s.jumlahPendengar(), pendengar, 'pendengar penunggu dilepas');
+    s.pancarkan('qr', 1);
+    assert.deepEqual(log, [['a', 'qr', 1]], 'satu peristiwa, satu panggilan');
+  });
+
+  it('sambungkanLagi selesai saat ditolak lagi, lalu dapat dicoba lagi', async () => {
+    p.pakai({});
+    s.tolak('LAYANAN_SEMENTARA');
+    const janji = p.sambungkanLagi();
+    s.tolak('LAYANAN_SEMENTARA');
+    await janji;
+    p.sambungkanLagi();
+    assert.equal(s.sambung, 3);
+    p.putuskanSemua();
+  });
+
+  it('sambungkanLagi tanpa konsumen atau pada soket yang masih aktif: tidak menyambung', async () => {
+    await p.sambungkanLagi();
+    assert.equal(dibuat, 0);
+    const lepas = p.pakai({});
+    await p.sambungkanLagi();
+    assert.equal(s.sambung, 1, 'soket aktif dibiarkan');
+    lepas();
+    await mikro();
+    await p.sambungkanLagi();
+    assert.equal(s.sambung, 1, 'tanpa konsumen');
+  });
+
+  it('sambungkanLagi tidak menahan pemanggil: batas waktu, sesi berakhir, dan konsumen terakhir lepas', async () => {
+    p.pakai({});
+    s.tolak('LAYANAN_SEMENTARA');
+    await p.sambungkanLagi(5);
+    assert.equal(s.jumlahPendengar(), 0);
+
+    s.tolak('LAYANAN_SEMENTARA');
+    const saatSesiBerakhir = p.sambungkanLagi(60_000);
+    p.putuskanSemua();
+    await saatSesiBerakhir;
+    assert.equal(s.active, false);
+    await p.sambungkanLagi();
+    assert.equal(s.active, false, 'sesi berakhir: tidak menyambung lagi');
+
+    const lepas = p.pakai({});
+    s.tolak('LAYANAN_SEMENTARA');
+    const saatLepas = p.sambungkanLagi(60_000);
+    lepas();
+    await saatLepas;
+    assert.equal(s.active, false);
+    assert.equal(s.jumlahPendengar(), 0);
+  });
+
   it('saatDibuat dipanggil sekali saat soket dibuat', () => {
     const dicatat = [];
     const q = buatPengelolaSoket(() => s, (soket) => dicatat.push(soket));
@@ -146,9 +220,10 @@ describe('pengelola soket (soket tiruan)', () => {
 
 describe('opsiSoket', () => {
   const env = { VITE_SOCKET_URL: 'https://soket.tiruan.test', VITE_SOCKET_PATH: '/ws' };
+  const tanpaToken = () => null;
 
   it('autoConnect false, sambung ulang terbatas, dan opsi env terbaca', () => {
-    const { url, opsi } = opsiSoket({ ...env, VITE_SOCKET_TRANSPORTS: 'websocket, polling ', VITE_SOCKET_TIMEOUT: '5000' });
+    const { url, opsi } = opsiSoket({ ...env, VITE_SOCKET_TRANSPORTS: 'websocket, polling ', VITE_SOCKET_TIMEOUT: '5000' }, tanpaToken);
     assert.equal(url, 'https://soket.tiruan.test');
     assert.equal(opsi.autoConnect, false);
     assert.equal(opsi.reconnection, true);
@@ -160,6 +235,23 @@ describe('opsiSoket', () => {
     assert.equal(opsi.withCredentials, true);
   });
 
+  it('auth berupa fungsi yang membaca token setiap kali dipanggil; token tidak ada di URL atau opsi lain', () => {
+    let token = 'token-1';
+    const { url, opsi } = opsiSoket(env, () => token);
+    const kirim = () => { let isi; opsi.auth((d) => { isi = d; }); return isi; };
+    assert.deepEqual(kirim(), { token: 'token-1' });
+    token = 'token-2';
+    assert.deepEqual(kirim(), { token: 'token-2' });
+    assert.equal(url, env.VITE_SOCKET_URL);
+    assert.equal(opsi.query, undefined);
+    assert.equal(opsi.extraHeaders, undefined);
+    assert.doesNotMatch(JSON.stringify({ url, opsi }), /token/);
+  });
+
+  it('pengambil token wajib: lupa menyambungkannya langsung melempar', () => {
+    assert.throws(() => opsiSoket(env), /pengambil token/);
+  });
+
   it('env belum diatur: melempar', () => {
     assert.throws(() => opsiSoket({}), /VITE_SOCKET_URL/);
     assert.throws(() => opsiSoket({ VITE_SOCKET_URL: 'x' }), /VITE_SOCKET_PATH/);
@@ -167,7 +259,7 @@ describe('opsiSoket', () => {
 
   it('socket.js memakai opsiSoket, pengelola, dan pemutus sesi; tanpa sambung otomatis atau sambung ulang tanpa batas', () => {
     const sumber = readFileSync(new URL('./socket.js', import.meta.url), 'utf8');
-    assert.match(sumber, /opsiSoket\(import\.meta\.env\)/);
+    assert.match(sumber, /opsiSoket\(import\.meta\.env, \(\) => store\.getState\(\)\.user\.accessToken\)/);
     assert.match(sumber, /buatPengelolaSoket\(/);
     assert.match(sumber, /daftarkanPemutusSoket\(\(\) => pengelola\.putuskanSemua\(\)\)/);
     assert.doesNotMatch(sumber, /reconnectionAttempts: *Infinity/);
@@ -178,7 +270,7 @@ describe('opsiSoket', () => {
 
 describe('socket.io-client nyata ke port lokal tertutup', () => {
   const soketNyata = () => {
-    const { opsi } = opsiSoket({ VITE_SOCKET_URL: 'ws://127.0.0.1:9', VITE_SOCKET_PATH: '/ws', VITE_SOCKET_TRANSPORTS: 'websocket' });
+    const { opsi } = opsiSoket({ VITE_SOCKET_URL: 'ws://127.0.0.1:9', VITE_SOCKET_PATH: '/ws', VITE_SOCKET_TRANSPORTS: 'websocket' }, () => null);
     return io('ws://127.0.0.1:9', { ...opsi, reconnectionDelay: 10, reconnectionDelayMax: 20, randomizationFactor: 0, timeout: 200 });
   };
   let soket;
@@ -228,6 +320,98 @@ describe('socket.io-client nyata ke port lokal tertutup', () => {
   });
 });
 
+describe('socket.js nyata ke server di memori', () => {
+  const PENOLAKAN = { kode: 'SESI_TIDAK_SAH' };
+  let server;
+  let m;
+  before(async () => {
+    server = pasangServerSoket();
+    m = await muatModulUji({
+      soket: 'src/utils/socket.js', toko: 'src/store/Store.js', user: 'src/store/apps/user/userSlice.js', pemutus: 'src/utils/soketSesi.js',
+    }, { tiruan: TIRUAN_WS, env: { VITE_SOCKET_URL: 'ws://soket.tiruan.test', VITE_SOCKET_PATH: '/ws', VITE_SOCKET_TRANSPORTS: 'websocket' } });
+  });
+  after(() => { delete globalThis.__serverSoket; });
+  beforeEach(() => { server.reset(); });
+  afterEach(async () => { m.soket.putuskanSoket(); await sampai(() => server.terbuka() === 0); });
+
+  const token = (nama) => `rahasia-${nama}.${Buffer.from(JSON.stringify({ userId: 1, exp: 4102444800 })).toString('base64url')}.y`;
+  const masuk = (accessToken) => m.toko.store.dispatch(m.user.setUser({ name: 'A', role: 'admin sekolah', userId: 1, accessToken }));
+  const tokenDiterima = () => server.sambungan.map((c) => c.auth?.token);
+
+  it('tiap sambungan, termasuk sambung ulang otomatis, membawa token terbaru; URL dan header tidak memuatnya', async () => {
+    masuk(token(1));
+    m.soket.pakaiSoket({});
+    await sampai(() => server.sambungan.length === 1);
+    masuk(token(2));
+    server.jatuhkan();
+    await sampai(() => server.sambungan.length === 2, 4000);
+    assert.deepEqual(tokenDiterima(), [token(1), token(2)]);
+    assert.equal(server.permintaan.length, 2);
+    server.permintaan.forEach(([url, ...sisa]) => {
+      assert.match(url, /^ws:\/\/soket\.tiruan\.test\/ws\/\?/);
+      assert.doesNotMatch(url, /rahasia|token/);
+      assert.doesNotMatch(JSON.stringify(sisa), /rahasia/, 'opsi jabat tangan, termasuk header');
+    });
+  });
+
+  it('ditolak: tidak menyambung ulang sendiri; sambungkanLagi memakai token terbaru, satu koneksi, dan satu panggilan per peristiwa', async () => {
+    const log = [];
+    masuk(token('lama'));
+    server.tolakDengan(PENOLAKAN);
+    m.soket.pakaiSoket({ connect_error: (e) => log.push(e.data?.kode), connect: () => log.push('tersambung'), qr: (d) => log.push(d.qr) });
+    await sampai(() => log.length === 1);
+    assert.deepEqual(log, ['SESI_TIDAK_SAH']);
+    await jeda(1300);
+    assert.equal(server.sambungan.length, 1, 'tidak ada sambung ulang otomatis sesudah penolakan');
+
+    masuk(token('baru'));
+    server.tolakDengan(null);
+    await Promise.all([m.soket.sambungkanLagi(), m.soket.sambungkanLagi()]);
+    assert.deepEqual(tokenDiterima(), [token('lama'), token('baru')]);
+    assert.equal(server.terbuka(), 1);
+    server.kirim('qr', { sekolah_id: 1, qr: 'QR' });
+    await sampai(() => log.length === 3);
+    await jeda(30);
+    assert.deepEqual(log, ['SESI_TIDAK_SAH', 'tersambung', 'QR']);
+  });
+
+  it('jabat tangan masih diperiksa server: sambungkanLagi tidak mengirim CONNECT kedua (soket ganda di server)', async () => {
+    masuk(token('t'));
+    server.tahanJawaban();
+    m.soket.pakaiSoket({});
+    await sampai(() => server.sambungan.length === 1);
+    await m.soket.sambungkanLagi();
+    await jeda(30);
+    assert.equal(server.sambungan.length, 1);
+    assert.equal(server.permintaan.length, 1);
+  });
+
+  it('diputus server (sesi dicabut): sambungkanLagi menyambung lagi', async () => {
+    masuk(token('t'));
+    let putus = 0;
+    m.soket.pakaiSoket({ disconnect: () => { putus += 1; } });
+    await sampai(() => server.sambungan.length === 1);
+    await jeda(20);
+    server.putuskan();
+    await sampai(() => putus === 1);
+    await m.soket.sambungkanLagi();
+    assert.equal(server.sambungan.length, 2);
+  });
+
+  it('sesi berakhir: soket diputus dan sambungkanLagi tidak menyambung tanpa konsumen baru', async () => {
+    const log = [];
+    masuk(token('t'));
+    server.tolakDengan(PENOLAKAN);
+    m.soket.pakaiSoket({ connect_error: () => log.push('ditolak') });
+    await sampai(() => log.length === 1);
+    m.pemutus.putuskanSoketSesi();
+    await m.soket.sambungkanLagi();
+    await jeda(50);
+    assert.equal(server.sambungan.length, 1);
+    assert.deepEqual(log, ['ditolak']);
+  });
+});
+
 describe('pemutus sesi', () => {
   it('putuskanSoketSesi memanggil semua pemutus terdaftar dan tahan terhadap pemutus yang melempar', () => {
     const panggilan = [];
@@ -273,7 +457,8 @@ describe('WhatsAppList', () => {
     }, {
       tiruan: {
         '(^|/)axiosInstance$': 'export default { get: async () => ({ data: {} }), delete: async () => ({ data: {} }) };',
-        'utils/socket$': `export const pakaiSoket = (p) => { const r = globalThis.__soket; r.dipakai.push(p); return () => { r.dilepas += 1; }; };`,
+        'utils/socket$': `export const pakaiSoket = (p) => { const r = globalThis.__soket; r.dipakai.push(p); return () => { r.dilepas += 1; }; };
+          export const sambungkanLagi = async () => {};`,
       },
     });
   });
@@ -289,11 +474,11 @@ describe('WhatsAppList', () => {
     return { layar, qc };
   };
 
-  it('layanan aktif: soket dipakai sekali dengan empat pendengar; dilepas saat halaman dilepas', async () => {
+  it('layanan aktif: soket dipakai sekali dengan pendengar WhatsApp dan sambungan; dilepas saat halaman dilepas', async () => {
     const { layar } = pasang({ aktif: true, data: [{ sekolah_id: 1, status: 'disconnected' }] });
     await jeda(15);
     assert.equal(globalThis.__soket.dipakai.length, 1);
-    assert.deepEqual(Object.keys(globalThis.__soket.dipakai[0]).sort(), ['qr', 'sessionConnected', 'sessionDisconnected', 'sessionError']);
+    assert.deepEqual(Object.keys(globalThis.__soket.dipakai[0]).sort(), ['connect', 'connect_error', 'qr', 'sessionConnected', 'sessionDisconnected', 'sessionError']);
     assert.equal(globalThis.__soket.dilepas, 0);
     layar.bongkar();
     assert.equal(globalThis.__soket.dilepas, 1, 'pendengar dilepas dan konsumen dilepas dari pengelola');

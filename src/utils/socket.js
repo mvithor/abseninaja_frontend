@@ -1,11 +1,13 @@
 // Soket WhatsApp. TIDAK tersambung saat modul dimuat (`autoConnect: false`): `pakaiSoket` menyambungnya untuk konsumen aktif
 // dan memutusnya saat konsumen terakhir lepas atau sesi berakhir (`utils/soketSesi.js`). Lihat `soketKonsumen.js`.
 import { io } from 'socket.io-client'
+import { store } from '../store/Store.js'
 import { logDev } from './konsolDev.js'
 import { buatPengelolaSoket, opsiSoket } from './soketKonsumen.js'
 import { daftarkanPemutusSoket } from './soketSesi.js'
 
-const konfigurasi = opsiSoket(import.meta.env)
+// Token dibaca saat menyambung (bukan saat modul dimuat), jadi sambung ulang selalu membawa token sesi yang berlaku.
+const konfigurasi = opsiSoket(import.meta.env, () => store.getState().user.accessToken)
 
 const pengelola = buatPengelolaSoket(
   () => io(konfigurasi.url, konfigurasi.opsi),
@@ -24,4 +26,6 @@ daftarkanPemutusSoket(() => pengelola.putuskanSemua())
  * @returns {() => void} pelepas; dipanggil saat konsumen dilepas
  */
 export const pakaiSoket = (pendengar) => pengelola.pakai(pendengar)
+/** Menyambungkan lagi soket yang ditolak atau diputus server, bila ada konsumen aktif. Lihat `soketKonsumen.js`. */
+export const sambungkanLagi = () => pengelola.sambungkanLagi()
 export const putuskanSoket = () => pengelola.putuskanSemua()
