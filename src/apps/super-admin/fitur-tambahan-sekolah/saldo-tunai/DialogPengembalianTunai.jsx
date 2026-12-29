@@ -72,16 +72,16 @@ const DialogPengembalianTunai = ({
               <Typography variant="h5" sx={{ mt: 1, mb: 2 }}>{nominal}</Typography>
 
               <Alert severity="warning">
-                Catat hanya sesudah uang diserahkan. Seluruh saldo murid akan menjadi Rp 0 dan pencatatan ini tidak dapat
-                dibatalkan dari layar ini.
+                Catat dulu, baru serahkan uang. Uang diserahkan hanya sesudah layar menyatakan tercatat. Seluruh saldo murid akan
+                menjadi Rp 0 dan pencatatan ini tidak dapat dibatalkan dari layar ini.
               </Alert>
 
-              <CustomFormLabel htmlFor="bukti_penyerahan">Bukti penyerahan (wajib)</CustomFormLabel>
+              <CustomFormLabel htmlFor="bukti_penyerahan">Nomor kwitansi (wajib)</CustomFormLabel>
               <CustomOutlinedInput
                 id="bukti_penyerahan"
                 value={bukti}
                 onChange={(e) => setBukti(e.target.value)}
-                placeholder="Contoh: nomor kuitansi"
+                placeholder="Contoh: KW-001"
                 disabled={sibuk}
                 error={Boolean(galatIsian.bukti)}
                 aria-describedby="keterangan_bukti"
@@ -89,7 +89,7 @@ const DialogPengembalianTunai = ({
                 required
               />
               <FormHelperText id="keterangan_bukti" error={Boolean(galatIsian.bukti)}>
-                {galatIsian.bukti || `${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`}
+                {galatIsian.bukti || `Siapkan kwitansinya sebelum mencatat. ${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`}
               </FormHelperText>
 
               <CustomFormLabel htmlFor="catatan_pengembalian">Catatan (opsional)</CustomFormLabel>
@@ -117,7 +117,7 @@ const DialogPengembalianTunai = ({
                     onChange={(e) => onSetujui(e.target.checked)}
                   />
                 )}
-                label={`Uang ${nominal} sudah diserahkan`}
+                label={`Pengembalian ${nominal} akan dicatat`}
               />
             </>
           )}
@@ -132,7 +132,7 @@ const DialogPengembalianTunai = ({
               startIcon={sibuk || memeriksaUlang ? <CircularProgress size={16} color="inherit" /> : null}
             >
               {sibuk && 'Mencatat...'}
-              {!sibuk && (memeriksaUlang ? 'Memeriksa saldo...' : `Catat pengembalian ${nominal}`)}
+              {!sibuk && (memeriksaUlang ? 'Memeriksa saldo...' : `Catat ${nominal}`)}
             </Button>
           )}
         </DialogActions>

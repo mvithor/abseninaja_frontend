@@ -1,11 +1,12 @@
 // Aturan layar pengembalian saldo tunai murid aktif saat kantin sekolah mati (Super Admin). Menyangkut uang: jawaban server
 // yang tidak terbaca tidak pernah dianggap kosong, berhasil, atau gagal.
 
-import { formatRupiah } from '../../../admin-kantin/kantin.js';
+import { formatRupiah, formatWaktu } from '../../../admin-kantin/kantin.js';
 
 export const URL_SALDO_TUNAI = '/api/v1/super-admin/kantin/pengembalian-saldo/tunai-kecil';
+export const URL_PENGEMBALIAN = '/api/v1/super-admin/kantin/pengembalian-saldo';
 export const KUNCI_SALDO_TUNAI = 'saldo-tunai-aktif';
-export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 100, CATATAN_MAX: 500, PER_HALAMAN: 20 });
+export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 100, CATATAN_MAX: 500, PER_HALAMAN: 20, PERIKSA_MAX: 100 });
 
 /**
  * Keadaan kantin menurut server. 'tanpa_baris': server tidak mengirim baris kantin (sekolah lama tanpa bentuk pendidikan), yang
@@ -59,51 +60,112 @@ export function cariMurid(murid, kata) {
 export function periksaIsian({ bukti, catatan }) {
   const galat = {};
   const panjang = bukti.trim().length;
-  if (panjang === 0) galat.bukti = 'Bukti penyerahan wajib diisi.';
+  if (panjang === 0) galat.bukti = 'Nomor kwitansi wajib diisi.';
   else if (panjang < BATAS_TUNAI.BUKTI_MIN || panjang > BATAS_TUNAI.BUKTI_MAX) {
-    galat.bukti = `Bukti penyerahan harus ${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`;
+    galat.bukti = `Nomor kwitansi harus ${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`;
   }
   if (catatan.trim().length > BATAS_TUNAI.CATATAN_MAX) galat.catatan = `Catatan paling banyak ${BATAS_TUNAI.CATATAN_MAX} karakter.`;
   return galat;
 }
 
-/** Badan POST. Server selalu mengembalikan seluruh saldo, dan menolak bila saldonya bukan lagi `saldo_dikonfirmasi`. */
-export function susunBadan({ siswaId, nominal, bukti, catatan }) {
+/**
+ * Badan POST. Server selalu mengembalikan seluruh saldo, dan menolak bila saldonya bukan lagi `saldo_dikonfirmasi` atau murid
+ * sudah berpindah dari `sekolah_id`.
+ */
+export function susunBadan({ siswaId, sekolahId, nominal, bukti, catatan }) {
   const catatanBersih = catatan.trim();
   return {
     siswa_id: siswaId,
+    sekolah_id: sekolahId,
     saldo_dikonfirmasi: nominal,
     bukti_penyerahan: bukti.trim(),
     ...(catatanBersih && { catatan: catatanBersih }),
   };
 }
 
-const pesanBelumPasti = ({ nama, nominal }) => (
-  `Hasil belum pasti: pengembalian tunai ${formatRupiah(nominal)} untuk ${nama} mungkin sudah tercatat. Jangan serahkan uang lagi. `
-  + 'Tunggu sebentar, muat ulang daftar, dan catat lagi hanya bila murid ini masih ada di daftar.'
-);
+/** Catatan yang membawa `kiriman` mendapat tombol "Periksa pencatatan". `keterangan`: hasil pemeriksaan yang tidak memastikan. */
+const belumPasti = (kiriman, keterangan = '') => ({
+  siswaId: kiriman.siswaId,
+  kiriman,
+  jenis: 'belum_pasti',
+  menetap: true,
+  tutup: true,
+  warna: 'warning',
+  judul: 'Hasil belum pasti. Jangan serahkan uang dulu.',
+  teks: `${keterangan && `${keterangan} `}Pengembalian tunai ${formatRupiah(kiriman.nominal)} untuk ${kiriman.nama} (nomor kwitansi ${kiriman.kwitansi}) `
+    + 'mungkin sudah tercatat. Tekan "Periksa pencatatan" untuk memastikannya.',
+});
 
 /**
- * Catatan hasil untuk jawaban 2xx. Nominal selalu dari jawaban server; tanpa nominal yang terbaca, hasilnya belum pasti.
- * `menetap`: peringatan yang tidak boleh tergusur hasil murid lain.
+ * Catatan hasil untuk jawaban 2xx. Hanya catatan 'tercatat' yang menyuruh menyerahkan uang, dan nominalnya selalu dari jawaban
+ * server; tanpa nominal yang terbaca, hasilnya belum pasti. `menetap`: bertahan sampai ditutup, juga saat ada hasil murid lain.
  */
-export function hasilTercatat(badan, { siswaId, nama, nominal }) {
+export function hasilTercatat(badan, kiriman) {
+  const { siswaId, nama, nisn, nominal, kwitansi } = kiriman;
   const tercatat = badan?.data?.pengembalian?.nominal;
-  if (!nominalSah(tercatat)) return { siswaId, jenis: 'belum_pasti', menetap: true, warna: 'warning', teks: pesanBelumPasti({ nama, nominal }) };
-  if (tercatat !== nominal) {
-    return {
-      siswaId,
-      jenis: 'nominal_beda',
-      menetap: true,
-      warna: 'warning',
-      teks: `Nominal berbeda untuk ${nama}: yang tercatat ${formatRupiah(tercatat)}, sedangkan yang dikonfirmasi ${formatRupiah(nominal)}. `
-        + `Cocokkan uang yang sudah diserahkan, selisihnya ${formatRupiah(Math.abs(tercatat - nominal))}.`,
-    };
-  }
-  return { siswaId, jenis: 'tercatat', warna: 'success', teks: `Pengembalian tunai ${formatRupiah(tercatat)} untuk ${nama} sudah tercatat.` };
+  if (!nominalSah(tercatat)) return belumPasti(kiriman);
+  const beda = tercatat !== nominal;
+  return {
+    siswaId,
+    kwitansi,
+    jenis: 'tercatat',
+    menetap: true,
+    warna: beda ? 'warning' : 'success',
+    judul: `Tercatat. Serahkan ${formatRupiah(tercatat)} tunai kepada ${nama}.`,
+    teks: `NISN: ${nisn || '-'}. Nomor kwitansi: ${kwitansi}.`
+      + (beda ? ` Nominal ini berbeda dari ${formatRupiah(nominal)} yang dikonfirmasi. Sesuaikan kwitansinya.` : ''),
+  };
 }
 
-const BELUM_TERCATAT = 'Pengembalian ini belum tercatat.';
+/** Parameter GET pemeriksaan satu kiriman. Satu halaman saja: pemeriksaan tidak pernah menjadi rangkaian permintaan. */
+export const parameterPeriksa = ({ siswaId }, sekolahId) => ({
+  siswa_id: siswaId, sekolah_id: sekolahId, page: 1, limit: BATAS_TUNAI.PERIKSA_MAX,
+});
+
+export const hasilPeriksaGagal = (kiriman) => belumPasti(kiriman, 'Pemeriksaan gagal.');
+
+/**
+ * Catatan hasil pemeriksaan pencatatan. Nomor kwitansi unik per murid di server, jadi baris yang cocok adalah catatannya.
+ * "Tidak ketemu" baru membuktikan belum tercatat bila SEMUA baris ada di jawaban: server yang belum menyaring `siswa_id` mengirim
+ * pengembalian seluruh sekolah, dan baris yang dicari dapat berada di halaman lain.
+ */
+export function hasilPeriksa(badan, kiriman, sekolahId) {
+  const { items, pagination } = badan?.data ?? {};
+  if (!Array.isArray(items)) return hasilPeriksaGagal(kiriman);
+  const { siswaId, nama, nisn, kwitansi } = kiriman;
+  const baris = items.find((item) => item?.siswa_id === siswaId
+    && Number(item.sekolah_id) === sekolahId
+    && item.tahap_pg === 'TUNAI_SEKOLAH'
+    && item.status === 'SELESAI'
+    && item.referensi_eksternal === kwitansi);
+  if (baris) {
+    if (!nominalSah(baris.nominal)) return hasilPeriksaGagal(kiriman);
+    const waktu = baris.diputuskan_pada ?? baris.dibuat_pada;
+    return {
+      siswaId,
+      kwitansi,
+      jenis: 'tercatat',
+      menetap: true,
+      warna: baris.nominal === kiriman.nominal ? 'success' : 'warning',
+      judul: `Sudah tercatat. Serahkan ${formatRupiah(baris.nominal)} tunai kepada ${nama} bila belum diserahkan.`,
+      teks: `NISN: ${nisn || '-'}. Nomor kwitansi: ${kwitansi}.${waktu ? ` Tercatat ${formatWaktu(waktu)} WIB.` : ''} Jangan serahkan dua kali.`,
+    };
+  }
+  if (!Number.isSafeInteger(pagination?.total) || pagination.total > items.length) {
+    return belumPasti(kiriman, 'Catatannya tidak ditemukan, tetapi server belum mengirim semua catatan.');
+  }
+  return {
+    siswaId,
+    kiriman,
+    jenis: 'belum_tercatat',
+    menetap: true,
+    warna: 'info',
+    judul: `Belum tercatat. Jangan serahkan uang kepada ${nama}.`,
+    teks: `Tidak ada catatan dengan nomor kwitansi ${kwitansi}. Pengembaliannya boleh dicatat ulang dengan nomor kwitansi yang sama.`,
+  };
+}
+
+const BELUM_TERCATAT = 'Pengembalian ini belum tercatat. Jangan serahkan uang.';
 
 // `tutup`: murid tidak dapat dilanjutkan dari dialog. Kode lain membiarkan dialog terbuka supaya isian dapat diperbaiki.
 // `periksaUlang`: saldo dimuat ulang dan nominalnya harus dikonfirmasi lagi. `tanpaMsg`: kalimat server menyebut "siswa".
@@ -111,7 +173,7 @@ const PENOLAKAN = Object.freeze({
   SALDO_KOSONG: {
     tutup: true,
     cadangan: 'Saldo murid sudah Rp 0.',
-    lanjutan: 'Murid ini tidak punya saldo lagi, kemungkinan pengembaliannya sudah tercatat. Jangan serahkan uang lagi.',
+    lanjutan: 'Jangan serahkan uang. Kemungkinan pengembaliannya sudah dicatat petugas lain atau oleh kiriman sebelumnya.',
   },
   MURID_MASIH_AKTIF: { tutup: true, segarkanSaklar: true, cadangan: 'Pengembalian tunai murid aktif hanya dapat dicatat saat kantin sekolah mati.' },
   DOMPET_NONAKTIF: { tutup: true, cadangan: 'Dompet murid sedang dibekukan.' },
@@ -125,7 +187,7 @@ const PENOLAKAN = Object.freeze({
   SISWA_TIDAK_DITEMUKAN: { tutup: true, tanpaMsg: true, cadangan: 'Murid tidak ditemukan.' },
   IDEMPOTENCY_KONFLIK: {
     cadangan: 'Data duplikat terdeteksi.',
-    lanjutan: `${BELUM_TERCATAT} Nomor bukti ini mungkin sudah pernah dipakai untuk murid ini. Periksa nomor buktinya.`,
+    lanjutan: `${BELUM_TERCATAT} Nomor kwitansi ini mungkin sudah pernah dipakai untuk murid ini. Periksa nomornya.`,
   },
 });
 
@@ -141,16 +203,25 @@ const ditolakServer = (galat) => {
 };
 
 /** Catatan hasil untuk galat POST. */
-export function hasilGalat(galat, { siswaId, nama, nominal }) {
-  if (!ditolakServer(galat)) {
-    return { siswaId, jenis: 'belum_pasti', menetap: true, tutup: true, warna: 'warning', teks: pesanBelumPasti({ nama, nominal }) };
-  }
+export function hasilGalat(galat, kiriman) {
+  if (!ditolakServer(galat)) return belumPasti(kiriman);
+  const { siswaId, nama } = kiriman;
   const { cadangan = 'Pengembalian tunai ditolak server.', lanjutan = BELUM_TERCATAT, tanpaMsg = false, ...sifat } = PENOLAKAN[galat.response.data?.kode] ?? {};
   return { siswaId, jenis: 'ditolak', warna: 'error', ...sifat, teks: `${nama}: ${(!tanpaMsg && teksServer(galat)) || cadangan} ${lanjutan}` };
 }
 
-/** Hasil baru menggantikan yang lama, kecuali peringatan menetap. Hasil belum pasti diganti oleh hasil baru murid yang sama. */
+/**
+ * Hasil terbaru di depan. Yang lama diganti, kecuali yang menetap. Dua pengecualian untuk murid yang sama:
+ *  - catatan yang masih dapat diperiksa diganti oleh hasil menetap berikutnya. Penolakan (mis. saldo kosong) tidak
+ *    menggantikannya, karena justru perlu dibaca bersama;
+ *  - catatan 'tercatat' bernomor kwitansi sama tidak pernah tampil dua kali: itu perintah menyerahkan uang yang sama.
+ */
 export const tambahHasil = (daftar, baru) => [
-  ...daftar.filter((lama) => lama.menetap && !(lama.jenis === 'belum_pasti' && lama.siswaId === baru.siswaId)),
   baru,
+  ...daftar.filter((lama) => {
+    if (!lama.menetap) return false;
+    if (lama.siswaId !== baru.siswaId) return true;
+    if (lama.kiriman) return !baru.menetap;
+    return !(baru.jenis === 'tercatat' && lama.kwitansi === baru.kwitansi);
+  }),
 ];

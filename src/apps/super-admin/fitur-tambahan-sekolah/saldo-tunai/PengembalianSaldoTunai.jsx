@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, Button, CircularProgress, Typography } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
 import ParentCard from 'src/components/shared/ParentCard';
 import { jagaMutasiSesi, rekamSesi } from 'src/utils/cacheSesi';
@@ -10,9 +10,12 @@ import DialogPengembalianTunai from './DialogPengembalianTunai';
 import TabelSaldoTunai from './TabelSaldoTunai';
 import { formatRupiah } from '../../../admin-kantin/kantin';
 import {
-  KUNCI_SALDO_TUNAI, URL_SALDO_TUNAI, bacaDaftarTunai, hasilGalat, hasilTercatat, pesanGalatDaftar, susunBadan, tandaPersetujuan,
+  KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, hasilGalat, hasilPeriksa, hasilPeriksaGagal, hasilTercatat,
+  parameterPeriksa, pesanGalatDaftar, susunBadan, tandaPersetujuan,
 } from './saldoTunai';
-import { akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, tutupHasil, useKeadaanKiriman } from './simpananKiriman';
+import {
+  akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, mulaiPeriksa, selesaiPeriksa, tutupHasil, useKeadaanKiriman,
+} from './simpananKiriman';
 
 /**
  * Pengembalian saldo tunai murid aktif selama kantin sekolah mati. Pemanggil memasang `key` per sekolah: berpindah sekolah
@@ -142,9 +145,9 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
   if (terpilih?.memeriksa || (!kiriman && daftar.isPending)) tahap = 'memeriksa';
   else if (!kiriman && daftar.isError) tahap = 'gagal';
 
-  // Tombol baris dapat berada jauh di bawah: hasil baru digulir ke layar.
+  // Tombol baris dapat berada jauh di bawah: hasil baru (paling atas) digulir ke layar.
   useEffect(() => {
-    if (hasil.length > 0) kotak.current?.scrollIntoView?.({ block: 'nearest' });
+    if (hasil.length > 0) kotak.current?.scrollIntoView?.({ block: 'start' });
   }, [hasil]);
 
   const bukaDialog = (item) => {
@@ -166,9 +169,11 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     const murid = kini.data.find((item) => item.siswa_id === terpilih.siswaId);
     if (tandaPersetujuan(murid) !== terpilih.disetujui) return;
     const baru = {
-      badan: susunBadan({ siswaId: murid.siswa_id, nominal: murid.saldo, bukti, catatan }),
+      badan: susunBadan({ siswaId: murid.siswa_id, sekolahId, nominal: murid.saldo, bukti, catatan }),
       siswaId: murid.siswa_id,
       nama: murid.nama_siswa || 'murid ini',
+      nisn: murid.nis,
+      kwitansi: bukti.trim(),
       nominal: murid.saldo,
       murid,
       masihSah: terpilih.masihSah,
@@ -179,26 +184,62 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     mutasi.mutate(baru);
   };
 
+  /** Satu GET per klik. Seperti kiriman, hasilnya ditulis ke simpanan sehingga sampai walau halaman ditinggalkan. */
+  const periksaPencatatan = async (catatan) => {
+    const bertanda = mulaiPeriksa(sekolahId, catatan);
+    if (!bertanda) return;
+    const { kiriman: diperiksa } = catatan;
+    const masihSah = rekamSesi();
+    let baru;
+    try {
+      const response = await axiosInstance.get(URL_PENGEMBALIAN, {
+        params: parameterPeriksa(diperiksa, sekolahId),
+        sesiMasihSama: masihSah,
+      });
+      baru = hasilPeriksa(response.data, diperiksa, sekolahId);
+    } catch {
+      baru = hasilPeriksaGagal(diperiksa);
+    }
+    if (masihSah() === false) return;
+    selesaiPeriksa(sekolahId, bertanda, baru);
+    segarkanDaftar();
+  };
+
   const tampil = saklar === 'mati' || (saklar === 'tanpa_baris' && daftar.data?.length > 0);
   if (!tampil && hasil.length === 0 && berjalan.length === 0 && !terpilih) return null;
 
   return (
-    <Box ref={kotak} sx={{ mt: 3 }}>
+    <Box ref={kotak} sx={{ mt: 3, scrollMarginTop: '96px' }}>
       {hasil.map((catatan, i) => (
         <Alert
-          key={`${i}-${catatan.siswaId}`}
+          key={`${hasil.length - i}-${catatan.siswaId}`}
           severity={catatan.warna}
+          variant={catatan.jenis === 'tercatat' ? 'filled' : 'standard'}
           closeText="Tutup"
-          onClose={() => tutupHasil(sekolahId, catatan)}
+          onClose={catatan.memeriksa ? undefined : () => tutupHasil(sekolahId, catatan)}
           sx={{ mb: 2 }}
         >
+          {catatan.judul && <AlertTitle>{catatan.judul}</AlertTitle>}
           {catatan.teks}
+          {catatan.kiriman && (
+            <Box sx={{ mt: 1 }}>
+              <Button
+                color="inherit"
+                size="small"
+                variant="outlined"
+                disabled={Boolean(catatan.memeriksa)}
+                onClick={() => periksaPencatatan(catatan)}
+              >
+                {catatan.memeriksa ? 'Memeriksa...' : 'Periksa pencatatan'}
+              </Button>
+            </Box>
+          )}
         </Alert>
       ))}
 
       {berjalan.map(({ siswaId, nama, nominal }) => (
         <Alert key={siswaId} severity="info" sx={{ mb: 2 }}>
-          Pengembalian tunai {formatRupiah(nominal)} untuk {nama} sedang dicatat. Tunggu hasilnya.
+          Pengembalian tunai {formatRupiah(nominal)} untuk {nama} sedang dicatat. Jangan serahkan uang sebelum hasilnya tampil.
         </Alert>
       ))}
 

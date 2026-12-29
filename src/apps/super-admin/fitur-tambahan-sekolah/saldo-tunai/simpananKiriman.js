@@ -39,6 +39,20 @@ export const tutupHasil = (sekolahId, catatan) => (
   ubah(sekolahId, { hasil: ambilKeadaan(sekolahId).hasil.filter((lain) => lain !== catatan) })
 );
 
+/** Menandai catatan sedang diperiksa. @returns catatan bertanda, atau null bila sudah diperiksa atau sudah tidak ada. */
+export function mulaiPeriksa(sekolahId, catatan) {
+  const { hasil } = ambilKeadaan(sekolahId);
+  if (catatan.memeriksa || !hasil.includes(catatan)) return null;
+  const bertanda = { ...catatan, memeriksa: true };
+  ubah(sekolahId, { hasil: hasil.map((lain) => (lain === catatan ? bertanda : lain)) });
+  return bertanda;
+}
+
+/** Mengganti catatan bertanda dengan hasil periksanya; diabaikan bila catatannya sudah diganti hasil lain selama diperiksa. */
+export function selesaiPeriksa(sekolahId, bertanda, baru) {
+  if (ambilKeadaan(sekolahId).hasil.includes(bertanda)) catatHasil(sekolahId, baru);
+}
+
 daftarkanPendengarGenerasi(() => {
   perSekolah.clear();
   beritahu();
