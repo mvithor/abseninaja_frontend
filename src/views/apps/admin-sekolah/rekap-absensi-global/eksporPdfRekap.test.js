@@ -509,6 +509,45 @@ describe('kop surat pada PDF dan cetak', () => {
     assert.equal(jalurKop.length, 1);
   });
 
+  const BARIS_NAMA = 'Nama Sekolah: SMA Lama';
+
+  it('PDF, kop memuat nama sekolah: barisnya tidak diulang dan baris sesudahnya naik tanpa celah', async () => {
+    denganKop({ baris: ['Pemerintah Provinsi', 'sma lama.'], logo: null });
+    const hasil = await unduh();
+    const geser = hasil.gambar[0][5] + 4;
+    assert.equal(hasil.tulisan.includes(BARIS_NAMA), false);
+    assert.deepEqual(hasil.posisi.slice(0, 3).map(([teks, y]) => [teks.split(':')[0], y]), [
+      ['Laporan Absensi', 15 + geser], ['Admin', 25 + geser], ['Periode Rekap', 32 + geser],
+    ]);
+    assert.equal(hasil.tabel[0].opsi.startY, 38 + geser);
+  });
+
+  it('PDF, kop memuat nama dan hari ini menunggu: keterangan dan tabel ikut naik', async () => {
+    const ambilLain = u.ambil;
+    u.ambil = (url, opsi) => (url.includes('/rekap/laporan')
+      ? Promise.resolve({ data: { data: SISWA, namaSekolah: 'SMA Lama', hari_ini_menunggu: true } })
+      : ambilLain(url, opsi));
+    denganKop({ baris: ['SMA Lama'], logo: null });
+    const hasil = await unduh();
+    const geser = hasil.gambar[0][5] + 4;
+    assert.ok(hasil.posisi.some(([teks, y]) => teks === 'Hari ini dihitung sesudah jam pulang.' && y === 39 + geser));
+    assert.equal(hasil.tabel[0].opsi.startY, 45 + geser);
+  });
+
+  for (const [nama, atur] of [
+    ['kop tanpa nama sekolah', () => denganKop({ baris: ['Yayasan SMA Lama Sejahtera'], logo: null })],
+    ['kop gagal digambar', () => {
+      denganKop({ baris: ['SMA Lama'], logo: null });
+      globalThis.document = { createElement: () => { throw new Error('tanpa canvas'); } };
+    }],
+  ]) {
+    it(`PDF, ${nama}: nama sekolah tetap dicetak`, async () => {
+      atur();
+      const hasil = await unduh();
+      assert.ok(hasil.tulisan.includes(BARIS_NAMA), hasil.tulisan.join(' | '));
+    });
+  }
+
   /** Memilih format Print lalu menekan unduh; jendela cetak tiruan mencatat tulisan dan panggilan cetak. */
   const cetak = async () => {
     const jendela = {

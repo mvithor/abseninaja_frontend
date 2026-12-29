@@ -95,7 +95,10 @@ function pecahBaris(ukur, teks, lebar) {
   return hasil;
 }
 
-/** @returns {Promise<{dataUrl: string, lebar: number, tinggi: number}|null>} `null` bila kop tidak dapat digambar */
+/**
+ * `baris` pada hasilnya adalah baris kop yang ikut tergambar (dipakai `kopMemuatNama`).
+ * @returns {Promise<{dataUrl: string, lebar: number, tinggi: number, baris: string[]}|null>} `null` bila kop tidak dapat digambar
+ */
 export async function gambarKop(kop, lebarMm, { buatKanvas, muatGambar: muat } = PERAMBAN) {
   if (!kop) return null;
   try {
@@ -133,10 +136,27 @@ export async function gambarKop(kop, lebarMm, { buatKanvas, muatGambar: muat } =
     // Garis ganda di bawah kop.
     ctx.fillRect(0, tinggiIsi + px(2), kanvas.width, px(0.3));
     ctx.fillRect(0, tinggiIsi + px(3), kanvas.width, px(0.3));
-    return { dataUrl: kanvas.toDataURL('image/png'), lebar: lebarMm, tinggi: kanvas.height / PX_PER_MM };
+    return { dataUrl: kanvas.toDataURL('image/png'), lebar: lebarMm, tinggi: kanvas.height / PX_PER_MM, baris: kop.baris };
   } catch {
     return null;
   }
+}
+
+// Banding nama sekolah dengan baris kop: aturannya sama dengan `kopMemuatNama` di server (`src/identitas/pdf-kop.js`).
+const rapikanBanding = (teks) => String(teks ?? '').normalize('NFC').toLowerCase().replace(/[\p{P}\p{S}]/gu, ' ').replace(/\s+/g, ' ').trim();
+const LABEL_NAMA = Object.freeze(['nama sekolah', 'nama satuan pendidikan', 'satuan pendidikan', 'nama madrasah', 'nama lembaga', 'nama instansi']);
+
+/**
+ * Apakah kop yang tergambar sudah menyebut nama sekolah: SATU baris sama persis dengan namanya, boleh sesudah membuang satu
+ * awalan label. Bukan substring. `kopSurat` adalah hasil `gambarKop`; `false` (termasuk tanpa kop) berarti nama tetap dicetak.
+ */
+export function kopMemuatNama(kopSurat, namaSekolah) {
+  const nama = rapikanBanding(namaSekolah);
+  if (!nama) return false;
+  return Boolean(kopSurat?.baris.some((baris) => {
+    const rapi = rapikanBanding(baris);
+    return rapi === nama || LABEL_NAMA.some((label) => rapi === `${label} ${nama}`);
+  }));
 }
 
 /** Ambil lalu gambar, satu permintaan. Tidak pernah melempar. */

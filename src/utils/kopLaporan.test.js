@@ -2,10 +2,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  JALUR_KOP, ambilKop, ambilKopPdf, gambarKop, htmlKop, rapikanKop, siapGambar,
+  JALUR_KOP, ambilKop, ambilKopPdf, gambarKop, htmlKop, kopMemuatNama, rapikanKop, siapGambar,
 } from './kopLaporan.js';
 import { LOGO, kanvasTiruan, klienKop, lingkunganKanvas } from './ujiKop.js';
-import { susunBerkas, susunPdf } from '../apps/presensi-pegawai/unduhPresensi.js';
+import { susunBerkas, susunBerkasSemester, susunPdf } from '../apps/presensi-pegawai/unduhPresensi.js';
 import { muatPustakaPdf } from './pustakaPdf.js';
 
 const ARAB = 'مدرسة الإيمان';
@@ -99,6 +99,42 @@ describe('kop sebagai gambar PDF', () => {
   });
 });
 
+describe('nama sekolah di kop', () => {
+  const kop = (...baris) => ({ baris });
+  const NAMA = 'SMK Cendana Karya (Karangan)';
+
+  it('satu baris sama persis: huruf besar, tanda baca, simbol, spasi, dan bentuk Unicode diabaikan', () => {
+    assert.ok(kopMemuatNama(kop('PEMERINTAH PROVINSI', '  smk  CENDANA karya - Karangan. '), NAMA));
+    assert.ok(kopMemuatNama(kop('SMA Andr\u0065\u0301'), 'SMA Andr\u00e9'));
+    assert.ok(kopMemuatNama(kop(ARAB), ARAB));
+  });
+
+  it('awalan label yang dikenal boleh dibuang', () => {
+    for (const label of ['Nama Sekolah:', 'NAMA MADRASAH :', 'Nama Satuan Pendidikan', 'Satuan Pendidikan:', 'Nama Lembaga:', 'Nama Instansi:']) {
+      assert.ok(kopMemuatNama(kop(`${label} ${NAMA}`), NAMA), label);
+    }
+    assert.equal(kopMemuatNama(kop(`Yayasan: ${NAMA}`), NAMA), false);
+  });
+
+  it('bukan substring dan bukan gabungan dua baris', () => {
+    assert.equal(kopMemuatNama(kop('SMK Cendana Karya Karangan Dua'), NAMA), false);
+    assert.equal(kopMemuatNama(kop('Yayasan SMK Cendana Karya Karangan'), NAMA), false);
+    assert.equal(kopMemuatNama(kop('SMK Cendana Karya', 'Karangan'), NAMA), false);
+  });
+
+  it('tanpa kop, kop tanpa baris, atau nama kosong: nama tetap dicetak', () => {
+    assert.equal(kopMemuatNama(null, NAMA), false);
+    assert.equal(kopMemuatNama(kop(), NAMA), false);
+    for (const nama of ['', '-', null, undefined]) assert.equal(kopMemuatNama(kop('-', ''), nama), false);
+  });
+
+  it('gambar kop membawa baris yang tergambar; baris yang dipecah tetap satu baris', async () => {
+    const panjang = `SMK ${'Sangat '.repeat(30)}Panjang`;
+    const gambar = await gambarKop({ baris: [panjang], logo: null }, 60, lingkunganKanvas(kanvasTiruan()));
+    assert.ok(kopMemuatNama(gambar, panjang));
+  });
+});
+
 describe('PDF presensi dengan kop', () => {
   const ARG = {
     bulan: '2026-12', daftar: [], presensiMulai: '2026-12-01', hariIni: '2026-12-16', zona: 'Asia/Jakarta', namaSekolah: 'SMK', namaPegawai: 'Sari',
@@ -117,5 +153,24 @@ describe('PDF presensi dengan kop', () => {
     assert.match(berkop.output(), /\/Subtype \/Image/);
     assert.doesNotMatch(awal.output(), /\/Subtype \/Image/);
     assert.ok(berkop.lastAutoTable.finalY > awal.lastAutoTable.finalY + kopSurat.tinggi - 1);
+  });
+
+  it('nama sekolah tidak diulang bila kop memuatnya, tanpa celah; selain itu tetap dicetak (bulan dan semester)', async () => {
+    const { jsPDF, autoTable } = await muatPustakaPdf();
+    const semester = susunBerkasSemester({
+      nama: 'Ganjil 2026/2027', bulan: [ARG], hariIni: ARG.hariIni, zona: ARG.zona, namaSekolah: 'SMK', namaPegawai: 'Sari',
+    });
+    const gambar = (baris) => gambarKop({ baris: [baris], logo: null }, 182, lingkunganKanvas(kanvasTiruan()));
+    const memuat = await gambar('Nama Sekolah: SMK');
+    const lain = await gambar('SMK Lain');
+    for (const isi of [susunBerkas(ARG), semester]) {
+      const denganNama = susunPdf(jsPDF, autoTable, isi, '#4B48CE', lain);
+      const tanpaNama = susunPdf(jsPDF, autoTable, isi, '#4B48CE', memuat);
+      assert.ok(denganNama.output().includes('Nama sekolah: SMK'));
+      assert.equal(tanpaNama.output().includes('Nama sekolah'), false);
+      assert.ok(tanpaNama.output().includes('Nama pegawai: Sari'));
+      // Satu baris identitas setinggi 5 mm: kedua gambar kop sama tinggi, jadi selisihnya hanya baris itu.
+      assert.ok(Math.abs(denganNama.lastAutoTable.finalY - tanpaNama.lastAutoTable.finalY - 5) < 0.001);
+    }
   });
 });

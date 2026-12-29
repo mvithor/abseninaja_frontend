@@ -23,7 +23,7 @@ import { DataGrid } from '@mui/x-data-grid';
 import Grid from "@mui/material/Grid";
 import { muatPustakaPdf, galatMuatPdf, galatBuatPdf } from 'src/utils/pustakaPdf';
 import { rekamSesi } from 'src/utils/cacheSesi';
-import { JALUR_KOP, amankanHtml, ambilKop, ambilKopPdf, htmlKop, siapGambar, tempelKop } from 'src/utils/kopLaporan';
+import { JALUR_KOP, amankanHtml, ambilKop, ambilKopPdf, htmlKop, kopMemuatNama, siapGambar, tempelKop } from 'src/utils/kopLaporan';
 import axiosInstance from 'src/utils/axiosInstance';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
@@ -262,10 +262,14 @@ const RekapAbsensiList = () => {
     doc.text("Laporan Absensi", 105, 15 + geser, { align: "center" });
 
     doc.setFontSize(12);
-    doc.text(`Nama Sekolah: ${namaSekolah}`, 15, 25 + geser);
-    doc.text(`Admin: ${adminName}`, 15, 32 + geser);
-    doc.text(`Periode Rekap: ${tanggalRekap}`, 15, 39 + geser);
-    if (menunggu) doc.text(KETERANGAN_HARI_INI_MENUNGGU, 15, 46 + geser);
+    // Nama sekolah yang sudah ada di kop tidak diulang; baris sesudahnya naik tanpa celah.
+    const identitas = [
+      ...(kopMemuatNama(kopSurat, namaSekolah) ? [] : [`Nama Sekolah: ${namaSekolah}`]),
+      `Admin: ${adminName}`,
+      `Periode Rekap: ${tanggalRekap}`,
+      ...(menunggu ? [KETERANGAN_HARI_INI_MENUNGGU] : []),
+    ];
+    identitas.forEach((teks, i) => doc.text(teks, 15, 25 + geser + 7 * i));
 
     const tableColumn = ["No", "Nama Murid", "Total Hadir", "Total Terlambat", "Total Sakit", "Total Izin", "Total Tanpa Keterangan"];
     const tableRows = siswaData.map((siswa, index) => {
@@ -287,7 +291,7 @@ const RekapAbsensiList = () => {
     autoTable(doc, {
       head: [tableColumn],
       body: tableRows,
-      startY: (menunggu ? 52 : 45) + geser,
+      startY: 24 + 7 * identitas.length + geser,
       theme: "striped",
       headStyles: { fillColor: [0, 102, 204], textColor: [255, 255, 255], halign: "center" },
       alternateRowStyles: { fillColor: [240, 240, 240] },
