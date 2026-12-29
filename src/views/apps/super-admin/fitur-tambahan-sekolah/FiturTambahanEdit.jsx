@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -14,11 +14,10 @@ import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
-import { rekamSesi } from "src/utils/cacheSesi";
+import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
 import {
-  KALIMAT_TETAP_BERJALAN_KANTIN, KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal,
-  pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
+  KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
 } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
@@ -80,7 +79,8 @@ const FiturTambahanEdit = () => {
   }
   // Ref: callback mutasi yang tertinggal di render lama tetap membaca sekolah yang sedang dibuka.
   const sekolahKini = useRef(safeId);
-  useEffect(() => {
+  // Layout effect: berlaku sebelum jawaban apa pun sempat diproses sesudah render sekolah yang baru.
+  useLayoutEffect(() => {
     sekolahKini.current = safeId;
   }, [safeId]);
   // Permintaan yang masih terbang per `sekolah:fitur`. Ref, bukan state: klik kedua dapat tiba sebelum render ulang.
@@ -123,19 +123,27 @@ const FiturTambahanEdit = () => {
   const meta = data?.meta || fallbackMeta;
 
   const toggleMutation = useMutation({
-    mutationFn: async ({ sekolahId, fiturKey, enabled, confirm, masihSah }) => {
-      const response = await axiosInstance.put(
-        `/api/v1/super-admin/fitur-tambahan/${sekolahId}/fitur/${fiturKey}`,
-        { enabled, confirm },
-        { sesiMasihSama: masihSah },
-      );
-      return response.data;
-    },
+    // Penjaga mutasi bersama: tanpa antrean saat luring (PUT tidak terkirim sendiri ketika koneksi pulih), tanpa ulang
+    // otomatis, dan tidak dikirim bila sesi berganti sebelum kirim. `onSuccess`/`onError` sengaja di luar penjaga: keduanya
+    // selalu berjalan supaya kunci dilepas, lalu `jawabanBasi` menyaring sekolah dan sesi.
+    ...jagaMutasiSesi({
+      mutationFn: async ({ sekolahId, fiturKey, enabled, confirm, masihSah }) => {
+        const response = await axiosInstance.put(
+          `/api/v1/super-admin/fitur-tambahan/${sekolahId}/fitur/${fiturKey}`,
+          { enabled, confirm },
+          { sesiMasihSama: masihSah },
+        );
+        return response.data;
+      },
+    }),
     onSuccess: (response, variables) => {
       lepasKunci(variables);
       if (jawabanBasi(variables)) {
-        // Perubahan di sekolah sebelumnya sudah tersimpan: hanya datanya yang ditandai usang.
-        if (!response.peringatan) queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", variables.sekolahId] });
+        // Perubahan di sekolah sebelumnya sudah tersimpan: hanya datanya yang ditandai usang. Jawaban sesi lama tidak
+        // boleh menyentuh cache sama sekali.
+        if (!response.peringatan && variables.masihSah?.() !== false) {
+          queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", variables.sekolahId] });
+        }
         return;
       }
 
@@ -163,7 +171,7 @@ const FiturTambahanEdit = () => {
         pesanFiturServer(response.msg, "Fitur berhasil diperbarui", kunciFiturDikenal(fiturList, variables.fiturKey)),
         response.kurang?.length > 0,
       );
-      queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
+      queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", variables.sekolahId ?? safeId] });
     },
     onError: (err, variables) => {
       lepasKunci(variables);
@@ -200,6 +208,8 @@ const FiturTambahanEdit = () => {
   };
 
   const kirim = (variables) => {
+    // Callback dari render sekolah sebelumnya tidak mengirim apa pun.
+    if (variables.sekolahId !== sekolahKini.current) return;
     const kunci = `${variables.sekolahId}:${variables.fiturKey}`;
     if (terkirim.current.has(kunci)) return;
     terkirim.current.add(kunci);
@@ -230,7 +240,11 @@ const FiturTambahanEdit = () => {
     });
   };
 
-  const handleCancelDialog = () => setConfirmDialog(null);
+  // Escape dan klik latar mengikuti tombol "Batal": dialog tidak ditutup selagi menyimpan.
+  const handleCancelDialog = () => {
+    if (toggleMutation.isPending) return;
+    setConfirmDialog(null);
+  };
 
   const handleCancel = () => navigate("/dashboard/super-admin/fitur-tambahan");
 
@@ -282,10 +296,12 @@ const FiturTambahanEdit = () => {
                   {label}: <strong>{nilai}</strong>
                 </DialogContentText>
               ))}
-              <DialogContentText sx={{ mt: 2 }}>
-                {KALIMAT_TETAP_BERJALAN_KANTIN}
-              </DialogContentText>
             </>
+          )}
+          {dialog?.catatan && (
+            <DialogContentText sx={{ mt: 2 }}>
+              {dialog.catatan}
+            </DialogContentText>
           )}
         </DialogContent>
         <DialogActions>

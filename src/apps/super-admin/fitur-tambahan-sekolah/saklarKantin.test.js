@@ -2,11 +2,12 @@
 // boleh terkirim dua kali, ke sekolah lain, atau atas sesi lain.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { QueryClient } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import {
   isiKonfirmasiNonaktif, namaFitur, pesanSekolahMandiri, rincianDampakKantin,
 } from './teksFitur.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { buatRequestInterceptor } from '../../../utils/axiosInterceptors.js';
 
 const TETAP = 'Pengembalian saldo, pencairan, dan riwayat tetap berjalan sesudah Kantin dimatikan.';
 const PRATINJAU = Object.freeze({
@@ -17,7 +18,8 @@ const PRATINJAU = Object.freeze({
   jumlah_pengembalian_belum_selesai: 3,
   jumlah_tagihan_belum_dibayar: 4,
   jumlah_tagihan_perlu_refund: 0,
-  pesan: 'Menonaktifkan fitur kantin akan menghentikan transaksi uang baru. Kirim ulang permintaan ini dengan confirm:true untuk melanjutkan.',
+  pesan: 'Transaksi kantin baru berhenti dan menu Uang Jajan di ponsel disembunyikan sampai kantin diaktifkan kembali. '
+    + 'Saldo tetap tersimpan, sedangkan pengembalian dan pencairan tetap dapat diproses.',
 });
 const MSG_MANDIRI = 'Sekolah ini berjenis LAD mandiri; fiturnya tetap dan tidak dikelola dari menu ini.';
 const galatMandiri = (badan = { msg: MSG_MANDIRI, kode: 'SEKOLAH_MANDIRI' }) => Object.assign(
@@ -25,11 +27,17 @@ const galatMandiri = (badan = { msg: MSG_MANDIRI, kode: 'SEKOLAH_MANDIRI' }) => 
 );
 
 describe('teks sakelar kantin', () => {
-  it('nama tampil Kantin; dialog tanpa jumlah jurusan dan tanpa kalimat confirm:true', () => {
+  it('nama tampil Kantin; kalimat server dipakai utuh, tanpa jumlah jurusan dan tanpa catatan web', () => {
     assert.equal(namaFitur('kantin'), 'Kantin');
     const isi = isiKonfirmasiNonaktif('kantin', PRATINJAU.pesan);
-    assert.equal(isi.pesan, 'Menonaktifkan fitur kantin akan menghentikan transaksi uang baru.');
-    assert.equal(isi.tampilkanJurusan, false);
+    assert.deepEqual(isi, { pesan: PRATINJAU.pesan, tampilkanJurusan: false });
+  });
+
+  it('server tanpa kalimat (atau hanya kalimat confirm:true): catatan web tampil; fitur lain tidak pernah', () => {
+    for (const pesan of [undefined, '', 'Kirim ulang dengan confirm:true.']) {
+      assert.equal(isiKonfirmasiNonaktif('kantin', pesan).catatan, TETAP, String(pesan));
+    }
+    assert.equal(isiKonfirmasiNonaktif('sga', undefined).catatan, undefined);
   });
 
   it('enam angka berlabel; saldo dalam rupiah; nol dari server tetap 0', () => {
@@ -44,11 +52,19 @@ describe('teks sakelar kantin', () => {
   });
 
   it('bidang yang hilang atau tidak terbaca: "tidak diketahui", bukan 0', () => {
-    for (const rusak of [undefined, null, '', 'abc', NaN, -1, 1.5, false, []]) {
+    for (const rusak of [
+      undefined, null, '', 'abc', NaN, Infinity, -1, 1.5, false, true, [], {}, ' 5', '1.5', '-3',
+      Number.MAX_SAFE_INTEGER + 1, '9007199254740993',
+    ]) {
       const jawaban = { ...PRATINJAU, total_saldo_murid: rusak, jumlah_dompet_bersaldo: rusak };
       assert.deepEqual(rincianDampakKantin(jawaban).slice(0, 2).map((b) => b.nilai), ['tidak diketahui', 'tidak diketahui'], String(rusak));
     }
     assert.ok(rincianDampakKantin({}).every((b) => b.nilai === 'tidak diketahui'));
+  });
+
+  it('deretan digit dari server (BIGINT) dibaca sebagai angka', () => {
+    const jawaban = { ...PRATINJAU, total_saldo_murid: '1250000', jumlah_dompet_bersaldo: '0' };
+    assert.deepEqual(rincianDampakKantin(jawaban).slice(0, 2).map((b) => b.nilai), ['0', 'Rp 1.250.000']);
   });
 
   it('409 SEKOLAH_MANDIRI: kalimat server, atau kalimat web bila server tidak mengirimnya; galat lain null', () => {
@@ -72,8 +88,26 @@ before(async () => {
 const klien = [];
 after(() => klien.forEach((qc) => qc.clear()));
 
-/** Halaman dengan mutasi tiruan: `antrean` menyimpan tiap permintaan supaya uji memilih kapan dan bagaimana dijawab. */
-function pasang({ galatMuat } = {}) {
+/**
+ * Menjalankan `fn` dengan `useEffect` yang hasilnya dapat ditahan (seperti efek pasif sesudah paint), sedangkan
+ * `useLayoutEffect` tetap langsung berjalan.
+ */
+let tahanEfekPasif = false;
+let kaitAsli;
+Object.defineProperty(globalThis, '__ujiKait', {
+  configurable: true,
+  get: () => kaitAsli && {
+    ...kaitAsli,
+    useEffect: (jalankan, deps) => kaitAsli.useEffect(() => (tahanEfekPasif ? undefined : jalankan()), deps),
+  },
+  set: (kait) => { kaitAsli = kait; },
+});
+
+/**
+ * Halaman dengan mutasi tiruan: `antrean` menyimpan tiap permintaan supaya uji memilih kapan dan bagaimana dijawab.
+ * `sungguhan`: mutasi dijalankan `MutationObserver` TanStack memakai opsi dari halaman.
+ */
+function pasang({ galatMuat, sungguhan = false, put: jawabanPut } = {}) {
   const qc = new QueryClient();
   klien.push(qc);
   const antrean = [];
@@ -81,15 +115,23 @@ function pasang({ galatMuat } = {}) {
   const usang = [];
   qc.invalidateQueries = ({ queryKey }) => { usang.push(queryKey); };
   let opsiMutasi;
+  let pengamat;
+  let isPendingTiruan = false;
   globalThis.__uji = {
     queryClient: qc,
     params: { id: '12' },
     state: { user: { userId: 7 } },
-    put: async (...argumen) => { put.push(argumen); return { data: {} }; },
+    put: async (...argumen) => { put.push(argumen); return jawabanPut ? jawabanPut(...argumen) : { data: {} }; },
     useQuery: () => ({ isPending: false, isError: Boolean(galatMuat), error: galatMuat, isLoading: false, data: { data: [] }, refetch: () => {} }),
     useMutation: (opsi) => {
       opsiMutasi = opsi;
-      return { mutate: (variabel) => { antrean.push(variabel); }, isPending: false };
+      if (!sungguhan) return { mutate: (variabel) => { antrean.push(variabel); }, isPending: isPendingTiruan };
+      pengamat ??= new MutationObserver(qc, opsi);
+      pengamat.setOptions(opsi);
+      return {
+        mutate: (variabel) => { antrean.push(variabel); pengamat.mutate(variabel).catch(() => {}); },
+        isPending: pengamat.getCurrentResult().isPending,
+      };
     },
   };
   const layar = renderDangkal(m.fitur.default, {});
@@ -97,6 +139,7 @@ function pasang({ galatMuat } = {}) {
   const dialog = () => cariSemua(pohon(), (_el, n) => n === 'Dialog')[0];
   return {
     pohon, dialog, antrean, put, usang,
+    menyimpan: (nilai) => { isPendingTiruan = nilai; pohon(); },
     pindahSekolah: (id) => { globalThis.__uji.params = { id }; pohon(); },
     sakelar: (key, enabled) => cariNama(pohon(), 'FiturSekolahEditForm').props.onToggle(key, enabled),
     berputar: () => cariNama(pohon(), 'FiturSekolahEditForm').props.togglingKey,
@@ -110,8 +153,8 @@ function pasang({ galatMuat } = {}) {
 }
 
 /** Sakelar kantin dimatikan dan pratinjaunya sudah tiba. */
-function denganDialog(badan = PRATINJAU) {
-  const s = pasang();
+function denganDialog(badan = PRATINJAU, opsi) {
+  const s = pasang(opsi);
   s.sakelar('kantin', false);
   s.jawab(badan, s.antrean[0]);
   return s;
@@ -122,10 +165,18 @@ describe('layar: mematikan dan menyalakan kantin', () => {
     const s = denganDialog();
     const teks = teksPohon(s.dialog());
     assert.equal(s.dialog().props.open, true);
-    assert.match(teks, /Menonaktifkan fitur kantin akan menghentikan transaksi uang baru\./);
+    assert.ok(teks.includes(PRATINJAU.pesan));
     for (const baris of rincianDampakKantin(PRATINJAU)) assert.ok(teks.includes(`${baris.label}: ${baris.nilai}`), baris.kunci);
-    assert.ok(teks.includes(TETAP));
+    assert.ok(!teks.includes(TETAP), 'kalimat server sudah menyebutnya');
     assert.doesNotMatch(teks, /confirm|Jurusan|\bAnda\b|—/);
+    s.bongkar();
+  });
+
+  it('server tanpa pesan: dialog memuat kalimat cadangan dan hal yang tetap berjalan', () => {
+    const s = denganDialog({ ...PRATINJAU, pesan: undefined });
+    const teks = teksPohon(s.dialog());
+    assert.match(teks, /Fitur Kantin akan dinonaktifkan\./);
+    assert.ok(teks.includes(TETAP));
     s.bongkar();
   });
 
@@ -175,16 +226,111 @@ describe('layar: mematikan dan menyalakan kantin', () => {
 
   it('sekolah berganti saat dialog terbuka: dialog tertutup, konfirmasi lama tidak terkirim, tidak hidup lagi saat kembali', () => {
     const s = denganDialog();
-    const ya = s.tombolYa();
     s.pindahSekolah('99');
     assert.equal(s.dialog().props.open, false);
     s.tombolYa()();
     assert.equal(s.antrean.length, 1);
     s.pindahSekolah('12');
     assert.equal(s.dialog().props.open, false);
-    // Penanda klik dari render lama tetap hanya menuju sekolah yang pratinjaunya dibaca.
+    s.bongkar();
+  });
+
+  it('tombol dari render sekolah lama, ditekan sesudah pindah: tidak ada permintaan', () => {
+    const s = denganDialog();
+    const ya = s.tombolYa();
+    s.pindahSekolah('99');
     ya();
-    assert.ok(s.antrean.every((v) => v.sekolahId === 12));
+    assert.equal(s.antrean.length, 1);
+    s.bongkar();
+  });
+
+  it('jawaban yang tiba sebelum efek pasif berjalan tetap dianggap milik sekolah lama', () => {
+    const s = pasang();
+    s.sakelar('kantin', true);
+    tahanEfekPasif = true;
+    try {
+      s.pindahSekolah('99');
+      s.jawab({ msg: 'Fitur kantin berhasil diaktifkan untuk MTs Contoh.' }, s.antrean[0]);
+      assert.equal(s.alerts().success, '');
+      assert.deepEqual(s.usang, [['fitur-sekolah', 12]]);
+    } finally {
+      tahanEfekPasif = false;
+    }
+    s.bongkar();
+  });
+
+  it('jawaban sukses milik sesi lama tidak menyentuh cache dan tidak tampil', () => {
+    const s = pasang();
+    s.sakelar('kantin', true);
+    m.sesi.naikkanGenerasiSesi();
+    s.jawab({ msg: 'Fitur kantin berhasil diaktifkan untuk MTs Contoh.' }, s.antrean[0]);
+    assert.deepEqual([s.usang, s.alerts().success], [[], '']);
+    s.bongkar();
+  });
+
+  it('sesudah jawaban sukses, sakelar yang sama dapat dikirim lagi', () => {
+    const s = pasang();
+    s.sakelar('kantin', true);
+    s.jawab({ msg: 'ok' }, s.antrean[0]);
+    s.sakelar('kantin', false);
+    assert.equal(s.antrean.length, 2);
+    assert.deepEqual(s.usang, [['fitur-sekolah', 12]]);
+    s.bongkar();
+  });
+
+  it('Escape atau klik latar selagi menyimpan tidak menutup dialog', () => {
+    const s = denganDialog();
+    s.tombolYa()();
+    s.menyimpan(true);
+    s.dialog().props.onClose();
+    assert.equal(s.dialog().props.open, true);
+    s.menyimpan(false);
+    s.dialog().props.onClose();
+    assert.equal(s.dialog().props.open, false);
+    s.bongkar();
+  });
+
+  it('luring: PUT tidak diantrekan, gagal saat itu juga, kunci dilepas, dan tidak terkirim sendiri saat pulih', async () => {
+    const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 20); });
+    onlineManager.setOnline(false);
+    try {
+      const s = pasang({ sungguhan: true, put: () => { throw new Error('Network Error'); } });
+      s.sakelar('kantin', false);
+      await tunggu();
+      assert.equal(s.put.length, 1, 'dikirim langsung, bukan menunggu daring');
+      assert.equal(s.berputar(), null);
+      assert.equal(s.alerts().error, 'Terjadi kesalahan saat memperbarui fitur');
+      onlineManager.setOnline(true);
+      await tunggu();
+      assert.equal(s.put.length, 1, 'tidak diulang saat koneksi pulih');
+      s.sakelar('kantin', false);
+      await tunggu();
+      assert.equal(s.put.length, 2, 'kunci sudah dilepas');
+      s.bongkar();
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it('sesi berganti sesaat sesudah klik: ditolak interceptor klien HTTP sebelum ke jaringan, kunci dilepas', async () => {
+    const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 20); });
+    const periksa = buatRequestInterceptor({ getAccessToken: () => null, isTokenExpired: () => false, forceLogout: () => {} });
+    const keJaringan = [];
+    const s = pasang({
+      sungguhan: true,
+      put: async (url, _badan, konfig) => {
+        await periksa({ url, headers: {}, ...konfig });
+        keJaringan.push(url);
+        return { data: {} };
+      },
+    });
+    s.sakelar('kantin', true);
+    m.sesi.naikkanGenerasiSesi();
+    await tunggu();
+    assert.equal(keJaringan.length, 0);
+    s.sakelar('kantin', true);
+    await tunggu();
+    assert.equal(keJaringan.length, 1);
     s.bongkar();
   });
 

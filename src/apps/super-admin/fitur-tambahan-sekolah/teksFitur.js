@@ -54,10 +54,13 @@ const AKIBAT_NONAKTIF = Object.freeze({
     + 'Catatan presensi dan koreksi yang sudah ada tidak dihapus dan akan tampil kembali saat fitur diaktifkan.',
 });
 
+export const KALIMAT_TETAP_BERJALAN_KANTIN = 'Pengembalian saldo, pencairan, dan riwayat tetap berjalan sesudah Kantin dimatikan.';
+
 /**
  * Isi dialog konfirmasi nonaktifkan fitur.
  * - Presensi pegawai: kalimat web sendiri; jumlah jurusan dan Kepala Jurusan tidak berkaitan dengan fitur ini, jadi tidak tampil.
- * - Kantin: kalimat server; angka dampaknya sendiri (`rincianDampakKantin`), bukan jumlah jurusan.
+ * - Kantin: kalimat server; angka dampaknya sendiri (`rincianDampakKantin`), bukan jumlah jurusan. `catatan` (apa yang tetap
+ *   berjalan) hanya ada bila server tidak mengirim kalimat, supaya tidak berulang.
  * - Fitur lain: kalimat server (kunci menjadi nama fitur, kalimat `confirm:true` dibuang) dan jumlah jurusan seperti semula.
  */
 export function isiKonfirmasiNonaktif(fiturKey, pesanServer, kunciDikenal = []) {
@@ -65,10 +68,13 @@ export function isiKonfirmasiNonaktif(fiturKey, pesanServer, kunciDikenal = []) 
   const nama = namaFitur(fiturKey);
   if (akibat) return { pesan: akibat, tampilkanJurusan: false };
   const bersih = typeof pesanServer === 'string' ? tanpaKalimatKonfirmasi(bahasaFitur(pesanServer, [fiturKey, ...kunciDikenal])) : '';
-  return { pesan: bersih || `Fitur ${nama} akan dinonaktifkan.`, tampilkanJurusan: fiturKey !== KUNCI_FITUR_KANTIN };
+  const kantin = fiturKey === KUNCI_FITUR_KANTIN;
+  return {
+    pesan: bersih || `Fitur ${nama} akan dinonaktifkan.`,
+    tampilkanJurusan: !kantin,
+    ...(kantin && !bersih && { catatan: KALIMAT_TETAP_BERJALAN_KANTIN }),
+  };
 }
-
-export const KALIMAT_TETAP_BERJALAN_KANTIN = 'Pengembalian saldo, pencairan, dan riwayat tetap berjalan sesudah Kantin dimatikan.';
 
 const BARIS_DAMPAK_KANTIN = Object.freeze([
   { kunci: 'jumlah_dompet_bersaldo', label: 'Dompet murid yang masih bersaldo' },
