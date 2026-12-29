@@ -55,8 +55,11 @@ export function buatPengelolaSoket(buatSoket, saatDibuat) {
   let soket = null;
   let konsumen = 0;
   let masaPakai = 0;
-  /** Percobaan `sambungkanLagi` yang masih menunggu hasil: `{ janji, tuntas }`. */
+  /** Pemanggil `sambungkanLagi` yang masih menunggu hasil: `{ janji, tuntas }`. */
   let penantian = null;
+  /** true sejak `connect()` sampai jawaban PERTAMANYA (tersambung, ditolak, atau galat jaringan). */
+  let jawabanDitunggu = false;
+  const tandaiDijawab = () => { jawabanDitunggu = false; };
   const terpasang = new Set();
 
   const ambilSoket = () => {
@@ -67,23 +70,34 @@ export function buatPengelolaSoket(buatSoket, saatDibuat) {
     return soket;
   };
 
-  const putuskanBilaKosong = () => {
-    if (konsumen !== 0 || !soket) return;
-    soket.disconnect();
+  const sambungkan = () => {
+    jawabanDitunggu = true;
+    soket.connect();
+    // Soket yang sudah tersambung tidak memancarkan `connect` lagi.
+    if (soket.connected) tandaiDijawab();
+  };
+
+  const putuskan = () => {
+    soket?.disconnect();
+    tandaiDijawab();
     penantian?.tuntas();
+  };
+
+  const putuskanBilaKosong = () => {
+    if (konsumen === 0) putuskan();
   };
 
   return {
     /** @param {Record<string, Function>} pendengar nama peristiwa ke fungsi @returns {() => void} pelepas */
     pakai(pendengar) {
       const s = ambilSoket();
-      const daftar = Object.entries(pendengar);
+      const daftar = [['connect', tandaiDijawab], ['connect_error', tandaiDijawab], ...Object.entries(pendengar)];
       const catatan = { daftar };
       daftar.forEach(([peristiwa, fn]) => s.on(peristiwa, fn));
       terpasang.add(catatan);
       konsumen += 1;
       const masa = masaPakai;
-      if (konsumen === 1) s.connect();
+      if (konsumen === 1) sambungkan();
       let lepas = false;
       return () => {
         if (lepas || masa !== masaPakai) return;
@@ -100,32 +114,34 @@ export function buatPengelolaSoket(buatSoket, saatDibuat) {
       terpasang.forEach(({ daftar }) => daftar.forEach(([peristiwa, fn]) => soket?.off(peristiwa, fn)));
       terpasang.clear();
       konsumen = 0;
-      soket?.disconnect();
-      penantian?.tuntas();
+      putuskan();
     },
     /**
-     * Menyambungkan lagi soket yang tidak aktif. Tanpa konsumen, atau bila soket masih aktif (tersambung atau sedang mencoba),
-     * tidak melakukan apa pun. Panggilan berulang selama satu percobaan berbagi janji yang sama.
-     * @returns {Promise<void>} selesai saat sambungan berhasil, gagal, dihentikan, atau `batasMs` lewat; tidak pernah ditolak
+     * Menyambungkan lagi soket yang tidak aktif. Bila percobaan yang sedang berjalan belum dijawab, hanya jawabannya yang
+     * ditunggu. Tanpa konsumen, saat sudah tersambung, atau selama socket.io mengulang sendiri sesudah galat jaringan: langsung
+     * selesai. Panggilan berulang selama satu penantian berbagi janji yang sama.
+     * @returns {Promise<Error|null>} galat `connect_error`, atau null bila tersambung, dihentikan, atau `batasMs` lewat;
+     *   janjinya sendiri tidak pernah ditolak
      */
     sambungkanLagi(batasMs = BATAS_TUNGGU_SAMBUNG_MS) {
       if (penantian) return penantian.janji;
-      if (konsumen === 0 || !soket || soket.active) return Promise.resolve();
+      if (konsumen === 0 || !soket || (soket.active && !jawabanDitunggu)) return Promise.resolve(null);
       const s = soket;
       let selesai;
       const janji = new Promise((r) => { selesai = r; });
-      const tuntas = () => {
+      const akhiri = (galat) => {
         clearTimeout(pewaktu);
         s.off('connect', tuntas);
-        s.off('connect_error', tuntas);
+        s.off('connect_error', akhiri);
         penantian = null;
-        selesai();
+        selesai(galat);
       };
+      const tuntas = () => akhiri(null);
       const pewaktu = setTimeout(tuntas, batasMs);
       penantian = { janji, tuntas };
       s.on('connect', tuntas);
-      s.on('connect_error', tuntas);
-      s.connect();
+      s.on('connect_error', akhiri);
+      if (!s.active) sambungkan();
       return janji;
     },
     jumlahKonsumen: () => konsumen,

@@ -157,7 +157,7 @@ describe('pengelola soket (soket tiruan)', () => {
     assert.equal(s.sambung, 2);
     assert.equal(dibuat, 1, 'tidak ada soket kedua');
     s.pancarkan('connect');
-    await janji;
+    assert.equal(await janji, null);
     assert.equal(s.jumlahPendengar(), pendengar, 'pendengar penunggu dilepas');
     s.pancarkan('qr', 1);
     assert.deepEqual(log, [['a', 'qr', 1]], 'satu peristiwa, satu panggilan');
@@ -168,7 +168,7 @@ describe('pengelola soket (soket tiruan)', () => {
     s.tolak('LAYANAN_SEMENTARA');
     const janji = p.sambungkanLagi();
     s.tolak('LAYANAN_SEMENTARA');
-    await janji;
+    assert.equal((await janji).data.kode, 'LAYANAN_SEMENTARA', 'galat penolakan diteruskan ke pemanggil');
     p.sambungkanLagi();
     assert.equal(s.sambung, 3);
     p.putuskanSemua();
@@ -189,8 +189,9 @@ describe('pengelola soket (soket tiruan)', () => {
   it('sambungkanLagi tidak menahan pemanggil: batas waktu, sesi berakhir, dan konsumen terakhir lepas', async () => {
     p.pakai({});
     s.tolak('LAYANAN_SEMENTARA');
-    await p.sambungkanLagi(5);
-    assert.equal(s.jumlahPendengar(), 0);
+    const pendengar = s.jumlahPendengar();
+    assert.equal(await p.sambungkanLagi(5), null);
+    assert.equal(s.jumlahPendengar(), pendengar, 'pendengar penunggu dilepas');
 
     s.tolak('LAYANAN_SEMENTARA');
     const saatSesiBerakhir = p.sambungkanLagi(60_000);
@@ -259,7 +260,8 @@ describe('opsiSoket', () => {
 
   it('socket.js memakai opsiSoket, pengelola, dan pemutus sesi; tanpa sambung otomatis atau sambung ulang tanpa batas', () => {
     const sumber = readFileSync(new URL('./socket.js', import.meta.url), 'utf8');
-    assert.match(sumber, /opsiSoket\(import\.meta\.env, \(\) => store\.getState\(\)\.user\.accessToken\)/);
+    assert.match(sumber, /ambilToken = \(\) => store\.getState\(\)\.user\.accessToken/);
+    assert.match(sumber, /opsiSoket\(import\.meta\.env, ambilToken\)/);
     assert.match(sumber, /buatPengelolaSoket\(/);
     assert.match(sumber, /daftarkanPemutusSoket\(\(\) => pengelola\.putuskanSemua\(\)\)/);
     assert.doesNotMatch(sumber, /reconnectionAttempts: *Infinity/);
@@ -328,6 +330,7 @@ describe('socket.js nyata ke server di memori', () => {
     server = pasangServerSoket();
     m = await muatModulUji({
       soket: 'src/utils/socket.js', toko: 'src/store/Store.js', user: 'src/store/apps/user/userSlice.js', pemutus: 'src/utils/soketSesi.js',
+      cache: 'src/utils/cacheSesi.js',
     }, { tiruan: TIRUAN_WS, env: { VITE_SOCKET_URL: 'ws://soket.tiruan.test', VITE_SOCKET_PATH: '/ws', VITE_SOCKET_TRANSPORTS: 'websocket' } });
   });
   after(() => { delete globalThis.__serverSoket; });
@@ -361,7 +364,8 @@ describe('socket.js nyata ke server di memori', () => {
     m.soket.pakaiSoket({ connect_error: (e) => log.push(e.data?.kode), connect: () => log.push('tersambung'), qr: (d) => log.push(d.qr) });
     await sampai(() => log.length === 1);
     assert.deepEqual(log, ['SESI_TIDAK_SAH']);
-    await jeda(1300);
+    // Jeda sambung ulang pertama paling lama 1500 ms (1000 ms, acak 50 persen).
+    await jeda(1700);
     assert.equal(server.sambungan.length, 1, 'tidak ada sambung ulang otomatis sesudah penolakan');
 
     masuk(token('baru'));
@@ -375,23 +379,59 @@ describe('socket.js nyata ke server di memori', () => {
     assert.deepEqual(log, ['SESI_TIDAK_SAH', 'tersambung', 'QR']);
   });
 
-  it('jabat tangan masih diperiksa server: sambungkanLagi tidak mengirim CONNECT kedua (soket ganda di server)', async () => {
+  it('jabat tangan masih diperiksa server: sambungkanLagi menunggu jawabannya tanpa CONNECT kedua (soket ganda di server)', async () => {
     masuk(token('t'));
+    server.tolakDengan(PENOLAKAN);
     server.tahanJawaban();
     m.soket.pakaiSoket({});
     await sampai(() => server.sambungan.length === 1);
-    await m.soket.sambungkanLagi();
-    await jeda(30);
+    const janji = m.soket.sambungkanLagi();
+    server.jawabTertahan();
+    assert.equal((await janji).data.kode, 'SESI_TIDAK_SAH');
     assert.equal(server.sambungan.length, 1);
     assert.equal(server.permintaan.length, 1);
+  });
+
+  it('galat jaringan: selama socket.io mengulang sendiri, sambungkanLagi tidak menahan pemanggil', async () => {
+    masuk(token('t'));
+    let galat = 0;
+    server.matikan();
+    m.soket.pakaiSoket({ connect_error: () => { galat += 1; } });
+    await sampai(() => galat === 1);
+    const mulai = Date.now();
+    assert.equal(await m.soket.sambungkanLagi(), null);
+    assert.ok(Date.now() - mulai < 1000);
+  });
+
+  it('generasi sesi naik (sekolah atau persona berganti): soket lama diputus segera, konsumen baru tersambung dengan token baru', async () => {
+    const log = [];
+    masuk(token('sekolah-lama'));
+    m.soket.pakaiSoket({ connect: () => log.push('lama'), qr: () => log.push('qr lama') });
+    await sampai(() => log.length === 1);
+    masuk(token('sekolah-baru'));
+    m.cache.naikkanGenerasiSesi();
+    m.soket.pakaiSoket({ connect: () => log.push('baru'), qr: () => log.push('qr baru') });
+    await sampai(() => log.length === 2);
+    server.kirim('qr', {});
+    await sampai(() => log.length === 3);
+    assert.deepEqual(log, ['lama', 'baru', 'qr baru']);
+    await sampai(() => server.terbuka() === 1);
+    assert.deepEqual(tokenDiterima(), [token('sekolah-lama'), token('sekolah-baru')]);
+  });
+
+  it('tanpa sesi masuk: tidak ada yang disambungkan', async () => {
+    m.toko.store.dispatch(m.user.clearUser());
+    m.soket.pakaiSoket({})();
+    await jeda(30);
+    assert.equal(server.permintaan.length, 0);
   });
 
   it('diputus server (sesi dicabut): sambungkanLagi menyambung lagi', async () => {
     masuk(token('t'));
     let putus = 0;
-    m.soket.pakaiSoket({ disconnect: () => { putus += 1; } });
-    await sampai(() => server.sambungan.length === 1);
-    await jeda(20);
+    let tersambung = 0;
+    m.soket.pakaiSoket({ connect: () => { tersambung += 1; }, disconnect: () => { putus += 1; } });
+    await sampai(() => tersambung === 1);
     server.putuskan();
     await sampai(() => putus === 1);
     await m.soket.sambungkanLagi();

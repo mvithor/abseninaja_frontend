@@ -15,6 +15,8 @@ export function pasangServerSoket() {
   let klien = [];
   let penolakan = null;
   let ditahan = false;
+  let tertahan = [];
+  let mati = false;
 
   const terima = (...argumen) => {
     permintaan.push(argumen);
@@ -24,10 +26,11 @@ export function pasangServerSoket() {
       send(teks) {
         if (!terbuka || !String(teks).startsWith('40')) return;
         sambungan.push({ auth: teks.length > 2 ? JSON.parse(teks.slice(2)) : undefined });
-        if (ditahan) return;
-        ws.kirimKeKlien(penolakan
+        const jawab = () => ws.kirimKeKlien(penolakan
           ? `44${JSON.stringify({ message: 'ditolak', data: penolakan })}`
           : `40${JSON.stringify({ sid: `s${sambungan.length}` })}`);
+        if (ditahan) tertahan.push(jawab);
+        else jawab();
       },
       close() {
         if (!terbuka) return;
@@ -36,6 +39,10 @@ export function pasangServerSoket() {
         nanti(() => ws.onclose?.({ code: 1000 }));
       },
     };
+    if (mati) {
+      nanti(() => ws.onerror?.(new Error('server mati')));
+      return ws;
+    }
     klien.push(ws);
     nanti(() => { if (terbuka) ws.onopen?.(); });
     ws.kirimKeKlien(`0${JSON.stringify({ sid: 'eio', upgrades: [], pingInterval: 25000, pingTimeout: 20000, maxPayload: 1e6 })}`);
@@ -51,11 +58,14 @@ export function pasangServerSoket() {
     tolakDengan: (data) => { penolakan = data; },
     /** Paket CONNECT diterima tetapi belum dijawab (server masih memeriksa sesi). */
     tahanJawaban: () => { ditahan = true; },
+    jawabTertahan: () => { ditahan = false; tertahan.splice(0).forEach((jawab) => jawab()); },
+    /** Server tidak terjangkau: jabat tangan WebSocket gagal. */
+    matikan: () => { mati = true; },
     kirim: (peristiwa, isi) => klien.forEach((ws) => ws.kirimKeKlien(`42${JSON.stringify([peristiwa, isi])}`)),
     /** Koneksi jatuh seperti gangguan jaringan. */
     jatuhkan: () => klien.forEach((ws) => ws.close()),
     /** `socket.disconnect(true)` di server. */
     putuskan: () => klien.forEach((ws) => { ws.kirimKeKlien('41'); nanti(() => ws.close()); }),
-    reset: () => { permintaan.length = 0; sambungan.length = 0; penolakan = null; ditahan = false; },
+    reset: () => { permintaan.length = 0; sambungan.length = 0; penolakan = null; ditahan = false; tertahan = []; mati = false; },
   };
 }
