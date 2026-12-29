@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../../../../store/customizer/tampilanPeran.js';
 import { useLocation } from 'react-router-dom';
 import {
   Box,
@@ -40,7 +41,7 @@ const ListItemStyled = styled(ListItem, {
 
 // FC Component For Dropdown Menu
 const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, onClick, hideMenu }) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
   const Icon = menu.icon;
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);

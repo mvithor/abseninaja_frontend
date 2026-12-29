@@ -2,9 +2,10 @@ import { useSelector } from 'react-redux';
 import { useEffect } from 'react';
 import * as locales from '@mui/material/locale';
 import { susunTema } from './susunTema.js';
+import { pilihTampilan } from '../store/customizer/tampilanPeran.js';
 
 export const BuildTheme = (config = {}) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
   return susunTema({
     mode: customizer.activeMode,
     namaTema: config.theme,
@@ -15,8 +16,8 @@ export const BuildTheme = (config = {}) => {
 };
 
 const ThemeSettings = () => {
-  const activDir = useSelector((state) => state.customizer.activeDir);
-  const activeTheme = useSelector((state) => state.customizer.activeTheme);
+  const activDir = useSelector((state) => pilihTampilan(state).activeDir);
+  const activeTheme = useSelector((state) => pilihTampilan(state).activeTheme);
   const theme = BuildTheme({
     direction: activDir,
     theme: activeTheme,
