@@ -299,13 +299,14 @@ describe('susunMenuPortal: hasil akhir untuk sidebar', () => {
     assert.deepEqual(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true, fiturAktif: [] }))), ['Beranda', 'Pegawai', 'Beranda']);
     assert.deepEqual(
       judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturEnabledMap: { jurusan_kompetensi: true } }))),
-      ['Beranda', 'Login WhatsApp', 'Jurusan', 'Pegawai', 'Beranda', 'Pengaturan Presensi Pegawai'],
+      ['Beranda', 'Jurusan', 'Pegawai', 'Beranda', 'Pengaturan Presensi Pegawai'],
     );
   });
 
   it('admin sekolah: tiap penyaring berdiri sendiri (kontrol silang)', () => {
     assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true }))).includes('Login WhatsApp'));
-    assert.ok(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: false }))).includes('Login WhatsApp'));
+    // Sakelar menu WhatsApp mati (29 Des): tersembunyi juga saat layanannya aktif. Jalur sakelar nyala di menuWhatsapp.test.js.
+    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: false }))).includes('Login WhatsApp'));
     assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturAktif: [] }))).includes('Pengaturan Presensi Pegawai'));
     assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi())).includes('Jurusan'), 'fitur jurusan mati');
   });
