@@ -5,7 +5,18 @@ import { formatRupiah } from '../../../admin-kantin/kantin.js';
 
 export const URL_SALDO_TUNAI = '/api/v1/super-admin/kantin/pengembalian-saldo/tunai-kecil';
 export const KUNCI_SALDO_TUNAI = 'saldo-tunai-aktif';
-export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 150, CATATAN_MAX: 500, PER_HALAMAN: 20 });
+export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 100, CATATAN_MAX: 500, PER_HALAMAN: 20 });
+
+/**
+ * Keadaan kantin menurut server. 'tanpa_baris': server tidak mengirim baris kantin (sekolah lama tanpa bentuk pendidikan), yang
+ * berarti kantin mati tetapi saldo murid dapat masih ada. null: belum diketahui, atau sekolah mandiri.
+ */
+export function bacaSaklarKantin(fiturList, mandiri) {
+  if (mandiri || !Array.isArray(fiturList)) return null;
+  const kantin = fiturList.find((fitur) => fitur.fitur_key === 'kantin');
+  if (!kantin) return 'tanpa_baris';
+  return kantin.enabled === false ? 'mati' : 'menyala';
+}
 
 const nominalSah = (nilai) => Number.isSafeInteger(nilai) && nilai > 0;
 
@@ -33,6 +44,11 @@ export const pesanGalatDaftar = (galat) => (
 
 export const totalSaldo = (murid) => murid.reduce((jumlah, { saldo }) => jumlah + saldo, 0);
 
+/** Semua yang dibaca dan disetujui petugas di dialog. Persetujuan hanya berlaku selama nilainya sama persis; null bila murid tidak ada. */
+export const tandaPersetujuan = (murid) => (murid
+  ? JSON.stringify([murid.siswa_id, murid.sekolah_id, murid.dompet_id, murid.saldo, murid.nama_siswa, murid.nis, murid.nama_sekolah])
+  : null);
+
 export function cariMurid(murid, kata) {
   const dicari = kata.trim().toLowerCase();
   if (!dicari) return murid;
@@ -51,10 +67,15 @@ export function periksaIsian({ bukti, catatan }) {
   return galat;
 }
 
-/** Badan POST. Tidak ada nominal: server selalu mengembalikan seluruh saldo. */
-export function susunBadan({ siswaId, bukti, catatan }) {
+/** Badan POST. Server selalu mengembalikan seluruh saldo, dan menolak bila saldonya bukan lagi `saldo_dikonfirmasi`. */
+export function susunBadan({ siswaId, nominal, bukti, catatan }) {
   const catatanBersih = catatan.trim();
-  return { siswa_id: siswaId, bukti_penyerahan: bukti.trim(), ...(catatanBersih && { catatan: catatanBersih }) };
+  return {
+    siswa_id: siswaId,
+    saldo_dikonfirmasi: nominal,
+    bukti_penyerahan: bukti.trim(),
+    ...(catatanBersih && { catatan: catatanBersih }),
+  };
 }
 
 const pesanBelumPasti = ({ nama, nominal }) => (
@@ -85,6 +106,7 @@ export function hasilTercatat(badan, { siswaId, nama, nominal }) {
 const BELUM_TERCATAT = 'Pengembalian ini belum tercatat.';
 
 // `tutup`: murid tidak dapat dilanjutkan dari dialog. Kode lain membiarkan dialog terbuka supaya isian dapat diperbaiki.
+// `periksaUlang`: saldo dimuat ulang dan nominalnya harus dikonfirmasi lagi. `tanpaMsg`: kalimat server menyebut "siswa".
 const PENOLAKAN = Object.freeze({
   SALDO_KOSONG: {
     tutup: true,
@@ -95,7 +117,12 @@ const PENOLAKAN = Object.freeze({
   DOMPET_NONAKTIF: { tutup: true, cadangan: 'Dompet murid sedang dibekukan.' },
   PENGEMBALIAN_SUDAH_DIAJUKAN: { tutup: true, cadangan: 'Murid ini masih punya pengajuan pengembalian saldo.' },
   PENGEMBALIAN_TIDAK_SAH: { tutup: true, cadangan: 'Pengembalian tunai tidak dapat dicatat untuk murid ini.' },
-  SISWA_TIDAK_DITEMUKAN: { tutup: true, cadangan: 'Murid tidak ditemukan.' },
+  SALDO_BERUBAH: {
+    periksaUlang: true,
+    cadangan: 'Saldo murid sudah berubah.',
+    lanjutan: `${BELUM_TERCATAT} Periksa nominal terbaru, lalu konfirmasi lagi.`,
+  },
+  SISWA_TIDAK_DITEMUKAN: { tutup: true, tanpaMsg: true, cadangan: 'Murid tidak ditemukan.' },
   IDEMPOTENCY_KONFLIK: {
     cadangan: 'Data duplikat terdeteksi.',
     lanjutan: `${BELUM_TERCATAT} Nomor bukti ini mungkin sudah pernah dipakai untuk murid ini. Periksa nomor buktinya.`,
@@ -118,8 +145,8 @@ export function hasilGalat(galat, { siswaId, nama, nominal }) {
   if (!ditolakServer(galat)) {
     return { siswaId, jenis: 'belum_pasti', menetap: true, tutup: true, warna: 'warning', teks: pesanBelumPasti({ nama, nominal }) };
   }
-  const { cadangan = 'Pengembalian tunai ditolak server.', lanjutan = BELUM_TERCATAT, ...sifat } = PENOLAKAN[galat.response.data?.kode] ?? {};
-  return { siswaId, jenis: 'ditolak', warna: 'error', ...sifat, teks: `${nama}: ${teksServer(galat) || cadangan} ${lanjutan}` };
+  const { cadangan = 'Pengembalian tunai ditolak server.', lanjutan = BELUM_TERCATAT, tanpaMsg = false, ...sifat } = PENOLAKAN[galat.response.data?.kode] ?? {};
+  return { siswaId, jenis: 'ditolak', warna: 'error', ...sifat, teks: `${nama}: ${(!tanpaMsg && teksServer(galat)) || cadangan} ${lanjutan}` };
 }
 
 /** Hasil baru menggantikan yang lama, kecuali peringatan menetap. Hasil belum pasti diganti oleh hasil baru murid yang sama. */

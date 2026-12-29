@@ -6,7 +6,7 @@ import {
 import { formatRupiah } from '../../../admin-kantin/kantin';
 import { BATAS_TUNAI, cariMurid, totalSaldo } from './saldoTunai';
 
-const TabelSaldoTunai = ({ murid, onCatat }) => {
+const TabelSaldoTunai = ({ murid, sedangDicatat, onCatat }) => {
   const [kata, setKata] = useState('');
   const [halaman, setHalaman] = useState(0);
 
@@ -53,7 +53,14 @@ const TabelSaldoTunai = ({ murid, onCatat }) => {
                   <TableCell>{item.nis || '-'}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{formatRupiah(item.saldo)}</TableCell>
                   <TableCell align="center">
-                    <Button size="small" variant="outlined" onClick={() => onCatat(item)}>Catat pengembalian tunai</Button>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={sedangDicatat.includes(item.siswa_id)}
+                      onClick={() => onCatat(item)}
+                    >
+                      {sedangDicatat.includes(item.siswa_id) ? 'Sedang dicatat...' : 'Catat pengembalian tunai'}
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -75,6 +82,7 @@ const TabelSaldoTunai = ({ murid, onCatat }) => {
 
 TabelSaldoTunai.propTypes = {
   murid: PropTypes.array.isRequired,
+  sedangDicatat: PropTypes.arrayOf(PropTypes.string).isRequired,
   onCatat: PropTypes.func.isRequired,
 };
 

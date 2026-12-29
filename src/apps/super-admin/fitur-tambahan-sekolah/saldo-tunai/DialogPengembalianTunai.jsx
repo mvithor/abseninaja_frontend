@@ -10,18 +10,20 @@ import { formatRupiah } from '../../../admin-kantin/kantin';
 import { BATAS_TUNAI, periksaIsian } from './saldoTunai';
 
 /**
- * Konfirmasi satu pengembalian tunai. `murid` selalu data terbaru dari daftar (null bila sudah tidak ada di sana).
- * Centang menyimpan NOMINAL yang disetujui, bukan ya atau tidak: bila saldo berubah selagi dialog terbuka, centangnya gugur.
+ * Konfirmasi satu pengembalian tunai. `murid` selalu data terbaru dari daftar (null bila sudah tidak ada di sana). Persetujuan
+ * (centang) dipegang layar, karena layar yang tahu kapan datanya berubah. `memeriksaUlang`: daftar sedang disegarkan di latar;
+ * formulir tetap tampil, tetapi belum dapat dikirim.
  */
-const DialogPengembalianTunai = ({ murid, tahap, sibuk, galat, onKirim, onTutup, onPeriksaUlang }) => {
+const DialogPengembalianTunai = ({
+  murid, tahap, disetujui, memeriksaUlang, sibuk, galat, onSetujui, onKirim, onTutup, onPeriksaUlang,
+}) => {
   const [bukti, setBukti] = useState('');
   const [catatan, setCatatan] = useState('');
-  const [nominalDisetujui, setNominalDisetujui] = useState(null);
   const [galatIsian, setGalatIsian] = useState({});
 
   const siap = tahap === 'siap' && Boolean(murid);
   const nominal = siap ? formatRupiah(murid.saldo) : '';
-  const disetujui = siap && nominalDisetujui === murid.saldo;
+  const bolehKirim = siap && disetujui && !memeriksaUlang && !sibuk;
 
   const tutup = () => {
     if (!sibuk) onTutup();
@@ -29,10 +31,10 @@ const DialogPengembalianTunai = ({ murid, tahap, sibuk, galat, onKirim, onTutup,
 
   const kirim = (e) => {
     e.preventDefault();
-    if (!disetujui || sibuk) return;
+    if (!bolehKirim) return;
     const salah = periksaIsian({ bukti, catatan });
     setGalatIsian(salah);
-    if (Object.keys(salah).length === 0) onKirim({ bukti, catatan, nominal: nominalDisetujui });
+    if (Object.keys(salah).length === 0) onKirim({ bukti, catatan });
   };
 
   return (
@@ -112,7 +114,7 @@ const DialogPengembalianTunai = ({ murid, tahap, sibuk, galat, onKirim, onTutup,
                   <Checkbox
                     checked={disetujui}
                     disabled={sibuk}
-                    onChange={(e) => setNominalDisetujui(e.target.checked ? murid.saldo : null)}
+                    onChange={(e) => onSetujui(e.target.checked)}
                   />
                 )}
                 label={`Uang ${nominal} sudah diserahkan`}
@@ -126,10 +128,11 @@ const DialogPengembalianTunai = ({ murid, tahap, sibuk, galat, onKirim, onTutup,
             <Button
               type="submit"
               variant="contained"
-              disabled={sibuk || !disetujui}
-              startIcon={sibuk ? <CircularProgress size={16} color="inherit" /> : null}
+              disabled={!bolehKirim}
+              startIcon={sibuk || memeriksaUlang ? <CircularProgress size={16} color="inherit" /> : null}
             >
-              {sibuk ? 'Mencatat...' : `Catat pengembalian ${nominal}`}
+              {sibuk && 'Mencatat...'}
+              {!sibuk && (memeriksaUlang ? 'Memeriksa saldo...' : `Catat pengembalian ${nominal}`)}
             </Button>
           )}
         </DialogActions>
@@ -141,8 +144,11 @@ const DialogPengembalianTunai = ({ murid, tahap, sibuk, galat, onKirim, onTutup,
 DialogPengembalianTunai.propTypes = {
   murid: PropTypes.object,
   tahap: PropTypes.oneOf(['memeriksa', 'siap', 'gagal']).isRequired,
+  disetujui: PropTypes.bool.isRequired,
+  memeriksaUlang: PropTypes.bool.isRequired,
   sibuk: PropTypes.bool.isRequired,
   galat: PropTypes.string,
+  onSetujui: PropTypes.func.isRequired,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
   onPeriksaUlang: PropTypes.func.isRequired,
