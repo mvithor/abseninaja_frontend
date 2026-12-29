@@ -1,6 +1,6 @@
 // Halaman "Unduh" presensi pegawai: catatan presensi sendiri sebagai PDF, dibuat di peramban. Guru mapel melihat rekap per
 // semester (`unduhPresensiSemester`); pegawai lain, atau guru yang daftar semesternya tidak tersedia, satu bulan per layar.
-// Satu GET riwayat per bulan (kunci cache sama dengan halaman Presensi); menekan tombol tidak meminta apa pun.
+// Satu GET riwayat per bulan (kunci cache sama dengan halaman Presensi); menekan tombol hanya meminta kop sekolah (satu GET).
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';

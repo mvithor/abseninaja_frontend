@@ -248,6 +248,11 @@ describe('rekap absensi: unduhan memakai data laporan', () => {
     const tulis = [];
     globalThis.window = { open: () => ({ document: { write: (s) => tulis.push(s), close: () => {} }, print: () => {} }) };
     await unduh('print');
+    // Isi jendela ditulis sesudah kop dijawab; di sini server belum punya rutenya.
+    const kop = u.permintaan.at(-1);
+    assert.equal(kop.url, '/api/v1/admin-sekolah/kop-sekolah');
+    kop.tolak({ response: { status: 404 } });
+    await tunggu();
     assert.match(tulis.join(''), /<td>Ani<\/td>\s*<td>7<\/td>/);
   });
 });

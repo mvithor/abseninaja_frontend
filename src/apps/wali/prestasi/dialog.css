@@ -27,8 +27,12 @@
 .bw:where(.dlgw) .dlg-f>*{width:100%}
 }
 
-/* Cetak rekap: hanya isi dialog yang keluar di kertas. */
+/* Cetak rekap: hanya isi dialog yang keluar di kertas. Kop sekolah hanya tampak di kertas. */
+.bw.dlgw .kopc{display:none}
 @media print{
+.bw.dlgw.cetak .kopc{display:flex;flex:0 0 auto;align-items:center;gap:12px;margin:0 28px;padding-bottom:12px;border-bottom:3px double currentColor}
+.bw.dlgw.cetak .kopc img{width:56px;height:56px;object-fit:contain;flex-shrink:0}
+.bw.dlgw.cetak .kopc>div{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
 body:has(.dlgw.cetak)>*:not(.MuiDialog-root){display:none!important}
 .MuiDialog-root:has(.dlgw.cetak){position:static!important}
 .MuiDialog-root:has(.dlgw.cetak) .MuiBackdrop-root{display:none!important}
