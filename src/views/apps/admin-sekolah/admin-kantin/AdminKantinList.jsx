@@ -17,6 +17,7 @@ import { pesanGalat } from 'src/apps/admin-sekolah/persona-penugasan/penugasan';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
 import { sakelarKantin } from 'src/apps/kantin-gerbang/aturanKantin';
+import useMenungguKonteksKantin from 'src/apps/kantin-gerbang/useMenungguKonteksKantin';
 
 const URL_ADMIN_KANTIN = '/api/v1/admin-sekolah/admin-kantin';
 const KUNCI_ADMIN_KANTIN = 'adminKantin';
@@ -37,7 +38,10 @@ const AdminKantinList = () => {
   const queryClient = useQueryClient();
   const timeZone = useSchoolTimezone();
   // Sakelar kantin mati: akun tetap dapat diubah dan dinonaktifkan, pembuatan akun ditolak server.
-  const tambahDitutup = useSelector((state) => sakelarKantin(state.user) === 'mati');
+  const sakelar = useSelector((state) => sakelarKantin(state.user));
+  const konteksDitunggu = useMenungguKonteksKantin();
+  // Selagi belum diketahui, tombol ditahan sampai konteks menjawab supaya tidak tampil lalu hilang.
+  const tambahDitutup = sakelar === 'mati' || (sakelar === 'belum' && konteksDitunggu);
 
   const { data: adminKantin = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: [KUNCI_ADMIN_KANTIN],

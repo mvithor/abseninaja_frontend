@@ -24,6 +24,8 @@ import { susunMenuPortal } from '../sidebar/menuSekolah';
 import { menuDatar } from 'src/layouts/admin-sekolah/pencarian';
 import { QUERY_KEY_WHATSAPP_STATUS, evaluasiStatusWhatsapp } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 import { fiturAktifUntukMenu } from 'src/utils/sekolahSesi';
+import { adaUnitKantin, modeKantin } from 'src/apps/kantin-gerbang/aturanKantin';
+import { kunciUnitKantin } from 'src/apps/kantin-gerbang/useModeKantin';
 
 
 const SearchAdminSekolah = () => {
@@ -46,6 +48,7 @@ const SearchAdminSekolah = () => {
       data: wa?.data, isPending: false, isError: wa?.status === 'error', error: wa?.error,
     }).fiturNonaktif,
     fiturAktif: fiturAktifUntukMenu(user),
+    kantin: modeKantin(user, adaUnitKantin(klien.getQueryData(kunciUnitKantin(user?.userId)))),
   });
   const kata = search.trim().toLocaleLowerCase();
   const searchData = menuDatar(menuTampil).filter((menu) => (

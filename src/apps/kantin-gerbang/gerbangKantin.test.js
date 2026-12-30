@@ -81,6 +81,8 @@ describe('menu samping dan pencarian (sumber butirnya sama)', () => {
       renderDangkal(() => { m.mode.default(); return null; });
       assert.equal(opsi.enabled, diminta, `${user.role} ${user.fiturAktif}`);
       assert.deepEqual(opsi.queryKey, ['admin-sekolah-kantin-unit', 5, 'semua-tautan']);
+      // Gerbang riwayat menunggu pengambilan ini: diulang paling banyak sekali.
+      assert.deepEqual([opsi.retry, opsi.retryDelay], [1, 1000]);
     }
   });
 
@@ -298,16 +300,30 @@ describe('daftar admin kantin milik admin sekolah', () => {
     });
   });
 
-  it('sakelar mati: tanpa tombol Tambah, ubah dan nonaktifkan tetap ada; menyala: tombol Tambah ada', () => {
-    for (const [user, adaTambah] of [[MATI, false], [NYALA, true], [{ ...MATI, fiturAktifDiketahui: false }, true]]) {
-      globalThis.__uji = {
-        state: { user }, queryClient: {}, useMutation: () => ({ isPending: false }), useQuery: () => ({ data: [] }),
-      };
-      const pohon = renderDangkal(daftar.halaman.default, {}).render();
-      const ada = (nama) => cariSemua(pohon, (_el, n) => n === nama);
-      assert.equal(ada('AddButton').length > 0, adaTambah, String(user.fiturAktif));
-      const [tabel] = ada('AdminKantinTable');
-      assert.ok(tabel.props.handleEdit && tabel.props.handleStatus);
+  const buka = (user, konteks = { status: 'success', isFetched: true, fetchStatus: 'idle' }) => {
+    globalThis.__uji = {
+      state: { user }, queryClient: {}, useMutation: () => ({ isPending: false }),
+      useQuery: (o) => (o.queryKey[0] === 'konteks' ? konteks : { data: [] }),
+    };
+    const pohon = renderDangkal(daftar.halaman.default, {}).render();
+    const ada = (nama) => cariSemua(pohon, (_el, n) => n === nama);
+    const [tabel] = ada('AdminKantinTable');
+    assert.ok(tabel.props.handleEdit && tabel.props.handleStatus, 'ubah dan nonaktifkan tetap ada');
+    return ada('AddButton').length > 0;
+  };
+
+  it('sakelar mati: tanpa tombol Tambah; menyala: tombol Tambah ada', () => {
+    assert.equal(buka(MATI), false);
+    assert.equal(buka(NYALA), true);
+  });
+
+  it('sakelar belum diketahui: tombol ditahan sampai konteks menjawab; konteks gagal atau server lama menampilkannya', () => {
+    // Juga sesi tanpa data sekolah, yang tidak ditahan gerbang rute.
+    for (const user of [{ ...MATI, fiturAktifDiketahui: false }, { ...MATI, fiturAktifDiketahui: false, sekolahNama: null }]) {
+      assert.equal(buka(user, { status: 'pending', isFetched: false, fetchStatus: 'fetching' }), false, 'memuat');
+      assert.equal(buka(user, { status: 'success', isFetched: true, data: { fiturAktif: [] } }), false, 'konteks mati');
+      assert.equal(buka(user, { status: 'error', isFetched: true, fetchStatus: 'idle' }), true, 'galat');
+      assert.equal(buka(user, { status: 'success', isFetched: true, data: {} }), true, 'server lama');
     }
   });
 });

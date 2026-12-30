@@ -4,15 +4,13 @@
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress } from '@mui/material';
-import axiosInstance from 'src/utils/axiosInstance';
-import { ambilKonteks, kunciKonteks } from 'src/hooks/useKonteks';
 import { fiturTerakhirMati } from 'src/utils/sekolahSesi';
 import { AKAR_ADMIN, AKAR_KANTIN } from 'src/theme/admin/rute';
 import {
   adaUnitKantin, FITUR_KANTIN, PENJELASAN_RIWAYAT_KANTIN, PESAN_KANTIN_MATI, sakelarKantin,
 } from './aturanKantin';
+import useMenungguKonteksKantin from './useMenungguKonteksKantin';
 import { useUnitKantinSaatMati } from './useModeKantin';
 
 const TUJUAN_RIWAYAT = {
@@ -32,25 +30,14 @@ export default function GerbangKantin({ jenis, children }) {
   const user = useSelector((state) => state.user);
   const sakelar = sakelarKantin(user);
   const terakhirMati = useSelector((state) => fiturTerakhirMati(state.user, FITUR_KANTIN));
-  // Pengamat saja (`enabled: false`): GET konteks milik useKonteks di FullLayout.
-  const konteks = useQuery({
-    queryKey: kunciKonteks(user?.userId, user?.accessToken),
-    queryFn: () => ambilKonteks(axiosInstance, user?.accessToken, user?.userId),
-    enabled: false,
-    retry: false,
-  });
+  const konteksDitunggu = useMenungguKonteksKantin();
   const unit = useUnitKantinSaatMati();
 
   if (sakelar === 'aktif') return children;
   if (sakelar === 'belum') {
     // Sesudah muat ulang, larik tersimpan tanpa kantin: tunggu konteks pertama supaya tidak ada panggilan yang pasti
     // ditolak. Konteks gagal atau luring: halaman dipasang dan server yang memutuskan.
-    const larik = konteks.data?.fiturAktif;
-    const menunggu = terakhirMati && (
-      (konteks.status === 'pending' && !konteks.isFetched && konteks.fetchStatus !== 'paused')
-      || (Array.isArray(larik) && !larik.includes(FITUR_KANTIN))
-    );
-    return menunggu ? <Memuat /> : children;
+    return terakhirMati && konteksDitunggu ? <Memuat /> : children;
   }
 
   const adminKantin = user?.role === 'admin kantin';
