@@ -7,13 +7,12 @@ import { Galat } from 'src/apps/wali/data-anak/Keadaan';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanDaftar from 'src/apps/wali/masukan/PilihanDaftar';
 import { formatRupiah } from 'src/apps/admin-kantin/kantin';
-import { sasaranRefundWali } from 'src/apps/admin-kantin/kunciKirim';
+import { PESAN_SUDAH_TERCATAT, penandaRefundWali } from 'src/apps/admin-kantin/kunciKirim';
 import { penyimpanKunciHasilTidakPasti, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
   buatIdempotencyKeyTopup,
   cocokNamaWali,
   galatIsianRefund,
-  hasilAjukanRefund,
   infoStatusRefund,
   pesanBaca,
 } from './dataKantin';
@@ -30,9 +29,9 @@ const PengembalianSaldoWali = () => {
   const formId = useId();
   const q = useAnakLayakRefund();
   const qPerluRefund = useTagihanPerluRefundWali();
-  const ajukan = useAjukanRefund();
-  const mengirim = useRef(false);
-  const kunciIdem = useRef(buatIdempotencyKeyTopup());
+  // Isian yang sedang dikirim, dan isian terakhir yang hasilnya belum pasti.
+  const isianDikirim = useRef(null);
+  const isianTerakhir = useRef(null);
 
   const [target, setTarget] = useState(null);
   const [kodeBank, setKodeBank] = useState('BCA');
@@ -40,10 +39,24 @@ const PengembalianSaldoWali = () => {
   const [namaPemilik, setNamaPemilik] = useState('');
   const [catatan, setCatatan] = useState('');
   const [galat, setGalat] = useState('');
-  const [pesanTakPasti, setPesanTakPasti] = useState('');
   const [notifikasi, setNotifikasi] = useState('');
 
-  const kunciRefund = useKunciHasilTidakPasti(target ? sasaranRefundWali(target.siswa_id) : null);
+  const kunciRefund = useKunciHasilTidakPasti(target ? penandaRefundWali(target.siswa_id) : null);
+  const ajukan = useAjukanRefund({
+    onBerhasil: (res, { sudahTercatat }) => {
+      isianTerakhir.current = null;
+      setTarget(null);
+      setNotifikasi(
+        sudahTercatat ? PESAN_SUDAH_TERCATAT.refundWali : res?.msg || 'Pengajuan pengembalian saldo berhasil dikirim.',
+      );
+    },
+    onTidakBerjalan: setGalat,
+    onGagal: (hasil) => {
+      // Hasil yang belum pasti tampil lewat penanda, bukan sebagai galat.
+      if (hasil.takPasti) isianTerakhir.current = isianDikirim.current;
+      setGalat(hasil.takPasti ? '' : hasil.pesan);
+    },
+  });
 
   const data = q.data;
   const items = data?.items || [];
@@ -70,23 +83,14 @@ const PengembalianSaldoWali = () => {
   const bukaDialog = (anak) => {
     setTarget(anak);
     setGalat('');
-    const tersimpan = penyimpanKunciHasilTidakPasti.ambil(sasaranRefundWali(anak.siswa_id));
-    if (tersimpan?.konteks?.kunciIdem) {
-      // Pertahankan kunci idempotensi, isian, dan peringatan bila hasil percobaan sebelumnya belum pasti.
-      kunciIdem.current = tersimpan.konteks.kunciIdem;
-      setKodeBank(tersimpan.konteks.kodeBank || 'BCA');
-      setNomorRekening(tersimpan.konteks.nomorRekening || '');
-      setNamaPemilik(tersimpan.konteks.namaPemilik || namaWali);
-      setCatatan(tersimpan.konteks.catatan || '');
-      setPesanTakPasti(tersimpan.pesan || '');
-      return;
-    }
-    setKodeBank('BCA');
-    setNomorRekening('');
-    setNamaPemilik(namaWali);
-    setCatatan('');
-    setPesanTakPasti('');
-    kunciIdem.current = buatIdempotencyKeyTopup();
+    // Isian terakhir dipasang lagi hanya selama percobaannya belum pasti, supaya kirim ulang membawa isi yang sama.
+    const isian = isianTerakhir.current;
+    const pakaiIsian = isian?.siswaId === anak.siswa_id
+      && Boolean(penyimpanKunciHasilTidakPasti.ambil(penandaRefundWali(anak.siswa_id)));
+    setKodeBank(pakaiIsian ? isian.kodeBank : 'BCA');
+    setNomorRekening(pakaiIsian ? isian.nomorRekening : '');
+    setNamaPemilik(pakaiIsian ? isian.namaPemilik : namaWali);
+    setCatatan(pakaiIsian ? isian.catatan : '');
   };
 
   const tutupDialog = () => {
@@ -97,67 +101,24 @@ const PengembalianSaldoWali = () => {
 
   const kirim = (e) => {
     e.preventDefault();
-    if (!target || mengirim.current || ajukan.isPending) return;
+    if (!target || ajukan.isPending) return;
     const salah = galatIsianRefund({ kodeBank, nomorRekening, namaPemilik });
     setGalat(salah);
-    setPesanTakPasti('');
     if (salah) return;
-    const nomorBersih = nomorRekening.replace(/[\s-]+/g, '').trim();
-    const namaBersih = namaPemilik.trim();
-    const catatanBersih = catatan.trim();
     const siswaId = target.siswa_id;
-    const sasaran = sasaranRefundWali(siswaId);
-    const kunciAktif = penyimpanKunciHasilTidakPasti.ambil(sasaran)?.konteks?.kunciIdem || kunciIdem.current;
-    kunciIdem.current = kunciAktif;
-
-    mengirim.current = true;
-    ajukan.mutate(
-      {
-        siswaId,
-        badan: {
-          kode_bank: kodeBank,
-          nomor_rekening: nomorBersih,
-          nama_pemilik_rekening: namaBersih,
-          idempotency_key: kunciAktif,
-          ...(catatanBersih ? { catatan: catatanBersih } : {}),
-        },
+    const catatanBersih = catatan.trim();
+    isianDikirim.current = { siswaId, kodeBank, nomorRekening, namaPemilik, catatan };
+    ajukan.ajukan({
+      siswaId,
+      payload: {
+        kode_bank: kodeBank,
+        nomor_rekening: nomorRekening.replace(/[\s-]+/g, '').trim(),
+        nama_pemilik_rekening: namaPemilik.trim(),
+        // Selalu kunci baru; diganti kunci lama hanya bila isi yang sama persis masih belum pasti.
+        idempotency_key: buatIdempotencyKeyTopup(),
+        ...(catatanBersih ? { catatan: catatanBersih } : {}),
       },
-      {
-        onSuccess: (res) => {
-          penyimpanKunciHasilTidakPasti.lepas(sasaran);
-          setTarget(null);
-          setPesanTakPasti('');
-          kunciIdem.current = buatIdempotencyKeyTopup();
-          setNotifikasi(res?.msg || 'Pengajuan pengembalian saldo berhasil dikirim.');
-        },
-        onError: (err) => {
-          const hasil = hasilAjukanRefund(err);
-          if (hasil.takPasti) {
-            // Simpan kunci idempotensi & peringatan di penyimpan sesi agar tutup-buka dialog tetap aman.
-            penyimpanKunciHasilTidakPasti.pasang(sasaran, {
-              pesan: hasil.pesan,
-              konteks: {
-                kunciIdem: kunciAktif,
-                kodeBank,
-                nomorRekening: nomorBersih,
-                namaPemilik: namaBersih,
-                catatan: catatanBersih,
-              },
-            });
-            setGalat('');
-            setPesanTakPasti(hasil.pesan);
-          } else {
-            const httpStatus = err?.response?.status;
-            if (httpStatus !== 401 && httpStatus !== 408 && httpStatus !== 429) {
-              penyimpanKunciHasilTidakPasti.lepas(sasaran);
-            }
-            setPesanTakPasti('');
-            setGalat(hasil.pesan);
-          }
-        },
-        onSettled: () => { mengirim.current = false; },
-      }
-    );
+    });
   };
 
   return (
@@ -305,9 +266,7 @@ const PengembalianSaldoWali = () => {
           )}
         >
           <form id={formId} className="da knform" noValidate onSubmit={kirim}>
-            {(kunciRefund.entri?.pesan || pesanTakPasti) && (
-              <p className="knpesan" role="status">{kunciRefund.entri?.pesan || pesanTakPasti}</p>
-            )}
+            {kunciRefund.entri && <p className="knpesan" role="status">{kunciRefund.entri.pesan}</p>}
             {galat && <p className="kngalat" role="alert">{galat}</p>}
 
             <div className="knkode">
@@ -326,7 +285,7 @@ const PengembalianSaldoWali = () => {
                 nilai={kodeBank}
                 onChange={(kode) => {
                   setKodeBank(kode);
-                  if (!kunciRefund.terkunci) kunciIdem.current = buatIdempotencyKeyTopup();
+                  setGalat('');
                 }}
               />
             </div>
@@ -340,7 +299,6 @@ const PengembalianSaldoWali = () => {
                 onChange={(e) => {
                   setNomorRekening(e.target.value);
                   setGalat('');
-                  if (!kunciRefund.terkunci) kunciIdem.current = buatIdempotencyKeyTopup();
                 }}
                 placeholder="Contoh: 1234567890"
               />
@@ -354,7 +312,6 @@ const PengembalianSaldoWali = () => {
                 onChange={(e) => {
                   setNamaPemilik(e.target.value);
                   setGalat('');
-                  if (!kunciRefund.terkunci) kunciIdem.current = buatIdempotencyKeyTopup();
                 }}
                 placeholder="Sesuai buku tabungan"
               />

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,12 +55,14 @@ import {
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
 import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 
 const KOLOM = 6;
 
-const DompetSekolahPage = () => {
+/** `isiSaldoDaring` hanya diisi uji; halaman selalu mengikuti sakelarnya. */
+const DompetSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   const userId = useSelector((state) => state.user.userId);
   const queryClient = useQueryClient();
 
@@ -190,7 +193,9 @@ const DompetSekolahPage = () => {
           )}
           {topupTunaiDitutup && (
             <Alert severity="info">
-              Isi saldo tunai sekolah ini sedang ditutup karena Payment Gateway aktif. Pengisian saldo dilakukan oleh Wali melalui Portal atau Aplikasi Wali.
+              {isiSaldoDaring
+                ? 'Isi saldo tunai sekolah ini sedang ditutup karena Payment Gateway aktif. Pengisian saldo dilakukan oleh Wali melalui Portal atau Aplikasi Wali.'
+                : 'Isi saldo tunai sekolah ini sedang ditutup. Buka lagi di halaman Pencairan & Rekonsiliasi supaya saldo murid dapat diisi.'}
             </Alert>
           )}
 
@@ -431,6 +436,10 @@ const DompetSekolahPage = () => {
       />
     </PageContainer>
   );
+};
+
+DompetSekolahPage.propTypes = {
+  isiSaldoDaring: PropTypes.bool,
 };
 
 export default DompetSekolahPage;

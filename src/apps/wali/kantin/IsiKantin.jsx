@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Snackbar } from '@mui/material';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { Galat, Rangka } from 'src/apps/wali/data-anak/Keadaan';
 import DaftarTagihanTopup from './DaftarTagihanTopup';
 import DialogBatas from './DialogBatas';
@@ -14,7 +15,8 @@ import { pesanBaca } from './dataKantin';
 import { useDompetAnak } from './useKantinWali';
 import './kantin.css';
 
-const IsiKantin = ({ anak, muatAnak }) => {
+/** `isiSaldoDaring` hanya diisi uji; halaman selalu mengikuti sakelarnya. */
+const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   const q = useDompetAnak(anak.id);
   const data = q.data;
   const [ubahBatas, setUbahBatas] = useState(false);
@@ -40,7 +42,7 @@ const IsiKantin = ({ anak, muatAnak }) => {
       <RingkasanDompet
         data={data}
         onUbah={() => setUbahBatas(true)}
-        onTopup={() => setTopup({ mode: 'baru', tagihan: null })}
+        onTopup={isiSaldoDaring ? () => setTopup({ mode: 'baru', tagihan: null }) : undefined}
       />
       <DaftarTagihanTopup
         siswaId={anak.id}
@@ -70,6 +72,7 @@ const IsiKantin = ({ anak, muatAnak }) => {
           namaAnak={data.siswa?.nama || anak.nama}
           zona={zona}
           tagihanAwal={topup.tagihan}
+          isiSaldoDaring={isiSaldoDaring}
           onTutup={() => setTopup(null)}
           onLunas={() => setNotifikasi('Pembayaran diterima dan saldo sudah masuk.')}
         />
@@ -91,6 +94,7 @@ const IsiKantin = ({ anak, muatAnak }) => {
 IsiKantin.propTypes = {
   anak: PropTypes.shape({ id: PropTypes.string.isRequired, nama: PropTypes.string }).isRequired,
   muatAnak: PropTypes.func.isRequired,
+  isiSaldoDaring: PropTypes.bool,
 };
 
 export default IsiKantin;

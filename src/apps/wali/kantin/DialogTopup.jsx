@@ -8,6 +8,8 @@ import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanKartu from 'src/apps/wali/masukan/PilihanKartu';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { formatRupiah, formatWaktu } from 'src/apps/admin-kantin/kantin';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
+import { teksServerAman } from 'src/utils/hasilTidakPasti';
 import {
   badanTagihanTopup,
   buatIdempotencyKeyTopup,
@@ -26,7 +28,13 @@ import 'src/apps/wali/data-anak/da.css';
 import 'src/apps/wali/prestasi/prestasi.css';
 import './kantin.css';
 
-const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwal = null, onTutup, onLunas }) => {
+/**
+ * Selagi isi saldo daring belum dirilis, dialog ini hanya membuka tagihan yang sudah ada dan tidak pernah membuat yang baru.
+ * `isiSaldoDaring` hanya diisi uji.
+ */
+const DialogTopup = ({
+  siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwal = null, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS, onTutup, onLunas,
+}) => {
   const formId = useId();
   const buat = useBuatTagihanTopup(siswaId);
   const sinkron = useSinkronTagihanTopup(siswaId);
@@ -44,11 +52,13 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
   const [pesanSinkron, setPesanSinkron] = useState('');
 
   const nominalPratinjau = useDebouncedValue(nominal, 350);
-  const isianValidUntukPratinjau = !tagihan && !galatIsianTopup({ nominal: nominalPratinjau, metode, kanal });
+  // Ringkasan mengikuti isian yang tampil: angka lama tidak boleh menggantung selama jeda ketik.
+  const isianValid = isiSaldoDaring && !tagihan && !galatIsianTopup({ nominal, metode, kanal });
+  const menyusul = nominal !== nominalPratinjau;
   const pratinjauQuery = usePratinjauTopup(
     siswaId,
     { nominal: nominalPratinjau, metode, kanal },
-    { aktif: isianValidUntukPratinjau },
+    { aktif: isianValid && !menyusul },
   );
   const pratinjau = pratinjauQuery?.data || null;
   const statusPratinjau = pratinjauQuery?.error?.response?.status;
@@ -59,13 +69,12 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
       : '';
   const pesan422Pratinjau =
     pratinjauQuery?.isError && statusPratinjau === 422
-      ? String(
-          dataPratinjauErr?.errors?.[0]?.message ||
-            galatObjekPratinjau ||
-            dataPratinjauErr?.msg ||
-            'Nominal atau metode pembayaran melebihi batas yang diizinkan.',
-        )
+      ? [dataPratinjauErr?.errors?.[0]?.message, galatObjekPratinjau, dataPratinjauErr?.msg].map(teksServerAman).find(Boolean) ||
+        'Nominal atau metode pembayaran melebihi batas yang diizinkan.'
       : '';
+  const menghitung = isianValid && (menyusul || Boolean(pratinjauQuery?.isFetching && !pratinjau));
+  // Tagihan hanya dibuat untuk angka yang ringkasannya sudah tampil dan tidak ditolak server.
+  const tahanKirim = menghitung || (isianValid && Boolean(pesan422Pratinjau));
 
   const sibuk = buat.isPending || sinkron.isPending;
   const tutup = () => { if (!sibuk) onTutup(); };
@@ -93,7 +102,7 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
 
   const kirim = (e) => {
     e.preventDefault();
-    if (mengirim.current || sibuk) return;
+    if (!isiSaldoDaring || mengirim.current || sibuk || tahanKirim) return;
     const salah = galatIsianTopup({ nominal, metode, kanal });
     setGalatIsian(salah);
     setPesan('');
@@ -108,12 +117,16 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
     });
     buat.mutate(badan, {
       onSuccess: (res) => {
-        if (res?.tagihan) {
-          setTagihan(res.tagihan);
-          setPesan('');
-          setPesanSinkron('');
-          kunciIdem.current = buatIdempotencyKeyTopup();
+        if (!res?.tagihan) return;
+        kunciIdem.current = buatIdempotencyKeyTopup();
+        // Kunci lama dijawab dengan tagihan yang gagal dibuat: tidak ada yang dapat dibayar, jadi tetap di formulir.
+        if (res.tagihan.status === 'GAGAL') {
+          setPesan('Tagihan pada percobaan sebelumnya gagal dibuat, jadi belum ada yang perlu dibayar. Tekan Buat tagihan untuk mencoba lagi.');
+          return;
         }
+        setTagihan(res.tagihan);
+        setPesan('');
+        setPesanSinkron('');
       },
       onError: (err) => {
         const hasil = hasilBuatTagihan(err);
@@ -292,6 +305,8 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
     );
   }
 
+  if (!isiSaldoDaring) return null;
+
   return (
     <DialogWali
       buka
@@ -302,7 +317,7 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
       kaki={(
         <>
           <button type="button" className="btn-t" onClick={tutup} disabled={sibuk}>Batal</button>
-          <button type="submit" form={formId} className="btn-p" disabled={sibuk}>
+          <button type="submit" form={formId} className="btn-p" disabled={sibuk || tahanKirim}>
             {buat.isPending ? 'Membuat tagihan...' : 'Buat tagihan'}
           </button>
         </>
@@ -367,10 +382,10 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
           </div>
         )}
 
-        {isianValidUntukPratinjau && (
+        {isianValid && (
           <div className="knkode" aria-live="polite">
             <span className="mt-l">Ringkasan pembayaran</span>
-            {pratinjauQuery?.isFetching && !pratinjau ? (
+            {menghitung ? (
               <small>Menghitung biaya layanan...</small>
             ) : pesan422Pratinjau ? (
               <p className="kngalat" role="alert" style={{ margin: 0 }}>{pesan422Pratinjau}</p>
@@ -384,11 +399,11 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
               </div>
             ) : (
               <>
-                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominalPratinjau)}`}</span>
+                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominal)}`}</span>
                 {pratinjau && (
                   <span>{`Biaya layanan: ${formatRupiah(pratinjau.biaya_layanan ?? 0)}`}</span>
                 )}
-                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominalPratinjau)}`}</b>
+                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominal)}`}</b>
               </>
             )}
           </div>
@@ -405,6 +420,7 @@ DialogTopup.propTypes = {
   namaAnak: PropTypes.string,
   zona: PropTypes.string,
   tagihanAwal: PropTypes.object,
+  isiSaldoDaring: PropTypes.bool,
   onTutup: PropTypes.func.isRequired,
   onLunas: PropTypes.func,
 };

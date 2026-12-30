@@ -23,9 +23,9 @@ export const TIRUAN_KANTIN = Object.freeze({
 export const mutasiTiruan = (opsi) => ({
   isPending: false,
   mutate: (variabel) => {
-    const konteks = opsi.onMutate?.(variabel);
-    Promise.resolve()
-      .then(() => opsi.mutationFn(variabel))
+    let konteks;
+    Promise.resolve(opsi.onMutate?.(variabel))
+      .then((isi) => { konteks = isi; return opsi.mutationFn(variabel); })
       .then(
         (hasil) => opsi.onSuccess?.(hasil, variabel, konteks),
         (galat) => opsi.onError?.(galat, variabel, konteks),

@@ -26,6 +26,7 @@ before(async () => {
     trxKasir: 'src/views/apps/admin-kantin/TransaksiKantinPage.jsx',
     trxSekolah: 'src/views/apps/admin-sekolah/kantin/TransaksiSekolahPage.jsx',
     keuangan: 'src/views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx',
+    mandiri: 'src/views/apps/admin-kantin/PencairanKantinPage.jsx',
     aksi: 'src/apps/admin-kantin/dompet/DompetAksiDialogs.jsx',
     reversal: 'src/apps/admin-kantin/transaksi/ReversalDialog.jsx',
     cair: 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs.jsx',
@@ -78,6 +79,9 @@ beforeEach(() => {
 
 const gagal = (galat) => () => { throw galat; };
 const replay = () => ({ data: { msg: 'Berhasil.', data: { idempotent_replay: true, transaksi: { id: 9 } } } });
+const dibatalkan = (alasan) => () => ({
+  data: { msg: 'Permintaan pencairan identik sudah diproses.', data: { idempotent_replay: true, pencairan: { id: 9, status: 'DIBATALKAN', alasan_tolak: alasan } } },
+});
 const kunciKe = (i) => terkirim[i].data.idempotency_key;
 
 // ---------------- Aturan murni ----------------
@@ -367,6 +371,123 @@ test('pencairan: kunci bertahan untuk unit dan nominal sama, baru bila berubah, 
   assert.equal(kunciKe(3), kunciKe(0));
   assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
   assert.equal(satu(r, 'Alerts').props.success, '');
+});
+
+test('pencairan: ulang yang barisnya sudah DIBATALKAN bukan "sudah tercatat", dan kiriman berikutnya memakai kunci baru', async () => {
+  globalThis.__uji.useQuery = (opsi) => (opsi.queryKey[0] === 'admin-sekolah-kantin-unit'
+    ? { data: { items: [{ id: 1, nama_kantin: 'K1', saldo_mengendap: 50000 }] } }
+    : { data: undefined });
+  const r = renderDangkal(m.keuangan.default, {});
+  satu(r, 'TombolTambah').props.onClick();
+  const dialog = renderDangkal(m.cair.BuatPencairanDialog, satu(r, 'BuatPencairanDialog').props);
+  ketik(dialog, 'kantin_pencairan', '1');
+  ketik(dialog, 'nominal_pencairan', '50000');
+  const kirim = async () => {
+    cariSemua(dialog.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
+    await tunggu();
+    dialog.render(satu(r, 'BuatPencairanDialog').props);
+  };
+  jawab = [gagal(PUTUS()), dibatalkan('Salah unit')];
+  await kirim();
+  await kirim();
+  assert.equal(kunciKe(1), kunciKe(0));
+  const { buka, errorServer } = satu(r, 'BuatPencairanDialog').props;
+  assert.equal(buka, true);
+  assert.match(errorServer, /sudah dibatalkan.*Alasan: Salah unit\./);
+  assert.equal(satu(r, 'PeringatanTercatat').props.pesan, '');
+  assert.equal(satu(r, 'Alerts').props.success, '');
+  assert.equal(satu(r, 'Alerts').props.error, '');
+  assert.equal(peringatan(dialog).length, 0);
+  // Dialog yang sama, isi yang sama: pencairan baru, bukan mengulang baris yang batal.
+  await kirim();
+  assert.notEqual(kunciKe(2), kunciKe(0));
+  assert.equal(satu(r, 'Alerts').props.success, 'Berhasil.');
+});
+
+// ---------------- Tarik dana mandiri ----------------
+
+const siapkanTarik = (ringkasan = {}) => {
+  const keadaan = { saldo: 100000 };
+  globalThis.__uji.outlet = { profil: { kantin: { id: 9, nama_kantin: 'K' } }, unitAktif: true };
+  globalThis.__uji.useQuery = (opsi) => (opsi.queryKey[0] === 'kantin-pencairan-ringkasan'
+    ? {
+      isSuccess: true,
+      data: { topup_tunai_ditutup: true, punya_rekening_disetujui: true, saldo_siap_cair: keadaan.saldo, minimal_tarik: 50000, ...ringkasan },
+    }
+    : { data: undefined });
+  const pasang = () => {
+    const r = renderDangkal(m.mandiri.default, {});
+    const tombolTarik = () => semua(r.render(), 'Button').filter((el) => /Tarik Dana ke Rekening/.test(teksPohon(el)))[0];
+    const dialog = () => semua(r.render(), 'Dialog').filter((el) => el.props.open)[0];
+    return {
+      r,
+      tombolTarik,
+      dialog,
+      nominal: () => semua(dialog(), 'TextField')[0].props.value,
+      kirim: async () => {
+        cariSemua(dialog(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault: () => {} });
+        await tunggu();
+      },
+    };
+  };
+  return { keadaan, pasang };
+};
+const teksAlert = (pohon, warna) => semua(pohon, 'Alert').filter((el) => el.props.severity === warna).map(teksPohon).join(' | ');
+
+test('tarik mandiri: 502 lalu ulang yang DIBATALKAN menampilkan alasannya, bukan "sudah tercatat", lalu memakai kunci baru', async () => {
+  const f = siapkanTarik().pasang();
+  f.tombolTarik().props.onClick();
+  jawab = [gagal(HTTP(502, { kode: 'PENYEDIA_PG_GALAT' })), dibatalkan('Rekening tujuan ditolak bank.')];
+  await f.kirim();
+  assert.match(teksAlert(f.dialog(), 'warning'), /belum pasti/);
+  await f.kirim();
+  assert.equal(kunciKe(1), kunciKe(0));
+  assert.match(teksAlert(f.dialog(), 'error'), /dibatalkan.*Alasan: Rekening tujuan ditolak bank\./);
+  assert.equal(teksAlert(f.r.render(), 'warning').includes('belum pasti'), false);
+  assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
+  assert.equal(satu(f.r, 'Alerts').props.success, '');
+  await f.kirim();
+  assert.notEqual(kunciKe(2), kunciKe(0));
+});
+
+test('tarik mandiri: sesudah pindah halaman dan saldo siap cair 0, peringatan dan kirim ulang dengan kunci sama tetap ada', async () => {
+  const { keadaan, pasang } = siapkanTarik();
+  const f = pasang();
+  f.tombolTarik().props.onClick();
+  jawab = [gagal(HTTP(504)), replay];
+  await f.kirim();
+
+  keadaan.saldo = 0;
+  const lagi = pasang();
+  assert.match(teksAlert(lagi.r.render(), 'warning'), /penarikan dana belum pasti/);
+  assert.equal(lagi.tombolTarik().props.disabled, false);
+  lagi.tombolTarik().props.onClick();
+  assert.equal(lagi.nominal(), '100000');
+  await lagi.kirim();
+  assert.equal(kunciKe(1), kunciKe(0));
+  assert.ok(satu(lagi.r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+
+  // Terjawab: peringatan dan jalan kirim ulangnya selesai, juga pada kunjungan berikutnya.
+  const terakhir = pasang();
+  assert.doesNotMatch(teksAlert(terakhir.r.render(), 'warning'), /belum pasti/);
+  assert.equal(terakhir.tombolTarik().props.disabled, true);
+});
+
+test('tarik mandiri: nominal lain yang terjawab tidak menghapus peringatan nominal yang masih belum pasti', async () => {
+  const f = siapkanTarik().pasang();
+  f.tombolTarik().props.onClick();
+  jawab = [gagal(HTTP(504)), gagal(HTTP(422, { msg: 'Ditolak.' })), gagal(HTTP(401))];
+  await f.kirim();
+  semua(f.dialog(), 'TextField')[0].props.onChange({ target: { value: '60000' } });
+  await f.kirim();
+  assert.notEqual(kunciKe(1), kunciKe(0));
+  assert.match(teksAlert(f.r.render(), 'warning'), /belum pasti/);
+  // Jawaban yang bukan putusan (sesi habis) tidak melepas kunci lama.
+  semua(f.dialog(), 'TextField')[0].props.onChange({ target: { value: '100000' } });
+  await f.kirim();
+  await f.kirim();
+  assert.equal(kunciKe(2), kunciKe(0));
+  assert.equal(kunciKe(3), kunciKe(0));
 });
 
 test('pencairan: klik ganda tetap satu permintaan', async () => {

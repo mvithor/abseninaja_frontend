@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal } from '../../../utils/ujiKomponen.js';
+import { mutasiTiruan, tunggu } from '../../admin-kantin/ujiKantin.js';
 
 let m;
 before(async () => {
@@ -28,12 +29,13 @@ before(async () => {
     userSlice: 'src/store/apps/user/userSlice.js',
     persistensi: 'src/store/persistensi.js',
     hasilTakPasti: 'src/utils/hasilTidakPasti.js',
+    kunciKirim: 'src/apps/admin-kantin/kunciKirim.js',
   }, {
     tiruan: {
       'utils/axiosInstance$': `export default {
         get: async (url, opsi) => { globalThis.__uji.panggilan.push(['GET', url, opsi?.params]); return { data: { data: globalThis.__uji.jawab } }; },
         put: async (url, badan) => { globalThis.__uji.panggilan.push(['PUT', url, badan]); return { data: { data: {} } }; },
-        post: async (url, badan, opsi) => { globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
+        post: async (url, badan, opsi) => { if (globalThis.__uji.kirim) return globalThis.__uji.kirim(url, badan); globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
       };`,
       'wali-data/useAnakWali$': "export const KUNCI_ANAK = ['wali-anak']; export const kunciData = (s, u) => ['wali-data', s, u]; export const useDaftarAnak = () => ({ data: [] }); export const useAnakTerpilih = (opsi) => { globalThis.__uji.opsiAnak = opsi; return globalThis.__uji.anak; };",
       'useLogout$': 'export default () => () => {};',
@@ -795,6 +797,7 @@ describe('top-up Payment Gateway di portal wali', () => {
       siswaId: 's1',
       namaAnak: 'Raka',
       zona: 'Asia/Jakarta',
+      isiSaldoDaring: true,
       onTutup: () => {},
       onLunas: (t) => lunasDipanggil.push(t.id),
     });
@@ -864,97 +867,284 @@ describe('top-up Payment Gateway di portal wali', () => {
     // Layar 390px: rincian "saldo + biaya" tidak disembunyikan
     const css = readFileSync(new URL('./kantin.css', import.meta.url), 'utf8');
     assert.match(css, /\.bw \.row\.kntag-row \.knjml small\{display:block/);
+    // Garis hanya memisahkan antarbaris, bukan memotong total dari barisnya sendiri
+    assert.doesNotMatch(css.match(/\.bw \.row\.kntag-row \.knjml\{[^}]*\}/)[0], /border/);
   });
 
-  it('DialogTopup memberi jeda debounce pada pratinjau dan menampilkan pesan 422 batas QRIS dari server', () => {
-    const dialogSrc = readFileSync(new URL('./DialogTopup.jsx', import.meta.url), 'utf8');
-    assert.match(dialogSrc, /useDebouncedValue\(nominal,\s*350\)/);
-
+  /** Dialog isi saldo dengan kueri pratinjau dan mutasi tiruan; `diminta` mencatat nominal yang benar-benar dikueri. */
+  const bukaTopup = ({ pratinjau, ...prop } = {}) => {
+    const diminta = [];
+    const kirimBuat = [];
     globalThis.__uji = {
       state: AKUN,
       queryClient: {},
-      useQuery: () => ({
+      useQuery: (o) => {
+        if (!o.enabled) return { data: undefined, isFetching: false, isError: false };
+        const nominal = o.queryKey[3];
+        if (diminta.at(-1) !== nominal) diminta.push(nominal);
+        return pratinjau?.(nominal)
+          ?? { data: { nominal, biaya_layanan: 353, total_bayar: nominal + 353 }, isFetching: false, isError: false };
+      },
+      useMutation: (o) => (o.mutationKey[1] === 'buat-tagihan-topup'
+        ? { mutate: (badan, opsi) => kirimBuat.push({ badan, opsi }), isPending: false }
+        : { mutate: () => {}, isPending: false }),
+    };
+    const r = renderDangkal(m.topup.default, { siswaId: 's1', isiSaldoDaring: true, onTutup: () => {}, ...prop });
+    return {
+      r,
+      diminta,
+      kirimBuat,
+      ketik: (nilai) => cariSemua(r.render(), (el, n) => n === 'input' && el.props.name === 'nominal')[0]
+        .props.onChange({ target: { value: nilai } }),
+      kirim: () => cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} }),
+      tombolBuat: () => cariSemua(r.render(), (el, n) => n === 'button' && el.props.type === 'submit')[0],
+    };
+  };
+
+  it('ketikan cepat hanya menembak satu kueri pratinjau, dan ringkasan tidak pernah menampilkan angka lama', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = bukaTopup();
+    assert.match(teks(f.r.render()), /Total bayar: Rp 50\.353/);
+    assert.deepEqual(f.diminta, [50000]);
+
+    for (const nilai of ['2000', '20000', '200000']) {
+      f.ketik(nilai);
+      t.mock.timers.tick(100);
+      const isi = teks(f.r.render());
+      assert.match(isi, /Menghitung biaya layanan/);
+      assert.doesNotMatch(isi, /Total bayar|Rp 50\.353/);
+      assert.equal(f.tombolBuat().props.disabled, true);
+      f.kirim();
+    }
+    assert.deepEqual(f.diminta, [50000]);
+    assert.equal(f.kirimBuat.length, 0, 'tagihan tidak boleh dibuat sebelum ringkasannya tampil');
+
+    t.mock.timers.tick(350);
+    assert.match(teks(f.r.render()), /Total bayar: Rp 200\.353/);
+    assert.deepEqual(f.diminta, [50000, 200000]);
+    assert.equal(f.tombolBuat().props.disabled, false);
+
+    // Isian yang tidak sah langsung menyembunyikan ringkasan, tanpa menunggu jeda.
+    f.ketik('');
+    assert.doesNotMatch(teks(f.r.render()), /Ringkasan pembayaran/);
+  });
+
+  it('pratinjau yang ditolak 422 menampilkan alasannya dan menahan tombol Buat tagihan', () => {
+    const f = bukaTopup({
+      pratinjau: () => ({
         data: undefined,
         isFetching: false,
         isError: true,
         error: { response: { status: 422, data: { msg: 'Nominal QRIS melebihi batas maksimal Rp 10.000.000.' } } },
       }),
-      useMutation: () => ({ mutate: () => {}, isPending: false }),
-    };
-    const pohon = renderDangkal(m.topup.default, {
-      siswaId: 's1',
-      namaAnak: 'Raka',
-      zona: 'Asia/Jakarta',
-      onTutup: () => {},
-    }).render();
-    assert.match(teks(pohon), /Nominal QRIS melebihi batas maksimal Rp 10\.000\.000/);
+    });
+    assert.match(teks(f.r.render()), /Nominal QRIS melebihi batas maksimal Rp 10\.000\.000/);
+    assert.equal(f.tombolBuat().props.disabled, true);
+    f.kirim();
+    assert.equal(f.kirimBuat.length, 0);
   });
 
-  it('PengembalianSaldoWali memakai PilihanDaftar (bukan <select>) dan mempertahankan peringatan + kunci idempoten saat tutup-buka sesudah timeout', () => {
-    m.hasilTakPasti.penyimpanKunciHasilTidakPasti.bersihkan();
+  it('tagihan ulang yang ternyata GAGAL tidak membuka instruksi bayar, dan percobaan berikutnya memakai kunci baru', () => {
+    const f = bukaTopup();
+    f.kirim();
+    f.kirimBuat[0].opsi.onError({ response: { status: 503, data: { kode: 'PENYEDIA_PG_GALAT' } } });
+    f.kirimBuat[0].opsi.onSettled();
+    f.kirim();
+    assert.equal(f.kirimBuat[1].badan.idempotency_key, f.kirimBuat[0].badan.idempotency_key, 'hasil belum pasti: kunci tetap');
+    f.kirimBuat[1].opsi.onSuccess({ tagihan: { ...TAGIHAN_VA, status: 'GAGAL', kode_bayar: null }, idempotent_replay: true });
+    f.kirimBuat[1].opsi.onSettled();
+    const isi = teks(f.r.render());
+    assert.match(isi, /gagal dibuat/);
+    assert.doesNotMatch(isi, /Instruksi isi saldo/);
+    f.kirim();
+    assert.notEqual(f.kirimBuat[2].badan.idempotency_key, f.kirimBuat[0].badan.idempotency_key);
+  });
+
+  it('sakelar isi saldo daring: mati menutup semua jalan membuat tagihan, tagihan lama tetap terbuka; nyala membukanya', () => {
+    const halaman = (prop) => {
+      globalThis.__uji = {
+        state: AKUN,
+        useQuery: () => ({ data: DOMPET, isPending: false, isError: false, fetchStatus: 'idle', refetch: () => {} }),
+      };
+      const r = renderDangkal(m.isi.default, { anak: { id: 's1' }, muatAnak: () => {}, ...prop });
+      return { r, cari: (nama) => cariSemua(r.render(), (_el, n) => n === nama)[0]?.props };
+    };
+    const tombolIsi = (f) => tombol(renderDangkal(m.ringkasan.default, f.cari('RingkasanDompet')).render(), /^Isi saldo$/);
+
+    const mati = halaman({}); // tanpa prop: mengikuti konstanta rilis
+    assert.equal(tombolIsi(mati).length, 0);
+    mati.cari('DaftarTagihanTopup').onPilih(TAGIHAN_VA);
+    assert.equal(mati.cari('DialogTopup').tagihanAwal.id, TAGIHAN_VA.id);
+    assert.equal(mati.cari('DialogTopup').isiSaldoDaring, false);
+
+    const nyala = halaman({ isiSaldoDaring: true });
+    assert.equal(tombolIsi(nyala).length, 1);
+    nyala.cari('RingkasanDompet').onTopup();
+    assert.equal(nyala.cari('DialogTopup').isiSaldoDaring, true);
+
+    // Dialognya sendiri pun tidak membuka formulir atau memuat pratinjau selagi mati.
+    const f = bukaTopup({ isiSaldoDaring: undefined });
+    assert.equal(f.r.render(), null);
+    assert.deepEqual(f.diminta, []);
+    const lama = bukaTopup({ isiSaldoDaring: undefined, tagihanAwal: TAGIHAN_VA });
+    assert.match(teks(lama.r.render()), /8801099887766/);
+  });
+
+  /** Halaman pengembalian saldo dengan jawaban server yang diatur per kiriman. */
+  const bukaRefund = (jawab) => {
+    const { penyimpanKunciHasilTidakPasti: penyimpan } = m.hasilTakPasti;
+    penyimpan.bersihkan();
     const dikirim = [];
     globalThis.__uji = {
       state: AKUN,
-      useQuery: (opsi) => {
-        if (opsi.queryKey?.[1] === 'topup-perlu-refund') {
-          return { data: { items: [] }, isPending: false, isError: false };
-        }
-        return {
-          data: {
-            nama_wali: 'Wali Utama',
-            biaya_transfer: 2500,
-            daftar_bank: [{ kode: 'BCA', nama: 'BCA' }, { kode: 'BNI', nama: 'BNI' }],
-            items: [{
-              siswa_id: 's-timeout',
-              nama: 'Raka Alumni',
-              status: 'alumni',
-              nama_sekolah: 'SMAN 1',
-              nis: '1001',
-              is_wali_utama: true,
-              saldo: 30000,
-              bisa_ajukan: true,
-              pengembalian_terakhir: null,
-            }],
-          },
-          isPending: false,
-          isError: false,
-        };
-      },
-      useMutation: () => ({
-        mutate: (v, opsi) => dikirim.push({ v, opsi }),
+      queryClient: { invalidateQueries: () => {} },
+      useMutation: mutasiTiruan,
+      kirim: (url, badan) => { dikirim.push(badan); return jawab.shift()(); },
+      useQuery: (opsi) => ({
         isPending: false,
+        isError: false,
+        data: opsi.queryKey[1] === 'topup-perlu-refund' ? { items: [] } : {
+          nama_wali: 'Wali Utama',
+          biaya_transfer: 2500,
+          daftar_bank: [{ kode: 'BCA', nama: 'BCA' }, { kode: 'BNI', nama: 'BNI' }],
+          items: [{
+            siswa_id: 's-1', nama: 'Raka Alumni', status: 'alumni', nama_sekolah: 'SMAN 1', is_wali_utama: true, saldo: 30000, bisa_ajukan: true,
+          }],
+        },
       }),
     };
+    const pasang = () => {
+      const r = renderDangkal(m.refund.default);
+      const isian = (i) => cariSemua(r.render(), (_el, n) => n === 'input')[i];
+      return {
+        r,
+        buka: () => tombol(r.render(), /Ajukan pengembalian/)[0].props.onClick(),
+        tutup: () => cariSemua(r.render(), (_el, n) => n === 'DialogWali')[0].props.onTutup(),
+        dialog: () => cariSemua(r.render(), (_el, n) => n === 'DialogWali')[0],
+        isi: ({ bank, nomor, nama, catatan }) => {
+          if (bank) cariSemua(r.render(), (_el, n) => n === 'PilihanDaftar')[0].props.onChange(bank);
+          [nomor, nama, catatan].forEach((nilai, i) => {
+            if (nilai !== undefined) isian(i).props.onChange({ target: { value: nilai } });
+          });
+        },
+        nomor: () => isian(0).props.value,
+        kirim: async () => {
+          cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
+          await tunggu();
+        },
+        pemberitahuan: () => cariSemua(r.render(), (_el, n) => n === 'Snackbar')[0].props.message,
+      };
+    };
+    return { ...pasang(), pasang, dikirim, penyimpan };
+  };
+  const putus = () => Promise.reject({ response: { status: 504 } });
+  const terjawab = (data, msg = 'Pengajuan diterima.') => () => Promise.resolve({ data: { msg, data } });
 
-    const r = renderDangkal(m.refund.default);
-    // Buka dialog pengajuan
-    tombol(r.render(), /Ajukan pengembalian/)[0].props.onClick();
-    const pohonDialog = r.render();
+  it('PengembalianSaldoWali: peringatan, isian, dan kunci bertahan saat dialog ditutup lalu dibuka sesudah 504', async () => {
+    const f = bukaRefund([putus, terjawab({ pengembalian: { status: 'MENUNGGU_SUPER_ADMIN' }, idempotent_replay: true })]);
+    f.buka();
     // Tidak ada <select> mentah; memakai PilihanDaftar
-    assert.equal(cariSemua(pohonDialog, (_el, n) => n === 'select').length, 0);
-    assert.equal(cariSemua(pohonDialog, (_el, n) => n === 'PilihanDaftar').length, 1);
+    assert.equal(cariSemua(f.r.render(), (_el, n) => n === 'select').length, 0);
+    f.isi({ nomor: '1234567890', catatan: 'rahasia keluarga' });
+    await f.kirim();
+    f.tutup();
+    f.buka();
+    assert.match(teks(f.r.render()), /Belum dapat dipastikan/);
+    assert.equal(f.nomor(), '1234567890');
+    await f.kirim();
+    assert.equal(f.dikirim[1].idempotency_key, f.dikirim[0].idempotency_key);
+    assert.match(f.pemberitahuan(), /sudah tercatat pada percobaan sebelumnya/);
+    // Terjawab: pembukaan berikutnya bersih.
+    f.buka();
+    assert.doesNotMatch(teks(f.r.render()), /Belum dapat dipastikan/);
+    assert.equal(f.nomor(), '');
+  });
 
-    // Isi nomor rekening lalu kirim
-    const inputRek = cariSemua(pohonDialog, (el, n) => n === 'input' && el.props.inputMode === 'numeric')[0];
-    inputRek.props.onChange({ target: { value: '1234567890' } });
-    cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
-    assert.equal(dikirim.length, 1);
-    const kunciPertama = dikirim[0].v.badan.idempotency_key;
+  it('PengembalianSaldoWali: isi yang berubah sesudah hasil belum pasti memakai kunci baru, isi semula memakai kunci lama', async () => {
+    const f = bukaRefund([putus, putus, putus, putus, putus, putus]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    f.isi({ nomor: '9999999999' });
+    await f.kirim();
+    f.isi({ nomor: '1234567890', nama: 'Nama Lain' });
+    await f.kirim();
+    f.isi({ nama: 'Wali Utama', catatan: 'tolong cepat' });
+    await f.kirim();
+    f.isi({ catatan: '', bank: 'BNI' });
+    await f.kirim();
+    f.isi({ bank: 'BCA', nomor: '1234-567 890' });
+    await f.kirim();
+    const kunci = f.dikirim.map((b) => b.idempotency_key);
+    assert.equal(new Set(kunci.slice(0, 5)).size, 5);
+    assert.equal(kunci[5], kunci[0]);
+  });
 
-    // Simulasikan timeout / 504
-    dikirim[0].opsi.onError({ response: { status: 504 } });
-    dikirim[0].opsi.onSettled();
+  it('PengembalianSaldoWali: penyimpan kunci tidak memuat rekening, nama, atau catatan', async () => {
+    const f = bukaRefund([putus]);
+    const tersimpan = [];
+    const pasangAsli = f.penyimpan.pasang;
+    f.penyimpan.pasang = (kunci, isi) => { tersimpan.push([kunci, isi]); pasangAsli(kunci, isi); };
+    f.buka();
+    f.isi({ nomor: '1234567890', nama: 'Budi Santoso', catatan: 'rahasia keluarga' });
+    await f.kirim();
+    f.penyimpan.pasang = pasangAsli;
+    assert.ok(tersimpan.length >= 2);
+    assert.doesNotMatch(JSON.stringify(tersimpan), /1234567890|Budi|rahasia/);
+  });
 
-    // Tutup dialog lalu buka lagi untuk murid yang sama
-    cariSemua(r.render(), (_el, n) => n === 'DialogWali')[0].props.onTutup();
-    tombol(r.render(), /Ajukan pengembalian/)[0].props.onClick();
+  it('PengembalianSaldoWali: ulang yang sudah ditolak bukan keberhasilan, dan kiriman berikutnya memakai kunci baru', async () => {
+    const f = bukaRefund([
+      putus,
+      terjawab({ pengembalian: { status: 'DITOLAK', alasan_tolak: 'Nama rekening berbeda.' }, idempotent_replay: true }, 'Pengajuan identik sudah diproses.'),
+      terjawab({ pengembalian: { status: 'MENUNGGU_SUPER_ADMIN' }, idempotent_replay: false }),
+    ]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    await f.kirim();
+    const isi = teks(f.dialog());
+    assert.match(isi, /tidak berjalan/);
+    assert.match(isi, /Alasan: Nama rekening berbeda\./);
+    assert.doesNotMatch(isi, /Belum dapat dipastikan/);
+    assert.equal(f.pemberitahuan(), '');
+    await f.kirim();
+    assert.notEqual(f.dikirim[2].idempotency_key, f.dikirim[1].idempotency_key);
+    assert.equal(f.pemberitahuan(), 'Pengajuan diterima.');
+  });
 
-    // Peringatan tetap tampil dan kirim ulang memakai kunci idempoten yang sama persis
-    assert.match(teks(r.render()), /Belum dapat dipastikan/);
-    cariSemua(r.render(), (_el, n) => n === 'form')[0].props.onSubmit({ preventDefault() {} });
-    assert.equal(dikirim.length, 2);
-    assert.equal(dikirim[1].v.badan.idempotency_key, kunciPertama);
-    m.hasilTakPasti.penyimpanKunciHasilTidakPasti.bersihkan();
+  it('PengembalianSaldoWali: jawaban yang tiba sesudah ganti akun tidak menulis kunci atau peringatan ke sesi baru', async () => {
+    let lepaskan;
+    const f = bukaRefund([() => new Promise((_ok, tolak) => { lepaskan = () => tolak({ response: { status: 504 } }); })]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    f.penyimpan.bersihkan(); // sesi berganti
+    lepaskan();
+    await tunggu();
+    assert.equal(f.penyimpan.ambil(m.kunciKirim.penandaRefundWali('s-1')), null);
+    const baru = f.pasang();
+    baru.buka();
+    assert.doesNotMatch(teks(baru.r.render()), /Belum dapat dipastikan/);
+    assert.equal(baru.nomor(), '');
+  });
+
+  it('PengembalianSaldoWali: peringatan bertahan sesudah pindah halaman; pengajuan yang ternyata aktif menuntaskannya', async () => {
+    const f = bukaRefund([
+      putus,
+      () => Promise.reject({ response: { status: 409, data: { kode: 'PENGEMBALIAN_SUDAH_DIAJUKAN' } } }),
+    ]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    const lagi = f.pasang();
+    lagi.buka();
+    assert.match(teks(lagi.r.render()), /Belum dapat dipastikan/);
+    lagi.isi({ nomor: '5555555555' });
+    await lagi.kirim();
+    const isi = teks(lagi.dialog());
+    assert.match(isi, /sedang diproses/);
+    assert.doesNotMatch(isi, /Belum dapat dipastikan/);
   });
 
   it('PengembalianSaldoWali menampilkan Galat + Coba lagi saat API error, rincian PERLU_REFUND, dan hasil belum pasti', () => {

@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
-import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
+import { lepasPenandaRefund, penandaRefundWali, sasaranRefundWali } from 'src/apps/admin-kantin/kunciKirim';
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
-import { KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
+import { hasilAjukanRefund, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
 
 const AKAR = 'wali-kantin';
 
@@ -204,21 +205,40 @@ export const useTagihanPerluRefundWali = () => {
   });
 };
 
-/** Mengajukan pengembalian saldo murid lulus/pindah oleh Wali Utama. */
-export const useAjukanRefund = () => {
+/**
+ * Mengajukan pengembalian saldo murid lulus/pindah oleh Wali Utama. Kunci idempoten mengikuti isi pengajuan, dan semua
+ * tanggapan berjalan pada mutasinya sendiri supaya jawaban milik akun sebelumnya tidak menyentuh layar atau kunci akun ini.
+ */
+export const useAjukanRefund = ({ onBerhasil, onTidakBerjalan, onGagal }) => {
   const klien = useQueryClient();
   const muatUlang = () => {
     klien.invalidateQueries({ queryKey: [AKAR, 'refund-anak'] });
     klien.invalidateQueries({ queryKey: [AKAR, 'dompet'] });
   };
-  return useMutation(jagaMutasiSesi({
-    ...OPSI_MUTASI_TANPA_JEDA,
-    mutationKey: [AKAR, 'ajukan-refund'],
-    mutationFn: async ({ siswaId, badan }) => {
-      const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;
-      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, badan, { headers })).data;
+  return useMutasiUang({
+    jenis: 'refundWali',
+    kirim: async ({ siswaId, payload }) => {
+      const headers = { 'Idempotency-Key': payload.idempotency_key };
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, payload, { headers })).data;
     },
-    onSuccess: muatUlang,
-    onError: muatUlang,
-  }));
+    sasaranDari: sasaranRefundWali,
+    penandaDari: (variabel) => ({ kunci: penandaRefundWali(variabel.siswaId), nilai: sasaranRefundWali(variabel) }),
+    belumPasti: (galat) => Boolean(hasilAjukanRefund(galat).takPasti),
+    onBerhasil: (res, info) => {
+      // Server hanya mengizinkan satu pengajuan aktif per murid, jadi percobaan lain untuk murid ini tidak berjalan.
+      lepasPenandaRefund(info.variabel.siswaId);
+      muatUlang();
+      onBerhasil(res, info);
+    },
+    onTidakBerjalan: (pesan) => {
+      muatUlang();
+      onTidakBerjalan(pesan);
+    },
+    onGagal: (galat, { variabel }) => {
+      // Pengajuan aktif sudah ada: percobaan yang tadinya belum pasti kini terjawab.
+      if (galat?.response?.data?.kode === 'PENGEMBALIAN_SUDAH_DIAJUKAN') lepasPenandaRefund(variabel.siswaId);
+      muatUlang();
+      onGagal(hasilAjukanRefund(galat));
+    },
+  });
 };

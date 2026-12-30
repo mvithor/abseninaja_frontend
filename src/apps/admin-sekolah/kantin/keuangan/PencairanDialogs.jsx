@@ -16,6 +16,7 @@ import {
   bangunPayloadUbahStatusPencairan,
   buatKunciIdempotensi,
   formatRupiah,
+  metaStatusPencairan,
   validasiPencairanSekolah,
   validasiUbahStatusPencairan,
 } from '../kantinSekolah';
@@ -39,7 +40,6 @@ export const BuatPencairanDialog = ({
     referensi_eksternal: '',
     catatan: '',
   });
-  const [kunciIdem, setKunciIdem] = useState('');
   const [errorLokal, setErrorLokal] = useState('');
 
   useEffect(() => {
@@ -52,7 +52,6 @@ export const BuatPencairanDialog = ({
       referensi_eksternal: '',
       catatan: '',
     });
-    setKunciIdem(buatKunciIdempotensi('cair'));
     setErrorLokal('');
   }, [buka, kantinAwalId]);
 
@@ -64,11 +63,7 @@ export const BuatPencairanDialog = ({
       : null,
   );
 
-  // Unit atau nominal yang berubah adalah pencairan lain sehingga kuncinya ikut baru.
-  const ubahIsi = (perubahan) => {
-    setFormState((prev) => ({ ...prev, ...perubahan }));
-    setKunciIdem(buatKunciIdempotensi('cair'));
-  };
+  const ubahIsi = (perubahan) => setFormState((prev) => ({ ...prev, ...perubahan }));
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -89,7 +84,8 @@ export const BuatPencairanDialog = ({
       kantinId: Number(formState.kantin_id),
       payload: bangunPayloadPencairanSekolah({
         form: { ...formState, nominal: nominalAngka },
-        idempotencyKey: kunciIdem,
+        // Selalu kunci baru; `useMutasiUang` menggantinya dengan kunci lama selama percobaan isi yang sama belum pasti.
+        idempotencyKey: buatKunciIdempotensi('cair'),
       }),
     });
   };
@@ -252,7 +248,6 @@ BuatPencairanDialog.propTypes = {
   kantinAwalId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   sibuk: PropTypes.bool,
   errorServer: PropTypes.string,
-  warningServer: PropTypes.string,
   onKirim: PropTypes.func.isRequired,
   onTutup: PropTypes.func.isRequired,
 };
@@ -301,6 +296,7 @@ export const UbahStatusPencairanDialog = ({
   };
 
   const pesanError = errorLokal || errorServer;
+  const metaKini = metaStatusPencairan(pencairan?.status || 'MENUNGGU');
 
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-ubah-pencairan">
@@ -327,13 +323,13 @@ export const UbahStatusPencairanDialog = ({
                   {pencairan?.kantin?.nama_kantin || '-'} · Nominal: {formatRupiah(pencairan?.nominal ?? 0)}
                 </Typography>
               </Box>
-              <Chip size="small" label="MENUNGGU" color="warning" />
+              <Chip size="small" label={metaKini.label} color={metaKini.color} />
             </Box>
           </Paper>
 
           {status === 'DIBATALKAN' && (
             <Alert severity="warning" sx={{ mb: 2 }}>
-              Membatalkan pencairan yang masih MENUNGGU akan mengembalikan nominal pencairan ke saldo mengendap unit kantin terkait.
+              Membatalkan pencairan yang masih menunggu akan mengembalikan nominal pencairan ke saldo mengendap unit kantin terkait.
             </Alert>
           )}
 
@@ -348,8 +344,8 @@ export const UbahStatusPencairanDialog = ({
                 onChange={(e) => setStatus(e.target.value)}
                 fullWidth
               >
-                <MenuItem value="SELESAI">SELESAI (Dana sudah diserahkan / ditransfer)</MenuItem>
-                <MenuItem value="DIBATALKAN">DIBATALKAN (Kembalikan ke saldo mengendap)</MenuItem>
+                <MenuItem value="SELESAI">Selesai (Dana sudah diserahkan / ditransfer)</MenuItem>
+                <MenuItem value="DIBATALKAN">Dibatalkan (Kembalikan ke saldo mengendap)</MenuItem>
               </CustomSelect>
             </Box>
 
