@@ -167,6 +167,7 @@ describe('layar: mematikan dan menyalakan kantin', () => {
     assert.equal(s.dialog().props.open, true);
     assert.ok(teks.includes(PRATINJAU.pesan));
     for (const baris of rincianDampakKantin(PRATINJAU)) assert.ok(teks.includes(`${baris.label}: ${baris.nilai}`), baris.kunci);
+    assert.match(teks, /termasuk dompet yang dibekukan, yang tidak muncul di daftar pengembalian/);
     assert.ok(!teks.includes(TETAP), 'kalimat server sudah menyebutnya');
     assert.doesNotMatch(teks, /confirm|Jurusan|\bAnda\b|—/);
     s.bongkar();

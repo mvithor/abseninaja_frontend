@@ -42,7 +42,7 @@ const DialogPengembalianTunai = ({
       <Box component="form" onSubmit={kirim} noValidate>
         <DialogTitle id="judul-pengembalian-tunai">Catat Pengembalian Tunai</DialogTitle>
         <DialogContent dividers>
-          {galat && <Alert severity="error" sx={{ mb: 2 }}>{galat}</Alert>}
+          {galat && <Alert severity="error" sx={{ mb: 2, overflowWrap: 'anywhere' }}>{galat}</Alert>}
 
           {tahap === 'memeriksa' && (
             <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 2, py: 2 }}>
@@ -76,7 +76,7 @@ const DialogPengembalianTunai = ({
                 menjadi Rp 0 dan pencatatan ini tidak dapat dibatalkan dari layar ini.
               </Alert>
 
-              <CustomFormLabel htmlFor="bukti_penyerahan">Nomor kwitansi (wajib)</CustomFormLabel>
+              <CustomFormLabel htmlFor="bukti_penyerahan">Nomor kuitansi (wajib)</CustomFormLabel>
               <CustomOutlinedInput
                 id="bukti_penyerahan"
                 value={bukti}
@@ -89,7 +89,7 @@ const DialogPengembalianTunai = ({
                 required
               />
               <FormHelperText id="keterangan_bukti" error={Boolean(galatIsian.bukti)}>
-                {galatIsian.bukti || `Siapkan kwitansinya sebelum mencatat. ${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`}
+                {galatIsian.bukti || `Siapkan kuitansinya sebelum mencatat. ${BATAS_TUNAI.BUKTI_MIN} sampai ${BATAS_TUNAI.BUKTI_MAX} karakter.`}
               </FormHelperText>
 
               <CustomFormLabel htmlFor="catatan_pengembalian">Catatan (opsional)</CustomFormLabel>

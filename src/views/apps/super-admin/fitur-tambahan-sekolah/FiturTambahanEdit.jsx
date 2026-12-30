@@ -20,7 +20,7 @@ import PengembalianSaldoTunai from "src/apps/super-admin/fitur-tambahan-sekolah/
 import RiwayatPengembalianTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/RiwayatPengembalianTunai";
 import { bacaSaklarKantin } from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/saldoTunai";
 import {
-  KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
+  KALIMAT_DOMPET_DIBEKUKAN, KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
 } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
@@ -310,6 +310,9 @@ const FiturTambahanEdit = () => {
                   {label}: <strong>{nilai}</strong>
                 </DialogContentText>
               ))}
+              <DialogContentText variant="body2" sx={{ mt: 1 }}>
+                {KALIMAT_DOMPET_DIBEKUKAN}
+              </DialogContentText>
             </>
           )}
           {dialog?.catatan && (

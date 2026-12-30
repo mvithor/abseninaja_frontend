@@ -47,7 +47,7 @@ export const IsiRiwayatTunai = ({ sekolahId }) => {
                 <TableCell>Nama</TableCell>
                 <TableCell>NISN</TableCell>
                 <TableCell align="right">Nominal</TableCell>
-                <TableCell>Nomor kwitansi</TableCell>
+                <TableCell>Nomor kuitansi</TableCell>
                 <TableCell>Status</TableCell>
               </TableRow>
             </TableHead>
@@ -58,7 +58,7 @@ export const IsiRiwayatTunai = ({ sekolahId }) => {
                   <TableCell>{baris.nama}</TableCell>
                   <TableCell>{baris.nisn}</TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>{baris.nominal}</TableCell>
-                  <TableCell sx={{ wordBreak: 'break-word' }}>{baris.kwitansi}</TableCell>
+                  <TableCell sx={{ overflowWrap: 'anywhere', minWidth: { xs: 140, sm: 'auto' } }}>{baris.kuitansi}</TableCell>
                   <TableCell>{baris.status}</TableCell>
                 </TableRow>
               ))}
