@@ -8,9 +8,15 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -19,6 +25,7 @@ import {
   TableHead,
   TablePagination,
   TableRow,
+  TextField,
   Typography,
 } from '@mui/material';
 import Grid from '@mui/material/Grid';
@@ -34,9 +41,14 @@ import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import {
   ambilDaftarPencairanSekolah,
+  ambilDaftarPengembalianSekolah,
+  ambilDaftarRekeningSekolah,
   ambilDaftarUnitKantin,
+  ambilPengaturanKantinSekolah,
   ambilRekonsiliasiSekolah,
   buatPencairanSekolah,
+  putuskanRekeningSekolah,
+  simpanPengaturanKantinSekolah,
   ubahStatusPencairanSekolah,
 } from 'src/apps/admin-sekolah/kantin/api';
 import {
@@ -46,6 +58,7 @@ import {
   metaStatusPencairan,
   pesanGalatKantin,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import { metaStatusPengembalian, metaStatusRekening } from 'src/apps/admin-kantin/kantin';
 import {
   BuatPencairanDialog,
   UbahStatusPencairanDialog,
@@ -100,6 +113,8 @@ const KeuanganSekolahPage = () => {
   const [errorDialog, setErrorDialog] = useState('');
   const [dialogBuat, setDialogBuat] = useState({ buka: false, kantinId: null });
   const [targetStatus, setTargetStatus] = useState(null);
+  const [tolakRekeningTarget, setTolakRekeningTarget] = useState(null);
+  const [alasanTolakRek, setAlasanTolakRek] = useState('');
 
   const unitQuery = useQuery({
     queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId, 'keuangan-daftar'],
@@ -109,6 +124,21 @@ const KeuanganSekolahPage = () => {
   const rekonQuery = useQuery({
     queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId],
     queryFn: ambilRekonsiliasiSekolah,
+  });
+
+  const pengaturanQuery = useQuery({
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId],
+    queryFn: ambilPengaturanKantinSekolah,
+  });
+
+  const rekeningSekolahQuery = useQuery({
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'rekening-sekolah'],
+    queryFn: () => ambilDaftarRekeningSekolah({ page: 1, limit: 50 }),
+  });
+
+  const refundSekolahQuery = useQuery({
+    queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId, 'refund-sekolah'],
+    queryFn: () => ambilDaftarPengembalianSekolah({ page: 1, limit: 30 }),
   });
 
   const paramsQuery = {
@@ -128,7 +158,19 @@ const KeuanganSekolahPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.pencairan, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.rekonsiliasi, userId] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.unit, userId] });
+    queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN_SEKOLAH.pengaturan, userId] });
   };
+
+  const pengaturanMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationFn: simpanPengaturanKantinSekolah,
+    onSuccess: (res) => {
+      segarkanKeuangan();
+      setError('');
+      setSuccess(res?.msg || 'Pengaturan isi saldo tunai sekolah berhasil diperbarui.');
+    },
+    onError: (err) => setError(pesanGalatKantin(err, 'Gagal memperbarui pengaturan kantin sekolah.')),
+  });
 
   const buatMutation = useMutasiUang({
     jenis: 'pencairan',
@@ -166,7 +208,22 @@ const KeuanganSekolahPage = () => {
     onError: (err) => setErrorDialog(pesanGalatKantin(err, 'Gagal memperbarui status pencairan.')),
   });
 
+  const putuskanRekeningMutation = useKirimSekali({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationFn: putuskanRekeningSekolah,
+    onSuccess: (res) => {
+      segarkanKeuangan();
+      setTolakRekeningTarget(null);
+      setAlasanTolakRek('');
+      setError('');
+      setSuccess(res?.msg || 'Keputusan rekening pedagang berhasil disimpan.');
+    },
+    onError: (err) => setError(pesanGalatKantin(err, 'Gagal memproses keputusan rekening.')),
+  });
+
   const unitList = unitQuery.data?.items || [];
+  const rekeningItems = rekeningSekolahQuery.data?.items || [];
+  const refundItems = refundSekolahQuery.data?.items || [];
   const rekon = rekonQuery.data;
   const rincianKantin = rekon?.rincian_kantin || [];
   const items = pencairanQuery.data?.items || [];
@@ -178,6 +235,30 @@ const KeuanganSekolahPage = () => {
         <Stack spacing={3}>
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+
+          {/* Pengaturan Isi Saldo Tunai Per Sekolah */}
+          <ParentCard title="Pengaturan Jalur Isi Saldo Tunai Sekolah">
+            <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
+              <Box>
+                <Typography variant="subtitle2" fontWeight={700}>
+                  Tutup Isi Saldo Tunai (Kasir & Admin Sekolah)
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup terlebih dahulu sebelum pedagang kantin diizinkan menarik dana mandiri via Payment Gateway.
+                </Typography>
+              </Box>
+              <FormControlLabel
+                control={(
+                  <Switch
+                    checked={Boolean(pengaturanQuery.data?.topup_tunai_ditutup)}
+                    disabled={pengaturanQuery.isLoading || pengaturanMutation.isPending}
+                    onChange={(e) => pengaturanMutation.mutate({ topup_tunai_ditutup: e.target.checked })}
+                  />
+                )}
+                label={pengaturanQuery.data?.topup_tunai_ditutup ? 'Tunai Ditutup (PG Aktif)' : 'Tunai Masih Dibuka'}
+              />
+            </Stack>
+          </ParentCard>
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <ParentCard title="Rekonsiliasi Dana Penampung Kantin Sekolah">
@@ -200,7 +281,7 @@ const KeuanganSekolahPage = () => {
               <Stack spacing={2.5}>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Total Pencairan Aktif
+                    Persamaan penampung: Total Saldo Dompet Siswa + Total Saldo Mengendap Kantin = Total Top-Up − Koreksi Isi Saldo − Total Pengembalian Saldo − Total Pencairan Aktif
                   </Typography>
                   <Chip
                     icon={rekon?.seimbang ? <IconCheck size={16} /> : <IconAlertTriangle size={16} />}
@@ -239,10 +320,20 @@ const KeuanganSekolahPage = () => {
                     <TileRekon
                       label="Total Pencairan Aktif"
                       nilai={formatRupiah(rekon?.total_pencairan_aktif ?? 0)}
-                      keterangan={`Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`}
+                      keterangan={
+                        (rekon?.total_pencairan_diproses_pg ?? 0) > 0
+                          ? `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)} · Diproses PG: ${formatRupiah(rekon.total_pencairan_diproses_pg)}`
+                          : `Menunggu: ${formatRupiah(rekon?.total_pencairan_menunggu ?? 0)}`
+                      }
                     />
                   </Grid>
                 </Grid>
+
+                {rekon?.ada_dana_dalam_proses_pg && (
+                  <Alert severity="info">
+                    Sedang ada transfer dalam proses di Payment Gateway: pencairan kantin {formatRupiah(rekon?.total_pencairan_diproses_pg ?? 0)} ({rekon?.jumlah_pencairan_diproses_pg ?? 0} transaksi) dan pengembalian saldo murid {formatRupiah(rekon?.total_refund_diproses_pg ?? 0)} ({rekon?.jumlah_refund_diproses_pg ?? 0} transaksi). Status diperbarui otomatis oleh webhook dan rekonsiliasi berkala.
+                  </Alert>
+                )}
 
                 {/* Rincian Saldo Mengendap per Unit Kantin */}
                 {rincianKantin.length > 0 && (
@@ -371,10 +462,12 @@ const KeuanganSekolahPage = () => {
                     setStatusFilter(e.target.value);
                     setPage(0);
                   }}
-                  sx={{ minWidth: 170 }}
+                  sx={{ minWidth: 200 }}
                 >
                   <MenuItem value="">Semua Status</MenuItem>
                   <MenuItem value="MENUNGGU">Menunggu</MenuItem>
+                  <MenuItem value="MENUNGGU_SUPER_ADMIN">Menunggu Super Admin</MenuItem>
+                  <MenuItem value="DIPROSES">Sedang Diproses Bank/PG</MenuItem>
                   <MenuItem value="SELESAI">Selesai</MenuItem>
                   <MenuItem value="DIBATALKAN">Dibatalkan</MenuItem>
                 </CustomSelect>
@@ -497,7 +590,7 @@ const KeuanganSekolahPage = () => {
                               )}
                             </TableCell>
                             <TableCell align="center">
-                              {item.status === 'MENUNGGU' ? (
+                              {item.status === 'MENUNGGU' && item.metode_pencairan !== 'DISBURSEMENT_PG' ? (
                                 <Button
                                   size="small"
                                   variant="outlined"
@@ -509,6 +602,10 @@ const KeuanganSekolahPage = () => {
                                 >
                                   Proses
                                 </Button>
+                              ) : item.metode_pencairan === 'DISBURSEMENT_PG' && (item.status === 'DIPROSES' || item.status === 'MENUNGGU_SUPER_ADMIN') ? (
+                                <Typography variant="caption" color="text.secondary">
+                                  Dikelola PG
+                                </Typography>
                               ) : (
                                 <Typography variant="caption" color="text.secondary">
                                   Final
@@ -541,8 +638,171 @@ const KeuanganSekolahPage = () => {
               </TableContainer>
             </Paper>
           </ParentCard>
+          {/* Persetujuan Rekening Bank Pedagang Kantin */}
+          <ParentCard title="Persetujuan Rekening Bank Pedagang Kantin">
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Setiap pendaftaran maupun pergantian rekening bank pedagang wajib disetujui Admin Sekolah sebelum bisa digunakan untuk penarikan mandiri.
+            </Typography>
+            <Paper variant="outlined">
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Unit Kantin</TableCell>
+                      <TableCell>Bank & Nomor Rekening</TableCell>
+                      <TableCell>Nama Pemilik</TableCell>
+                      <TableCell align="center">Status</TableCell>
+                      <TableCell align="center">Aksi</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {rekeningSekolahQuery.isLoading ? (
+                      <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}><CircularProgress size={24} /></TableCell></TableRow>
+                    ) : rekeningItems.length === 0 ? (
+                      <TableRow><TableCell colSpan={5} align="center" sx={{ py: 3 }}><Typography color="text.secondary">Belum ada pengajuan rekening pedagang.</Typography></TableCell></TableRow>
+                    ) : (
+                      rekeningItems.map((rek) => {
+                        const st = metaStatusRekening(rek.status);
+                        return (
+                          <TableRow key={rek.id} hover>
+                            <TableCell><Typography variant="subtitle2" fontWeight={600}>{rek.kantin?.nama_kantin || `Kantin #${rek.kantin_id}`}</Typography></TableCell>
+                            <TableCell>{rek.nama_bank} · <b>{rek.nomor_rekening}</b></TableCell>
+                            <TableCell>{rek.nama_pemilik}</TableCell>
+                            <TableCell align="center"><Chip size="small" label={st.label} color={st.color} /></TableCell>
+                            <TableCell align="center">
+                              {rek.status === 'MENUNGGU_PERSETUJUAN' ? (
+                                <Stack direction="row" spacing={1} justifyContent="center">
+                                  <Button
+                                    size="small"
+                                    variant="contained"
+                                    color="success"
+                                    disabled={putuskanRekeningMutation.isPending}
+                                    onClick={() => putuskanRekeningMutation.mutate({ id: rek.id, payload: { keputusan: 'SETUJUI' } })}
+                                  >
+                                    Setujui
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="error"
+                                    disabled={putuskanRekeningMutation.isPending}
+                                    onClick={() => {
+                                      setTolakRekeningTarget(rek);
+                                      setAlasanTolakRek('');
+                                    }}
+                                  >
+                                    Tolak
+                                  </Button>
+                                </Stack>
+                              ) : (
+                                <Typography variant="caption" color="text.secondary">{rek.alasan_tolak || 'Final'}</Typography>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </ParentCard>
+
+          {/* Pemantauan Pengembalian Saldo Murid Lulus / Pindah */}
+          <ParentCard title="Pengembalian Saldo Murid Lulus / Pindah">
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Daftar pengajuan pengembalian sisa saldo murid oleh Wali Utama (notifikasi otomatis masuk saat wali mengajukan).
+            </Typography>
+            <Paper variant="outlined">
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>Waktu / Kode</TableCell>
+                      <TableCell>Murid</TableCell>
+                      <TableCell>Rekening Tujuan</TableCell>
+                      <TableCell align="right">Nominal</TableCell>
+                      <TableCell align="center">Kecocokan Nama</TableCell>
+                      <TableCell align="center">Status</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {refundSekolahQuery.isLoading ? (
+                      <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}><CircularProgress size={24} /></TableCell></TableRow>
+                    ) : refundItems.length === 0 ? (
+                      <TableRow><TableCell colSpan={6} align="center" sx={{ py: 3 }}><Typography color="text.secondary">Belum ada pengajuan pengembalian saldo murid.</Typography></TableCell></TableRow>
+                    ) : (
+                      refundItems.map((rfd) => {
+                        const st = metaStatusPengembalian(rfd.status);
+                        return (
+                          <TableRow key={rfd.id} hover>
+                            <TableCell>
+                              <Typography variant="body2" fontWeight={600}>{rfd.kode_pengembalian}</Typography>
+                              <Typography variant="caption" color="text.secondary">{formatWaktu(rfd.dibuat_pada, timeZone)}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2">{rfd.siswa?.nama || '-'}</Typography>
+                              <Typography variant="caption" color="text.secondary">NISN {rfd.siswa?.nis || '-'} · {rfd.siswa?.status}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant="body2">{rfd.nama_bank} · {rfd.nomor_rekening}</Typography>
+                              <Typography variant="caption" color="text.secondary">a.n. {rfd.nama_pemilik_rekening}</Typography>
+                            </TableCell>
+                            <TableCell align="right">
+                              <Typography variant="body2" fontWeight={700}>{formatRupiah(rfd.nominal)}</Typography>
+                            </TableCell>
+                            <TableCell align="center">
+                              <Chip
+                                size="small"
+                                label={rfd.nama_cocok ? 'Nama Cocok (Verif. Super Admin)' : 'Beda Nama (Verif. Super Admin)'}
+                                color={rfd.nama_cocok ? 'info' : 'warning'}
+                                variant="outlined"
+                              />
+                            </TableCell>
+                            <TableCell align="center"><Chip size="small" label={st.label} color={st.color} /></TableCell>
+                          </TableRow>
+                        );
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Paper>
+          </ParentCard>
         </Stack>
       </Box>
+
+      <Dialog open={Boolean(tolakRekeningTarget)} onClose={() => setTolakRekeningTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Tolak Pengajuan Rekening</DialogTitle>
+        <DialogContent>
+          <TextField
+            label="Alasan Penolakan"
+            value={alasanTolakRek}
+            onChange={(e) => setAlasanTolakRek(e.target.value)}
+            multiline
+            minRows={3}
+            fullWidth
+            sx={{ mt: 1 }}
+            placeholder="Minimal 5 karakter"
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTolakRekeningTarget(null)}>Batal</Button>
+          <Button
+            variant="contained"
+            color="error"
+            disabled={alasanTolakRek.trim().length < 5 || putuskanRekeningMutation.isPending}
+            onClick={() =>
+              putuskanRekeningMutation.mutate({
+                id: tolakRekeningTarget.id,
+                payload: { keputusan: 'TOLAK', alasan_tolak: alasanTolakRek.trim() },
+              })
+            }
+          >
+            Tolak Rekening
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <BuatPencairanDialog
         buka={dialogBuat.buka}

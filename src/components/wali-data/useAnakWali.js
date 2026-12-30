@@ -50,9 +50,9 @@ export const useDataAnak = (siswaId, { segar = false } = {}) => {
 };
 
 /** Anak yang sedang dilihat, disimpan di ?anak= (bertahan saat refresh). Default: anak pertama. */
-export const useAnakTerpilih = () => {
+export const useAnakTerpilih = ({ ambil = true } = {}) => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const daftar = useDaftarAnak();
+  const daftar = useDaftarAnak({ ambil });
   const list = useMemo(() => daftar.data || [], [daftar.data]);
   const dariUrl = searchParams.get('anak');
   const anak = list.find((a) => a.id === dariUrl) || list[0] || null;

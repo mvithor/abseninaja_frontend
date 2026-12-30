@@ -3,10 +3,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  badanBatas, badanTagihanTopup, barisTransaksi, bisaIsiSaldo, buatIdempotencyKeyTopup, galatIsianBatas,
-  galatIsianTopup, galatRentang, hasilBuatTagihan, hasilSimpan, hasilSinkronTagihan, infoStatusTagihan,
-  isianDariBatas, jumlahBarang, keadaanHarian, keadaanKantin, labelKanalPg, milikAnak, milikTagihanAnak,
-  parameterRiwayat, pesanBaca, rincianKodeBayar, tanggalSah, terapkanTanggal,
+  badanBatas, badanTagihanTopup, barisTransaksi, bisaIsiSaldo, buatIdempotencyKeyTopup, cocokNamaWali, galatIsianBatas,
+  galatIsianRefund, galatIsianTopup, galatRentang, hasilAjukanRefund, hasilBuatTagihan, hasilSimpan, hasilSinkronTagihan,
+  infoStatusRefund, infoStatusTagihan, isianDariBatas, jumlahBarang, keadaanHarian, keadaanKantin, labelKanalPg,
+  milikAnak, milikTagihanAnak, parameterRiwayat, pesanBaca, rincianKodeBayar, tanggalSah, terapkanTanggal,
 } from './dataKantin.js';
 
 const galat = (status, data) => ({ response: { status, data } });
@@ -245,5 +245,15 @@ describe('top-up Payment Gateway (VA & QRIS)', () => {
     assert.equal(hasilBuatTagihan({ request: {} }).takPasti, true);
     assert.match(hasilSinkronTagihan(galat(409, { kode: 'NOMINAL_TIDAK_COCOK' })), /Nominal pembayaran/);
     assert.match(hasilSinkronTagihan(galat(429, {})), /Tunggu sebentar/);
+  });
+
+  it('pengembalian saldo murid lulus/pindah: cocok nama, validasi rekening, dan pesan galat', () => {
+    assert.equal(cocokNamaWali('Budi  Santoso', 'budi santoso'), true);
+    assert.equal(cocokNamaWali('Siti Aminah', 'Budi Santoso'), false);
+    assert.equal(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '12345678', namaPemilik: 'Budi' }), '');
+    assert.match(galatIsianRefund({ kodeBank: 'BCA', nomorRekening: '123', namaPemilik: 'Budi' }), /6 sampai 30/);
+    assert.equal(infoStatusRefund('MENUNGGU_SUPER_ADMIN').label, 'Menunggu persetujuan Super Admin');
+    assert.match(hasilAjukanRefund(galat(403, { kode: 'BUKAN_WALI_UTAMA' })), /wali utama/);
+    assert.match(hasilAjukanRefund(galat(422, { kode: 'MURID_MASIH_AKTIF' })), /lulus atau pindah/);
   });
 });

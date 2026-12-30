@@ -7,6 +7,7 @@ import {
     IconSchool,
     IconDeviceMobile,
     IconCalendarOff,
+    IconCashBanknote,
   } from '@tabler/icons-react';
   
 import { uniqueId } from 'lodash';
@@ -78,6 +79,12 @@ import { uniqueId } from 'lodash';
         title: 'Versi Aplikasi',
         icon: IconDeviceMobile,
         href: '/dashboard/super-admin/versi-aplikasi',
+    },
+    {
+        id: uniqueId(),
+        title: 'Persetujuan Kantin',
+        icon: IconCashBanknote,
+        href: '/dashboard/super-admin/kantin-persetujuan',
     },
     {
         id: uniqueId(),
