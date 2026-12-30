@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { galatSesiBerganti, rekamSesi } from '../../utils/cacheSesi.js';
 import { OPSI_MUTASI_TANPA_JEDA } from '../../utils/hasilTidakPasti.js';
+import { buatKunciIdempotensi } from './kantin.js';
 import {
-  LABEL_KIRIM_BARU, PESAN_BELUM_PASTI, ambilBerhasil, catatJawabanKirim, denganKunci, kunciTersimpan, lupakanBerhasil,
-  mulaiKirim, pesanBuktiLain, pesanSudahBerhasil, pesanTidakBerjalan, ringkasBerhasil,
+  LABEL_KIRIM_BARU, PESAN_BELUM_PASTI, ambilBerhasil, catatJawabanKirim, denganKunci, kunciTersimpan, lepasKunci,
+  lupakanBerhasil, mulaiKirim, pesanSudahBerhasil, pesanTidakBerjalan, tambahBerhasil,
 } from './kunciKirim.js';
 
 /**
@@ -16,15 +17,15 @@ import {
  * ditempel, sehingga kiriman akun lama tidak pernah membawa token akun baru.
  * `penandaDari(isi)` (opsional) menyatakan `{ kunci, nilai }` untuk peringatan yang bertahan sesudah pindah halaman.
  * `buktiDari(isi)` (opsional) menyatakan nomor bukti yang disimpan server tetapi tidak ikut dibandingkan pada kunci yang sama.
- * `onTidakBerjalan(pesan)` dipanggil, bukan `onBerhasil`, bila isi yang baru dikirim tidak tercatat: kiriman ulang dijawab
- * dengan baris yang batal, ditolak, atau gagal, atau dengan baris lama yang nomor buktinya lain. Kuncinya sudah dilepas, jadi
- * kiriman berikutnya wajib membawa kunci baru.
- * `pilihan` terisi bila isi yang sama ternyata sudah berhasil saat halaman ditinggalkan: tidak ada yang terkirim sampai
- * `kirimBaru()` dipanggil; `tutupPilihan()` membatalkannya.
+ * `onTidakBerjalan(pesan)` dipanggil, bukan `onBerhasil`, bila kiriman ulang dijawab dengan baris yang batal, ditolak, atau
+ * gagal. Kuncinya sudah dilepas, jadi kiriman berikutnya wajib membawa kunci baru.
+ * `pilihan` terisi bila isi berlingkup sama sudah tercatat: berhasil saat halaman ditinggalkan, atau dijawab kiriman ulang
+ * dengan nomor bukti yang tidak persis sama (`onDitahan`). Kunci baru hanya dibuat oleh `kirimBaru()`; `tutupPilihan()` tidak
+ * mengirim apa pun, dan isi yang sama akan ditanyakan lagi.
  */
 const useMutasiUang = ({
   jenis, kunciMutasi, kirim, sasaranDari, penandaDari, buktiDari, belumPasti: aturanBelumPasti,
-  onBerhasil, onTidakBerjalan, onGagal,
+  onBerhasil, onTidakBerjalan, onDitahan, onGagal,
 }) => {
   // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
   const mengirimRef = useRef(false);
@@ -34,7 +35,9 @@ const useMutasiUang = ({
     terpasangRef.current = true;
     return () => { terpasangRef.current = false; };
   }, []);
-  const [ditahan, setDitahan] = useState(null); // { isi, pesan, sesiMasihSama }
+  const [ditahan, setDitahan] = useState(null); // { isi, sasaran, penanda, pesan, sesiMasihSama }
+
+  const tanyakan = (kiriman) => setDitahan({ ...kiriman, pesan: pesanSudahBerhasil(jenis, ambilBerhasil(kiriman.sasaran)) });
 
   // Variabel mutasi: `{ isi, sasaran, penanda, sesiMasihSama }`, semuanya dicatat saat diklik. Jawaban wajib mengenai entri
   // yang sama walau prop halaman sudah berganti, dan jawaban dari sesi sebelumnya tidak boleh menyentuh layar atau kunci ini.
@@ -47,20 +50,23 @@ const useMutasiUang = ({
     },
     onSuccess: (res, { isi: variabel, sasaran, penanda, sesiMasihSama }) => {
       if (!sesiMasihSama()) return;
-      const bukti = buktiDari?.(variabel);
+      const sudahTercatat = res?.data?.idempotent_replay === true;
       const pesanBatal = pesanTidakBerjalan(res, jenis);
-      catatJawabanKirim({
-        sasaran,
-        variabel,
-        penanda,
-        berhasilTanpaDibaca: !pesanBatal && !terpasangRef.current ? ringkasBerhasil(res, bukti) : null,
-      });
-      const pesanTidakTercatat = pesanBatal || (buktiDari ? pesanBuktiLain(res, bukti) : '');
-      if (pesanTidakTercatat) {
-        onTidakBerjalan(pesanTidakTercatat, { variabel });
+      const tahan = !pesanBatal && terpasangRef.current && sudahTercatat && Boolean(buktiDari)
+        && (res.data.pencairan?.referensi_eksternal || '') !== (buktiDari(variabel) || '');
+      catatJawabanKirim({ sasaran, variabel, penanda, tahan });
+      if (pesanBatal) {
+        onTidakBerjalan(pesanBatal, { variabel });
         return;
       }
-      onBerhasil(res, { variabel, sudahTercatat: res?.data?.idempotent_replay === true });
+      if (tahan || !terpasangRef.current) tambahBerhasil(sasaran, res);
+      else lupakanBerhasil(sasaran);
+      if (tahan) {
+        tanyakan({ isi: variabel, sasaran, penanda, sesiMasihSama });
+        onDitahan?.();
+        return;
+      }
+      onBerhasil(res, { variabel, sudahTercatat });
     },
     onError: (galat, { isi: variabel, sasaran, penanda, sesiMasihSama }) => {
       if (!sesiMasihSama()) return;
@@ -86,30 +92,30 @@ const useMutasiUang = ({
   const ajukan = (isi) => {
     if (mengirimRef.current) return;
     const sesiMasihSama = rekamSesi();
-    const berhasil = ambilBerhasil(sasaranDari(isi), buktiDari?.(isi));
-    if (berhasil) {
-      setDitahan({ isi, pesan: pesanSudahBerhasil(jenis, berhasil), sesiMasihSama });
+    const sasaran = sasaranDari(isi);
+    // Percobaan yang masih berjalan atau belum pasti didahulukan: kirim ulangnya memakai kunci lama.
+    if (!kunciTersimpan(sasaran) && ambilBerhasil(sasaran).length > 0) {
+      tanyakan({ isi, sasaran, penanda: penandaDari?.(isi), sesiMasihSama });
       return;
     }
     kirimkan(isi, sesiMasihSama);
   };
 
-  const tutupPilihan = () => setDitahan(null);
-  const kirimBaru = () => {
-    if (!ditahan) return;
-    const { isi, sesiMasihSama } = ditahan;
+  // Kedua pilihan melepas kunci lama; catatannya tetap tersimpan sampai ada jawaban berhasil yang terbaca.
+  const putuskan = (sebagaiBaru) => {
+    if (!ditahan || mengirimRef.current) return;
     setDitahan(null);
-    if (!sesiMasihSama()) return;
-    lupakanBerhasil(sasaranDari(isi));
-    kirimkan(isi, sesiMasihSama);
+    if (!ditahan.sesiMasihSama()) return;
+    lepasKunci(ditahan);
+    if (sebagaiBaru) kirimkan(denganKunci(ditahan.isi, buatKunciIdempotensi('baru')), ditahan.sesiMasihSama);
   };
 
   return {
     ajukan,
     isPending: mutation.isPending,
     pilihan: ditahan ? { pesan: ditahan.pesan, labelBaru: LABEL_KIRIM_BARU[jenis] } : null,
-    tutupPilihan,
-    kirimBaru,
+    tutupPilihan: () => putuskan(false),
+    kirimBaru: () => putuskan(true),
   };
 };
 

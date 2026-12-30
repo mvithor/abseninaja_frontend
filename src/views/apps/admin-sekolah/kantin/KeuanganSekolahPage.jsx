@@ -196,6 +196,11 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
       setError('');
       setErrorDialog(pesan);
     },
+    onDitahan: () => {
+      segarkanKeuangan();
+      setError('');
+      setErrorDialog('');
+    },
     onGagal: (err, { belumPasti, pesan }) => {
       if (belumPasti) {
         segarkanKeuangan();

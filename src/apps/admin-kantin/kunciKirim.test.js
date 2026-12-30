@@ -624,7 +624,7 @@ test('POS: pesanan yang masih berjalan tidak terbayar dua kali sesudah halaman k
   tutupDialogPin(baru);
   await bayar(baru);
   assert.equal(terkirim.length, 1);
-  assert.match(pilihan(baru).pesan, /sudah berhasil dibayar tadi.*BLJ-9.*Belum ada yang dikirim/);
+  assert.match(pilihan(baru).pesan, /sudah berhasil dibayar tadi.*BLJ-9\. Belum ada transaksi baru yang dibuat/);
   satu(baru, 'DialogSudahBerhasil').props.mutasi.tutupPilihan();
   assert.equal(pilihan(baru), null);
   assert.ok(tombol(baru, 'Bayar Sekarang (Verifikasi PIN)'));
@@ -637,68 +637,113 @@ test('POS: pesanan yang masih berjalan tidak terbayar dua kali sesudah halaman k
   assert.notEqual(kunciKe(1), kunciKe(0));
 });
 
-/** Pencairan pertama berhasil sesudah halamannya ditinggalkan. */
-const cairLaluTinggalkan = async (referensi) => {
-  const pertama = tertunda();
-  jawab = [pertama.jawab];
-  const lama = pasangPencairan();
-  await lama.kirim({ referensi });
-  lama.r.bongkar();
-  pertama.lepas.ok(tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: referensi || null }, false)());
+const putuskan = async (f, cara) => { satu(f.r, 'DialogSudahBerhasil').props.mutasi[cara](); await tunggu(); };
+
+/** Pencairan berhasil sesudah halamannya ditinggalkan; pilihan yang muncul lebih dulu dijawab "catat sebagai baru". */
+const cairLaluTinggalkan = async (referensi, kode = 'PCR-1') => {
+  const tahanan = tertunda();
+  jawab.push(tahanan.jawab);
+  const f = pasangPencairan();
+  await f.kirim({ referensi });
+  if (pilihan(f.r)) await putuskan(f, 'kirimBaru');
+  f.r.bongkar();
+  tahanan.lepas.ok(tercatat({ kode_pencairan: kode, referensi_eksternal: referensi || null }, false)());
   await tunggu();
-  return pasangPencairan();
 };
 
-test('pencairan yang berhasil sesudah halaman ditinggalkan: isi sama ditanyakan dulu dan isian tidak hilang', async () => {
-  for (const [tadi, kini] of [['BUKTI-1', ' bukti-1 '], ['BUKTI-1', ''], ['', 'BUKTI-2'], ['', '']]) {
+test('pencairan yang berhasil sesudah halaman ditinggalkan: selalu ditanyakan apa pun nomor buktinya, isian tidak hilang', async () => {
+  for (const [tadi, kini] of [['BUKTI-1', 'BUKTI-1'], ['BUKTI-1', 'BUKTI-2'], ['BUKTI-1', ''], ['', 'BUKTI-2'], ['', '']]) {
     m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
     terkirim = [];
-    const f = await cairLaluTinggalkan(tadi);
+    await cairLaluTinggalkan(tadi);
+    const f = pasangPencairan();
     await f.kirim({ referensi: kini });
     assert.equal(terkirim.length, 1, `${tadi} lalu ${kini}`);
-    assert.match(pilihan(f.r).pesan, /PCR-1/);
-    if (tadi) assert.match(pilihan(f.r).pesan, /nomor bukti BUKTI-1/);
+    assert.match(pilihan(f.r).pesan, tadi ? /PCR-1, status Selesai, nomor bukti BUKTI-1\./ : /PCR-1, status Selesai, tanpa nomor bukti\./);
     assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, true);
     assert.equal(isian(f.dialog, 'nominal_pencairan').props.value, '50000');
-    satu(f.r, 'DialogSudahBerhasil').props.mutasi.kirimBaru();
-    await tunggu();
+    await putuskan(f, 'kirimBaru');
     assert.equal(terkirim.length, 2);
+    assert.equal(terkirim[1].data.referensi_eksternal, kini || undefined);
     assert.notEqual(kunciKe(1), kunciKe(0));
     assert.equal(satu(f.r, 'Alerts').props.success, 'Berhasil.');
   }
 });
 
-test('pencairan yang berhasil sesudah halaman ditinggalkan: nomor bukti lain adalah transfer lain dan langsung dicatat', async () => {
-  const f = await cairLaluTinggalkan('BUKTI-1');
-  await f.kirim({ referensi: 'BUKTI-2' });
-  assert.equal(pilihan(f.r), null);
-  assert.equal(terkirim[1].data.referensi_eksternal, 'BUKTI-2');
-  assert.notEqual(kunciKe(1), kunciKe(0));
-  assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
+test('dua pencairan yang berhasil tanpa terbaca: keduanya disebut, yang kedua tidak menimpa yang pertama', async () => {
+  await cairLaluTinggalkan('BUKTI-1', 'PCR-1');
+  await cairLaluTinggalkan('BUKTI-2', 'PCR-2');
+  assert.equal(terkirim.length, 2);
+  const f = pasangPencairan();
+  await f.kirim({ referensi: 'BUKTI-1' });
+  assert.equal(terkirim.length, 2);
+  assert.match(pilihan(f.r).pesan, /PCR-1, .*nomor bukti BUKTI-1; PCR-2, .*nomor bukti BUKTI-2\./);
 });
 
-test('pencairan belum pasti yang dijawab dengan nomor bukti lain: yang baru disebut belum tercatat, isian utuh, kunci dilepas', async () => {
+test('pencairan belum pasti yang barisnya bernomor bukti lain: baris terkini ditampilkan dan pengguna yang memutuskan', async () => {
+  // Baris server dapat berubah sesudah dicatat (settlement melengkapi bukti), dan nomor bukti peka huruf besar kecil.
+  for (const [isi, baris] of [
+    [{ status: 'MENUNGGU' }, { status: 'SELESAI', referensi_eksternal: 'BUKTI-1' }],
+    [{ referensi: 'RefaB12' }, { referensi_eksternal: 'RefAb12' }],
+    [{ referensi: 'BUKTI-2' }, { referensi_eksternal: null }],
+  ]) {
+    m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+    terkirim = [];
+    const f = pasangPencairan();
+    const balas = tercatat({ kode_pencairan: 'PCR-1', ...baris });
+    jawab = [gagal(HTTP(504)), balas, balas];
+    await f.kirim(isi);
+    await f.kirim(isi);
+    assert.equal(kunciKe(1), kunciKe(0));
+    const { pesan } = pilihan(f.r);
+    assert.match(pesan, /PCR-1, status Selesai, /);
+    assert.ok(pesan.includes(baris.referensi_eksternal ? `nomor bukti ${baris.referensi_eksternal}.` : 'tanpa nomor bukti.'));
+    assert.doesNotMatch(pesan, /belum tercatat/);
+    assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, true);
+    assert.equal(satu(f.r, 'BuatPencairanDialog').props.errorServer, '');
+    assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
+    assert.equal(peringatan(f.dialog).length, 0);
+
+    // Selama belum dipilih kunci lama bertahan, juga sesudah halaman ditinggalkan.
+    f.r.bongkar();
+    const lagi = pasangPencairan();
+    await lagi.kirim(isi);
+    assert.equal(kunciKe(2), kunciKe(0));
+    assert.equal(pilihan(lagi.r).pesan, pesan, 'baris yang sama tidak disebut dua kali');
+
+    // Menutup tidak mengirim apa pun dan bukan persetujuan.
+    await putuskan(lagi, 'tutupPilihan');
+    assert.equal(satu(lagi.r, 'BuatPencairanDialog').props.buka, true);
+    await lagi.kirim(isi);
+    assert.equal(terkirim.length, 3);
+    await putuskan(lagi, 'kirimBaru');
+    assert.equal(terkirim.length, 4);
+    assert.notEqual(kunciKe(3), kunciKe(0));
+    assert.equal(satu(lagi.r, 'BuatPencairanDialog').props.buka, false);
+  }
+});
+
+test('memilih catat sebagai baru langsung dari jawaban kiriman ulang membuat kunci baru, sekali walau diklik ganda', async () => {
   const f = pasangPencairan();
   jawab = [gagal(HTTP(504)), tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: 'BUKTI-1' })];
   await f.kirim({ referensi: 'BUKTI-1' });
   await f.kirim({ referensi: 'BUKTI-2' });
-  assert.equal(kunciKe(1), kunciKe(0));
-  const { buka, errorServer } = satu(f.r, 'BuatPencairanDialog').props;
-  assert.equal(buka, true);
-  assert.match(errorServer, /Yang tercatat .*PCR-1 \(nomor bukti BUKTI-1\).*\(nomor bukti BUKTI-2\) belum tercatat/);
-  assert.equal(isian(f.dialog, 'referensi_eksternal').props.value, 'BUKTI-2');
-  assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
-  assert.equal(peringatan(f.dialog).length, 0);
-  await f.kirim({ referensi: 'BUKTI-2' });
+  const { kirimBaru } = satu(f.r, 'DialogSudahBerhasil').props.mutasi;
+  kirimBaru();
+  kirimBaru();
+  await tunggu();
+  assert.equal(terkirim.length, 3);
   assert.notEqual(kunciKe(2), kunciKe(0));
+  assert.equal(terkirim[2].data.referensi_eksternal, 'BUKTI-2');
   assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, false);
 });
 
-test('pencairan belum pasti yang dijawab dengan nomor bukti sama tetap disebut sudah tercatat', async () => {
+test('pencairan belum pasti yang dijawab dengan nomor bukti persis sama cukup disebut sudah tercatat', async () => {
   const f = pasangPencairan();
   jawab = [gagal(HTTP(504)), tercatat({ referensi_eksternal: 'BUKTI-1' })];
   await f.kirim({ referensi: 'BUKTI-1' });
-  await f.kirim({ referensi: 'bukti-1' });
+  await f.kirim({ referensi: ' BUKTI-1 ' });
+  assert.equal(pilihan(f.r), null);
   assert.ok(satu(f.r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
   assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, false);
 });

@@ -1,4 +1,4 @@
-// Isi yang sama sudah berhasil saat halaman ditinggalkan: tidak ada yang terkirim sebelum wali memilih.
+// Isi yang sama sudah tercatat: tidak ada transaksi baru sebelum wali memilih.
 import PropTypes from 'prop-types';
 import { IconInfoCircle } from '@tabler/icons-react';
 import DialogWali from 'src/apps/wali/prestasi/DialogWali';
@@ -8,7 +8,7 @@ const PilihanSudahBerhasil = ({ mutasi: { pilihan, tutupPilihan, kirimBaru } }) 
     buka
     onTutup={tutupPilihan}
     ikon={IconInfoCircle}
-    judul="Kiriman yang sama sudah berhasil tadi"
+    judul="Sudah ada catatan dengan isi yang sama"
     kaki={(
       <>
         <button type="button" className="btn-t" onClick={kirimBaru}>{pilihan.labelBaru}</button>

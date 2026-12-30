@@ -7,6 +7,7 @@ import {
   penyimpanKunciHasilTidakPasti,
   teksServerAman,
 } from '../../utils/hasilTidakPasti.js';
+import { metaStatusPencairan, metaStatusPengembalian } from './kantin.js';
 
 export const sasaranBelanja = ({ siswa_id: siswaId, items }) => {
   const barang = (items || [])
@@ -156,54 +157,35 @@ export const pesanTidakBerjalan = (res, jenis) => {
   ].filter(Boolean).join(' ');
 };
 
-const rapikanBukti = (bukti) => String(bukti ?? '').trim();
-const buktiLain = (a, b) => rapikanBukti(a).toLowerCase() !== rapikanBukti(b).toLowerCase();
-
-/**
- * Pesan bila kiriman ulang dijawab dengan baris lama yang nomor buktinya lain; `''` bila sama. Server mengabaikan nomor bukti
- * saat mencocokkan kunci, jadi transfer kedua tidak ikut tercatat walau jawabannya berhasil.
- */
-export const pesanBuktiLain = (res, bukti) => {
-  const baris = res?.data?.pencairan;
-  if (res?.data?.idempotent_replay !== true || !baris || !buktiLain(baris.referensi_eksternal, bukti)) return '';
-  const sebut = (nilai) => (rapikanBukti(nilai) ? `nomor bukti ${rapikanBukti(nilai)}` : 'tanpa nomor bukti');
-  const kode = baris.kode_pencairan ? ` ${baris.kode_pencairan}` : '';
-  return `Yang tercatat adalah pencairan sebelumnya${kode} (${sebut(baris.referensi_eksternal)}). Isian ini (${sebut(bukti)}) belum tercatat. Bila ini transfer lain, kirim sekali lagi untuk mencatatnya. Bila ini transfer yang sama, tutup dialog ini.`;
-};
-
-// Catatan "sudah berhasil" disimpan terpisah dari kunci: isi yang sama ditanyakan dulu, bukan dikirim dengan kunci lama.
+// Catatan berhasil yang belum dilihat pengguna, disimpan terpisah dari kunci dan dikumpulkan per lingkup isi. Web tidak
+// menyimpulkan sendiri apakah kiriman berikutnya baru atau ganda (nomor bukti dapat berubah sesudah dicatat): semuanya
+// ditampilkan dan pengguna yang memilih.
 const kunciBerhasil = (sasaran) => `${sasaran}|berhasil`;
 
-/** Keterangan pendek kiriman yang berhasil, supaya pengirimnya dapat mencocokkannya dengan riwayat. */
-export const ringkasBerhasil = (res, bukti) => {
-  const { transaksi, pencairan, pengembalian, tagihan } = res?.data ?? {};
-  return {
-    kode: transaksi?.kode_transaksi || pencairan?.kode_pencairan || pengembalian?.kode_pengembalian || tagihan?.kode_tagihan || '',
-    bukti: rapikanBukti(pencairan ? pencairan.referensi_eksternal : bukti),
-  };
-};
-
-/**
- * Catatan kiriman berhasil yang belum pernah dibaca untuk isi ini; `null` bila tidak ada. Dua nomor bukti yang sama-sama terisi
- * dan berbeda berarti transfer yang berbeda, jadi tidak perlu ditanyakan. Percobaan yang belum pasti didahulukan: kuncinya
- * yang memutuskan.
- */
-export const ambilBerhasil = (sasaran, bukti, penyimpan = penyimpanKunciHasilTidakPasti) => {
-  const catatan = penyimpan.ambil(sasaran) ? null : penyimpan.ambilCatatan(kunciBerhasil(sasaran));
-  if (!catatan || (catatan.bukti && rapikanBukti(bukti) && buktiLain(catatan.bukti, bukti))) return null;
-  return catatan;
-};
+export const ambilBerhasil = (sasaran, penyimpan = penyimpanKunciHasilTidakPasti) =>
+  penyimpan.ambilCatatan(kunciBerhasil(sasaran))?.daftar ?? [];
 
 export const lupakanBerhasil = (sasaran, penyimpan = penyimpanKunciHasilTidakPasti) =>
   penyimpan.hapusCatatan(kunciBerhasil(sasaran));
 
-export const pesanSudahBerhasil = (jenis, { kode, bukti }) => {
-  const rincian = [kode && `kode ${kode}`, bukti && `nomor bukti ${bukti}`].filter(Boolean).join(', ');
-  return [
-    PESAN_SUDAH_BERHASIL[jenis],
-    rincian && `Yang sudah berhasil: ${rincian}.`,
-    'Belum ada yang dikirim sekarang dan isian tidak berubah.',
-  ].filter(Boolean).join(' ');
+/** Menambah baris jawaban server ke daftar; baris berkode sama diganti keadaan terbarunya. */
+export const tambahBerhasil = (sasaran, res, penyimpan = penyimpanKunciHasilTidakPasti) => {
+  const { transaksi, pencairan, pengembalian, tagihan } = res?.data ?? {};
+  const kode = transaksi?.kode_transaksi || pencairan?.kode_pencairan || pengembalian?.kode_pengembalian || tagihan?.kode_tagihan;
+  const status = (pencairan && metaStatusPencairan(pencairan.status).label)
+    || (pengembalian && metaStatusPengembalian(pengembalian.status).label);
+  const baris = { kode, status, bukti: pencairan?.referensi_eksternal };
+  const lain = ambilBerhasil(sasaran, penyimpan).filter((b) => !kode || b.kode !== kode);
+  penyimpan.pasangCatatan(kunciBerhasil(sasaran), { daftar: [...lain, baris] });
+};
+
+export const pesanSudahBerhasil = (jenis, daftar) => {
+  const rincian = daftar.map(({ kode, status, bukti }) => [
+    kode || 'tanpa kode',
+    status && `status ${status}`,
+    jenis === 'pencairan' && (bukti ? `nomor bukti ${bukti}` : 'tanpa nomor bukti'),
+  ].filter(Boolean).join(', '));
+  return `${PESAN_SUDAH_BERHASIL[jenis]} Yang tercatat: ${rincian.join('; ')}. Belum ada transaksi baru yang dibuat dan isian tidak berubah.`;
 };
 
 // Jawaban yang dikirim sebelum server memeriksa kunci tidak menyatakan apa pun tentang percobaan terdahulu,
@@ -244,6 +226,12 @@ const selaraskanPenanda = ({ penanda, sasaran, penyimpan }) => {
   penyimpan.pasang(penanda.kunci, { pesan, konteks: { daftar } });
 };
 
+/** Melepas kunci lama atas pilihan pengguna, bukan atas jawaban server. */
+export const lepasKunci = ({ sasaran, penanda, penyimpan = penyimpanKunciHasilTidakPasti }) => {
+  penyimpan.lepas(sasaran);
+  if (penanda) selaraskanPenanda({ penanda, sasaran, penyimpan });
+};
+
 /**
  * Menyimpan kunci SEBELUM permintaan dikirim, supaya percobaan yang masih berjalan tetap dikenal sesudah halaman dipasang
  * ulang. `pesan` kosong selama percobaan pertama berjalan: layar hanya menampilkan peringatan bila pesannya terisi.
@@ -268,9 +256,8 @@ export const mulaiKirim = ({ sasaran, variabel, penanda = null, penyimpan = peny
 
 /**
  * Mencatat jawaban satu kiriman. Tanpa `galat` berarti berhasil. `penanda`: `{ kunci, nilai }` percobaan ini pada
- * penandanya; `belumPasti`: aturan pengganti bila layar mengenal jawaban 5xx yang pasti; `berhasilTanpaDibaca`: ringkasan
- * (`ringkasBerhasil`) bila berhasil tetapi halamannya sudah ditinggalkan. Kuncinya tetap dilepas; ringkasannya dicatat supaya
- * isi yang sama ditanyakan dulu sebelum dikirim lagi.
+ * penandanya; `belumPasti`: aturan pengganti bila layar mengenal jawaban 5xx yang pasti; `tahan`: berhasil, tetapi
+ * kuncinya dipertahankan (tanpa peringatan) sampai pengguna memilih.
  * @returns {boolean} true bila hasilnya belum pasti dan kuncinya disimpan
  */
 export const catatJawabanKirim = ({
@@ -279,7 +266,7 @@ export const catatJawabanKirim = ({
   galat = null,
   pesan = '',
   penanda = null,
-  berhasilTanpaDibaca = null,
+  tahan = false,
   belumPasti = (g) => klasifikasiHasilTidakPasti(g).hasilTidakPasti,
   penyimpan = penyimpanKunciHasilTidakPasti,
 }) => {
@@ -287,7 +274,7 @@ export const catatJawabanKirim = ({
   const simpan = (isiPesan) => penyimpan.pasang(sasaran, {
     pesan: isiPesan, konteks: { kunciIdem: (variabel.payload || variabel).idempotency_key },
   });
-  if (takPasti) {
+  if (takPasti || tahan) {
     simpan(pesan);
   } else {
     const { status, kode } = klasifikasiHasilTidakPasti(galat);
@@ -297,7 +284,6 @@ export const catatJawabanKirim = ({
     if (!bukanPutusan || (menungguJawaban && !pesanSebelumnya)) penyimpan.lepas(sasaran);
     else if (menungguJawaban) simpan(pesanSebelumnya);
   }
-  if (berhasilTanpaDibaca) penyimpan.pasangCatatan(kunciBerhasil(sasaran), berhasilTanpaDibaca);
   if (penanda) selaraskanPenanda({ penanda, sasaran, penyimpan });
   return takPasti;
 };

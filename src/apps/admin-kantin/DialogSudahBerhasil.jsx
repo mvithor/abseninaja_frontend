@@ -1,11 +1,11 @@
 import PropTypes from 'prop-types';
 import DialogPilihanUang from './DialogPilihanUang';
 
-/** Isi yang sama sudah berhasil saat halaman ditinggalkan: tidak ada yang terkirim sebelum petugas memilih. */
+/** Isi berlingkup sama sudah tercatat: tidak ada transaksi baru sebelum petugas memilih. */
 const DialogSudahBerhasil = ({ mutasi: { pilihan, tutupPilihan, kirimBaru } }) => (
   <DialogPilihanUang
     buka={Boolean(pilihan)}
-    judul="Kiriman yang sama sudah berhasil tadi"
+    judul="Sudah ada catatan dengan isi yang sama"
     pesan={pilihan?.pesan}
     labelAman="Periksa riwayat dulu"
     onAman={tutupPilihan}

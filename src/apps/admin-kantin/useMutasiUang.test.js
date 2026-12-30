@@ -109,7 +109,8 @@ test('berhasil sesudah halaman ditinggalkan: tidak ada yang terkirim sebelum dip
   kirimBaru();
   kirimBaru(); // klik ganda
   await tunggu();
-  assert.deepEqual(terkirim.map((t) => t.kunci), ['k-1', 'k-3', 'k-4']);
+  assert.equal(terkirim.length, 3);
+  assert.match(terkirim[2].kunci, /^baru-/);
   await jawab(2, berhasil());
   await baru.kirim();
   assert.equal(terkirim.length, 4, 'yang jawabannya terbaca tidak ditanyakan lagi');
