@@ -266,7 +266,7 @@ const PengembalianSaldoWali = () => {
           )}
         >
           <form id={formId} className="da knform" noValidate onSubmit={kirim}>
-            {kunciRefund.entri && <p className="knpesan" role="status">{kunciRefund.entri.pesan}</p>}
+            {kunciRefund.entri?.pesan && <p className="knpesan" role="status">{kunciRefund.entri.pesan}</p>}
             {galat && <p className="kngalat" role="alert">{galat}</p>}
 
             <div className="knkode">

@@ -79,8 +79,8 @@ beforeEach(() => {
 
 const gagal = (galat) => () => { throw galat; };
 const replay = () => ({ data: { msg: 'Berhasil.', data: { idempotent_replay: true, transaksi: { id: 9 } } } });
-const dibatalkan = (alasan) => () => ({
-  data: { msg: 'Permintaan pencairan identik sudah diproses.', data: { idempotent_replay: true, pencairan: { id: 9, status: 'DIBATALKAN', alasan_tolak: alasan } } },
+const dibatalkan = (isi) => () => ({
+  data: { msg: 'Permintaan pencairan identik sudah diproses.', data: { idempotent_replay: true, pencairan: { id: 9, status: 'DIBATALKAN', alasan_tolak: null, ...isi } } },
 });
 const kunciKe = (i) => terkirim[i].data.idempotency_key;
 
@@ -93,7 +93,12 @@ test('sasaran mengikuti isi: urutan barang diabaikan, jumlah, barang, murid, dan
   assert.notEqual(sasaranBelanja({ siswa_id: A, items: [{ menu_id: 1, jumlah: 1 }, { menu_id: 2, jumlah: 1 }] }), dasar);
   assert.notEqual(sasaranBelanja({ siswa_id: B, items: [{ menu_id: 1, jumlah: 2 }, { menu_id: 2, jumlah: 1 }] }), dasar);
   assert.notEqual(sasaranTopup({ siswa_id: A, nominal: 1000 }), sasaranTopup({ siswa_id: A, nominal: 2000 }));
-  assert.notEqual(sasaranPencairan(1, 1000), sasaranPencairan(2, 1000));
+  const cair = { nominal: 1000, metode_pencairan: 'MANUAL', status: 'SELESAI' };
+  assert.equal(sasaranPencairan(1, { ...cair, catatan: 'x', referensi_eksternal: 'y' }), sasaranPencairan('1', cair));
+  for (const lain of [{ nominal: 2000 }, { metode_pencairan: 'TRANSFER_BANK' }, { status: 'MENUNGGU' }]) {
+    assert.notEqual(sasaranPencairan(1, { ...cair, ...lain }), sasaranPencairan(1, cair));
+  }
+  assert.notEqual(sasaranPencairan(2, cair), sasaranPencairan(1, cair));
 });
 
 test('jawaban pasti melepas kunci; jawaban yang tidak menyatakan nasib percobaan terdahulu mempertahankannya', () => {
@@ -387,13 +392,13 @@ test('pencairan: ulang yang barisnya sudah DIBATALKAN bukan "sudah tercatat", da
     await tunggu();
     dialog.render(satu(r, 'BuatPencairanDialog').props);
   };
-  jawab = [gagal(PUTUS()), dibatalkan('Salah unit')];
+  jawab = [gagal(PUTUS()), dibatalkan({ catatan: 'Salah unit.' })];
   await kirim();
   await kirim();
   assert.equal(kunciKe(1), kunciKe(0));
   const { buka, errorServer } = satu(r, 'BuatPencairanDialog').props;
   assert.equal(buka, true);
-  assert.match(errorServer, /sudah dibatalkan.*Alasan: Salah unit\./);
+  assert.match(errorServer, /sudah dibatalkan.*Catatan: Salah unit\. Kirim lagi/);
   assert.equal(satu(r, 'PeringatanTercatat').props.pesan, '');
   assert.equal(satu(r, 'Alerts').props.success, '');
   assert.equal(satu(r, 'Alerts').props.error, '');
@@ -437,12 +442,13 @@ const teksAlert = (pohon, warna) => semua(pohon, 'Alert').filter((el) => el.prop
 test('tarik mandiri: 502 lalu ulang yang DIBATALKAN menampilkan alasannya, bukan "sudah tercatat", lalu memakai kunci baru', async () => {
   const f = siapkanTarik().pasang();
   f.tombolTarik().props.onClick();
-  jawab = [gagal(HTTP(502, { kode: 'PENYEDIA_PG_GALAT' })), dibatalkan('Rekening tujuan ditolak bank.')];
+  jawab = [gagal(HTTP(502, { kode: 'PENYEDIA_PG_GALAT' })), dibatalkan({ alasan_tolak: 'Rekening tujuan ditolak bank.', catatan: 'Setoran pekan ini' })];
   await f.kirim();
   assert.match(teksAlert(f.dialog(), 'warning'), /belum pasti/);
   await f.kirim();
   assert.equal(kunciKe(1), kunciKe(0));
   assert.match(teksAlert(f.dialog(), 'error'), /dibatalkan.*Alasan: Rekening tujuan ditolak bank\./);
+  assert.doesNotMatch(teksAlert(f.dialog(), 'error'), /Setoran pekan ini/, 'catatan pedagang bukan alasan pembatalan');
   assert.equal(teksAlert(f.r.render(), 'warning').includes('belum pasti'), false);
   assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
   assert.equal(satu(f.r, 'Alerts').props.success, '');
@@ -488,6 +494,143 @@ test('tarik mandiri: nominal lain yang terjawab tidak menghapus peringatan nomin
   await f.kirim();
   assert.equal(kunciKe(2), kunciKe(0));
   assert.equal(kunciKe(3), kunciKe(0));
+});
+
+/** Satu pemasangan halaman pencairan sekolah dengan dialog terisi unit 1 dan Rp50.000. */
+const pasangPencairan = () => {
+  globalThis.__uji.useQuery = (opsi) => (opsi.queryKey[0] === 'admin-sekolah-kantin-unit'
+    ? { data: { items: [{ id: 1, nama_kantin: 'K1', saldo_mengendap: 100000 }] } }
+    : { data: undefined });
+  const r = renderDangkal(m.keuangan.default, {});
+  satu(r, 'TombolTambah').props.onClick();
+  const dialog = renderDangkal(m.cair.BuatPencairanDialog, satu(r, 'BuatPencairanDialog').props);
+  ketik(dialog, 'kantin_pencairan', '1');
+  ketik(dialog, 'nominal_pencairan', '50000');
+  return {
+    r,
+    dialog,
+    kirim: async ({ metode = 'MANUAL', status = 'SELESAI' } = {}) => {
+      dialog.render(satu(r, 'BuatPencairanDialog').props);
+      ketik(dialog, 'metode_pencairan', metode);
+      ketik(dialog, 'status_awal_pencairan', status);
+      cariSemua(dialog.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
+      await tunggu();
+      dialog.render(satu(r, 'BuatPencairanDialog').props);
+    },
+  };
+};
+/** Jawaban yang ditahan sampai `lepas` dipanggil. */
+const tertunda = () => {
+  let lepas;
+  const janji = new Promise((ok, tolak) => { lepas = { ok, tolak }; });
+  return { jawab: () => janji, lepas };
+};
+
+test('pencairan: kembali ke halaman selagi kiriman pertama berjalan tidak mengirim pencairan kedua', async () => {
+  const pertama = tertunda();
+  jawab = [pertama.jawab];
+  const lama = pasangPencairan();
+  await lama.kirim();
+  assert.equal(peringatan(lama.dialog).length, 0, 'kiriman biasa tanpa peringatan');
+  lama.r.bongkar();
+
+  const baru = pasangPencairan();
+  await baru.kirim();
+  assert.equal(terkirim.length, 1);
+  assert.ok(peringatan(baru.dialog).some((t) => t.includes('masih menunggu jawaban')));
+
+  pertama.lepas.tolak(HTTP(504));
+  await tunggu();
+  assert.ok(peringatan(baru.dialog).some((t) => t.includes('belum pasti')));
+  await baru.kirim();
+  assert.equal(kunciKe(1), kunciKe(0));
+});
+
+test('pencairan: metode atau status awal lain yang ditolak tidak menghapus kunci semula, dan peringatannya tetap tampil', async () => {
+  const f = pasangPencairan();
+  jawab = [
+    gagal(HTTP(504)),
+    gagal(HTTP(409, { kode: 'IDEMPOTENCY_KONFLIK' })),
+    gagal(HTTP(422, { kode: 'SALDO_KANTIN_TIDAK_CUKUP' })),
+    replay,
+  ];
+  await f.kirim();
+  await f.kirim({ metode: 'TRANSFER_BANK' });
+  assert.ok(peringatan(f.dialog).some((t) => t.includes('belum pasti')), 'unit ini masih punya percobaan yang belum pasti');
+  await f.kirim({ status: 'MENUNGGU' });
+  await f.kirim();
+  assert.equal(new Set([0, 1, 2].map(kunciKe)).size, 3);
+  assert.equal(kunciKe(3), kunciKe(0));
+  assert.ok(satu(f.r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+});
+
+test('POS: pesanan yang masih berjalan tidak terbayar dua kali sesudah halaman kasir dibuka ulang', async () => {
+  const pertama = tertunda();
+  jawab = [pertama.jawab];
+  const susun = () => {
+    const r = pos();
+    pilihMurid(r, A);
+    tambahMenu(r, 0);
+    return r;
+  };
+  const lama = susun();
+  await bayar(lama);
+  lama.bongkar();
+  const baru = susun();
+  await bayar(baru);
+  assert.equal(terkirim.length, 1);
+  assert.ok(peringatan(baru).some((t) => t.includes('masih menunggu jawaban')));
+
+  // Jawaban berhasil yang tidak sempat dibaca: kiriman berikutnya memastikan, bukan memotong saldo lagi.
+  pertama.lepas.ok({ data: { data: { idempotent_replay: false } } });
+  await tunggu();
+  tutupDialogPin(baru);
+  await bayar(baru);
+  assert.equal(kunciKe(1), kunciKe(0));
+});
+
+test('tarik mandiri: tunai dibuka lagi atau rekening berubah tidak menutup kirim ulang, tetapi penarikan baru tetap tertahan', async () => {
+  for (const berubah of [{ topup_tunai_ditutup: false }, { punya_rekening_disetujui: false }]) {
+    m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+    terkirim = [];
+    const f = siapkanTarik().pasang();
+    f.tombolTarik().props.onClick();
+    jawab = [gagal(HTTP(504)), replay];
+    await f.kirim();
+    f.r.bongkar();
+
+    const lagi = siapkanTarik(berubah).pasang();
+    assert.equal(lagi.tombolTarik().props.disabled, false);
+    lagi.tombolTarik().props.onClick();
+    assert.equal(lagi.nominal(), '100000');
+    semua(lagi.dialog(), 'TextField')[0].props.onChange({ target: { value: '60000' } });
+    await lagi.kirim();
+    assert.equal(terkirim.length, 1, 'nominal lain adalah penarikan baru');
+    assert.match(teksAlert(lagi.dialog(), 'error'), /Penarikan baru belum dapat diajukan/);
+
+    semua(lagi.dialog(), 'TextField')[0].props.onChange({ target: { value: '100000' } });
+    await lagi.kirim();
+    assert.equal(kunciKe(1), kunciKe(0));
+    assert.equal(lagi.tombolTarik().props.disabled, true, 'sesudah terjawab, syarat sekarang berlaku lagi');
+  }
+});
+
+test('tarik mandiri: 503 penyedia menampilkan pesan server dan menahan kunci; 422 atas baris batal melepasnya', async () => {
+  const f = siapkanTarik().pasang();
+  f.tombolTarik().props.onClick();
+  jawab = [
+    gagal(HTTP(503, { kode: 'PENYEDIA_PG_GALAT', msg: 'Penyedia transfer sedang terganggu.' })),
+    gagal(HTTP(422, { kode: 'PENYEDIA_PG_GALAT', msg: 'Rekening tujuan ditolak bank.' })),
+  ];
+  await f.kirim();
+  assert.match(teksAlert(f.dialog(), 'error'), /Penyedia transfer sedang terganggu/);
+  assert.match(teksAlert(f.dialog(), 'warning'), /belum pasti/);
+  await f.kirim();
+  assert.equal(kunciKe(1), kunciKe(0));
+  assert.match(teksAlert(f.dialog(), 'error'), /Rekening tujuan ditolak bank/);
+  assert.doesNotMatch(teksAlert(f.dialog(), 'warning'), /belum pasti/);
+  await f.kirim();
+  assert.notEqual(kunciKe(2), kunciKe(0));
 });
 
 test('pencairan: klik ganda tetap satu permintaan', async () => {

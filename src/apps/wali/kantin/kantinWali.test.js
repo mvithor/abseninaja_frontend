@@ -722,7 +722,7 @@ describe('top-up Payment Gateway di portal wali', () => {
       },
     };
     renderDangkal(() => {
-      m.kait.useBuatTagihanTopup('s1');
+      m.kait.useBuatTagihanTopup('s1', { onBerhasil: () => {}, onTidakBerjalan: () => {}, onGagal: () => {} });
       m.kait.useSinkronTagihanTopup('s1');
       return null;
     });
@@ -780,7 +780,7 @@ describe('top-up Payment Gateway di portal wali', () => {
     const lunasDipanggil = [];
     globalThis.__uji = {
       state: AKUN,
-      queryClient: {},
+      queryClient: { invalidateQueries: () => {} },
       useQuery: () => ({
         data: { nominal: 50000, biaya_layanan: 4000, total_bayar: 54000 },
         isFetching: false,
@@ -788,7 +788,7 @@ describe('top-up Payment Gateway di portal wali', () => {
       }),
       useMutation: (o) => {
         if (o.mutationKey[1] === 'buat-tagihan-topup') {
-          return { mutate: (badan, opsi) => kirimBuat.push({ badan, opsi }), isPending: false };
+          return mutasiTertahan(o, kirimBuat);
         }
         return { mutate: (id, opsi) => kirimSinkron.push({ id, opsi }), isPending: false };
       },
@@ -818,8 +818,7 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.match(kirimBuat[0].badan.idempotency_key, /^wali-pg-/);
 
     // Terima respons tagihan -> masuk tampilan instruksi pembayaran dengan nomor VA
-    kirimBuat[0].opsi.onSuccess({ tagihan: TAGIHAN_VA });
-    kirimBuat[0].opsi.onSettled();
+    kirimBuat[0].berhasil({ tagihan: TAGIHAN_VA });
     const teksInstruksi = teks(r.render());
     assert.match(teksInstruksi, /8801099887766/);
     assert.match(teksInstruksi, /VA BCA/);
@@ -871,13 +870,27 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.doesNotMatch(css.match(/\.bw \.row\.kntag-row \.knjml\{[^}]*\}/)[0], /border/);
   });
 
+  /** Mutasi yang jawabannya diberikan uji lewat `berhasil(data)` atau `gagal(galat)`, dengan urutan panggilan TanStack. */
+  const mutasiTertahan = (o, dikirim) => ({
+    isPending: false,
+    mutate: (badan) => {
+      const konteks = o.onMutate(badan);
+      dikirim.push({
+        badan,
+        berhasil: (data) => { o.onSuccess({ data }, badan, konteks); o.onSettled(); },
+        gagal: (galat) => { o.onError(galat, badan, konteks); o.onSettled(); },
+      });
+    },
+  });
+
   /** Dialog isi saldo dengan kueri pratinjau dan mutasi tiruan; `diminta` mencatat nominal yang benar-benar dikueri. */
-  const bukaTopup = ({ pratinjau, ...prop } = {}) => {
+  const bukaTopup = ({ pratinjau, lanjut = false, ...prop } = {}) => {
+    if (!lanjut) m.hasilTakPasti.penyimpanKunciHasilTidakPasti.bersihkan();
     const diminta = [];
     const kirimBuat = [];
     globalThis.__uji = {
       state: AKUN,
-      queryClient: {},
+      queryClient: { invalidateQueries: () => {} },
       useQuery: (o) => {
         if (!o.enabled) return { data: undefined, isFetching: false, isError: false };
         const nominal = o.queryKey[3];
@@ -886,12 +899,13 @@ describe('top-up Payment Gateway di portal wali', () => {
           ?? { data: { nominal, biaya_layanan: 353, total_bayar: nominal + 353 }, isFetching: false, isError: false };
       },
       useMutation: (o) => (o.mutationKey[1] === 'buat-tagihan-topup'
-        ? { mutate: (badan, opsi) => kirimBuat.push({ badan, opsi }), isPending: false }
+        ? mutasiTertahan(o, kirimBuat)
         : { mutate: () => {}, isPending: false }),
     };
     const r = renderDangkal(m.topup.default, { siswaId: 's1', isiSaldoDaring: true, onTutup: () => {}, ...prop });
     return {
       r,
+      nominal: () => cariSemua(r.render(), (el, n) => n === 'input' && el.props.name === 'nominal')[0].props.value,
       diminta,
       kirimBuat,
       ketik: (nilai) => cariSemua(r.render(), (el, n) => n === 'input' && el.props.name === 'nominal')[0]
@@ -947,17 +961,74 @@ describe('top-up Payment Gateway di portal wali', () => {
   it('tagihan ulang yang ternyata GAGAL tidak membuka instruksi bayar, dan percobaan berikutnya memakai kunci baru', () => {
     const f = bukaTopup();
     f.kirim();
-    f.kirimBuat[0].opsi.onError({ response: { status: 503, data: { kode: 'PENYEDIA_PG_GALAT' } } });
-    f.kirimBuat[0].opsi.onSettled();
+    f.kirimBuat[0].gagal(PG_503);
     f.kirim();
     assert.equal(f.kirimBuat[1].badan.idempotency_key, f.kirimBuat[0].badan.idempotency_key, 'hasil belum pasti: kunci tetap');
-    f.kirimBuat[1].opsi.onSuccess({ tagihan: { ...TAGIHAN_VA, status: 'GAGAL', kode_bayar: null }, idempotent_replay: true });
-    f.kirimBuat[1].opsi.onSettled();
+    f.kirimBuat[1].berhasil({ tagihan: { ...TAGIHAN_VA, status: 'GAGAL', kode_bayar: null }, idempotent_replay: true });
     const isi = teks(f.r.render());
     assert.match(isi, /gagal dibuat/);
     assert.doesNotMatch(isi, /Instruksi isi saldo/);
     f.kirim();
     assert.notEqual(f.kirimBuat[2].badan.idempotency_key, f.kirimBuat[0].badan.idempotency_key);
+  });
+
+  const PG_503 = { response: { status: 503, data: { kode: 'PENYEDIA_PG_GALAT' } } };
+
+  it('tagihan yang belum pasti memakai kunci semula sesudah nominal diubah lalu dikembalikan, juga bila isi lain ditolak', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = bukaTopup();
+    const isi = (nilai) => { f.ketik(nilai); f.r.render(); t.mock.timers.tick(400); };
+    f.kirim();
+    f.kirimBuat[0].gagal(PG_503);
+    isi('60000');
+    assert.match(teks(f.r.render()), /Belum dapat dipastikan/, 'peringatannya tidak hilang karena isian lain');
+    f.kirim();
+    f.kirimBuat[1].gagal({ response: { status: 422, data: {} } });
+    isi('50000');
+    f.kirim();
+    const kunci = f.kirimBuat.map((k) => k.badan.idempotency_key);
+    assert.notEqual(kunci[1], kunci[0]);
+    assert.equal(kunci[2], kunci[0]);
+  });
+
+  it('tagihan yang belum pasti atau masih berjalan bertahan saat dialog ditutup lalu dibuka lagi', (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const lama = bukaTopup();
+    lama.ketik('75000');
+    lama.r.render();
+    t.mock.timers.tick(400);
+    lama.kirim();
+    lama.r.bongkar();
+
+    const baru = bukaTopup({ lanjut: true });
+    assert.equal(baru.nominal(), '75000');
+    baru.kirim();
+    assert.equal(baru.kirimBuat.length, 0, 'kiriman pertama masih berjalan');
+    assert.match(teks(baru.r.render()), /masih menunggu jawaban/);
+    lama.kirimBuat[0].gagal(PG_503);
+    baru.kirim();
+    assert.equal(baru.kirimBuat[0].badan.idempotency_key, lama.kirimBuat[0].badan.idempotency_key);
+    baru.kirimBuat[0].berhasil({ tagihan: TAGIHAN_VA, idempotent_replay: true });
+    assert.match(teks(baru.r.render()), /8801099887766/);
+  });
+
+  it('tanpa ringkasan biaya tagihan baru tertahan, tetapi tagihan yang belum pasti tetap dapat dipulihkan', () => {
+    for (const status of [503, 404]) {
+      const f = bukaTopup({ pratinjau: () => ({ isError: true, isFetching: false, error: { response: { status } } }) });
+      assert.equal(f.tombolBuat().props.disabled, true);
+      f.kirim();
+      assert.equal(f.kirimBuat.length, 0);
+      assert.match(teks(f.r.render()), /Rincian biaya layanan belum dapat dimuat/);
+      assert.doesNotMatch(teks(f.r.render()), /Total bayar/);
+    }
+    const lama = bukaTopup();
+    lama.kirim();
+    lama.kirimBuat[0].gagal({ response: { status: 504 } });
+    lama.r.bongkar();
+    const f = bukaTopup({ lanjut: true, pratinjau: () => ({ isError: true, isFetching: false, error: { response: { status: 503 } } }) });
+    assert.equal(f.tombolBuat().props.disabled, false);
+    f.kirim();
+    assert.equal(f.kirimBuat[0].badan.idempotency_key, lama.kirimBuat[0].badan.idempotency_key);
   });
 
   it('sakelar isi saldo daring: mati menutup semua jalan membuat tagihan, tagihan lama tetap terbuka; nyala membukanya', () => {
@@ -1111,6 +1182,31 @@ describe('top-up Payment Gateway di portal wali', () => {
     await f.kirim();
     assert.notEqual(f.dikirim[2].idempotency_key, f.dikirim[1].idempotency_key);
     assert.equal(f.pemberitahuan(), 'Pengajuan diterima.');
+  });
+
+  it('PengembalianSaldoWali: pengajuan yang masih berjalan tidak terkirim lagi sesudah halaman dibuka ulang', async () => {
+    let lepaskan;
+    const f = bukaRefund([
+      () => new Promise((_ok, tolak) => { lepaskan = () => tolak({ response: { status: 504 } }); }),
+      terjawab({ pengembalian: { status: 'MENUNGGU_SUPER_ADMIN' }, idempotent_replay: true }),
+    ]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    assert.doesNotMatch(teks(f.r.render()), /Belum dapat dipastikan|masih menunggu/);
+    f.r.bongkar();
+
+    const baru = f.pasang();
+    baru.buka();
+    baru.isi({ nomor: '1234567890' });
+    await baru.kirim();
+    assert.equal(f.dikirim.length, 1);
+    assert.match(teks(baru.r.render()), /masih menunggu jawaban/);
+    lepaskan();
+    await tunggu();
+    assert.match(teks(baru.r.render()), /Belum dapat dipastikan/);
+    await baru.kirim();
+    assert.equal(f.dikirim[1].idempotency_key, f.dikirim[0].idempotency_key);
   });
 
   it('PengembalianSaldoWali: jawaban yang tiba sesudah ganti akun tidak menulis kunci atau peringatan ke sesi baru', async () => {

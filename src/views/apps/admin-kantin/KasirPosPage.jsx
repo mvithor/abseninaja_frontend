@@ -547,7 +547,7 @@ const KasirPosPage = () => {
                     )}
                   </div>
 
-                  {kunciBelanja.entri && (
+                  {kunciBelanja.entri?.pesan && (
                     <Alert severity="warning" sx={{ mb: 1.5 }}>
                       {kunciBelanja.entri.pesan}
                     </Alert>
@@ -651,7 +651,7 @@ const KasirPosPage = () => {
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
           <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Murid</DialogTitle>
           <DialogContent dividers>
-            {kunciBelanja.entri && (
+            {kunciBelanja.entri?.pesan && (
               <Alert severity="warning" sx={{ mb: 2 }}>
                 {kunciBelanja.entri.pesan}
               </Alert>

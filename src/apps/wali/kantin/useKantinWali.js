@@ -6,10 +6,12 @@ import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { lepasPenandaRefund, penandaRefundWali, sasaranRefundWali } from 'src/apps/admin-kantin/kunciKirim';
+import {
+  lepasPenandaRefund, penandaRefundWali, penandaTopupDaring, sasaranRefundWali, sasaranTopupDaring,
+} from 'src/apps/admin-kantin/kunciKirim';
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
-import { hasilAjukanRefund, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
+import { hasilAjukanRefund, hasilBuatTagihan, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
 
 const AKAR = 'wali-kantin';
 
@@ -135,28 +137,39 @@ export const usePratinjauTopup = (siswaId, { nominal, metode, kanal }, { aktif =
   });
 };
 
-/** Membuat tagihan top-up PG (VA/QRIS) secara idempoten. */
-export const useBuatTagihanTopup = (siswaId) => {
+/** Membuat tagihan top-up PG (VA/QRIS) secara idempoten; percobaan yang belum pasti bertahan sesudah dialog ditutup. */
+export const useBuatTagihanTopup = (siswaId, { onBerhasil, onTidakBerjalan, onGagal }) => {
   const klien = useQueryClient();
   const muatTagihan = () => {
     klien.invalidateQueries({ queryKey: [AKAR, 'tagihan-topup', siswaId] });
     klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
   };
-  return useMutation(jagaMutasiSesi({
-    mutationKey: [AKAR, 'buat-tagihan-topup', siswaId],
-    mutationFn: async (badan) => {
-      const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;
+  return useMutasiUang({
+    jenis: 'topupDaring',
+    kunciMutasi: [AKAR, 'buat-tagihan-topup', siswaId],
+    kirim: async (badan) => {
+      const headers = { 'Idempotency-Key': badan.idempotency_key };
       const r = await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan`, badan, { headers });
-      const data = r.data?.data;
-      if (data?.tagihan) milikTagihanAnak(data.tagihan, siswaId);
-      return data;
+      if (r.data?.data?.tagihan) milikTagihanAnak(r.data.data.tagihan, siswaId);
+      return r.data;
     },
-    onSuccess: muatTagihan,
-    onError: (err) => {
+    sasaranDari: (badan) => sasaranTopupDaring(siswaId, badan),
+    penandaDari: ({ nominal, metode, kanal }) => ({ kunci: penandaTopupDaring(siswaId), nilai: { nominal, metode, kanal } }),
+    belumPasti: (galat) => Boolean(hasilBuatTagihan(galat).takPasti),
+    onBerhasil: (res) => {
       muatTagihan();
-      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+      onBerhasil(res?.data);
     },
-  }));
+    onTidakBerjalan: () => {
+      muatTagihan();
+      onTidakBerjalan();
+    },
+    onGagal: (galat) => {
+      muatTagihan();
+      if (anakTidakDitemukan(galat)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+      onGagal(hasilBuatTagihan(galat));
+    },
+  });
 };
 
 /** Menyinkronkan status tagihan top-up PG ke penyedia (`cekStatus`) dan memuat ulang dompet bila lunas. */
@@ -222,7 +235,7 @@ export const useAjukanRefund = ({ onBerhasil, onTidakBerjalan, onGagal }) => {
       return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, payload, { headers })).data;
     },
     sasaranDari: sasaranRefundWali,
-    penandaDari: (variabel) => ({ kunci: penandaRefundWali(variabel.siswaId), nilai: sasaranRefundWali(variabel) }),
+    penandaDari: (variabel) => ({ kunci: penandaRefundWali(variabel.siswaId) }),
     belumPasti: (galat) => Boolean(hasilAjukanRefund(galat).takPasti),
     onBerhasil: (res, info) => {
       // Server hanya mengizinkan satu pengajuan aktif per murid, jadi percobaan lain untuk murid ini tidak berjalan.

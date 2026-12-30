@@ -46,7 +46,7 @@ const ReversalDialog = ({ buka, transaksi, sibuk = false, errorServer = '', onKi
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-reversal-kantin">Konfirmasi Reversal / Pembatalan Transaksi</DialogTitle>
         <DialogContent dividers>
-          {kunciReversal.entri && (
+          {kunciReversal.entri?.pesan && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               {kunciReversal.entri.pesan}
             </Alert>

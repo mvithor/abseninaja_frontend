@@ -20,10 +20,19 @@ export const sasaranTopup = ({ siswa_id: siswaId, nominal }) => `kantin:topup:${
 
 export const sasaranReversal = (transaksiId) => `kantin:reversal:${transaksiId}`;
 
-export const sasaranPencairan = (kantinId, nominal) => `kantin:pencairan:${Number(kantinId)}:${Number(nominal)}`;
+/**
+ * Isi yang dibandingkan server pada kunci yang sama (`cekReplayPencairan`): unit, nominal, metode, dan status awal. Metode
+ * atau status yang berubah adalah pencairan lain, jadi penolakannya tidak boleh menyentuh kunci percobaan semula.
+ */
+export const sasaranPencairan = (kantinId, { nominal, metode_pencairan: metode, status }) =>
+  `kantin:pencairan:${Number(kantinId)}:${Number(nominal)}:${metode || 'MANUAL'}:${status === 'MENUNGGU' ? 'MENUNGGU' : 'SELESAI'}`;
 
 export const sasaranPencairanMandiri = (kantinId, nominal) =>
   `kantin:pencairan-mandiri:${Number(kantinId || 0)}:${Number(nominal)}`;
+
+/** Isi tagihan isi saldo daring: murid, nominal, metode, dan kanal, sama dengan yang dibandingkan server. */
+export const sasaranTopupDaring = (siswaId, { nominal, metode, kanal }) =>
+  `wali:topup-daring:${siswaId}:${Number(nominal)}:${metode}:${metode === 'QRIS' ? 'QRIS' : kanal}`;
 
 /** Sidik 53 bit (cyrb53) supaya isi yang bersifat pribadi tidak ikut tertulis pada nama sasaran. */
 const sidik = (teks) => {
@@ -53,6 +62,10 @@ export const sasaranRefundWali = ({ siswaId, payload = {} }) => {
 // tetap ada sesudah dialog ditutup atau halaman ditinggalkan, walau isiannya sudah tidak ada di layar.
 export const penandaRefundWali = (siswaId) => `wali:refund-penanda:${String(siswaId || '')}`;
 
+export const penandaPencairan = (kantinId) => `kantin:pencairan-penanda:${Number(kantinId || 0)}`;
+
+export const penandaTopupDaring = (siswaId) => `wali:topup-daring-penanda:${String(siswaId || '')}`;
+
 export const penandaPencairanMandiri = (kantinId) => `kantin:pencairan-mandiri-penanda:${Number(kantinId || 0)}`;
 
 export const PESAN_BELUM_PASTI = Object.freeze({
@@ -63,12 +76,22 @@ export const PESAN_BELUM_PASTI = Object.freeze({
   reversal:
     'Hasil pembatalan belum pasti karena jawaban server tidak diterima. Periksa riwayat transaksi. Selama halaman belum dimuat ulang, mengirim ulang pembatalan ini tidak mengembalikan saldo dua kali.',
   pencairan:
-    'Hasil pencairan belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum menyerahkan dana. Selama halaman belum dimuat ulang, mengirim ulang unit dan nominal yang sama tidak mencatat pencairan dua kali.',
+    'Hasil pencairan belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum menyerahkan dana. Selama halaman belum dimuat ulang, mengirim ulang unit, nominal, metode, dan status awal yang sama tidak mencatat pencairan dua kali.',
   pencairanMandiri:
-    'Hasil penarikan dana belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum mengajukan lagi. Selama halaman belum dimuat ulang, mengirim ulang nominal yang sama tidak menarik dana dua kali.',
+    'Hasil penarikan dana belum pasti. Periksa riwayat pencairan sebelum mengajukan lagi. Selama halaman belum dimuat ulang, mengirim ulang nominal yang sama tidak menarik dana dua kali.',
   refundWali:
     'Belum dapat dipastikan apakah pengajuan pengembalian saldo sudah tercatat. Periksa daftar pengembalian sebelum mengirim ulang.',
+  topupDaring:
+    'Belum dapat dipastikan apakah tagihan sudah terbuat. Periksa daftar tagihan. Selama halaman belum dimuat ulang, mengirim ulang nominal dan metode yang sama tidak membuat tagihan kedua.',
 });
+
+/** Isi yang sama masih menunggu jawaban, biasanya dari halaman yang sudah ditinggalkan. */
+export const PESAN_MASIH_DIKIRIM =
+  'Kiriman dengan isi yang sama masih menunggu jawaban server, jadi kiriman kedua tidak dikirim. Tunggu paling lama satu menit.';
+
+/** Berhasil, tetapi jawabannya tiba sesudah halaman ditinggalkan sehingga pengirimnya belum pernah membacanya. */
+export const PESAN_TERCATAT_TANPA_DIBACA =
+  'Kiriman dengan isi ini sudah tercatat saat halaman ditinggalkan. Periksa riwayat sebelum mengirim lagi. Kiriman berikutnya dengan isi yang sama hanya memastikan catatan itu, bukan membuat yang baru.';
 
 export const PESAN_SUDAH_TERCATAT = Object.freeze({
   belanja:
@@ -102,12 +125,16 @@ const STATUS_TIDAK_BERJALAN = new Set(['DIBATALKAN', 'DITOLAK', 'GAGAL']);
  * `idempotent_replay` untuk kunci lama apa pun status barisnya, jadi statusnya wajib dibaca sebelum menyebut "sudah tercatat".
  */
 export const pesanTidakBerjalan = (res, jenis) => {
-  const baris = res?.data?.pencairan ?? res?.data?.pengembalian;
+  const baris = res?.data?.pencairan ?? res?.data?.pengembalian ?? res?.data?.tagihan;
   if (!STATUS_TIDAK_BERJALAN.has(baris?.status)) return '';
   const alasan = teksServerAman(baris.alasan_tolak);
+  // Pembatalan oleh Admin Sekolah menulis keterangannya di `catatan`; pada penarikan mandiri kolom itu milik pedagang.
+  const catatan = jenis === 'pencairan' && !alasan ? teksServerAman(baris.catatan) : null;
+  const kalimat = (label, teks) => teks && `${label}: ${teks.replace(/[.\s]+$/, '')}.`;
   return [
     PESAN_TIDAK_BERJALAN[jenis],
-    alasan && `Alasan: ${alasan.replace(/[.\s]+$/, '')}.`,
+    kalimat('Alasan', alasan),
+    kalimat('Catatan', catatan),
     'Kirim lagi untuk membuat pengajuan baru.',
   ].filter(Boolean).join(' ');
 };
@@ -128,32 +155,54 @@ export const denganKunci = (variabel, kunciIdem) => {
     : { ...variabel, idempotency_key: kunciIdem };
 };
 
-/** Percobaan yang masih belum pasti di bawah satu penanda, dari yang terlama. */
+/** Percobaan `{ sasaran, nilai }` yang masih berjalan atau belum pasti di bawah satu penanda, dari yang terlama. */
 export const percobaanBelumPasti = (entriPenanda) => entriPenanda?.konteks?.daftar ?? [];
 
 /** Melepas penanda beserta semua sasaran di dalamnya, sesudah server menyatakan nasib seluruh percobaannya. */
 export const lepasPenandaRefund = (siswaId, penyimpan = penyimpanKunciHasilTidakPasti) => {
   const penanda = penandaRefundWali(siswaId);
-  percobaanBelumPasti(penyimpan.ambil(penanda)).forEach((sasaran) => penyimpan.lepas(sasaran));
+  percobaanBelumPasti(penyimpan.ambil(penanda)).forEach(({ sasaran }) => penyimpan.lepas(sasaran));
   penyimpan.lepas(penanda);
 };
 
-/** Menyamakan penanda dengan keadaan kunci satu sasaran sesudah jawabannya dicatat. */
-const selaraskanPenanda = ({ penanda, sasaran, pesan, penyimpan }) => {
-  const entri = penyimpan.ambil(penanda.kunci);
-  const lain = percobaanBelumPasti(entri).filter((nilai) => nilai !== penanda.nilai);
-  if (penyimpan.ambil(sasaran)) {
-    penyimpan.pasang(penanda.kunci, { pesan: pesan || entri?.pesan, konteks: { daftar: [...lain, penanda.nilai] } });
-  } else if (lain.length > 0) {
-    penyimpan.pasang(penanda.kunci, { pesan: entri.pesan, konteks: { daftar: lain } });
-  } else {
+/** Menyamakan penanda dengan keadaan kunci satu sasaran sesudah dikirim, ditahan, atau dijawab. */
+const selaraskanPenanda = ({ penanda, sasaran, penyimpan }) => {
+  const lain = percobaanBelumPasti(penyimpan.ambil(penanda.kunci)).filter((p) => p.sasaran !== sasaran);
+  const daftar = penyimpan.ambil(sasaran) ? [...lain, { sasaran, nilai: penanda.nilai }] : lain;
+  if (daftar.length === 0) {
     penyimpan.lepas(penanda.kunci);
+    return;
   }
+  const pesan = daftar.map((p) => penyimpan.ambil(p.sasaran)?.pesan).filter(Boolean).at(-1);
+  penyimpan.pasang(penanda.kunci, { pesan, konteks: { daftar } });
+};
+
+/**
+ * Menyimpan kunci SEBELUM permintaan dikirim, supaya percobaan yang masih berjalan tetap dikenal sesudah halaman dipasang
+ * ulang. `pesan` kosong selama percobaan pertama berjalan: layar hanya menampilkan peringatan bila pesannya terisi.
+ * Dilepas `catatJawabanKirim`, yang selalu terpanggil karena setiap permintaan dibatasi waktu oleh `axiosInstance`.
+ * @returns {boolean} false bila isi yang sama masih menunggu jawaban, jadi tidak boleh dikirim
+ */
+export const mulaiKirim = ({ sasaran, variabel, penanda = null, penyimpan = penyimpanKunciHasilTidakPasti }) => {
+  const lama = penyimpan.ambil(sasaran);
+  const boleh = !lama?.konteks?.menungguJawaban;
+  if (boleh) {
+    const pesan = lama?.pesan ?? '';
+    penyimpan.pasang(sasaran, {
+      pesan,
+      konteks: { kunciIdem: (variabel.payload || variabel).idempotency_key, menungguJawaban: true, pesanSebelumnya: pesan },
+    });
+  } else {
+    penyimpan.ubah(sasaran, { pesan: PESAN_MASIH_DIKIRIM });
+  }
+  if (penanda) selaraskanPenanda({ penanda, sasaran, penyimpan });
+  return boleh;
 };
 
 /**
  * Mencatat jawaban satu kiriman. Tanpa `galat` berarti berhasil. `penanda`: `{ kunci, nilai }` percobaan ini pada
- * penandanya; `belumPasti`: aturan pengganti bila layar mengenal jawaban 5xx yang pasti.
+ * penandanya; `belumPasti`: aturan pengganti bila layar mengenal jawaban 5xx yang pasti; `tanpaDibaca`: berhasil, tetapi
+ * halamannya sudah ditinggalkan, sehingga kuncinya dipertahankan dan kiriman berikutnya dijawab "sudah tercatat".
  * @returns {boolean} true bila hasilnya belum pasti dan kuncinya disimpan
  */
 export const catatJawabanKirim = ({
@@ -162,18 +211,26 @@ export const catatJawabanKirim = ({
   galat = null,
   pesan = '',
   penanda = null,
+  tanpaDibaca = false,
   belumPasti = (g) => klasifikasiHasilTidakPasti(g).hasilTidakPasti,
   penyimpan = penyimpanKunciHasilTidakPasti,
 }) => {
   const takPasti = Boolean(galat) && belumPasti(galat);
+  const simpan = (isiPesan) => penyimpan.pasang(sasaran, {
+    pesan: isiPesan, konteks: { kunciIdem: (variabel.payload || variabel).idempotency_key },
+  });
   if (takPasti) {
-    penyimpan.pasang(sasaran, { pesan, konteks: { kunciIdem: (variabel.payload || variabel).idempotency_key } });
+    simpan(pesan);
+  } else if (!galat && tanpaDibaca) {
+    simpan(PESAN_TERCATAT_TANPA_DIBACA);
   } else {
     const { status, kode } = klasifikasiHasilTidakPasti(galat);
     const bukanPutusan = Boolean(galat)
       && (galat.tanpaKirim || status >= 500 || STATUS_BUKAN_PUTUSAN.has(status) || KODE_BUKAN_PUTUSAN.has(kode));
-    if (!bukanPutusan) penyimpan.lepas(sasaran);
+    const { menungguJawaban, pesanSebelumnya } = penyimpan.ambil(sasaran)?.konteks ?? {};
+    if (!bukanPutusan || (menungguJawaban && !pesanSebelumnya)) penyimpan.lepas(sasaran);
+    else if (menungguJawaban) simpan(pesanSebelumnya);
   }
-  if (penanda) selaraskanPenanda({ penanda, sasaran, pesan: takPasti ? pesan : '', penyimpan });
+  if (penanda) selaraskanPenanda({ penanda, sasaran, penyimpan });
   return takPasti;
 };

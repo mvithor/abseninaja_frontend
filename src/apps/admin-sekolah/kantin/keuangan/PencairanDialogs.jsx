@@ -20,7 +20,7 @@ import {
   validasiPencairanSekolah,
   validasiUbahStatusPencairan,
 } from '../kantinSekolah';
-import { sasaranPencairan } from '../../../admin-kantin/kunciKirim';
+import { penandaPencairan, sasaranPencairan } from '../../../admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from '../../../../utils/hasilTidakPasti';
 
 export const BuatPencairanDialog = ({
@@ -59,9 +59,14 @@ export const BuatPencairanDialog = ({
   const saldoMengendap = unitDipilih ? Number(unitDipilih.saldo_mengendap ?? 0) : null;
   const kunciCair = useKunciHasilTidakPasti(
     buka && formState.kantin_id && Number(formState.nominal) > 0
-      ? sasaranPencairan(formState.kantin_id, formState.nominal)
+      ? sasaranPencairan(formState.kantin_id, formState)
       : null,
   );
+  // Metode atau nominal yang diganti adalah pencairan lain; peringatan percobaan unit ini yang belum pasti tetap tampil.
+  const { entri: penandaUnit } = useKunciHasilTidakPasti(
+    buka && formState.kantin_id ? penandaPencairan(formState.kantin_id) : null,
+  );
+  const peringatanBelumPasti = kunciCair.entri?.pesan || penandaUnit?.pesan;
 
   const ubahIsi = (perubahan) => setFormState((prev) => ({ ...prev, ...perubahan }));
 
@@ -97,9 +102,9 @@ export const BuatPencairanDialog = ({
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-buat-pencairan">Catat Pencairan Saldo Mengendap Kantin</DialogTitle>
         <DialogContent dividers>
-          {kunciCair.entri && (
+          {peringatanBelumPasti && (
             <Alert severity="warning" sx={{ mb: 2 }}>
-              {kunciCair.entri.pesan}
+              {peringatanBelumPasti}
             </Alert>
           )}
           {pesanError && (

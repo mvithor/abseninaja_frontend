@@ -71,6 +71,7 @@ import {
   formatWaktu,
   metaStatusPencairan,
   pesanGalatKantin,
+  pesanPenyediaPg,
 } from 'src/apps/admin-kantin/kantin';
 
 const KOLOM = 7;
@@ -192,8 +193,8 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     onGagal: (err, { belumPasti }) => {
       segarkanSemua();
       if (belumPasti) {
-        // Peringatannya tampil lewat penanda dan kunci nominal ini.
-        setGalatTarik('');
+        // Peringatannya tampil lewat penanda dan kunci nominal ini; pesan penyedia menjelaskan apakah saldo sudah ditahan.
+        setGalatTarik(pesanPenyediaPg(err) || '');
         setPeringatanTarikDitutup(false);
         return;
       }
@@ -219,14 +220,16 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   );
   // Bertahan sesudah pindah halaman, jadi penarikan yang belum pasti tetap dapat dikirim ulang walau saldo siap cair 0.
   const { entri: penandaTarik } = useKunciHasilTidakPasti(penandaPencairanMandiri(kantinId));
-  const nominalTarikBelumPasti = percobaanBelumPasti(penandaTarik).at(-1) ?? null;
+  const nominalTarikBelumPasti = percobaanBelumPasti(penandaTarik).at(-1)?.nilai ?? null;
 
+  // Syarat ini hanya untuk penarikan BARU: server menjawab kunci lama sebelum memeriksa tunai, rekening, atau saldo.
+  const bolehTarikBaru = Boolean(
+    ringkasanQuery.isSuccess && ringkas?.topup_tunai_ditutup === true && ringkas?.punya_rekening_disetujui
+  );
   const bisaTarikMandiri = Boolean(
     unitAktif &&
-    ringkasanQuery.isSuccess &&
-    ringkas?.topup_tunai_ditutup === true &&
-    ringkas?.punya_rekening_disetujui &&
-    ((ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000) || nominalTarikBelumPasti !== null)
+    (nominalTarikBelumPasti !== null ||
+      (bolehTarikBaru && (ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000)))
   );
 
   const kirimRekening = (e) => {
@@ -255,6 +258,10 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     const minTarik = ringkas?.minimal_tarik ?? 50000;
     if (nominalAngka < minTarik) {
       setGalatTarik(`Minimal penarikan dana kantin adalah ${formatRupiah(minTarik)}.`);
+      return;
+    }
+    if (!kunciTarik.terkunci && !bolehTarikBaru) {
+      setGalatTarik('Penarikan baru belum dapat diajukan untuk sekolah ini. Hanya penarikan yang belum pasti, dengan nominal yang sama, yang dapat dikirim ulang.');
       return;
     }
     // Percobaan sebelumnya yang belum pasti mungkin sudah mengurangi saldo siap cair; loloskan agar server memutus dengan kunci idempoten yang sama.
@@ -299,7 +306,7 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
               {pesanTakPasti}
             </Alert>
           )}
-          {penandaTarik && !peringatanTarikDitutup && (
+          {penandaTarik?.pesan && !peringatanTarikDitutup && (
             <Alert severity="warning" onClose={() => setPeringatanTarikDitutup(true)}>
               {penandaTarik.pesan}
             </Alert>
@@ -698,7 +705,7 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
           <DialogTitle>Tarik Dana Mandiri ke Rekening</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
-              {kunciTarik.entri && <Alert severity="warning">{kunciTarik.entri.pesan}</Alert>}
+              {kunciTarik.entri?.pesan && <Alert severity="warning">{kunciTarik.entri.pesan}</Alert>}
               {galatTarik && <Alert severity="error">{galatTarik}</Alert>}
               {ringkas?.rekening_aktif && (
                 <Paper variant="outlined" sx={{ p: 1.5 }}>
