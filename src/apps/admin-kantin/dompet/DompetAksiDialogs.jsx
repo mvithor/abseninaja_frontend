@@ -78,7 +78,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-topup-dompet">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle id="judul-topup-dompet">Top-Up Saldo Siswa</DialogTitle>
+        <DialogTitle id="judul-topup-dompet">Top-Up Saldo Murid</DialogTitle>
         <DialogContent dividers>
           {kunciTopup.entri && (
             <Alert severity="warning" sx={{ mb: 2 }}>
@@ -209,7 +209,7 @@ export const AturPinDialog = ({ buka, siswa, dompet, sibuk = false, errorServer 
   return (
     <Dialog open={buka} onClose={sibuk ? undefined : onTutup} maxWidth="xs" fullWidth aria-labelledby="judul-pin-dompet">
       <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle id="judul-pin-dompet">{punyaPin ? 'Ubah PIN Dompet Siswa' : 'Atur PIN Awal Dompet'}</DialogTitle>
+        <DialogTitle id="judul-pin-dompet">{punyaPin ? 'Ubah PIN Dompet Murid' : 'Atur PIN Awal Dompet'}</DialogTitle>
         <DialogContent dividers>
           {pesanError && (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -317,7 +317,7 @@ export const AturLimitDialog = ({ buka, siswa, dompet, sibuk = false, errorServe
             </Alert>
           )}
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Siswa: <strong>{siswa?.nama || '-'}</strong>
+            Murid: <strong>{siswa?.nama || '-'}</strong>
           </Typography>
           <Stack spacing={2}>
             <FormControlLabel
@@ -371,7 +371,7 @@ export const DetailDompetDialog = ({ buka, detail, isLoading = false, errorMessa
 
   return (
     <Dialog open={buka} onClose={onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-detail-dompet">
-      <DialogTitle id="judul-detail-dompet">Detail Dompet Siswa</DialogTitle>
+      <DialogTitle id="judul-detail-dompet">Detail Dompet Murid</DialogTitle>
       <DialogContent dividers>
         {!isLoading && errorMessage && (
           <Alert

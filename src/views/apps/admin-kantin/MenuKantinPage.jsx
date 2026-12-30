@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, MenuItem } from '@mui/material';
-import { IconPlus } from '@tabler/icons-react';
+import { MenuItem } from '@mui/material';
 import Alerts from 'src/components/alerts/Alerts';
-import AddButton from 'src/components/button-group/AddButton';
-import SearchButton from 'src/components/button-group/SearchButton';
 import PageContainer from 'src/components/container/PageContainer';
 import DialogKonfirmasi from 'src/components/dialog/DialogKonfirmasi';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import ParentCard from 'src/components/shared/ParentCard';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import { KolomCari } from 'src/components/ui/Alat';
+import { TombolTambah } from 'src/apps/admin-sekolah/data-sekolah/bagian';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import { muatUlangDaftarLayar } from 'src/components/berkas/muatUlangDaftar';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanAlert from 'src/hooks/usePesanAlert';
@@ -207,74 +208,77 @@ const MenuKantinPage = () => {
 
   return (
     <PageContainer title="Katalog Menu Kantin" description="Kelola daftar menu makanan dan minuman kantin">
-      <ParentCard title="Katalog Menu Kantin">
-        <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 2,
-            mb: 2,
-          }}
-        >
-          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-            <SearchButton
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(0);
-              }}
-              placeholder="Cari nama menu..."
-            />
-            <CustomSelect
-              size="small"
-              displayEmpty
-              value={kategori}
-              onChange={(e) => {
-                setKategori(e.target.value);
-                setPage(0);
-              }}
-              sx={{ minWidth: 160 }}
-            >
-              <MenuItem value="">Semua Kategori</MenuItem>
-              {KATEGORI_MENU.map((kat) => (
-                <MenuItem key={kat.kode} value={kat.kode}>
-                  {kat.label}
-                </MenuItem>
-              ))}
-            </CustomSelect>
-          </Box>
-
-          <AddButton
-            icon={<IconPlus size={20} color="white" />}
-            disabled={!unitAktif}
-            onClick={() => bukaDialogMenu('buat', null)}
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Katalog Menu Kantin"
+            sub={[
+              ...(menuQuery.data !== undefined && !menuQuery.isError ? [`${total} menu terdaftar`] : []),
+              'Kelola daftar makanan, minuman, harga, dan ketersediaan untuk kasir POS.',
+            ]}
           >
-            Tambah Menu
-          </AddButton>
-        </Box>
+            <TombolTambah
+              label="Tambah menu"
+              nonaktif={!unitAktif}
+              onClick={() => bukaDialogMenu('buat', null)}
+            />
+          </KepalaHalaman>
 
-        <MenuTable
-          items={items}
-          total={total}
-          page={page}
-          rowsPerPage={rowsPerPage}
-          onChangePage={(_, newPage) => setPage(newPage)}
-          onChangeRowsPerPage={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
-          }}
-          onEdit={(item) => bukaDialogMenu('ubah', item)}
-          onHapus={(item) => setTargetHapus(item)}
-          unitAktif={unitAktif}
-          isLoading={menuQuery.isLoading}
-          isError={menuQuery.isError}
-          errorMessage={pesanGalatKantin(menuQuery.error, 'Gagal memuat daftar menu kantin.')}
-        />
-      </ParentCard>
+          <Alerts key={`${kunciSukses}-${kunciError}`} error={error} success={success} />
+
+          <section className="ktn-kartu">
+            <div className="ktn-bilah">
+              <div className="ktn-bilah-kiri">
+                <KolomCari
+                  nilai={searchQuery}
+                  onUbah={(val) => {
+                    setSearchQuery(val);
+                    setPage(0);
+                  }}
+                  petunjuk="Cari nama menu..."
+                  label="Cari nama menu"
+                />
+                <CustomSelect
+                  size="small"
+                  displayEmpty
+                  value={kategori}
+                  onChange={(e) => {
+                    setKategori(e.target.value);
+                    setPage(0);
+                  }}
+                  sx={{ minWidth: 170 }}
+                >
+                  <MenuItem value="">Semua Kategori</MenuItem>
+                  {KATEGORI_MENU.map((kat) => (
+                    <MenuItem key={kat.kode} value={kat.kode}>
+                      {kat.label}
+                    </MenuItem>
+                  ))}
+                </CustomSelect>
+              </div>
+            </div>
+
+            <MenuTable
+              items={items}
+              total={total}
+              page={page}
+              rowsPerPage={rowsPerPage}
+              onChangePage={(_, newPage) => setPage(newPage)}
+              onChangeRowsPerPage={(e) => {
+                setRowsPerPage(parseInt(e.target.value, 10));
+                setPage(0);
+              }}
+              onEdit={(item) => bukaDialogMenu('ubah', item)}
+              onHapus={(item) => setTargetHapus(item)}
+              unitAktif={unitAktif}
+              isLoading={menuQuery.isLoading}
+              isError={menuQuery.isError}
+              errorMessage={pesanGalatKantin(menuQuery.error, 'Gagal memuat daftar menu kantin.')}
+              onCobaLagi={() => menuQuery.refetch()}
+            />
+          </section>
+        </div>
+      </Bingkai>
 
       <MenuFormDialog
         buka={dialogForm.buka}

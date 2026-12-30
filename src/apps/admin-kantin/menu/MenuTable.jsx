@@ -1,11 +1,12 @@
 import PropTypes from 'prop-types';
 import {
+  Alert,
   Avatar,
   Box,
+  Button,
   Chip,
   CircularProgress,
   IconButton,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -49,58 +50,45 @@ const MenuTable = ({
   isLoading,
   isError,
   errorMessage,
+  onCobaLagi,
 }) => {
   const baseIndex = page * rowsPerPage;
 
   return (
-    <Paper variant="outlined">
-      <TableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  No
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Nama Menu
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Kategori
-                </Typography>
-              </TableCell>
-              <TableCell align="right">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Harga
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Aksi
-                </Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
+    <TableContainer>
+      <Table>
+        <TableHead>
+          <TableRow>
+            <TableCell>No</TableCell>
+            <TableCell>Nama Menu</TableCell>
+            <TableCell align="center">Kategori</TableCell>
+            <TableCell align="right">Harga</TableCell>
+            <TableCell align="center">Status</TableCell>
+            <TableCell align="center">Aksi</TableCell>
+          </TableRow>
+        </TableHead>
           <TableBody>
             {isLoading ? (
               <BarisTengah>
                 <CircularProgress />
               </BarisTengah>
             ) : isError ? (
-              <BarisTengah>
-                <Typography color="error" variant="h6">
-                  {errorMessage}
-                </Typography>
-              </BarisTengah>
+              <TableRow>
+                <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                  <Alert
+                    severity="error"
+                    action={
+                      onCobaLagi ? (
+                        <Button color="inherit" size="small" onClick={onCobaLagi}>
+                          Coba lagi
+                        </Button>
+                      ) : null
+                    }
+                  >
+                    {errorMessage}
+                  </Alert>
+                </TableCell>
+              </TableRow>
             ) : items.length === 0 ? (
               <BarisTengah>
                 <Typography variant="h6" color="text.secondary">
@@ -186,7 +174,6 @@ const MenuTable = ({
           </TableFooter>
         </Table>
       </TableContainer>
-    </Paper>
   );
 };
 
@@ -203,6 +190,7 @@ MenuTable.propTypes = {
   isLoading: PropTypes.bool,
   isError: PropTypes.bool,
   errorMessage: PropTypes.string,
+  onCobaLagi: PropTypes.func,
 };
 
 export default MenuTable;

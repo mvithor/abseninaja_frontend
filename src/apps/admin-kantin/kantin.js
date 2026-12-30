@@ -109,12 +109,56 @@ export const metaKategoriMenu = (kategori) => {
   return ketemu ? ketemu.label : kategori || '-';
 };
 
-export const metaJenisTransaksi = (jenis) => {
+export const metaJenisTransaksi = (jenis, tipeMutasi = null) => {
   if (jenis === 'BELANJA') return { label: 'Belanja Kasir', color: 'primary', tanda: '-' };
   if (jenis === 'TOPUP') return { label: 'Top-Up Saldo', color: 'success', tanda: '+' };
-  if (jenis === 'REVERSAL') return { label: 'Reversal / Refund', color: 'warning', tanda: '+' };
+  if (jenis === 'REVERSAL') {
+    return {
+      label: 'Reversal / Refund',
+      color: 'warning',
+      tanda: tipeMutasi === 'DEBIT' ? '-' : '+',
+    };
+  }
   if (jenis === 'REFUND') return { label: 'Pengembalian Saldo', color: 'info', tanda: '-' };
   return { label: jenis || '-', color: 'default', tanda: '' };
+};
+
+export const labelStatusMurid = (status) => {
+  if (status === 'aktif') return 'Aktif';
+  if (status === 'nonaktif') return 'Nonaktif';
+  if (status === 'alumni') return 'Lulus';
+  if (status === 'mutasi_keluar') return 'Pindah / Keluar';
+  return status || '-';
+};
+
+export const labelTahapPg = (tahap) => {
+  if (!tahap) return '';
+  const peta = {
+    BELUM_DIKIRIM: 'Belum dikirim ke PG',
+    SEDANG_KIRIM_PG: 'Sedang mengirim ke PG',
+    MENUNGGU_APPROVE_PG: 'Menunggu persetujuan PG',
+    SEDANG_APPROVE_PG: 'Sedang menyetujui di PG',
+    TERKIRIM_PG: 'Terkirim ke PG',
+    DITAHAN_CHARGEBACK: 'Ditahan karena chargeback',
+    DITOLAK_AUTH_PG_401: 'Kredensial PG ditolak (401)',
+    DITOLAK_AUTH_PG_403: 'Akses PG ditolak (403)',
+  };
+  return peta[tahap] || tahap.replaceAll('_', ' ');
+};
+
+export const labelSumberUnitTransaksi = (trx) => {
+  if (trx?.kantin?.nama_kantin) return trx.kantin.nama_kantin;
+  if (trx?.jenis_transaksi === 'TOPUP') {
+    const kode = String(trx.kode_transaksi || '');
+    const kunci = String(trx.idempotency_key || '');
+    const catatan = String(trx.catatan || '');
+    if (kode.startsWith('TPG-') || kunci.startsWith('pg:') || /^Top-up\s+(QRIS|VA)\b/i.test(catatan)) {
+      return 'Isi Saldo Daring (PG)';
+    }
+    return 'Loket Sekolah';
+  }
+  if (trx?.jenis_transaksi === 'REFUND') return 'Pengembalian Saldo';
+  return '-';
 };
 
 export const metaStatusPencairan = (status) => {
@@ -411,7 +455,7 @@ export const bangunPayloadLimit = ({ tanpaBatas, limit_harian }) => ({
 });
 
 export const validasiTopup = ({ siswa, nominal, catatan }) => {
-  if (!siswa?.id) return 'Pilih siswa penerima top-up terlebih dahulu.';
+  if (!siswa?.id) return 'Pilih murid penerima top-up terlebih dahulu.';
   const angka = Number(nominal);
   if (!Number.isInteger(angka) || angka <= 0) {
     return 'Nominal top-up harus berupa bilangan bulat lebih dari 0 rupiah.';
@@ -438,11 +482,11 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
  */
 export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
-  if (!siswa?.id) return 'Pilih atau scan kartu siswa terlebih dahulu.';
+  if (!siswa?.id) return 'Pilih atau scan kartu murid terlebih dahulu.';
   if (muridTidakAktif(siswa)) return 'Status murid ini tidak aktif sehingga tidak dapat bertransaksi di kantin.';
-  if (!dompet) return 'Siswa ini belum memiliki dompet aktif. Silakan top-up atau atur PIN dompet terlebih dahulu.';
-  if (!dompet.is_aktif) return 'Dompet siswa sedang dinonaktifkan.';
-  if (!dompet.punya_pin) return 'PIN dompet siswa belum diatur. Atur PIN terlebih dahulu di menu Dompet Siswa.';
+  if (!dompet) return 'Murid ini belum memiliki dompet aktif. Silakan top-up atau atur PIN dompet terlebih dahulu.';
+  if (!dompet.is_aktif) return 'Dompet murid sedang dinonaktifkan.';
+  if (!dompet.punya_pin) return 'PIN dompet murid belum diatur. Atur PIN terlebih dahulu di menu Dompet Murid.';
   if (dompet.terkunci_sampai && new Date(dompet.terkunci_sampai).getTime() > now.getTime()) {
     return 'Dompet terkunci sementara akibat batas percobaan PIN salah.';
   }
@@ -450,14 +494,14 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
   if (totalNominal <= 0) return 'Total belanja harus lebih dari Rp 0.';
   if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
-    return `Saldo siswa (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
+    return `Saldo murid (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
   }
   const sisa = kirimUlang ? null : sisaLimitHarian(dompet, pemakaianHariIni);
   if (sisa !== null && totalNominal > sisa) {
-    return `Total belanja melebihi sisa limit harian siswa (${formatRupiah(sisa)}).`;
+    return `Total belanja melebihi sisa limit harian murid (${formatRupiah(sisa)}).`;
   }
   if (!POLA_PIN.test(String(pin ?? ''))) {
-    return 'PIN siswa wajib berupa 6 digit angka.';
+    return 'PIN murid wajib berupa 6 digit angka.';
   }
   return '';
 };
@@ -520,7 +564,7 @@ export const bacaStatusGerbangKantin = ({ isError, error, profilData }) => {
         judul: 'Akun admin kantin belum ditautkan ke unit kantin',
         keterangan:
           error?.response?.data?.msg ||
-          'Hubungi Admin Sekolah untuk menautkan akun Anda ke unit kantin terlebih dahulu.',
+          'Hubungi Admin Sekolah untuk menautkan akun ini ke unit kantin terlebih dahulu.',
         unitAktif: false,
       };
     }
@@ -530,14 +574,14 @@ export const bacaStatusGerbangKantin = ({ isError, error, profilData }) => {
         judul: 'Akses Portal Admin Kantin ditolak',
         keterangan:
           error?.response?.data?.msg ||
-          'Akun admin kantin Anda sedang dinonaktifkan atau tidak memiliki akses ke portal ini.',
+          'Akun admin kantin sedang dinonaktifkan atau tidak memiliki akses ke portal ini.',
         unitAktif: false,
       };
     }
     return {
       status: 'galat',
       judul: 'Gagal memuat profil unit kantin',
-      keterangan: pesanGalatKantin(error, 'Periksa koneksi internet Anda lalu coba lagi.'),
+      keterangan: pesanGalatKantin(error, 'Periksa koneksi internet lalu coba lagi.'),
       unitAktif: false,
     };
   }
@@ -548,7 +592,7 @@ export const bacaStatusGerbangKantin = ({ isError, error, profilData }) => {
     judul: '',
     keterangan: unitAktif
       ? ''
-      : 'Unit kantin sedang dinonaktifkan oleh Admin Sekolah. Anda tetap dapat melihat profil, riwayat transaksi, pencairan, dan laporan rekonsiliasi, namun kasir POS, kelola menu, dan dompet siswa dikunci sementara.',
+      : 'Unit kantin sedang dinonaktifkan oleh Admin Sekolah. Profil, riwayat transaksi, dan laporan rekonsiliasi tetap dapat dilihat, namun kasir POS, kelola menu, pencairan, dan dompet murid dikunci sementara.',
     unitAktif,
   };
 };

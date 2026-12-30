@@ -1,7 +1,7 @@
 // Kerangka mana yang dipakai sebuah alamat untuk akun ini, dibaca FullLayout (yang memasang kerangkanya).
 import {
-  pakaiIsiDesainPresensi, pakaiKerangkaAdmin, pakaiKerangkaBk, pakaiKerangkaGuru, pakaiKerangkaKepsek, pakaiKerangkaPresensi,
-  pakaiKerangkaWaka, pakaiKerangkaBersama,
+  pakaiIsiDesainPresensi, pakaiKerangkaAdmin, pakaiKerangkaBk, pakaiKerangkaGuru, pakaiKerangkaKantin, pakaiKerangkaKepsek,
+  pakaiKerangkaPresensi, pakaiKerangkaWaka, pakaiKerangkaBersama,
 } from '../../theme/admin/rute.js';
 import { berkerangkaGuru, canAccessPortal, hanyaPortalPresensi } from '../../portals/registry.js';
 
@@ -17,9 +17,10 @@ const kerangkaMilik = (user) => {
   return hanyaPortalPresensi(user) ? 'presensi' : null;
 };
 
-/** 'admin', 'waka', 'bk', 'kepsek', 'guru', 'presensi', 'pegawai', atau null (kerangka lama). */
+/** 'admin', 'kantin', 'waka', 'bk', 'kepsek', 'guru', 'presensi', 'pegawai', atau null (kerangka lama). */
 export default function pilihKerangka(jalur, user) {
   if (pakaiKerangkaAdmin(jalur, user?.role)) return 'admin';
+  if (pakaiKerangkaKantin(jalur, user?.role)) return 'kantin';
   if (pakaiKerangkaWaka(jalur, canAccessPortal(user, 'waka-kurikulum'))) return 'waka';
   if (pakaiKerangkaBk(jalur, canAccessPortal(user, 'guru-bk'))) return 'bk';
   // Portal guru sekolah atau portal yang hanya berisi Arsip.

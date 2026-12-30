@@ -57,7 +57,7 @@ const ResetPinSekolahDialog = ({ buka, siswa, sibuk = false, errorServer = '', o
           </Paper>
 
           <Alert severity="info" sx={{ mb: 2 }}>
-            Reset PIN oleh Admin Sekolah mengganti PIN siswa tanpa PIN lama sekaligus membuka kunci bila akun sempat terkunci karena salah PIN. Semua perubahan tercatat di audit log.
+            Reset PIN oleh Admin Sekolah mengganti PIN murid tanpa PIN lama sekaligus membuka kunci bila akun sempat terkunci karena salah PIN. Semua perubahan tercatat di audit log.
           </Alert>
 
           <Stack spacing={2}>
@@ -86,7 +86,7 @@ const ResetPinSekolahDialog = ({ buka, siswa, sibuk = false, errorServer = '', o
                 id="alasan_reset_pin"
                 value={alasan}
                 onChange={(e) => setAlasan(e.target.value)}
-                placeholder="Contoh: Siswa lupa PIN kartu pelajar / terkunci"
+                placeholder="Contoh: Murid lupa PIN kartu pelajar / terkunci"
                 inputProps={{ maxLength: BATAS_KANTIN_SEKOLAH.ALASAN_RESET_PIN_MAX }}
                 multiline
                 minRows={2}

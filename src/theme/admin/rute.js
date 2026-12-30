@@ -28,6 +28,7 @@ export const RUTE_ISI_DESAIN = Object.freeze([
   `${AKAR_ADMIN}/kelas`, `${AKAR_ADMIN}/tingkat`, `${AKAR_ADMIN}/jurusan`, `${AKAR_ADMIN}/wali-kelas`,
   `${AKAR_ADMIN}/perizinan-pegawai`,
   `${AKAR_ADMIN}/hari`, `${AKAR_ADMIN}/kategori-waktu`, `${AKAR_ADMIN}/tahun-ajaran`, `${AKAR_ADMIN}/semester-ajaran`,
+  `${AKAR_ADMIN}/kantin`, `${AKAR_ADMIN}/kantin/dompet`, `${AKAR_ADMIN}/kantin/transaksi`, `${AKAR_ADMIN}/kantin/pencairan`,
   ...RUAS_PENYUSUNAN.map((ruas) => `${AKAR_ADMIN}/${ruas}`),
 ]);
 
@@ -186,6 +187,13 @@ export const pakaiIsiDesainBk = (jalur) => {
   if (RUTE_DESAIN_BK_PERSIS.includes(rapi)) return true;
   return AWALAN_RINCIAN_BK.some((awalan) => rapi.startsWith(awalan) && !rapi.slice(awalan.length).includes('/'));
 };
+
+/** Portal Admin Kantin memakai kerangka desain terbaru di akarnya sendiri (`/dashboard/admin-kantin`). */
+export const AKAR_KANTIN = '/dashboard/admin-kantin';
+export const pakaiKerangkaKantin = (jalur, peran) => (
+  peran === 'admin kantin' && diBawah(rapikanJalur(jalur), AKAR_KANTIN)
+);
+export const pakaiIsiDesainKantin = (jalur) => diBawah(rapikanJalur(jalur), AKAR_KANTIN);
 
 /**
  * Kunci pemasangan halaman. Pencarian dapat membuka rincian A lalu rincian B pada rute yang sama; halaman edit

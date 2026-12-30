@@ -332,7 +332,11 @@ export const hasilBuatTagihan = (err) => {
   }
   if (status === 409) return pasti('Permintaan tagihan masih diproses. Periksa daftar tagihan sesaat lagi.');
   if (status === 422) {
-    const pesan = data?.errors?.[0]?.message || data?.msg || 'Nominal atau metode pembayaran tidak diterima.';
+    const galatObjek =
+      data?.errors && !Array.isArray(data.errors) && typeof data.errors === 'object'
+        ? Object.values(data.errors)[0]
+        : '';
+    const pesan = data?.errors?.[0]?.message || galatObjek || data?.msg || 'Nominal atau metode pembayaran tidak diterima.';
     return pasti('Tagihan belum dibuat. Periksa isian.', String(pesan));
   }
   if (status === 429) return pasti('Terlalu banyak percobaan membuat tagihan. Tunggu sebentar lalu coba lagi.');
@@ -395,7 +399,7 @@ export const cocokNamaWali = (namaRekening, namaWali) => {
 export const galatIsianRefund = ({ kodeBank, nomorRekening, namaPemilik }) => {
   if (!String(kodeBank || '').trim()) return 'Pilih bank tujuan pengembalian.';
   const nomor = String(nomorRekening || '').replace(/[\s-]+/g, '').trim();
-  if (!/^\d{6,30}$/.test(nomor)) return 'Nomor rekening harus berisi 6 sampai 30 digit angka.';
+  if (!/^\d{6,25}$/.test(nomor)) return 'Nomor rekening harus berisi 6 sampai 25 digit angka.';
   if (String(namaPemilik || '').trim().length < 3) return 'Isi nama pemilik rekening minimal 3 karakter.';
   return '';
 };
@@ -404,19 +408,27 @@ export const hasilAjukanRefund = (err) => {
   const status = err?.response?.status;
   const data = err?.response?.data;
   if (status === 403 && data?.kode === 'BUKAN_WALI_UTAMA') {
-    return 'Pengembalian saldo murid hanya dapat diajukan oleh wali utama.';
+    return pasti('Pengembalian saldo murid hanya dapat diajukan oleh wali utama.');
   }
   if (status === 422 && data?.kode === 'MURID_MASIH_AKTIF') {
-    return 'Pengembalian saldo baru dapat diajukan setelah sekolah menandai murid lulus atau pindah.';
+    return pasti('Pengembalian saldo baru dapat diajukan setelah sekolah menandai murid lulus atau pindah.');
   }
   if (status === 422 && data?.kode === 'SALDO_KOSONG') {
-    return data?.msg || 'Saldo murid tidak mencukupi untuk dikembalikan.';
+    return pasti(data?.msg || 'Saldo murid tidak mencukupi untuk dikembalikan.');
   }
   if (status === 409 && data?.kode === 'PENGEMBALIAN_SUDAH_DIAJUKAN') {
-    return 'Pengajuan pengembalian saldo untuk murid ini sedang diproses.';
+    return pasti('Pengajuan pengembalian saldo untuk murid ini sedang diproses.');
   }
-  if (status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
-  if (status === 503) return 'Layanan pembayaran sedang sibuk. Coba lagi sebentar.';
-  if (!err?.response) return 'Tidak dapat terhubung ke server. Periksa koneksi internet.';
-  return data?.msg || 'Pengajuan pengembalian saldo gagal dikirim.';
+  if (status === 429) return pasti('Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.');
+  if (status === 503 && (data?.kode === 'LAYANAN_SEMENTARA' || data?.msg === 'Layanan sibuk, coba lagi')) {
+    return pasti('Layanan sibuk, pengajuan belum diproses. Coba lagi sebentar.');
+  }
+  if (adalahHasilTidakPasti(err)) {
+    return {
+      pesan: 'Belum dapat dipastikan apakah pengajuan pengembalian saldo sudah tercatat. Periksa daftar pengembalian sebelum mengirim ulang.',
+      isian: '',
+      takPasti: true,
+    };
+  }
+  return pasti(data?.msg || 'Pengajuan pengembalian saldo belum dapat dikirim.');
 };

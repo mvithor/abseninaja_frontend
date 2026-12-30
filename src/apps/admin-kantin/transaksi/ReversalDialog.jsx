@@ -57,14 +57,14 @@ const ReversalDialog = ({ buka, transaksi, sibuk = false, errorServer = '', onKi
             </Alert>
           )}
           <Alert severity="warning" sx={{ mb: 2 }}>
-            Reversal akan mengembalikan saldo ke dompet siswa dan mengurangi saldo mengendap kantin melalui baris ledger pembalik. Setiap transaksi hanya dapat direversal satu kali.
+            Reversal akan mengembalikan saldo ke dompet murid dan mengurangi saldo mengendap kantin melalui baris ledger pembalik. Setiap transaksi hanya dapat direversal satu kali.
           </Alert>
           <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
             <Typography variant="body2" color="text.secondary">
               Kode Transaksi: <strong>{transaksi?.kode_transaksi || '-'}</strong>
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Siswa: <strong>{transaksi?.siswa?.nama || '-'}</strong>
+              Murid: <strong>{transaksi?.siswa?.nama || '-'}</strong>
             </Typography>
             <Typography variant="h5" fontWeight={700} color="primary.main" sx={{ mt: 0.75 }}>
               {formatRupiah(transaksi?.nominal ?? 0)}

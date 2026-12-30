@@ -32,13 +32,15 @@ import {
 } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
 import CancelButton from 'src/components/button-group/CancelButton';
-import SearchButton from 'src/components/button-group/SearchButton';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomTextField from 'src/components/forms/theme-elements/CustomTextField';
 import PageContainer from 'src/components/container/PageContainer';
-import DashboardCard from 'src/components/shared/DashboardCard';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import { KolomCari } from 'src/components/ui/Alat';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
@@ -269,333 +271,374 @@ const KasirPosPage = () => {
       : 0;
 
   return (
-    <PageContainer title="Kasir POS Kantin" description="Point of Sale pembayaran kartu & PIN siswa">
-      <Box sx={{ pb: 5 }}>
-        <Stack spacing={2.5}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-          <Box>
-            <Typography variant="h4">Kasir POS · {profil?.kantin?.nama_kantin || 'Kantin'}</Typography>
-            <Typography variant="body2" color="text.secondary">
-              Scan kode QR kartu siswa, susun pesanan, lalu otorisasi dengan PIN 6 digit siswa.
-            </Typography>
-          </Box>
-          <Chip
-            color="primary"
-            variant="outlined"
-            label={`Saldo Mengendap: ${formatRupiah(profil?.kantin?.saldo_mengendap ?? 0)}`}
-          />
-        </Box>
+    <PageContainer title="Kasir POS Kantin" description="Point of Sale pembayaran kartu & PIN murid">
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul={`Kasir POS · ${profil?.kantin?.nama_kantin || 'Kantin'}`}
+            sub={['Scan kode QR kartu murid, susun pesanan, lalu otorisasi dengan PIN 6 digit murid.']}
+          >
+            <div className="ktn-pil">
+              <span>Saldo Mengendap:</span>
+              <strong>{formatRupiah(profil?.kantin?.saldo_mengendap ?? 0)}</strong>
+            </div>
+          </KepalaHalaman>
 
-        <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
-        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
+          <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
-        <Grid container spacing={2.5} alignItems="flex-start">
-          {/* Kolom Kiri: Katalog Menu Tersedia */}
-          <Grid size={{ xs: 12, lg: 7 }}>
-            <DashboardCard title="Katalog Menu" subtitle="Pilih menu yang tersedia untuk ditambahkan ke keranjang">
-              <Stack spacing={2}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-                  <SearchButton
-                    value={cariMenu}
-                    onChange={(e) => setCariMenu(e.target.value)}
-                    placeholder="Cari menu kasir..."
-                  />
-                  <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-                    <Chip
-                      label="Semua"
-                      clickable
-                      color={kategori === '' ? 'primary' : 'default'}
-                      variant={kategori === '' ? 'filled' : 'outlined'}
-                      onClick={() => setKategori('')}
+          <Grid container spacing={2.5} alignItems="flex-start">
+            {/* Kolom Kiri: Katalog Menu Tersedia */}
+            <Grid size={{ xs: 12, lg: 7 }}>
+              <section className="ktn-kartu">
+                <div className="ktn-kartu-judul">
+                  <div>
+                    <h2>Katalog menu</h2>
+                    <p>Pilih menu yang tersedia untuk ditambahkan ke keranjang.</p>
+                  </div>
+                </div>
+                <Stack spacing={2}>
+                  <div className="ktn-bilah" style={{ marginBottom: 0 }}>
+                    <KolomCari
+                      nilai={cariMenu}
+                      onUbah={setCariMenu}
+                      petunjuk="Cari menu kasir..."
+                      label="Cari menu kasir"
                     />
-                    {KATEGORI_MENU.map((k) => (
+                    <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
                       <Chip
-                        key={k.kode}
-                        label={k.label}
+                        label="Semua"
                         clickable
-                        color={kategori === k.kode ? 'primary' : 'default'}
-                        variant={kategori === k.kode ? 'filled' : 'outlined'}
-                        onClick={() => setKategori(k.kode)}
+                        color={kategori === '' ? 'primary' : 'default'}
+                        variant={kategori === '' ? 'filled' : 'outlined'}
+                        onClick={() => setKategori('')}
                       />
-                    ))}
-                  </Stack>
-                </Box>
+                      {KATEGORI_MENU.map((k) => (
+                        <Chip
+                          key={k.kode}
+                          label={k.label}
+                          clickable
+                          color={kategori === k.kode ? 'primary' : 'default'}
+                          variant={kategori === k.kode ? 'filled' : 'outlined'}
+                          onClick={() => setKategori(k.kode)}
+                        />
+                      ))}
+                    </Stack>
+                  </div>
 
-                {!unitAktif ? (
-                  <Alert severity="warning">Unit kantin sedang nonaktif. Layar kasir dikunci.</Alert>
-                ) : menuQuery.isLoading ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
-                    <CircularProgress />
-                  </Box>
-                ) : menuQuery.isError && menuTampil.length === 0 ? (
-                  <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
-                ) : menuTampil.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 5 }}>
-                    Tidak ada menu tersedia yang cocok.
-                  </Typography>
-                ) : (
-                  <Grid container spacing={1.5}>
-                    {menuTampil.map((menu) => {
-                      const qty = qtyPerMenu.get(menu.id) || 0;
-                      return (
-                        <Grid key={menu.id} size={{ xs: 12, sm: 6, md: 4 }}>
-                          <Paper
-                            variant="outlined"
-                            sx={{
-                              height: '100%',
-                              overflow: 'hidden',
-                              borderColor: qty > 0 ? 'primary.main' : 'divider',
-                              bgcolor: qty > 0 ? 'primary.light' : 'background.paper',
-                              transition: 'border-color .15s',
-                              '&:hover': { borderColor: 'primary.main' },
-                            }}
-                          >
-                            <CardActionArea
-                              onClick={() => setKeranjang((prev) => tambahItemKeranjang(prev, menu))}
+                  {!unitAktif ? (
+                    <Alert severity="warning">Unit kantin sedang nonaktif. Layar kasir dikunci.</Alert>
+                  ) : menuQuery.isLoading ? (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 5 }}>
+                      <CircularProgress />
+                    </Box>
+                  ) : menuQuery.isError && menuTampil.length === 0 ? (
+                    <Alert
+                      severity="error"
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => menuQuery.refetch()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                    >
+                      {pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}
+                    </Alert>
+                  ) : menuTampil.length === 0 ? (
+                    <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 5 }}>
+                      Tidak ada menu tersedia yang cocok.
+                    </Typography>
+                  ) : (
+                    <Grid container spacing={1.5}>
+                      {menuTampil.map((menu) => {
+                        const qty = qtyPerMenu.get(menu.id) || 0;
+                        return (
+                          <Grid key={menu.id} size={{ xs: 12, sm: 6, md: 4 }}>
+                            <Box
+                              className="ktn-menu-item"
                               sx={{
-                                p: 1.75,
                                 height: '100%',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                alignItems: 'stretch',
-                                justifyContent: 'space-between',
+                                overflow: 'hidden',
+                                borderColor: qty > 0 ? 'primary.main' : undefined,
+                                bgcolor: qty > 0 ? 'primary.light' : undefined,
                               }}
                             >
-                              <Box>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.75 }}>
-                                  <Chip size="small" label={metaKategoriMenu(menu.kategori)} variant="outlined" />
-                                  {qty > 0 && <Chip size="small" color="primary" label={`${qty}x`} />}
+                              <CardActionArea
+                                onClick={() => setKeranjang((prev) => tambahItemKeranjang(prev, menu))}
+                                sx={{
+                                  p: 1.75,
+                                  height: '100%',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'stretch',
+                                  justifyContent: 'space-between',
+                                }}
+                              >
+                                <Box>
+                                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 0.75 }}>
+                                    <Chip size="small" label={metaKategoriMenu(menu.kategori)} variant="outlined" />
+                                    {qty > 0 && <Chip size="small" color="primary" label={`${qty}x`} />}
+                                  </Box>
+                                  <Box sx={{ mb: 1 }}>
+                                    <FotoMenu src={menu.foto_url} nama={menu.nama_menu} />
+                                  </Box>
+                                  <Typography variant="subtitle2" fontWeight={700}>
+                                    {menu.nama_menu}
+                                  </Typography>
                                 </Box>
-                                <Box sx={{ mb: 1 }}>
-                                  <FotoMenu src={menu.foto_url} nama={menu.nama_menu} />
-                                </Box>
-                                <Typography variant="subtitle2" fontWeight={700}>
-                                  {menu.nama_menu}
+                                <Typography variant="h6" color="primary.main" sx={{ mt: 1.5 }}>
+                                  {formatRupiah(menu.harga)}
                                 </Typography>
-                              </Box>
-                              <Typography variant="h6" color="primary.main" sx={{ mt: 1.5 }}>
-                                {formatRupiah(menu.harga)}
-                              </Typography>
-                            </CardActionArea>
-                          </Paper>
-                        </Grid>
-                      );
-                    })}
-                  </Grid>
-                )}
-
-                {unitAktif && menuTampil.length > 0 && menuQuery.isError && (
-                  <Alert severity="error">{pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}</Alert>
-                )}
-                {unitAktif && menuQuery.hasNextPage && (
-                  <Button
-                    variant="outlined"
-                    disabled={menuQuery.isFetchingNextPage}
-                    onClick={() => menuQuery.fetchNextPage()}
-                  >
-                    Muat Menu Lainnya ({menuTampil.length} dari {totalMenu})
-                  </Button>
-                )}
-              </Stack>
-            </DashboardCard>
-          </Grid>
-
-          {/* Kolom Kanan: Identitas Siswa, Info Dompet, & Keranjang Checkout */}
-          <Grid size={{ xs: 12, lg: 5 }}>
-            <Stack spacing={2}>
-              {/* Pilih Siswa */}
-              <DashboardCard title="1. Identifikasi Pembeli">
-
-                <Box component="form" onSubmit={handleScanQrSubmit} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
-                  <CustomOutlinedInput
-                    size="small"
-                    value={kodeQrInput}
-                    onChange={(e) => setKodeQrInput(e.target.value)}
-                    placeholder="Scan / ketik kode QR kartu lalu Enter..."
-                    fullWidth
-                  />
-                  <Button type="submit" variant="outlined" startIcon={<IconQrcode size={18} />} disabled={!unitAktif}>
-                    Cek QR
-                  </Button>
-                </Box>
-
-                <Autocomplete
-                  size="small"
-                  options={saranSiswaQuery.data?.items || []}
-                  loading={saranSiswaQuery.isFetching}
-                  getOptionLabel={(opt) => `${opt.nama || '-'} (${opt.nis || 'Tanpa NISN'})`}
-                  onInputChange={(_, val) => setCariSiswaInput(val)}
-                  onChange={(_, val) => {
-                    if (val?.id) {
-                      setErrorMsg('');
-                      setTargetLookup({ siswa_id: val.id });
-                    }
-                  }}
-                  renderInput={(params) => (
-                    <CustomTextField {...params} label="Atau cari nama / NISN murid" placeholder="Ketik minimal 1 huruf..." />
+                              </CardActionArea>
+                            </Box>
+                          </Grid>
+                        );
+                      })}
+                    </Grid>
                   )}
-                />
 
-                {dompetQuery.isFetching && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.5 }}>
-                    <CircularProgress size={16} />
-                    <Typography variant="caption" color="text.secondary">
-                      Memuat dompet siswa...
-                    </Typography>
-                  </Box>
-                )}
-
-                {dompetQuery.isError && (
-                  <Alert severity="error" sx={{ mt: 1.5 }}>
-                    {pesanGalatKantin(dompetQuery.error, 'Siswa tidak ditemukan.')}
-                  </Alert>
-                )}
-
-                {siswaTerpilih && (
-                  <Paper variant="outlined" sx={{ p: 1.75, mt: 1.5 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
-                      <Box>
-                        <Typography variant="subtitle1" fontWeight={700}>
-                          {siswaTerpilih.nama}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          NISN: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
-                        </Typography>
-                      </Box>
-                      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap justifyContent="flex-end">
-                        {muridTidakAktif(siswaTerpilih) && (
-                          <Chip size="small" label="Murid Tidak Aktif" color="error" />
-                        )}
-                        <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
-                      </Stack>
-                    </Box>
-
-                    <Box sx={{ mt: 1.25 }}>
-                      <Typography variant="body2">
-                        Saldo Dompet: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
-                      </Typography>
-                      {dompet?.limit_harian !== null && dompet?.limit_harian !== undefined ? (
-                        <Box sx={{ mt: 1 }}>
-                          <Typography variant="caption" color="text.secondary">
-                            Terpakai hari ini: {formatRupiah(pemakaianHariIni)} / {formatRupiah(dompet.limit_harian)} (Sisa:{' '}
-                            <strong>{formatRupiah(sisaLimit)}</strong>)
-                          </Typography>
-                          <LinearProgress variant="determinate" value={persenLimit} sx={{ mt: 0.5, height: 6 }} />
-                        </Box>
-                      ) : (
-                        <Typography variant="caption" color="text.secondary">
-                          Limit harian: Tanpa batas · Terpakai hari ini: {formatRupiah(pemakaianHariIni)}
-                        </Typography>
+                  {unitAktif && menuTampil.length > 0 && menuQuery.isError && (
+                    <Alert
+                      severity="error"
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => menuQuery.refetch()}>
+                          Coba lagi
+                        </Button>
                       )}
-                    </Box>
-                  </Paper>
-                )}
-              </DashboardCard>
-
-              {/* Keranjang Belanja */}
-              <DashboardCard
-                title={`2. Keranjang Belanja (${ringkas.jumlahQty})`}
-                action={
-                  keranjang.length > 0 ? (
-                    <Button size="small" color="error" sx={{ textTransform: 'none' }} onClick={() => setKeranjang([])}>
-                      Kosongkan
+                    >
+                      {pesanGalatKantin(menuQuery.error, 'Gagal memuat menu kasir.')}
+                    </Alert>
+                  )}
+                  {unitAktif && menuQuery.hasNextPage && (
+                    <Button
+                      variant="outlined"
+                      disabled={menuQuery.isFetchingNextPage}
+                      onClick={() => menuQuery.fetchNextPage()}
+                    >
+                      Muat Menu Lainnya ({menuTampil.length} dari {totalMenu})
                     </Button>
-                  ) : null
-                }
-              >
+                  )}
+                </Stack>
+              </section>
+            </Grid>
 
-                {kunciBelanja.entri && (
-                  <Alert severity="warning" sx={{ mb: 1.5 }}>
-                    {kunciBelanja.entri.pesan}
-                  </Alert>
-                )}
+            {/* Kolom Kanan: Identitas Siswa, Info Dompet, & Keranjang Checkout */}
+            <Grid size={{ xs: 12, lg: 5 }}>
+              <Stack spacing={2.5}>
+                {/* Pilih Siswa */}
+                <section className="ktn-kartu">
+                  <div className="ktn-kartu-judul">
+                    <div>
+                      <h2>1. Identifikasi pembeli</h2>
+                      <p>Scan kartu QR murid atau cari berdasarkan nama / NISN.</p>
+                    </div>
+                  </div>
 
-                {keranjang.length === 0 ? (
-                  <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
-                    Klik menu di sebelah kiri untuk menambahkan pesanan.
-                  </Typography>
-                ) : (
-                  <Stack spacing={1.25}>
-                    {keranjang.map((it) => (
-                      <Box
-                        key={it.menu_id}
-                        sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}
-                      >
-                        <Box sx={{ minWidth: 0, flex: 1 }}>
-                          <Typography variant="body2" fontWeight={600} noWrap>
-                            {it.nama_menu}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {formatRupiah(it.harga)} x {it.jumlah} = {formatRupiah(it.harga * it.jumlah)}
-                          </Typography>
-                        </Box>
-                        <Stack direction="row" alignItems="center" spacing={0.5}>
-                          <IconButton
-                            size="small"
-                            aria-label="kurangi item"
-                            onClick={() => setKeranjang((prev) => ubahJumlahKeranjang(prev, it.menu_id, -1))}
-                          >
-                            <IconMinus size={16} />
-                          </IconButton>
-                          <Typography variant="body2" fontWeight={600} sx={{ minWidth: 20, textAlign: 'center' }}>
-                            {it.jumlah}
-                          </Typography>
-                          <IconButton
-                            size="small"
-                            aria-label="tambah item"
-                            onClick={() => setKeranjang((prev) => ubahJumlahKeranjang(prev, it.menu_id, 1))}
-                          >
-                            <IconPlus size={16} />
-                          </IconButton>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            aria-label="hapus item"
-                            onClick={() => setKeranjang((prev) => prev.filter((x) => x.menu_id !== it.menu_id))}
-                          >
-                            <IconTrash size={16} />
-                          </IconButton>
-                        </Stack>
-                      </Box>
-                    ))}
-
-                    <Divider />
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Typography variant="subtitle1" fontWeight={700}>
-                        Total Tagihan
-                      </Typography>
-                      <Typography variant="h4" color="primary.main" fontWeight={700}>
-                        {formatRupiah(ringkas.totalNominal)}
-                      </Typography>
-                    </Box>
-
+                  <Box component="form" onSubmit={handleScanQrSubmit} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
                     <CustomOutlinedInput
                       size="small"
-                      value={catatan}
-                      onChange={(e) => setCatatan(e.target.value)}
-                      placeholder="Catatan pesanan (opsional)"
-                      inputProps={{ maxLength: BATAS_KANTIN.CATATAN_MAX }}
+                      value={kodeQrInput}
+                      onChange={(e) => setKodeQrInput(e.target.value)}
+                      placeholder="Scan / ketik kode QR kartu lalu Enter..."
                       fullWidth
                     />
-
                     <Button
-                      variant="contained"
-                      size="large"
-                      startIcon={<IconShoppingCart size={20} />}
-                      disabled={!unitAktif || keranjang.length === 0}
-                      onClick={handleBukaKonfirmasiBayar}
-                      fullWidth
+                      type="submit"
+                      variant="outlined"
+                      startIcon={<IconQrcode size={18} />}
+                      disabled={!unitAktif}
+                      sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
                     >
-                      Bayar Sekarang (Verifikasi PIN)
+                      Cek QR
                     </Button>
-                  </Stack>
-                )}
-              </DashboardCard>
-            </Stack>
+                  </Box>
+
+                  <Autocomplete
+                    size="small"
+                    options={saranSiswaQuery.data?.items || []}
+                    loading={saranSiswaQuery.isFetching}
+                    getOptionLabel={(opt) => `${opt.nama || '-'} (${opt.nis || 'Tanpa NISN'})`}
+                    onInputChange={(_, val) => setCariSiswaInput(val)}
+                    onChange={(_, val) => {
+                      if (val?.id) {
+                        setErrorMsg('');
+                        setTargetLookup({ siswa_id: val.id });
+                      }
+                    }}
+                    renderInput={(params) => (
+                      <CustomTextField {...params} label="Atau cari nama / NISN murid" placeholder="Ketik minimal 1 huruf..." />
+                    )}
+                  />
+
+                  {dompetQuery.isFetching && (
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1.5 }}>
+                      <CircularProgress size={16} />
+                      <Typography variant="caption" color="text.secondary">
+                        Memuat dompet murid...
+                      </Typography>
+                    </Box>
+                  )}
+
+                  {dompetQuery.isError && (
+                    <Alert
+                      severity="error"
+                      sx={{ mt: 1.5 }}
+                      action={(
+                        <Button color="inherit" size="small" onClick={() => dompetQuery.refetch()}>
+                          Coba lagi
+                        </Button>
+                      )}
+                    >
+                      {pesanGalatKantin(dompetQuery.error, 'Murid tidak ditemukan.')}
+                    </Alert>
+                  )}
+
+                  {siswaTerpilih && (
+                    <Paper variant="outlined" sx={{ p: 1.75, mt: 1.5 }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1 }}>
+                        <Box>
+                          <Typography variant="subtitle1" fontWeight={700}>
+                            {siswaTerpilih.nama}
+                          </Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            NISN: {siswaTerpilih.nis || '-'} · Kelas: {siswaTerpilih.kelas || '-'}
+                          </Typography>
+                        </Box>
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+                          {muridTidakAktif(siswaTerpilih) && (
+                            <Chip size="small" label="Murid Tidak Aktif" color="error" />
+                          )}
+                          <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
+                        </Stack>
+                      </Box>
+
+                      <Box sx={{ mt: 1.25 }}>
+                        <Typography variant="body2">
+                          Saldo Dompet: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
+                        </Typography>
+                        {dompet?.limit_harian !== null && dompet?.limit_harian !== undefined ? (
+                          <Box sx={{ mt: 1 }}>
+                            <Typography variant="caption" color="text.secondary">
+                              Terpakai hari ini: {formatRupiah(pemakaianHariIni)} / {formatRupiah(dompet.limit_harian)} (Sisa:{' '}
+                              <strong>{formatRupiah(sisaLimit)}</strong>)
+                            </Typography>
+                            <LinearProgress variant="determinate" value={persenLimit} sx={{ mt: 0.5, height: 6 }} />
+                          </Box>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            Limit harian: Tanpa batas · Terpakai hari ini: {formatRupiah(pemakaianHariIni)}
+                          </Typography>
+                        )}
+                      </Box>
+                    </Paper>
+                  )}
+                </section>
+
+                {/* Keranjang Belanja */}
+                <section className="ktn-kartu">
+                  <div className="ktn-kartu-judul">
+                    <div>
+                      <h2>{`2. Keranjang belanja (${ringkas.jumlahQty})`}</h2>
+                      <p>Periksa daftar pesanan sebelum otorisasi PIN murid.</p>
+                    </div>
+                    {keranjang.length > 0 && (
+                      <Button size="small" color="error" onClick={() => setKeranjang([])}>
+                        Kosongkan
+                      </Button>
+                    )}
+                  </div>
+
+                  {kunciBelanja.entri && (
+                    <Alert severity="warning" sx={{ mb: 1.5 }}>
+                      {kunciBelanja.entri.pesan}
+                    </Alert>
+                  )}
+
+                  {keranjang.length === 0 ? (
+                    <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
+                      Klik menu di sebelah kiri untuk menambahkan pesanan.
+                    </Typography>
+                  ) : (
+                    <Stack spacing={1.25}>
+                      {keranjang.map((it) => (
+                        <Box
+                          key={it.menu_id}
+                          sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}
+                        >
+                          <Box sx={{ minWidth: 0, flex: 1 }}>
+                            <Typography variant="body2" fontWeight={600} noWrap>
+                              {it.nama_menu}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {formatRupiah(it.harga)} x {it.jumlah} = {formatRupiah(it.harga * it.jumlah)}
+                            </Typography>
+                          </Box>
+                          <Stack direction="row" alignItems="center" spacing={0.5}>
+                            <IconButton
+                              size="small"
+                              aria-label="kurangi item"
+                              onClick={() => setKeranjang((prev) => ubahJumlahKeranjang(prev, it.menu_id, -1))}
+                            >
+                              <IconMinus size={16} />
+                            </IconButton>
+                            <Typography variant="body2" fontWeight={600} sx={{ minWidth: 20, textAlign: 'center' }}>
+                              {it.jumlah}
+                            </Typography>
+                            <IconButton
+                              size="small"
+                              aria-label="tambah item"
+                              onClick={() => setKeranjang((prev) => ubahJumlahKeranjang(prev, it.menu_id, 1))}
+                            >
+                              <IconPlus size={16} />
+                            </IconButton>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              aria-label="hapus item"
+                              onClick={() => setKeranjang((prev) => prev.filter((x) => x.menu_id !== it.menu_id))}
+                            >
+                              <IconTrash size={16} />
+                            </IconButton>
+                          </Stack>
+                        </Box>
+                      ))}
+
+                      <Divider />
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="subtitle1" fontWeight={700}>
+                          Total Tagihan
+                        </Typography>
+                        <Typography variant="h4" color="primary.main" fontWeight={700}>
+                          {formatRupiah(ringkas.totalNominal)}
+                        </Typography>
+                      </Box>
+
+                      <CustomOutlinedInput
+                        size="small"
+                        value={catatan}
+                        onChange={(e) => setCatatan(e.target.value)}
+                        placeholder="Catatan pesanan (opsional)"
+                        inputProps={{ maxLength: BATAS_KANTIN.CATATAN_MAX }}
+                        fullWidth
+                      />
+
+                      <Button
+                        variant="contained"
+                        size="large"
+                        startIcon={<IconShoppingCart size={20} />}
+                        disabled={!unitAktif || keranjang.length === 0}
+                        onClick={handleBukaKonfirmasiBayar}
+                        fullWidth
+                      >
+                        Bayar Sekarang (Verifikasi PIN)
+                      </Button>
+                    </Stack>
+                  )}
+                </section>
+              </Stack>
+            </Grid>
           </Grid>
-        </Grid>
-        </Stack>
-      </Box>
+        </div>
+      </Bingkai>
 
       {/* Dialog Otorisasi PIN 6 Digit */}
       <Dialog
@@ -606,7 +649,7 @@ const KasirPosPage = () => {
         aria-labelledby="judul-checkout-pin"
       >
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
-          <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Siswa</DialogTitle>
+          <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Murid</DialogTitle>
           <DialogContent dividers>
             {kunciBelanja.entri && (
               <Alert severity="warning" sx={{ mb: 2 }}>
@@ -627,7 +670,7 @@ const KasirPosPage = () => {
               </Typography>
             </Paper>
             <CustomFormLabel htmlFor="pin_checkout" sx={{ mt: 0 }}>
-              Masukkan PIN 6 Digit Siswa
+              Masukkan PIN 6 Digit Murid
             </CustomFormLabel>
             <CustomOutlinedInput
               id="pin_checkout"

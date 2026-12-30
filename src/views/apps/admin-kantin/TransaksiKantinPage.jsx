@@ -3,12 +3,11 @@ import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Box,
+  Alert,
   Button,
   Chip,
   CircularProgress,
   MenuItem,
-  Paper,
   Stack,
   Table,
   TableBody,
@@ -25,8 +24,10 @@ import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import IsianTanggalString from 'src/components/forms/pemilih/IsianTanggalString';
-import ParentCard from 'src/components/shared/ParentCard';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import Bingkai from 'src/components/ui/Bingkai';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import 'src/apps/admin-kantin/kantinDesain.css';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
@@ -134,112 +135,95 @@ const TransaksiKantinPage = () => {
 
   return (
     <PageContainer title="Riwayat Transaksi Kantin" description="Daftar buku besar transaksi kantin dan reversal">
-      <ParentCard title="Riwayat Transaksi Kantin">
-        <Alerts key={kunciPesan} error={error} success={success} />
-        <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
-
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5, mb: 2 }}>
-          <CustomSelect
-            size="small"
-            displayEmpty
-            value={jenisTransaksi}
-            onChange={(e) => {
-              setJenisTransaksi(e.target.value);
-              setPage(0);
-            }}
-            sx={{ minWidth: 180 }}
-          >
-            <MenuItem value="">Semua Jenis Transaksi</MenuItem>
-            <MenuItem value="BELANJA">Belanja Kasir</MenuItem>
-            <MenuItem value="TOPUP">Top-Up Saldo</MenuItem>
-            <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
-          </CustomSelect>
-
-          <IsianTanggalString
-            key={`dari-${kunciTanggal}`}
-            id="filter-dari-tanggal"
-            fullWidth={false}
-            nilai={dariTanggal}
-            onChange={(baru) => {
-              if (baru === dariTanggal) return;
-              setDariTanggal(baru);
-              setPage(0);
-            }}
-            slotProps={{ textField: { size: 'small', label: 'Dari Tanggal', InputLabelProps: { shrink: true } } }}
+      <Bingkai kelas="ktn">
+        <div className="ktn-badan">
+          <KepalaHalaman
+            judul="Riwayat Transaksi"
+            sub={[
+              ...(transaksiQuery.data !== undefined && !transaksiQuery.isError ? [`${total} transaksi`] : []),
+              `Pembatalan kasir berlaku dalam ${BATAS_REVERSAL_KASIR_JAM} jam sejak transaksi.`,
+            ]}
           />
 
-          <IsianTanggalString
-            key={`sampai-${kunciTanggal}`}
-            id="filter-sampai-tanggal"
-            fullWidth={false}
-            nilai={sampaiTanggal}
-            onChange={(baru) => {
-              if (baru === sampaiTanggal) return;
-              setSampaiTanggal(baru);
-              setPage(0);
-            }}
-            slotProps={{ textField: { size: 'small', label: 'Sampai Tanggal', InputLabelProps: { shrink: true } } }}
-          />
+          <Alerts key={kunciPesan} error={error} success={success} />
+          <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
 
-          {(jenisTransaksi || dariTanggal || sampaiTanggal) && (
-            <Button
-              size="small"
-              variant="text"
-              onClick={() => {
-                setJenisTransaksi('');
-                setDariTanggal('');
-                setSampaiTanggal('');
-                setKunciTanggal((n) => n + 1);
-                setPage(0);
-              }}
-            >
-              Reset Filter
-            </Button>
-          )}
-        </Box>
+          <section className="ktn-kartu">
+            <div className="ktn-bilah">
+              <div className="ktn-bilah-kiri">
+                <CustomSelect
+                  size="small"
+                  displayEmpty
+                  value={jenisTransaksi}
+                  onChange={(e) => {
+                    setJenisTransaksi(e.target.value);
+                    setPage(0);
+                  }}
+                  sx={{ minWidth: 180 }}
+                >
+                  <MenuItem value="">Semua Jenis Transaksi</MenuItem>
+                  <MenuItem value="BELANJA">Belanja Kasir</MenuItem>
+                  <MenuItem value="TOPUP">Top-Up Saldo</MenuItem>
+                  <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
+                </CustomSelect>
 
-        <Paper variant="outlined">
-          <TableContainer>
-            <Table>
-              <TableHead>
-                <TableRow>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Waktu
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Kode Transaksi
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Jenis
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Siswa
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Nominal
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="right">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Saldo Sesudah
-                    </Typography>
-                  </TableCell>
-                  <TableCell align="center">
-                    <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                      Aksi
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              </TableHead>
+                <IsianTanggalString
+                  key={`dari-${kunciTanggal}`}
+                  id="filter-dari-tanggal"
+                  fullWidth={false}
+                  nilai={dariTanggal}
+                  onChange={(baru) => {
+                    if (baru === dariTanggal) return;
+                    setDariTanggal(baru);
+                    setPage(0);
+                  }}
+                  slotProps={{ textField: { size: 'small', label: 'Dari Tanggal', InputLabelProps: { shrink: true } } }}
+                />
+
+                <IsianTanggalString
+                  key={`sampai-${kunciTanggal}`}
+                  id="filter-sampai-tanggal"
+                  fullWidth={false}
+                  nilai={sampaiTanggal}
+                  onChange={(baru) => {
+                    if (baru === sampaiTanggal) return;
+                    setSampaiTanggal(baru);
+                    setPage(0);
+                  }}
+                  slotProps={{ textField: { size: 'small', label: 'Sampai Tanggal', InputLabelProps: { shrink: true } } }}
+                />
+
+                {(jenisTransaksi || dariTanggal || sampaiTanggal) && (
+                  <Button
+                    size="small"
+                    variant="text"
+                    onClick={() => {
+                      setJenisTransaksi('');
+                      setDariTanggal('');
+                      setSampaiTanggal('');
+                      setKunciTanggal((n) => n + 1);
+                      setPage(0);
+                    }}
+                  >
+                    Reset Filter
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <TableContainer>
+              <Table>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Waktu</TableCell>
+                    <TableCell>Kode Transaksi</TableCell>
+                    <TableCell align="center">Jenis</TableCell>
+                    <TableCell>Murid</TableCell>
+                    <TableCell align="right">Nominal</TableCell>
+                    <TableCell align="right">Saldo Sesudah</TableCell>
+                    <TableCell align="center">Aksi</TableCell>
+                  </TableRow>
+                </TableHead>
               <TableBody>
                 {transaksiQuery.isLoading ? (
                   <TableRow>
@@ -249,10 +233,17 @@ const TransaksiKantinPage = () => {
                   </TableRow>
                 ) : transaksiQuery.isError ? (
                   <TableRow>
-                    <TableCell colSpan={KOLOM} align="center" sx={{ py: 4 }}>
-                      <Typography color="error">
+                    <TableCell colSpan={KOLOM} sx={{ py: 3 }}>
+                      <Alert
+                        severity="error"
+                        action={(
+                          <Button color="inherit" size="small" onClick={() => transaksiQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        )}
+                      >
                         {pesanGalatKantin(transaksiQuery.error, 'Gagal memuat riwayat transaksi.')}
-                      </Typography>
+                      </Alert>
                     </TableCell>
                   </TableRow>
                 ) : items.length === 0 ? (
@@ -263,7 +254,7 @@ const TransaksiKantinPage = () => {
                   </TableRow>
                 ) : (
                   items.map((trx) => {
-                    const jenis = metaJenisTransaksi(trx.jenis_transaksi);
+                    const jenis = metaJenisTransaksi(trx.jenis_transaksi, trx.tipe_mutasi);
                     return (
                       <TableRow key={trx.id} hover>
                         <TableCell>{formatWaktu(trx.dibuat_pada, timeZone)}</TableCell>
@@ -332,8 +323,9 @@ const TransaksiKantinPage = () => {
               </TableFooter>
             </Table>
           </TableContainer>
-        </Paper>
-      </ParentCard>
+          </section>
+        </div>
+      </Bingkai>
 
       <StrukTransaksiDialog
         buka={Boolean(trxDetailId)}

@@ -255,9 +255,15 @@ for (const [judul, halaman, namaSiswa] of [
 ]) {
   test(`isi saldo ${judul}: kunci bertahan untuk murid dan nominal yang sama sesudah dialog dibuka ulang`, async () => {
     const murid = [A, B].map((id) => ({ id, nama: id, status: 'aktif', dompet: detailDompet(id).dompet }));
-    globalThis.__uji.useQuery = (opsi) => (opsi.queryKey[0] === namaSiswa
-      ? { data: { items: murid, pagination: { total: 2 } } }
-      : { data: undefined });
+    globalThis.__uji.useQuery = (opsi) => {
+      if (opsi.queryKey[0] === namaSiswa) {
+        return { data: { items: murid, pagination: { total: 2 } }, isLoading: false, isError: false };
+      }
+      if (opsi.queryKey[0] === 'kantin-pencairan-ringkasan' || opsi.queryKey[0] === 'admin-sekolah-kantin-pengaturan') {
+        return { data: { topup_tunai_ditutup: false }, isLoading: false, isError: false };
+      }
+      return { data: undefined, isLoading: false, isError: false };
+    };
     const r = renderDangkal(halaman(), {});
     const isiSaldo = async (baris, nominal) => {
       semua(r.render(), 'Button').filter((el) => [].concat(el.props.children).includes('Top-Up'))[baris].props.onClick();
@@ -341,7 +347,7 @@ test('pencairan: kunci bertahan untuk unit dan nominal sama, baru bila berubah, 
     dialog.render(satu(r, 'BuatPencairanDialog').props);
   };
   const baru = () => {
-    satu(r, 'AddButton').props.onClick();
+    satu(r, 'TombolTambah').props.onClick();
     return renderDangkal(m.cair.BuatPencairanDialog, satu(r, 'BuatPencairanDialog').props);
   };
   jawab = [gagal(PUTUS()), gagal(PUTUS()), gagal(PUTUS()), replay];

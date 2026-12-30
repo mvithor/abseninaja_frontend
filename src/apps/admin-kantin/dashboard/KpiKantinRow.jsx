@@ -1,47 +1,34 @@
 import PropTypes from 'prop-types';
-import { Box, Skeleton, Typography } from '@mui/material';
-import Grid from '@mui/material/Grid';
-import {
-  IconReportMoney,
-  IconRotateClockwise,
-  IconShoppingCart,
-  IconWallet,
-} from '@tabler/icons-react';
+import { Skeleton } from '@mui/material';
+import Ikon from 'src/components/ui/Ikon';
+import 'src/components/ui/kartuAngka.css';
 import { formatRupiah } from '../kantin';
 
-const TileKpi = ({ icon, label, nilai, keterangan, onClick, isLoading }) => {
-  const Icon = icon;
-  return (
-    <Box
-      onClick={onClick}
-      sx={{
-        p: 2.5,
-        height: '100%',
-        borderRadius: 2,
-        border: 1,
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'border-color .15s',
-        '&:hover': onClick ? { borderColor: 'primary.main' } : undefined,
-      }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'text.secondary' }}>
-        <Icon size={18} />
-        <Typography variant="subtitle2">{label}</Typography>
-      </Box>
-      <Typography variant="h2" sx={{ mt: 1, wordBreak: 'break-word' }}>
-        {isLoading ? <Skeleton width={120} /> : nilai}
-      </Typography>
-      <Typography variant="caption" color="text.secondary">
-        {keterangan}
-      </Typography>
-    </Box>
+const TileKpi = ({ label, nilai, keterangan, onClick, isLoading }) => {
+  const isi = (
+    <>
+      <span className="bm-kl">{label}</span>
+      <b>{isLoading ? <Skeleton width={120} /> : nilai}</b>
+      <small>{keterangan}</small>
+    </>
   );
+
+  if (onClick) {
+    return (
+      <button type="button" className="bm-k" onClick={onClick}>
+        {isi}
+        <span className="bm-lh">
+          Lihat
+          <Ikon nama="kanan" s={14} w={2} />
+        </span>
+      </button>
+    );
+  }
+
+  return <div className="bm-k">{isi}</div>;
 };
 
 TileKpi.propTypes = {
-  icon: PropTypes.elementType.isRequired,
   label: PropTypes.string.isRequired,
   nilai: PropTypes.node,
   keterangan: PropTypes.string,
@@ -52,29 +39,25 @@ TileKpi.propTypes = {
 const KpiKantinRow = ({ saldoMengendap = 0, rekonsiliasi, isLoading = false, onBukaPencairan, onBukaTransaksi }) => {
   const tiles = [
     {
-      icon: IconWallet,
-      label: 'Saldo Mengendap Kantin',
+      label: 'Saldo mengendap kantin',
       nilai: formatRupiah(saldoMengendap),
       keterangan: 'Hak penjualan siap atau menunggu dicairkan',
       onClick: onBukaPencairan,
     },
     {
-      icon: IconShoppingCart,
-      label: 'Total Penjualan Kotor',
+      label: 'Total penjualan kotor',
       nilai: formatRupiah(rekonsiliasi?.total_belanja ?? 0),
       keterangan: 'Akumulasi transaksi belanja kasir',
       onClick: onBukaTransaksi,
     },
     {
-      icon: IconRotateClockwise,
-      label: 'Total Reversal / Refund',
+      label: 'Total reversal / refund',
       nilai: formatRupiah(rekonsiliasi?.total_reversal ?? 0),
       keterangan: 'Koreksi pembatalan transaksi belanja',
       onClick: onBukaTransaksi,
     },
     {
-      icon: IconReportMoney,
-      label: 'Total Dana Dicairkan',
+      label: 'Total dana dicairkan',
       nilai: formatRupiah(rekonsiliasi?.total_pencairan_aktif ?? 0),
       keterangan: `Menunggu settlement: ${formatRupiah(rekonsiliasi?.total_pencairan_menunggu ?? 0)}`,
       onClick: onBukaPencairan,
@@ -82,13 +65,11 @@ const KpiKantinRow = ({ saldoMengendap = 0, rekonsiliasi, isLoading = false, onB
   ];
 
   return (
-    <Grid container spacing={2}>
+    <div className="ktn-kpi">
       {tiles.map((t) => (
-        <Grid key={t.label} size={{ xs: 12, sm: 6, md: 3 }}>
-          <TileKpi {...t} isLoading={isLoading} />
-        </Grid>
+        <TileKpi key={t.label} {...t} isLoading={isLoading} />
       ))}
-    </Grid>
+    </div>
   );
 };
 
