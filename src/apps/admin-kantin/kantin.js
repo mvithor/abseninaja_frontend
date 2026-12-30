@@ -26,6 +26,7 @@ export const KUNCI_KANTIN = Object.freeze({
   ringkasanPencairan: 'kantin-pencairan-ringkasan',
   rekening: 'kantin-rekening',
   rekonsiliasi: 'kantin-rekonsiliasi',
+  qrKantin: 'kantin-qr-meja',
 });
 
 export const BATAS_KANTIN = Object.freeze({
@@ -48,9 +49,38 @@ export const KATEGORI_MENU = Object.freeze([
 const KATEGORI_SAH = new Set(KATEGORI_MENU.map((k) => k.kode));
 const POLA_PIN = /^[0-9]{6}$/;
 const POLA_TOKEN_QR_BAYAR = /^EDPQR1\.[A-Za-z0-9_-]{20,120}$/;
+const POLA_QR_KANTIN = /^EDPKNT1\.\d{1,12}\.\d{1,12}\.[A-Za-z0-9_-]{22}$/;
 
 export const apakahTokenQrBayar = (nilai) =>
   typeof nilai === 'string' && POLA_TOKEN_QR_BAYAR.test(nilai.trim());
+
+export const apakahQrKantin = (nilai) =>
+  typeof nilai === 'string' && POLA_QR_KANTIN.test(nilai.trim());
+
+/** Memainkan bunyi notifikasi singkat (Web Audio API) saat pembayaran QR masuk ke kantin. */
+export const putarBunyiMasuk = () => {
+  try {
+    const AudioCtx = globalThis?.AudioContext || globalThis?.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
+  } catch {
+    // Abaikan bila autoplay audio dibatasi peramban.
+  }
+};
 
 /** Memformat jam:menit:detik (zona waktu sekolah) untuk batas berlaku QR bayar 60 detik. */
 export const formatJamDetik = (iso, timeZone = 'Asia/Jakarta') => {

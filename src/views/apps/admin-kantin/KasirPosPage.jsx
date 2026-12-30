@@ -75,6 +75,9 @@ import {
 } from 'src/apps/admin-kantin/kantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
 import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
+import DialogQrKantin from 'src/apps/admin-kantin/dashboard/DialogQrKantin';
+import BannerPembayaranMasuk from 'src/apps/admin-kantin/dashboard/BannerPembayaranMasuk';
+import usePembayaranMasukKantin from 'src/apps/admin-kantin/usePembayaranMasukKantin';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -106,6 +109,12 @@ const KasirPosPage = () => {
   } = usePesanUang();
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
+  const [qrKantinBuka, setQrKantinBuka] = useState(false);
+
+  const pembayaranMasuk = usePembayaranMasukKantin({
+    kantinId: profil?.kantin?.id,
+    aktif: Boolean(profil?.kantin?.id && unitAktif),
+  });
 
   const kataMenu = cariMenuDebounced.trim().slice(0, HALAMAN_MENU_KASIR.Q_MAX);
   const paramsMenu = {
@@ -343,11 +352,30 @@ const KasirPosPage = () => {
             judul={`Kasir POS · ${profil?.kantin?.nama_kantin || 'Kantin'}`}
             sub={['Scan kartu QR murid + PIN, atau scan QR bayar dinamis dari ponsel murid untuk pembayaran cepat.']}
           >
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconQrcode size={16} />}
+              disabled={!unitAktif}
+              onClick={() => setQrKantinBuka(true)}
+            >
+              QR Meja Kantin
+            </Button>
             <div className="ktn-pil">
               <span>Saldo Mengendap:</span>
               <strong>{formatRupiah(profil?.kantin?.saldo_mengendap ?? 0)}</strong>
             </div>
           </KepalaHalaman>
+
+          <BannerPembayaranMasuk
+            terhubung={pembayaranMasuk.terhubung}
+            suaraAktif={pembayaranMasuk.suaraAktif}
+            onToggleSuara={pembayaranMasuk.setSuaraAktif}
+            daftarMasuk={pembayaranMasuk.daftarMasuk}
+            onHapusNotif={pembayaranMasuk.hapusNotif}
+            onBersihkanSemua={pembayaranMasuk.bersihkanSemua}
+            timeZone={timeZone}
+          />
 
           <Alerts key={kunciPesan} error={errorMsg} success={successMsg} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />
@@ -796,6 +824,8 @@ const KasirPosPage = () => {
         timeZone={timeZone}
         onTutup={() => setStrukHasil(null)}
       />
+
+      <DialogQrKantin buka={qrKantinBuka} onTutup={() => setQrKantinBuka(false)} />
     </PageContainer>
   );
 };
