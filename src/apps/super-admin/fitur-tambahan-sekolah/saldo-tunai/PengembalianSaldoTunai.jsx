@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useSelector } from 'react-redux';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertTitle, Box, Button, CircularProgress, Typography } from '@mui/material';
 import axiosInstance from 'src/utils/axiosInstance';
@@ -10,8 +11,8 @@ import DialogPengembalianTunai from './DialogPengembalianTunai';
 import TabelSaldoTunai from './TabelSaldoTunai';
 import { formatRupiah } from '../../../admin-kantin/kantin';
 import {
-  KUNCI_RIWAYAT_TUNAI, KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, galatPeriksaKwitansi, hasilGalat,
-  hasilPeriksa, hasilPeriksaGagal, hasilTercatat, parameterPeriksa, pastikanKwitansiBaru, pesanGalatDaftar, susunBadan, tandaPersetujuan,
+  KUNCI_RIWAYAT_TUNAI, KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, hasilGalat, hasilPeriksa,
+  hasilPeriksaGagal, hasilTercatat, parameterPeriksa, pastikanKwitansiBaru, pesanGalatDaftar, susunBadan, tandaPersetujuan,
 } from './saldoTunai';
 import {
   akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, mulaiPeriksa, nomorKirimanBaru, selesaiPeriksa, tutupHasil, useKeadaanKiriman,
@@ -29,6 +30,7 @@ import {
  */
 const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
   const queryClient = useQueryClient();
+  const userId = useSelector((state) => state.user?.userId);
   const { berjalan, hasil } = useKeadaanKiriman(sekolahId);
   // { siswaId, masihSah, memeriksa, disetujui }; `disetujui` berisi tanda data yang dicentang petugas, atau null.
   const [terpilih, setTerpilih] = useState(null);
@@ -91,8 +93,8 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     if (!jawaban.isError && !jawaban.data?.some((item) => item.siswa_id === siswaId)) segarkanSaklar();
   };
 
-  const ambilPengembalianMurid = async (untuk, masihSah) => {
-    const response = await axiosInstance.get(URL_PENGEMBALIAN, { params: parameterPeriksa(untuk), sesiMasihSama: masihSah });
+  const ambilPengembalianMurid = async (untuk, masihSah, halaman) => {
+    const response = await axiosInstance.get(URL_PENGEMBALIAN, { params: parameterPeriksa(untuk, halaman), sesiMasihSama: masihSah });
     return response.data;
   };
 
@@ -102,8 +104,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     ...jagaMutasiSesi({
       mutationFn: async (dikirim) => {
         const { badan, masihSah } = dikirim;
-        const tercatatDulu = await ambilPengembalianMurid(dikirim, masihSah).catch(() => { throw galatPeriksaKwitansi(); });
-        pastikanKwitansiBaru(tercatatDulu, dikirim);
+        await pastikanKwitansiBaru((halaman) => ambilPengembalianMurid(dikirim, masihSah, halaman), dikirim);
         const response = await axiosInstance.post(URL_SALDO_TUNAI, badan, { sesiMasihSama: masihSah });
         return response.data;
       },
@@ -205,7 +206,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     const masihSah = rekamSesi();
     let baru;
     try {
-      baru = hasilPeriksa(await ambilPengembalianMurid(diperiksa, masihSah), diperiksa);
+      baru = hasilPeriksa(await ambilPengembalianMurid(diperiksa, masihSah), diperiksa, userId);
     } catch {
       baru = hasilPeriksaGagal(diperiksa);
     }

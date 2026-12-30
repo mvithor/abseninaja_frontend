@@ -7,7 +7,7 @@ export const URL_SALDO_TUNAI = '/api/v1/super-admin/kantin/pengembalian-saldo/tu
 export const URL_PENGEMBALIAN = '/api/v1/super-admin/kantin/pengembalian-saldo';
 export const KUNCI_SALDO_TUNAI = 'saldo-tunai-aktif';
 export const KUNCI_RIWAYAT_TUNAI = 'riwayat-pengembalian-tunai';
-export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 100, CATATAN_MAX: 500, PER_HALAMAN: 20, PERIKSA_MAX: 100 });
+export const BATAS_TUNAI = Object.freeze({ BUKTI_MIN: 3, BUKTI_MAX: 100, CATATAN_MAX: 500, PER_HALAMAN: 20, PERIKSA_MAX: 100, PERIKSA_HALAMAN: 10 });
 
 /** Jam perangkat dapat meleset dari jam server: catatan baru dianggap lebih lama daripada kiriman bila selisihnya melebihi ini. */
 const TOLERANSI_JAM_MS = 5 * 60 * 1000;
@@ -91,6 +91,7 @@ export function susunBadan({ siswaId, sekolahId, nominal, bukti, catatan }) {
 const belumPasti = (kiriman, keterangan = '') => ({
   nomor: kiriman.nomor,
   siswaId: kiriman.siswaId,
+  kwitansi: kiriman.kwitansi,
   kiriman,
   jenis: 'belum_pasti',
   menetap: true,
@@ -119,12 +120,13 @@ const cocokKiriman = (baris, { siswaId, sekolahId, kwitansi }) => adalahTunai(ba
 export function hasilTercatat(badan, kiriman) {
   const { nomor, siswaId, nama, nisn, nominal, kwitansi } = kiriman;
   const baris = badan?.data?.pengembalian;
-  if (!cocokKiriman(baris, kiriman) || !nominalSah(baris.nominal)) return belumPasti(kiriman);
+  if (!cocokKiriman(baris, kiriman) || !baris.id || !nominalSah(baris.nominal)) return belumPasti(kiriman);
   const beda = baris.nominal !== nominal;
   return {
     nomor,
     siswaId,
     kwitansi,
+    idTercatat: baris.id,
     jenis: 'tercatat',
     menetap: true,
     warna: beda ? 'warning' : 'success',
@@ -134,9 +136,9 @@ export function hasilTercatat(badan, kiriman) {
   };
 }
 
-/** Parameter GET pengembalian satu murid. Satu halaman saja: pemeriksaan tidak pernah menjadi rangkaian permintaan. */
-export const parameterPeriksa = ({ siswaId, sekolahId }) => ({
-  siswa_id: siswaId, sekolah_id: sekolahId, page: 1, limit: BATAS_TUNAI.PERIKSA_MAX,
+/** Parameter GET pengembalian satu murid. */
+export const parameterPeriksa = ({ siswaId, sekolahId }, halaman = 1) => ({
+  siswa_id: siswaId, sekolah_id: sekolahId, page: halaman, limit: BATAS_TUNAI.PERIKSA_MAX,
 });
 
 /**
@@ -147,59 +149,101 @@ const semuaTermuat = ({ items, pagination }) => Number.isSafeInteger(pagination?
 
 const belumDikirim = (alasan) => Object.assign(new Error(alasan), { belumDikirim: alasan });
 
-export const galatPeriksaKwitansi = () => belumDikirim('Nomor kwitansi gagal diperiksa. Coba lagi.');
+const galatPeriksaKwitansi = () => belumDikirim('Nomor kwitansi gagal diperiksa. Coba lagi.');
 
 /**
- * Pemeriksaan sebelum POST: melempar kecuali jawaban server membuktikan nomor kwitansi ini belum pernah tercatat untuk murid
- * itu. Kedua kolom dan kode bank mengikuti pemeriksaan server saat mencatat.
+ * Pemeriksaan sebelum POST: selesai tanpa galat hanya bila jawaban server membuktikan nomor kwitansi ini belum pernah tercatat
+ * untuk murid itu di sekolah itu. Kedua kolom dan kode bank mengikuti pemeriksaan server saat mencatat. Biasanya satu GET;
+ * halaman berikutnya hanya diminta bila catatannya belum lengkap, dan jumlahnya dibatasi.
+ * @param ambilHalaman `(halaman) => Promise<badan jawaban>`
  */
-export function pastikanKwitansiBaru(badan, { siswaId, nama, kwitansi }) {
-  const data = badan?.data;
-  if (!Array.isArray(data?.items)) throw galatPeriksaKwitansi();
-  const lama = data.items.find((baris) => baris?.siswa_id === siswaId
-    && (adalahTunai(baris) || baris.kode_bank === 'TUNAI_SEKOLAH')
-    && (baris.referensi_eksternal === kwitansi || baris.bukti_manual === kwitansi));
-  if (lama) {
-    throw belumDikirim(`Nomor kwitansi ${kwitansi} sudah tercatat untuk ${nama} pada ${waktuWib(waktuCatat(lama))}. Pakai nomor kwitansi lain.`);
+export async function pastikanKwitansiBaru(ambilHalaman, { siswaId, sekolahId, nama, kwitansi }) {
+  const batas = BATAS_TUNAI.PERIKSA_HALAMAN * BATAS_TUNAI.PERIKSA_MAX;
+  let dibaca = 0;
+  for (let halaman = 1; halaman <= BATAS_TUNAI.PERIKSA_HALAMAN; halaman += 1) {
+    const badan = await ambilHalaman(halaman).catch(() => { throw galatPeriksaKwitansi(); });
+    const { items, pagination } = badan?.data ?? {};
+    if (!Array.isArray(items)) throw galatPeriksaKwitansi();
+    const lama = items.find((baris) => baris?.siswa_id === siswaId
+      && Number(baris.sekolah_id) === sekolahId
+      && (adalahTunai(baris) || baris.kode_bank === 'TUNAI_SEKOLAH')
+      && (baris.referensi_eksternal === kwitansi || baris.bukti_manual === kwitansi));
+    if (lama) {
+      throw belumDikirim(`Nomor kwitansi ${kwitansi} sudah tercatat untuk ${nama} pada ${waktuWib(waktuCatat(lama))}. Pakai nomor kwitansi lain.`);
+    }
+    const total = pagination?.total;
+    if (!Number.isSafeInteger(total)) throw galatPeriksaKwitansi();
+    dibaca += items.length;
+    if (dibaca >= total) return;
+    if (items.length === 0) throw galatPeriksaKwitansi();
+    if (total > batas) break;
   }
-  if (!semuaTermuat(data)) throw galatPeriksaKwitansi();
+  throw belumDikirim(`Nomor kwitansi tidak dapat dipastikan karena ada lebih dari ${batas.toLocaleString('id-ID')} pengembalian yang harus diperiksa. `
+    + 'Mencoba lagi tidak membantu, hubungi tim teknis.');
 }
+
+/** Id user yang sedang masuk, dalam bentuk `diputuskan_oleh` (bilangan bulat); null bila tidak dapat ditentukan. */
+const idPetugas = (nilai) => {
+  const id = Number(nilai);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
 
 export const hasilPeriksaGagal = (kiriman) => belumPasti(kiriman, 'Pemeriksaan gagal.');
 
 /**
- * Catatan hasil pemeriksaan pencatatan. Baris yang cocok membuktikan kiriman ini hanya bila tidak lebih lama daripada kirimannya.
- * Tidak ketemu bukan bukti gagal: transaksi di server dapat masih berjalan, jadi kirimannya tetap dapat diperiksa lagi.
+ * Catatan hasil pemeriksaan pencatatan. Server tidak menyimpan pengenal kiriman, jadi baris bernomor kwitansi sama dianggap milik
+ * kiriman ini hanya bila dicatat user yang sedang masuk (`diputuskan_oleh`), nominalnya sama dengan yang dikonfirmasi, dan tidak
+ * lebih lama daripada kirimannya. Tidak ketemu bukan bukti gagal: transaksi di server dapat masih berjalan.
  */
-export function hasilPeriksa(badan, kiriman) {
+export function hasilPeriksa(badan, kiriman, userId) {
   const data = badan?.data;
   if (!Array.isArray(data?.items)) return hasilPeriksaGagal(kiriman);
-  const { nomor, siswaId, nama, nisn, kwitansi, dikirimPada } = kiriman;
+  const { nomor, siswaId, nama, nisn, kwitansi, nominal, dikirimPada } = kiriman;
   const cocok = data.items.filter((item) => cocokKiriman(item, kiriman));
+  const petugas = idPetugas(userId);
+  const milikSendiri = cocok.filter((item) => item.diputuskan_oleh === petugas && item.nominal === nominal);
   const umur = (item) => Date.parse(waktuCatat(item)) - dikirimPada;
-  const baris = cocok.find((item) => umur(item) >= -TOLERANSI_JAM_MS);
+  const baris = milikSendiri.find((item) => umur(item) >= -TOLERANSI_JAM_MS);
+  if (cocok.length > 0 && petugas === null) {
+    return belumPasti(kiriman, 'Ada catatan dengan nomor kwitansi ini, tetapi akun yang sedang masuk tidak dikenali, jadi pencatatnya belum dapat dipastikan.');
+  }
   if (baris) {
-    if (!nominalSah(baris.nominal)) return hasilPeriksaGagal(kiriman);
+    if (!baris.id) return hasilPeriksaGagal(kiriman);
     return {
       nomor,
       siswaId,
       kwitansi,
+      idTercatat: baris.id,
       jenis: 'tercatat',
       menetap: true,
-      warna: baris.nominal === kiriman.nominal ? 'success' : 'warning',
+      warna: 'success',
       judul: `Sudah tercatat. Serahkan ${formatRupiah(baris.nominal)} tunai kepada ${nama} bila belum diserahkan.`,
       teks: `NISN: ${nisn || '-'}. Nomor kwitansi: ${kwitansi}. Tercatat ${waktuWib(waktuCatat(baris))}. Jangan serahkan dua kali.`,
     };
   }
-  if (cocok.length > 0) {
-    if (cocok.some((item) => Number.isNaN(umur(item)))) return belumPasti(kiriman, 'Waktu pencatatannya tidak terbaca.');
-    return belumPasti(kiriman, `Nomor kwitansi ini tercatat pada ${waktuWib(waktuCatat(cocok[0]))}, lebih lama daripada kiriman ini `
+  if (milikSendiri.length > 0) {
+    if (milikSendiri.some((item) => Number.isNaN(umur(item)))) return belumPasti(kiriman, 'Waktu pencatatannya tidak terbaca.');
+    return belumPasti(kiriman, `Nomor kwitansi ini tercatat pada ${waktuWib(waktuCatat(milikSendiri[0]))}, lebih lama daripada kiriman ini `
       + `(${waktuWib(dikirimPada)} menurut jam perangkat), jadi catatan itu bukan bukti kiriman ini.`);
+  }
+  if (cocok.length > 0) {
+    return {
+      nomor,
+      siswaId,
+      kwitansi,
+      jenis: 'petugas_lain',
+      menetap: true,
+      warna: 'error',
+      judul: 'Sudah dicatat petugas lain. Jangan serahkan uang.',
+      teks: `Nomor kwitansi ${kwitansi} untuk ${nama} tercatat ${formatRupiah(cocok[0].nominal)} pada ${waktuWib(waktuCatat(cocok[0]))}, `
+        + `oleh petugas lain atau dengan nominal yang berbeda dari ${formatRupiah(nominal)} di layar ini.`,
+    };
   }
   if (!semuaTermuat(data)) return belumPasti(kiriman, 'Catatannya tidak ditemukan, tetapi server belum mengirim semua catatan.');
   return {
     nomor,
     siswaId,
+    kwitansi,
     kiriman,
     jenis: 'belum_terlihat',
     menetap: true,
@@ -297,13 +341,38 @@ export function hasilGalat(galat, kiriman) {
 }
 
 /**
- * Hasil terbaru di depan. Yang menetap bertahan per kiriman (`nomor`) sampai ditutup, dan hanya diganti oleh hasil baru dari
- * kiriman yang sama. Satu pengecualian: perintah menyerahkan uang untuk murid dan nomor kwitansi yang sama merujuk catatan
- * server yang sama, jadi tidak pernah tampil dua kali.
+ * Menambahkan hasil ke keadaan satu sekolah. Hasil terbaru di depan; yang menetap bertahan per kiriman (`nomor`) sampai ditutup.
+ *
+ * `tuntas` berisi catatan server yang perintah menyerahkan uangnya sudah pernah tampil, dan tidak berkurang saat kartunya ditutup.
+ * Satu catatan server (`idTercatat`) hanya menghasilkan satu perintah: begitu tercatat, kartu yang belum pasti untuk murid dan
+ * nomor kwitansi yang sama selesai, dan hasil susulannya tidak pernah menyuruh menyerahkan uang lagi.
  */
-export const tambahHasil = (daftar, baru) => [
-  baru,
-  ...daftar.filter((lama) => lama.menetap
-    && lama.nomor !== baru.nomor
-    && !(baru.jenis === 'tercatat' && lama.jenis === 'tercatat' && lama.siswaId === baru.siswaId && lama.kwitansi === baru.kwitansi)),
-];
+export function terapkanHasil({ hasil, tuntas }, baru) {
+  const samaKwitansi = (lain) => lain.siswaId === baru.siswaId && lain.kwitansi === baru.kwitansi;
+  const lama = hasil.filter((catatan) => catatan.menetap && catatan.nomor !== baru.nomor);
+  const sudahTuntas = baru.jenis === 'tercatat'
+    ? tuntas.some(({ idTercatat }) => idTercatat === baru.idTercatat)
+    : tuntas.some(samaKwitansi);
+
+  if (sudahTuntas) {
+    // Perintahnya masih tampil: kartu kedua hanya akan membingungkan.
+    if (lama.some((catatan) => catatan.jenis === 'tercatat' && samaKwitansi(catatan))) return { hasil: lama, tuntas };
+    const { nomor, siswaId, kwitansi } = baru;
+    const ulangan = {
+      nomor,
+      siswaId,
+      kwitansi,
+      jenis: 'sudah_tuntas',
+      warna: 'info',
+      judul: 'Sudah tercatat sebelumnya. Jangan serahkan uang lagi.',
+      teks: `Pemberitahuan untuk nomor kwitansi ${kwitansi} sudah pernah tampil dan ditutup.`,
+    };
+    return { hasil: [ulangan, ...lama], tuntas };
+  }
+  if (baru.jenis !== 'tercatat') return { hasil: [baru, ...lama], tuntas };
+  const { idTercatat, siswaId, kwitansi } = baru;
+  return {
+    hasil: [baru, ...lama.filter((catatan) => !(catatan.kiriman && samaKwitansi(catatan)))],
+    tuntas: [...tuntas, { idTercatat, siswaId, kwitansi }],
+  };
+}

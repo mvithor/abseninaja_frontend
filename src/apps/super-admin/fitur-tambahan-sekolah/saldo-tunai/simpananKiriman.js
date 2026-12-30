@@ -1,12 +1,12 @@
 // Keadaan pencatatan tunai yang harus bertahan lebih lama daripada halamannya: kiriman yang masih berjalan dan hasil yang belum
-// dibaca, per sekolah. Halaman yang ditinggalkan lalu dibuka lagi membaca keadaan yang sama, sehingga murid yang POST-nya belum
+// dibaca, serta catatan yang perintah menyerahkan uangnya sudah pernah tampil (`tuntas`), per sekolah. Halaman yang ditinggalkan lalu dibuka lagi membaca keadaan yang sama, sehingga murid yang POST-nya belum
 // dijawab tidak dapat dikirim lagi dan peringatannya tidak hilang. Hanya di memori, dan dikosongkan setiap generasi sesi naik.
 
 import { useCallback, useSyncExternalStore } from 'react';
 import { daftarkanPendengarGenerasi } from '../../../../utils/cacheSesi.js';
-import { tambahHasil } from './saldoTunai.js';
+import { terapkanHasil } from './saldoTunai.js';
 
-const KOSONG = Object.freeze({ berjalan: Object.freeze([]), hasil: Object.freeze([]) });
+const KOSONG = Object.freeze({ berjalan: Object.freeze([]), hasil: Object.freeze([]), tuntas: Object.freeze([]) });
 const perSekolah = new Map();
 const pendengar = new Set();
 
@@ -37,7 +37,7 @@ export function akhiriKiriman(sekolahId, kiriman) {
   if (berjalan.includes(kiriman)) ubah(sekolahId, { berjalan: berjalan.filter((k) => k !== kiriman) });
 }
 
-export const catatHasil = (sekolahId, catatan) => ubah(sekolahId, { hasil: tambahHasil(ambilKeadaan(sekolahId).hasil, catatan) });
+export const catatHasil = (sekolahId, catatan) => ubah(sekolahId, terapkanHasil(ambilKeadaan(sekolahId), catatan));
 
 export const tutupHasil = (sekolahId, catatan) => (
   ubah(sekolahId, { hasil: ambilKeadaan(sekolahId).hasil.filter((lain) => lain !== catatan) })
