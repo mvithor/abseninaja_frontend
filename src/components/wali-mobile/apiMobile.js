@@ -110,8 +110,9 @@ export default axiosMobile;
  * `potret` = isi kunci bersama saat formulir dikirim: bila tab lain menulisnya selagi menunggu jawaban, milik tab itu dan
  * tidak dihapus.
  */
-export const siapkanSesiPemantauan = async (role, kredensial, { potret } = {}) => {
+export const siapkanSesiPemantauan = async (role, kredensial, { potret, aksesTerbatasRefund = false } = {}) => {
   if (potret === undefined || potretSesiMobile() === potret) hapusSesiMobile();
+  if (aksesTerbatasRefund) return false;
   if (role === 'wali siswa') return masukMobile(kredensial);
   return false;
 };

@@ -114,7 +114,10 @@ const AuthLogin = ({ title, subtitle, subtext }) => {
       dispatch(setUser(sesi));
       // Orang tua: aktifkan juga sesi API mobile untuk fitur pemantauan (PRD Frontend Mobile Wali §7.1). Berjalan di latar:
       // API mobile yang lambat atau menolak tidak menahan form, dan keadaannya tampil di portal wali.
-      void siapkanSesiPemantauan(role, { email, password }, { potret });
+      void siapkanSesiPemantauan(role, { email, password }, {
+        potret,
+        aksesTerbatasRefund: Boolean(sesi?.aksesTerbatasRefund),
+      });
 
       setSuccess('Login berhasil! Mengarahkan...');
       setTimeout(() => navigate(portal.path), 2000);

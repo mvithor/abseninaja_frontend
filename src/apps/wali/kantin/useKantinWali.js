@@ -5,9 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import axiosInstance from 'src/utils/axiosInstance';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
+import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
-import { KANTIN_WALI_API, milikAnak } from './dataKantin';
+import { KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
 
 const AKAR = 'wali-kantin';
 
@@ -72,5 +73,152 @@ export const useAturBatas = (siswaId) => {
       muatDompet();
       if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
     },
+  }));
+};
+
+/** Daftar tagihan top-up Payment Gateway (VA / QRIS) milik anak. */
+export const useTagihanTopupAnak = (siswaId, params = {}, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'tagihan-topup', siswaId, params, userId],
+    queryFn: () => ambil(siswaId, '/topup/tagihan', params),
+    enabled: wali && Boolean(siswaId) && aktif,
+    placeholderData: (data, kueri) => (kueri?.queryKey?.[2] === siswaId && kueri.queryKey.at(-1) === userId ? data : undefined),
+  });
+};
+
+/** Detail satu tagihan top-up PG milik anak. */
+export const useDetailTagihanTopup = (siswaId, id) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'tagihan-topup-detail', siswaId, id, userId],
+    queryFn: async () => {
+      const r = await axiosInstance.get(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan/${id}`);
+      return milikTagihanAnak(r.data?.data, siswaId);
+    },
+    enabled: wali && Boolean(siswaId) && Boolean(id),
+  });
+};
+
+/** Pratinjau rincian biaya layanan dan total bayar sebelum membuat tagihan top-up PG. */
+export const usePratinjauTopup = (siswaId, { nominal, metode, kanal }, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  const kanalEfektif = metode === 'QRIS' ? 'QRIS' : kanal;
+  const nominalAngka = Number(nominal);
+  const layak = Boolean(
+    aktif &&
+    wali &&
+    siswaId &&
+    Number.isInteger(nominalAngka) &&
+    nominalAngka >= 1000 &&
+    (metode === 'QRIS' || (metode === 'VA' && Boolean(kanalEfektif)))
+  );
+  return useQuery({
+    staleTime: 15_000,
+    retry: (n, err) => {
+      const s = err?.response?.status;
+      if (s === 404 || s === 422 || s === 403 || s === 400) return false;
+      return !err?.anakLain && bolehUlang(n, err);
+    },
+    retryDelay: jedaUlang,
+    queryKey: [AKAR, 'topup-pratinjau', siswaId, nominalAngka, metode, kanalEfektif, userId],
+    queryFn: async () => {
+      const r = await axiosInstance.get(`${KANTIN_WALI_API}/anak/${siswaId}/topup/pratinjau`, {
+        params: { nominal: nominalAngka, metode, kanal: kanalEfektif },
+      });
+      return r.data?.data ?? null;
+    },
+    enabled: layak,
+  });
+};
+
+/** Membuat tagihan top-up PG (VA/QRIS) secara idempoten. */
+export const useBuatTagihanTopup = (siswaId) => {
+  const klien = useQueryClient();
+  const muatTagihan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'tagihan-topup', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'buat-tagihan-topup', siswaId],
+    mutationFn: async (badan) => {
+      const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;
+      const r = await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan`, badan, { headers });
+      const data = r.data?.data;
+      if (data?.tagihan) milikTagihanAnak(data.tagihan, siswaId);
+      return data;
+    },
+    onSuccess: muatTagihan,
+    onError: (err) => {
+      muatTagihan();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    },
+  }));
+};
+
+/** Menyinkronkan status tagihan top-up PG ke penyedia (`cekStatus`) dan memuat ulang dompet bila lunas. */
+export const useSinkronTagihanTopup = (siswaId) => {
+  const klien = useQueryClient();
+  const muatSemua = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'tagihan-topup', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'riwayat', siswaId] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'sinkron-tagihan-topup', siswaId],
+    mutationFn: async (tagihanId) => {
+      const r = await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan/${tagihanId}/sinkron`, {});
+      const data = r.data?.data;
+      if (data?.tagihan) milikTagihanAnak(data.tagihan, siswaId);
+      return data;
+    },
+    onSuccess: muatSemua,
+    onError: (err) => {
+      muatSemua();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    },
+  }));
+};
+
+/** Daftar anak berstatus lulus/pindah yang masih memiliki saldo atau riwayat pengembalian. */
+export const useAnakLayakRefund = () => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'refund-anak', userId],
+    queryFn: async () => (await axiosInstance.get(`${KANTIN_WALI_API}/pengembalian/anak`)).data?.data,
+    enabled: wali,
+  });
+};
+
+/** Daftar dana top-up PG berstatus PERLU_REFUND / DIKEMBALIKAN milik akun wali (termasuk anak lulus/pindah). */
+export const useTagihanPerluRefundWali = () => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'topup-perlu-refund', userId],
+    queryFn: async () => (await axiosInstance.get(`${KANTIN_WALI_API}/topup/perlu-refund`)).data?.data,
+    enabled: wali,
+  });
+};
+
+/** Mengajukan pengembalian saldo murid lulus/pindah oleh Wali Utama. */
+export const useAjukanRefund = () => {
+  const klien = useQueryClient();
+  const muatUlang = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'refund-anak'] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet'] });
+  };
+  return useMutation(jagaMutasiSesi({
+    ...OPSI_MUTASI_TANPA_JEDA,
+    mutationKey: [AKAR, 'ajukan-refund'],
+    mutationFn: async ({ siswaId, badan }) => {
+      const headers = badan?.idempotency_key ? { 'Idempotency-Key': badan.idempotency_key } : undefined;
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, badan, { headers })).data;
+    },
+    onSuccess: muatUlang,
+    onError: muatUlang,
   }));
 };

@@ -87,10 +87,11 @@ test('admin sekolah: pembatalan tidak dibatasi 24 jam', () => {
   assert.equal(typeof lama.props.onClick, 'function');
 });
 
-test('batas pembatalan kasir sama dengan server: lewat hanya bila lebih dari 24 jam', () => {
+test('batas pembatalan kasir sama dengan server: lewat saat usia >= 24 jam (selaras pencairan)', () => {
   const kini = new Date('2026-12-25T10:00:00.000Z');
   const lewat = (selisih) => m.kantin.lewatBatasBatalKasir(new Date(kini.getTime() - selisih).toISOString(), kini);
-  assert.equal(lewat(24 * JAM), false);
+  assert.equal(lewat(24 * JAM - 1), false);
+  assert.equal(lewat(24 * JAM), true);
   assert.equal(lewat(24 * JAM + 1), true);
   assert.equal(m.kantin.lewatBatasBatalKasir(null, kini), false);
 });

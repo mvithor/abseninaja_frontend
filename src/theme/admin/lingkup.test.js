@@ -56,7 +56,7 @@ describe('aturan rute', () => {
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/pengumuman'), true);
     assert.equal(pakaiIsiDesain('/dashboard/admin-sekolah/sesi'), true);
-    for (const layar of ['kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai']) {
+    for (const layar of ['kelas', 'tingkat', 'jurusan', 'wali-kelas', 'perizinan-pegawai', 'kantin', 'kantin/dompet', 'kantin/transaksi', 'kantin/pencairan']) {
       assert.equal(pakaiIsiDesain(`/dashboard/admin-sekolah/${layar}`), true, layar);
     }
     // Formulir dan rincian di bawah halaman itu belum berdesain.
@@ -162,6 +162,7 @@ describe('FullLayout: peran lain memakai jalur lama', () => {
         'useGenerasiSesi$': 'export default () => 0;',
         'PenyediaPemilih$': kosong('PenyediaPemilih'),
         'KerangkaAdmin$': kosong('KerangkaAdmin'),
+        'KerangkaKantin$': kosong('KerangkaKantin'),
       },
     });
     FullLayout = mod.tata.default;
@@ -183,10 +184,17 @@ describe('FullLayout: peran lain memakai jalur lama', () => {
     }
   });
 
+  it('admin kantin di portalnya memakai KerangkaKantin', () => {
+    const hasil = pohon('admin kantin', '/dashboard/admin-kantin');
+    assert.equal(cariSemua(hasil, (_e, n) => n === 'KerangkaKantin').length, 1);
+    assert.equal(cariNama(hasil, 'SidebarLama'), null);
+    assert.equal(cariNama(hasil, 'HeaderLama'), null);
+  });
+
   it('peran dan rute lain: sidebar dan header lama, tanpa KerangkaAdmin', () => {
     const kasus = [
       ['super admin', '/dashboard/super-admin'], ['pegawai', '/dashboard/guru-sekolah'], ['pegawai', '/dashboard/kepala-sekolah'],
-      ['admin kantin', '/dashboard/admin-kantin'], ['admin mitra industri', '/dashboard/admin-mitra-industri'],
+      ['admin mitra industri', '/dashboard/admin-mitra-industri'],
       ['guru mandiri', '/dashboard/guru-lad'], ['pegawai', '/dashboard/admin-sekolah'],
       // Halaman akun peran lain tidak berubah.
       ...PERAN_LAIN.map((peran) => [peran, '/akun/ganti-password']),

@@ -4,7 +4,7 @@ import PropTypes from 'prop-types';
 import { IconInfoCircle, IconLock, IconWallet } from '@tabler/icons-react';
 import { Kosong } from 'src/apps/wali/pantau/komponen';
 import { formatRupiah } from 'src/apps/admin-kantin/kantin';
-import { keadaanHarian, keadaanKantin } from './dataKantin';
+import { bisaIsiSaldo, keadaanHarian, keadaanKantin } from './dataKantin';
 
 const BELUM_PAKAI = 'Sekolah belum memakai kantin';
 
@@ -28,9 +28,12 @@ const harianIni = (keadaan) => (
   </>
 );
 
-const RingkasanDompet = ({ data, onUbah }) => {
+const RingkasanDompet = ({ data, onUbah, onTopup }) => {
   const { dompet, siswa } = data;
   const identitas = [siswa?.nis && `NISN ${siswa.nis}`, siswa?.kelas].filter(Boolean).join(', ');
+  const tombolTopup = onTopup && bisaIsiSaldo(data) ? (
+    <button type="button" className="btn-p" onClick={onTopup}>Isi saldo</button>
+  ) : null;
   const tombol = data.bisa_ubah_limit ? (
     <button type="button" className="btn-s" onClick={onUbah}>{dompet ? 'Ubah batas harian' : 'Atur batas harian'}</button>
   ) : null;
@@ -48,7 +51,7 @@ const RingkasanDompet = ({ data, onUbah }) => {
           {!belumPakai && data.bisa_ubah_limit && ' Mengatur batas harian akan membuatnya, dengan saldo masih kosong.'}
           {semuaTutup &&' Belum ada kantin yang buka di sekolah ini, jadi batas harian belum dapat diatur.'}
         </Kosong>
-        {(tombol || catatan) && <div className="kt-f">{tombol}{catatan}</div>}
+        {(tombolTopup || tombol || catatan) && <div className="kt-f">{tombolTopup}{tombol}{catatan}</div>}
       </section>
     );
   }
@@ -81,10 +84,11 @@ const RingkasanDompet = ({ data, onUbah }) => {
         </div>
         <div className="knhari">
           {harianIni(keadaanHarian({ limit: dompet.limit_harian, terpakai: data.pemakaian_hari_ini, sisa: data.sisa_limit_harian }))}
-          {(tombol || bukanUtama) && (
+          {(tombolTopup || tombol || bukanUtama) && (
             <div className="knkaki">
               {bukanUtama && <IconInfoCircle size={18} stroke={1.8} aria-hidden="true" />}
               {bukanUtama}
+              {tombolTopup}
               {tombol}
             </div>
           )}
@@ -94,6 +98,10 @@ const RingkasanDompet = ({ data, onUbah }) => {
   );
 };
 
-RingkasanDompet.propTypes = { data: PropTypes.object.isRequired, onUbah: PropTypes.func.isRequired };
+RingkasanDompet.propTypes = {
+  data: PropTypes.object.isRequired,
+  onUbah: PropTypes.func.isRequired,
+  onTopup: PropTypes.func,
+};
 
 export default RingkasanDompet;

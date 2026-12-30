@@ -12,6 +12,7 @@ import usePemantauPortal from 'src/hooks/usePemantauPortal';
 import useGenerasiSesi from 'src/hooks/useGenerasiSesi';
 import PenyediaPemilih from 'src/components/forms/pemilih/PenyediaPemilih';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
+import KerangkaKantin from 'src/layouts/admin-kantin/KerangkaKantin';
 import KerangkaKepsek from 'src/layouts/kepala-sekolah/KerangkaKepsek';
 import KerangkaGuru from 'src/layouts/guru-sekolah/KerangkaGuru';
 import KerangkaPresensi from 'src/layouts/guru-sekolah/KerangkaPresensi';
@@ -67,6 +68,7 @@ const FullLayout = () => {
 
   // Kerangka baru menurut alamat dan akun (pilihKerangka); peran dan rute lain lewat jalur di bawah.
   if (kerangka === 'admin') return <KerangkaAdmin halaman={halaman} />;
+  if (kerangka === 'kantin') return <KerangkaKantin halaman={halaman} />;
   if (kerangka === 'kepsek') return <KerangkaKepsek halaman={halaman} />;
   if (kerangka === 'guru') return <KerangkaGuru halaman={halaman} />;
   if (kerangka === 'presensi') return <KerangkaPresensi halaman={halaman} />;

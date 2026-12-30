@@ -54,6 +54,9 @@ beforeEach(() => {
     useQuery: (opsi) => {
       const nama = String(opsi.queryKey[0]);
       if (nama === 'kantin-dompet') return { data: opsi.queryKey[3]?.siswa_id ? detailDompet() : undefined };
+      if (nama === 'kantin-pencairan-ringkasan' || nama === 'admin-sekolah-kantin-pengaturan') {
+        return { data: { topup_tunai_ditutup: false }, isLoading: false, isError: false };
+      }
       if (nama.endsWith('kantin-siswa')) return { data: { items: [{ ...detailDompet().siswa, dompet: detailDompet().dompet }] } };
       if (nama.endsWith('transaksi-detail')) return { data: opsi.queryKey[2] ? trx : undefined };
       if (nama.endsWith('transaksi')) return { data: { items: [trx] } };

@@ -20,6 +20,9 @@ import {
   hitungRingkasanKeranjang,
   konteksKirimMenu,
   kunciSasaranMenu,
+  labelStatusMurid,
+  labelSumberUnitTransaksi,
+  labelTahapPg,
   metaJenisTransaksi,
   metaKategoriMenu,
   metaStatusDompet,
@@ -75,6 +78,8 @@ test('metadata chip status unit, kategori, jenis transaksi, dan pencairan memeta
   assert.equal(KATEGORI_MENU.length, 4);
   assert.deepEqual(metaJenisTransaksi('BELANJA'), { label: 'Belanja Kasir', color: 'primary', tanda: '-' });
   assert.deepEqual(metaJenisTransaksi('TOPUP'), { label: 'Top-Up Saldo', color: 'success', tanda: '+' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'KREDIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '+' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'DEBIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '-' });
   assert.deepEqual(metaStatusPencairan('DIBATALKAN'), { label: 'Dibatalkan', color: 'error' });
 });
 
@@ -164,7 +169,7 @@ test('validasiLimitForm & bangunPayloadLimit mendukung null untuk Tanpa Batas', 
 
 test('validasiTopup & bangunPayloadTopup menolak nominal <= 0 dan memangkas catatan', () => {
   const siswa = { id: '550e8400-e29b-41d4-a716-446655440001' };
-  assert.match(validasiTopup({ siswa: null, nominal: 10000 }), /Pilih siswa/);
+  assert.match(validasiTopup({ siswa: null, nominal: 10000 }), /Pilih murid/);
   assert.match(validasiTopup({ siswa, nominal: 0 }), /lebih dari 0/);
   assert.equal(validasiTopup({ siswa, nominal: 50000, catatan: ' Titipan wali ' }), '');
   assert.deepEqual(
@@ -273,4 +278,31 @@ test('bandingkanKirimanMenu membaca daftar sesudah muat ulang tanpa mengklaim le
   const hapusFoto = kirim('ubah', { hapus_foto: true });
   assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000 }]), /tidak sama dengan isian/);
   assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000, foto_url: null }]), /sudah sama dengan isian/);
+});
+
+test('labelStatusMurid, labelTahapPg, dan labelSumberUnitTransaksi memetakan status baku & isi saldo daring PG', () => {
+  assert.equal(labelStatusMurid('alumni'), 'Lulus');
+  assert.equal(labelStatusMurid('mutasi_keluar'), 'Pindah / Keluar');
+  assert.equal(labelStatusMurid('aktif'), 'Aktif');
+  assert.equal(labelStatusMurid('nonaktif'), 'Nonaktif');
+
+  assert.equal(labelTahapPg('MENUNGGU_APPROVE_PG'), 'Menunggu persetujuan PG');
+  assert.equal(labelTahapPg('DITAHAN_CHARGEBACK'), 'Ditahan karena chargeback');
+
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'TOPUP', kode_transaksi: 'TPG-20261228-ABC123', kantin: null }),
+    'Isi Saldo Daring (PG)',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'TOPUP', kode_transaksi: 'TOP-20261228-ABC123', kantin: null }),
+    'Loket Sekolah',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'BELANJA', kantin: { nama_kantin: 'Kantin A' } }),
+    'Kantin A',
+  );
+  assert.equal(
+    labelSumberUnitTransaksi({ jenis_transaksi: 'REFUND', kantin: null }),
+    'Pengembalian Saldo',
+  );
 });

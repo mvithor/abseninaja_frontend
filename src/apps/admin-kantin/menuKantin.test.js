@@ -90,7 +90,7 @@ function siapkanHalaman({ items = [TEH] } = {}) {
     // Elemen tema tiruan tidak bernama; pilihan kategori dikenali dari propnya.
     saringKategori: () => cariSemua(halaman.render(), (el) => el.props.displayEmpty)[0].props,
     dialog: () => elemen('MenuFormDialog'),
-    tambah: () => elemen('AddButton').onClick(),
+    tambah: () => elemen('TombolTambah').onClick(),
     ubah: (item) => elemen('MenuTable').onEdit(item),
     opsi: () => { halaman.render(); return opsiSimpan; },
     gagal(galat) {
@@ -208,7 +208,7 @@ describe('halaman menu kantin: hasil kiriman belum pasti', () => {
 
   it('periksa daftar menutup dialog, mencari nama yang dikirim di halaman pertama, dan kunci tetap', () => {
     const layar = siapkanHalaman();
-    layar.elemen('SearchButton').onChange({ target: { value: 'teh' } });
+    layar.elemen('KolomCari').onUbah('teh');
     layar.saringKategori().onChange({ target: { value: 'minuman' } });
     layar.elemen('MenuTable').onChangePage(null, 2);
     layar.tambah();
@@ -218,7 +218,7 @@ describe('halaman menu kantin: hasil kiriman belum pasti', () => {
     layar.dialog().onPeriksaDaftar();
 
     assert.equal(layar.dialog().buka, false);
-    assert.equal(layar.elemen('SearchButton').value, 'Nasi Goreng');
+    assert.equal(layar.elemen('KolomCari').nilai, 'Nasi Goreng');
     assert.equal(layar.saringKategori().value, '');
     assert.equal(layar.elemen('MenuTable').page, 0);
     assert.deepEqual(layar.disegarkan, [['kantin-menu', 7]]);
@@ -232,7 +232,7 @@ describe('halaman menu kantin: hasil kiriman belum pasti', () => {
     layar.dialog().onSimpan(isianKirim({ nama_menu: 'a'.repeat(150) }));
     layar.gagal(galatJaringan());
     layar.dialog().onPeriksaDaftar();
-    assert.equal(layar.elemen('SearchButton').value, 'a'.repeat(100));
+    assert.equal(layar.elemen('KolomCari').nilai, 'a'.repeat(100));
   });
 
   it('kiriman baru menutup catatan lama', async (t) => {

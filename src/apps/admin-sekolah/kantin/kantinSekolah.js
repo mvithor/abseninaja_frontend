@@ -6,6 +6,8 @@ import {
   buatKunciIdempotensi,
   formatRupiah,
   formatWaktu,
+  labelStatusMurid,
+  labelSumberUnitTransaksi,
   metaJenisTransaksi,
   metaKategoriMenu,
   metaKetersediaanMenu,
@@ -21,6 +23,8 @@ export {
   buatKunciIdempotensi,
   formatRupiah,
   formatWaktu,
+  labelStatusMurid,
+  labelSumberUnitTransaksi,
   metaJenisTransaksi,
   metaKategoriMenu,
   metaKetersediaanMenu,
@@ -43,6 +47,7 @@ export const KUNCI_KANTIN_SEKOLAH = Object.freeze({
   transaksi: 'admin-sekolah-kantin-transaksi',
   detailTransaksi: 'admin-sekolah-kantin-transaksi-detail',
   pencairan: 'admin-sekolah-kantin-pencairan',
+  pengaturan: 'admin-sekolah-kantin-pengaturan',
   rekonsiliasi: 'admin-sekolah-kantin-rekonsiliasi',
 });
 
@@ -59,7 +64,6 @@ export const BATAS_KANTIN_SEKOLAH = Object.freeze({
 export const METODE_PENCAIRAN = Object.freeze([
   { kode: 'MANUAL', label: 'Tunai / Kas Sekolah (Manual)' },
   { kode: 'TRANSFER_BANK', label: 'Transfer Bank' },
-  { kode: 'DISBURSEMENT_PG', label: 'Disbursement Payment Gateway' },
 ]);
 
 export const STATUS_AWAL_PENCAIRAN = Object.freeze([

@@ -1,0 +1,177 @@
+/* Gaya pelengkap layar Kantin (Admin Sekolah & Admin Kantin) di dalam `.ui`.
+   Semua warna memakai variabel token desain (`theme/admin/variabel.js`) agar seragam dengan halaman Kelas, Pengumuman, & Wali. */
+.ui.ktn .ktn-badan {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ui.ktn .ktn-kartu {
+  background: var(--kp);
+  border: 1px solid var(--gr);
+  border-radius: var(--r-btn);
+  padding: 24px;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .ui.ktn .ktn-kartu {
+    padding: 16px;
+  }
+}
+
+.ui.ktn .ktn-kartu-judul {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 16px;
+}
+
+.ui.ktn .ktn-kartu-judul h2 {
+  margin: 0;
+  font: 600 17px/1.4 'Poppins', sans-serif;
+  color: var(--t9);
+}
+
+.ui.ktn .ktn-kartu-judul p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--t5);
+}
+
+/* Selaraskan MUI Table di dalam `.ui.ktn` dengan gaya tabel desain baru (header kabut datar, garis halus, tanpa shadow) */
+.ui.ktn .MuiTableContainer-root {
+  box-shadow: none;
+  border: 1px solid var(--gr);
+  border-radius: var(--r-btn);
+  background: var(--kp);
+}
+
+.ui.ktn .MuiTableHead-root .MuiTableCell-root {
+  background: var(--kb);
+  color: var(--t7);
+  font: 600 13px/1.4 'Open Sans', sans-serif;
+  border-bottom: 1px solid var(--gr);
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.ui.ktn .MuiTableBody-root .MuiTableCell-root {
+  border-bottom: 1px solid var(--gr);
+  color: var(--t9);
+  font-size: 13.5px;
+}
+
+.ui.ktn .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root {
+  border-bottom: 0;
+}
+
+.ui.ktn .MuiTableBody-root .MuiTableRow-root:hover {
+  background: var(--m50);
+}
+
+/* Galat di dalam tabel lebar tetap menempel di tepi kiri layar agar tombol "Coba lagi" tidak keluar viewport 390px */
+.ui.ktn .MuiTableBody-root .MuiAlert-root {
+  position: sticky;
+  left: 0;
+  max-width: min(100%, calc(100vw - 64px));
+  box-sizing: border-box;
+}
+
+@media (max-width: 720px) {
+  .ui.ktn .MuiTableBody-root .MuiAlert-root {
+    max-width: calc(100vw - 48px);
+    flex-wrap: wrap;
+  }
+
+  .ui.ktn .MuiTableBody-root .MuiAlert-action {
+    margin-left: 0;
+    padding-left: 0;
+  }
+}
+
+/* Bilah saringan di atas tabel */
+.ui.ktn .ktn-bilah {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.ui.ktn .ktn-bilah-kiri {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 1 1 320px;
+}
+
+/* Kartu menu POS & aksi cepat: border halus, sorot lembut saat hover, tanpa shadow berat */
+.ui.ktn .ktn-menu-item {
+  border: 1px solid var(--gr);
+  border-radius: var(--r-btn);
+  background: var(--kp);
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ui.ktn .ktn-menu-item:hover {
+  border-color: var(--m500);
+  background: var(--m50);
+}
+
+/* Lencana saldo / status di kepala halaman */
+.ui.ktn .ktn-pil {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--m200);
+  background: var(--m50);
+  color: var(--m800);
+  font: 600 13px/1.3 'Open Sans', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Daftar KPI responsif 4 kolom (seragam dengan .bm-kpi pada KelasList) */
+.ui.ktn .ktn-kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1024px) {
+  .ui.ktn .ktn-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ui.ktn .ktn-kpi {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Selaraskan MUI Tabs di dalam `.ui.ktn` dengan aksen merek */
+.ui.ktn .MuiTabs-root {
+  border-bottom: 1px solid var(--gr);
+}
+
+.ui.ktn .MuiTab-root {
+  text-transform: none;
+  font: 600 13.5px/1.4 'Open Sans', sans-serif;
+  color: var(--t7);
+}
+
+.ui.ktn .MuiTab-root.Mui-selected {
+  color: var(--m600);
+}
+
+.ui.ktn .MuiTabs-indicator {
+  background-color: var(--m500);
+}
