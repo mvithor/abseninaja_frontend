@@ -16,8 +16,11 @@ import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
+import PengembalianSaldoTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/PengembalianSaldoTunai";
+import RiwayatPengembalianTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/RiwayatPengembalianTunai";
+import { bacaSaklarKantin } from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/saldoTunai";
 import {
-  KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
+  KALIMAT_DOMPET_DIBEKUKAN, KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
 } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
@@ -121,6 +124,7 @@ const FiturTambahanEdit = () => {
 
   const fiturList = data?.data || [];
   const meta = data?.meta || fallbackMeta;
+  const kantin = fiturList.find((f) => f.fitur_key === KUNCI_FITUR_KANTIN);
 
   const toggleMutation = useMutation({
     // Penjaga mutasi bersama: tanpa antrean saat luring (PUT tidak terkirim sendiri ketika koneksi pulih), tanpa ulang
@@ -254,6 +258,8 @@ const FiturTambahanEdit = () => {
     return null;
   }
 
+  const saklarKantin = bacaSaklarKantin(data?.data, Boolean(pesanSekolahMandiri(queryError)));
+
   return (
     <PageContainer title="Kelola Fitur Sekolah" description="Kelola Fitur Tambahan Sekolah">
       <ParentCard title="Kelola Fitur Tambahan">
@@ -272,6 +278,14 @@ const FiturTambahanEdit = () => {
           isLoading={isLoading}
         />
       </ParentCard>
+
+      <PengembalianSaldoTunai
+        key={safeId}
+        sekolahId={safeId}
+        saklar={saklarKantin}
+        versiSaklar={kantin?.updated_at}
+      />
+      {saklarKantin && <RiwayatPengembalianTunai key={`riwayat-${safeId}`} sekolahId={safeId} />}
 
       <Dialog open={Boolean(dialog)} onClose={handleCancelDialog} fullWidth maxWidth="sm">
         <DialogTitle>Konfirmasi Nonaktifkan Fitur</DialogTitle>
@@ -296,6 +310,9 @@ const FiturTambahanEdit = () => {
                   {label}: <strong>{nilai}</strong>
                 </DialogContentText>
               ))}
+              <DialogContentText variant="body2" sx={{ mt: 1 }}>
+                {KALIMAT_DOMPET_DIBEKUKAN}
+              </DialogContentText>
             </>
           )}
           {dialog?.catatan && (
