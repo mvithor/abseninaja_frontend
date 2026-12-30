@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { Box, Typography, Dialog, DialogContent, DialogActions, Button, CircularProgress } from '@mui/material';
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,8 @@ import { filterAdminKantin, sesiGagalDicabut, teksDialogStatus } from 'src/apps/
 import { pesanGalat } from 'src/apps/admin-sekolah/persona-penugasan/penugasan';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import axiosInstance from 'src/utils/axiosInstance';
+import { sakelarKantin } from 'src/apps/kantin-gerbang/aturanKantin';
+import useMenungguKonteksKantin from 'src/apps/kantin-gerbang/useMenungguKonteksKantin';
 
 const URL_ADMIN_KANTIN = '/api/v1/admin-sekolah/admin-kantin';
 const KUNCI_ADMIN_KANTIN = 'adminKantin';
@@ -34,6 +37,11 @@ const AdminKantinList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const timeZone = useSchoolTimezone();
+  // Sakelar kantin mati: akun tetap dapat diubah dan dinonaktifkan, pembuatan akun ditolak server.
+  const sakelar = useSelector((state) => sakelarKantin(state.user));
+  const konteksDitunggu = useMenungguKonteksKantin();
+  // Selagi belum diketahui, tombol ditahan sampai konteks menjawab supaya tidak tampil lalu hilang.
+  const tambahDitutup = sakelar === 'mati' || (sakelar === 'belum' && konteksDitunggu);
 
   const { data: adminKantin = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: [KUNCI_ADMIN_KANTIN],
@@ -97,12 +105,14 @@ const AdminKantinList = () => {
             }}
             placeholder="Cari Nama atau Email"
           />
-          <AddButton
-            icon={<IconPlus size={20} color="white" />}
-            onClick={() => navigate('/dashboard/admin-sekolah/admin-kantin/tambah')}
-          >
-            Tambah Admin Kantin
-          </AddButton>
+          {!tambahDitutup && (
+            <AddButton
+              icon={<IconPlus size={20} color="white" />}
+              onClick={() => navigate('/dashboard/admin-sekolah/admin-kantin/tambah')}
+            >
+              Tambah Admin Kantin
+            </AddButton>
+          )}
         </Box>
         <AdminKantinTable
           adminKantin={daftar}

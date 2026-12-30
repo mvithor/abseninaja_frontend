@@ -6,6 +6,7 @@ import { ISI_DATA_ANAK_SIAP, URL_WALI } from "src/apps/wali/navWali";
 import GerbangMasukLad from "src/components/protected-route/GerbangMasukLad";
 import GerbangKonteksBk from "src/components/pemetaan-siswa/GerbangKonteksBk";
 import GerbangKonteksKantin from "src/apps/admin-kantin/GerbangKonteksKantin";
+import GerbangKantin from "src/apps/kantin-gerbang/GerbangKantin";
 import Loadable from "src/layouts/full/shared/loadable/Loadable";
 import { PERAN_GURU_LAD } from "src/portals/registry";
 import { landingRoutes } from "../views/landing/routes";
@@ -735,14 +736,14 @@ const Router = [
                     { path: 'user-wali-siswa', element: <UserWaliSiswaList/> },
                     { path: 'persona-penugasan', element: <PersonaPenugasanList/> },
                     { path: 'persona-penugasan/tambah', element: <PersonaPenugasanAdd/> },
-                    { path: 'admin-kantin', element: <AdminKantinList/> },
-                    { path: 'admin-kantin/tambah', element: <AdminKantinAdd/> },
-                    { path: 'admin-kantin/edit/:id', element: <AdminKantinEdit/> },
+                    { path: 'admin-kantin', element: <GerbangKantin jenis="riwayat"><AdminKantinList/></GerbangKantin> },
+                    { path: 'admin-kantin/tambah', element: <GerbangKantin jenis="jual"><AdminKantinAdd/></GerbangKantin> },
+                    { path: 'admin-kantin/edit/:id', element: <GerbangKantin jenis="riwayat"><AdminKantinEdit/></GerbangKantin> },
                     // Kantin Cashless Sekolah
-                    { path: 'kantin', element: <UnitKantinSekolahPage/> },
-                    { path: 'kantin/dompet', element: <DompetSekolahPage/> },
-                    { path: 'kantin/transaksi', element: <TransaksiSekolahPage/> },
-                    { path: 'kantin/pencairan', element: <KeuanganSekolahPage/> },
+                    { path: 'kantin', element: <GerbangKantin jenis="jual"><UnitKantinSekolahPage/></GerbangKantin> },
+                    { path: 'kantin/dompet', element: <GerbangKantin jenis="jual"><DompetSekolahPage/></GerbangKantin> },
+                    { path: 'kantin/transaksi', element: <GerbangKantin jenis="riwayat"><TransaksiSekolahPage/></GerbangKantin> },
+                    { path: 'kantin/pencairan', element: <GerbangKantin jenis="riwayat"><KeuanganSekolahPage/></GerbangKantin> },
                      // Download
                      { path: 'download/data-siswa-kelas', element: <DownloadDataSiswaList/> },
                      { path: 'download/data-wali-siswa', element: <DownloadDataWaliSiswaList/> },
@@ -1092,10 +1093,10 @@ const Router = [
                   {
                     element: <GerbangKonteksKantin />,
                     children: [
-                      { path: '', element: <DashboardAdminKantin /> },
-                      { path: 'kasir', element: <KasirPosPage /> },
-                      { path: 'menu', element: <MenuKantinPage /> },
-                      { path: 'dompet', element: <DompetSiswaPage /> },
+                      { path: '', element: <GerbangKantin jenis="jual"><DashboardAdminKantin /></GerbangKantin> },
+                      { path: 'kasir', element: <GerbangKantin jenis="jual"><KasirPosPage /></GerbangKantin> },
+                      { path: 'menu', element: <GerbangKantin jenis="jual"><MenuKantinPage /></GerbangKantin> },
+                      { path: 'dompet', element: <GerbangKantin jenis="jual"><DompetSiswaPage /></GerbangKantin> },
                       { path: 'transaksi', element: <TransaksiKantinPage /> },
                       { path: 'pencairan', element: <PencairanKantinPage /> },
                     ],

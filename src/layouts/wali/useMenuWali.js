@@ -12,6 +12,7 @@ import { rapikanJalur } from 'src/theme/admin/rute';
 import { ringkasData, susunAnak } from 'src/apps/wali/dasbor/dataBeranda';
 import { useIsianBeranda, useTugasIzin } from 'src/apps/wali/dasbor/useBeranda';
 import { fiturJadwal } from 'src/apps/wali/jadwal/dataUjianPiket';
+import useKantinWaliTampil from 'src/apps/kantin-gerbang/useKantinWaliTampil';
 
 const KELOMPOK = [
   ['Pantau anak', ['beranda', 'kehadiran', 'jadwal', 'tugas', 'nilai']],
@@ -51,10 +52,11 @@ const butir = (m, anak) => ({
   ...(anak[m.kode] ? { children: anak[m.kode] } : { href: m.path, awalan: AWALAN[m.kode] }),
 });
 
-const susunMenu = (anak) => KELOMPOK.flatMap(([judul, kode], i) => {
-  const isi = kode.map((k) => MENU_WALI.find((m) => m.kode === k)).filter(Boolean);
+const susunMenu = (anak, kantin) => KELOMPOK.flatMap(([judul, kode], i) => {
+  const butirWali = MENU_WALI.filter((m) => kantin || m.kode !== 'kantin');
+  const isi = kode.map((k) => butirWali.find((m) => m.kode === k)).filter(Boolean);
   // Butir baru di navWali yang belum punya kelompok tetap tampil.
-  const sisa = i === KELOMPOK.length - 1 ? MENU_WALI.filter((m) => !KELOMPOK.some(([, k]) => k.includes(m.kode))) : [];
+  const sisa = i === KELOMPOK.length - 1 ? butirWali.filter((m) => !KELOMPOK.some(([, k]) => k.includes(m.kode))) : [];
   return [{ subheader: judul }, ...[...isi, ...sisa].map((m) => butir(m, anak))];
 });
 
@@ -68,10 +70,13 @@ const MENU_TERBATAS_REFUND = Object.freeze([
 // Web #1: untuk akun wali alumni mode akses terbatas refund, tutup seluruh menu lain dan hanya tampilkan menu pengembalian saldo.
 export const useMenuWali = () => {
   const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
-  const { ujian, piket } = fiturJadwal(useNamaAnakBeranda({ enabled: !terbatasRefund }).data);
+  const namaAnak = useNamaAnakBeranda({ enabled: !terbatasRefund }).data;
+  const { ujian, piket } = fiturJadwal(namaAnak);
+  // Sebelum jawabannya tiba butir Kantin belum tampil.
+  const kantin = useKantinWaliTampil(namaAnak);
   return useMemo(
-    () => (terbatasRefund ? MENU_TERBATAS_REFUND : susunMenu(anakMenu({ ujian, piket }))),
-    [terbatasRefund, ujian, piket],
+    () => (terbatasRefund ? MENU_TERBATAS_REFUND : susunMenu(anakMenu({ ujian, piket }), kantin)),
+    [terbatasRefund, ujian, piket, kantin],
   );
 };
 

@@ -9,6 +9,7 @@ import useStatusWhatsapp from 'src/apps/admin-sekolah/whatsApp/useStatusWhatsapp
 import { susunMenuPortal } from 'src/layouts/full/vertical/sidebar/menuSekolah';
 import { sesiAdminAktif } from 'src/apps/admin-sekolah/opsiDaftarIzin';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
+import useModeKantin from 'src/apps/kantin-gerbang/useModeKantin';
 
 export default function useMenuAdmin() {
   const user = useSelector((state) => state.user);
@@ -21,11 +22,13 @@ export default function useMenuAdmin() {
     enabled: aktif,
   });
   const { fiturNonaktif: whatsappNonaktif } = useStatusWhatsapp({ enabled: aktif });
+  const kantin = useModeKantin();
 
   return susunMenuPortal('admin-sekolah', MenuitemsAdminSekolah, {
     fiturEnabledMap: { jurusan_kompetensi: Boolean(jurusanFiturStatus?.enabled) },
     whatsappNonaktif,
     fiturAktif: fiturAktifUntukMenu(user),
     labelJabatan: labelJabatanKepala(user?.bentukPendidikan),
+    kantin,
   });
 }

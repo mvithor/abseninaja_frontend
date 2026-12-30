@@ -1,3 +1,4 @@
+import { useContext } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Box, ButtonBase, Typography } from '@mui/material';
 import { IconBell, IconChevronRight, IconLogout, IconUserCircle } from '@tabler/icons-react';
@@ -6,6 +7,7 @@ import { merahTeks, ubinIkon, UNGU_TUA } from 'src/components/glass/gayaDasbor';
 import useLogout from 'src/hooks/useLogout';
 import { JudulHalaman, KartuWali } from 'src/apps/wali/pantau/komponen';
 import { MENU_WALI, URL_WALI } from 'src/apps/wali/navWali';
+import { KonteksKantinWali } from 'src/apps/kantin-gerbang/konteksKantinWali';
 
 // Menu lengkap untuk ponsel (bilah bawah hanya memuat 4 menu utama + "Lainnya").
 const BARIS = [
@@ -18,13 +20,14 @@ const gayaBaris = { width: '100%', justifyContent: 'flex-start', textAlign: 'lef
 
 const LainnyaWali = () => {
   const logout = useLogout();
+  const kantin = useContext(KonteksKantinWali);
   return (
     <PageContainer title="Menu · Orang Tua / Wali" description="Semua menu portal orang tua">
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2, maxWidth: 640, mx: 'auto', width: '100%' }}>
         <JudulHalaman judul="Menu lainnya" />
         <KartuWali tunda={40} sx={{ p: { xs: 1, sm: 1.5 } }}>
           <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {BARIS.map((m) => {
+            {BARIS.filter((m) => kantin || m.kode !== 'kantin').map((m) => {
               const Ikon = m.ikon;
               return (
                 <Box component="li" key={m.kode}>
