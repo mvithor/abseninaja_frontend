@@ -304,8 +304,14 @@ const PersetujuanKantinPage = () => {
         );
         return;
       }
-      if (err?.response?.data?.kode === 'SALDO_KOSONG') {
-        // Biasanya kirim ulang atas pencatatan yang jawabannya terputus. Peringatannya menetap selagi riwayat diperiksa.
+      if (
+        err?.response?.status === 422
+        && err.response.data?.kode === 'SALDO_KOSONG'
+        && typeof err.response.data?.msg === 'string'
+        && /sudah Rp\s?0\b/i.test(err.response.data.msg)
+      ) {
+        // Hanya untuk saldo yang sudah Rp0 (biasanya kirim ulang atas pencatatan yang jawabannya terputus).
+        // Peringatannya menetap selagi riwayat diperiksa; SALDO_KOSONG lain diteruskan ke tanganiGalatAksi.
         segarkan();
         setDialogTunaiKecil(null);
         setDialogError('');

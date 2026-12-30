@@ -636,4 +636,68 @@ describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
     assert.match(peringatan(), /Saldo Salsa sudah Rp0.*kemungkinan sudah tercatat.*periksa riwayatnya/);
     assert.equal(cariSemua(r.render(), (_el, n) => n === 'Alerts')[0].props.error, '');
   });
+
+  it('penutupan tunai yang dijawab tanpa dompet atau bukan HTTP 422 menampilkan pesan server tanpa klaim sudah tercatat', async () => {
+    const dimuatUlang = [];
+    const jawab = [
+      () => Promise.reject({ response: { status: 422, data: { kode: 'SALDO_KOSONG', msg: 'Murid tidak memiliki dompet kantin.' } } }),
+      () => Promise.reject({ response: { status: 400, data: { kode: 'SALDO_KOSONG', msg: 'Saldo dompet murid sudah Rp0.' } } }),
+      () => Promise.reject({ response: { status: 500, data: { kode: 'SALDO_KOSONG', msg: 'Saldo dompet murid sudah Rp0.' } } }),
+    ];
+    globalThis.__uji = {
+      state: { user: { userId: 1, role: 'super admin' } },
+      queryClient: { invalidateQueries: (q) => dimuatUlang.push(q.queryKey[0]) },
+      useMutation: mutasiTiruan,
+      kirim: () => jawab.shift()(),
+      useQuery: (opsi) => ({
+        isLoading: false,
+        isError: false,
+        refetch: () => {},
+        data: opsi.queryKey[0] === 'sa-kantin-saldo-kecil'
+          ? { biaya_transfer: 2500, items: [{ siswa_id: 's-1', nama_siswa: 'Salsa', status: 'alumni', saldo: 2000 }] }
+          : { items: [] },
+      }),
+    };
+    const r = renderDangkal(m.halaman.default, {});
+    pindahTab(r, 3);
+    const dialog = () => cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    const simpan = async () => {
+      cariSemua(dialog(), (el, n) => n === 'Button' && /Catat & Tutup Saldo/.test(teksPohon(el)))[0].props.onClick();
+      await tunggu();
+    };
+
+    cariSemua(r.render(), (el, n) => n === 'Button' && /Catat Penutupan Tunai/.test(teksPohon(el)))[0].props.onClick();
+    cariSemua(dialog(), (_el, n) => n === 'TextField')[0].props.onChange({ target: { value: 'KW-01' } });
+
+    await simpan();
+    assert.ok(dialog(), 'dialog tetap terbuka saat murid tidak memiliki dompet');
+    assert.ok(dimuatUlang.includes('sa-kantin-saldo-kecil'));
+    let alertDialog = cariSemua(dialog(), (_el, n) => n === 'Alert');
+    assert.equal(alertDialog.length, 1);
+    assert.equal(alertDialog[0].props.severity, 'error');
+    assert.match(teksPohon(alertDialog[0]), /Murid tidak memiliki dompet kantin\./);
+    assert.equal(cariSemua(r.render(), (el, n) => n === 'Alert' && el.props.severity === 'warning').length, 0);
+    assert.doesNotMatch(teksPohon(r.render()), /sudah Rp0|kemungkinan sudah tercatat/i);
+
+    dimuatUlang.length = 0;
+    await simpan();
+    assert.ok(dialog(), 'dialog tetap terbuka bila status HTTP 400');
+    assert.ok(dimuatUlang.includes('sa-kantin-saldo-kecil'));
+    alertDialog = cariSemua(dialog(), (_el, n) => n === 'Alert');
+    assert.equal(alertDialog.length, 1);
+    assert.equal(alertDialog[0].props.severity, 'error');
+    assert.match(teksPohon(alertDialog[0]), /Saldo dompet murid sudah Rp0\./);
+    assert.equal(cariSemua(r.render(), (el, n) => n === 'Alert' && el.props.severity === 'warning').length, 0);
+    assert.doesNotMatch(teksPohon(r.render()), /kemungkinan sudah tercatat/i);
+
+    dimuatUlang.length = 0;
+    await simpan();
+    assert.ok(dialog(), 'dialog tetap terbuka bila status HTTP 500');
+    assert.ok(dimuatUlang.includes('sa-kantin-saldo-kecil'));
+    alertDialog = cariSemua(dialog(), (_el, n) => n === 'Alert');
+    assert.equal(alertDialog.length, 1);
+    assert.equal(alertDialog[0].props.severity, 'warning');
+    assert.match(teksPohon(alertDialog[0]), /belum dapat dipastikan/i);
+    assert.doesNotMatch(teksPohon(r.render()), /sudah Rp0|kemungkinan sudah tercatat/i);
+  });
 });
