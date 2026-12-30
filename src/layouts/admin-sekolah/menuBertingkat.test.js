@@ -27,7 +27,7 @@ const ALAMAT = [
   'guru-piket', 'guru-pengganti', 'beban-mengajar', 'salin-sas',
 ].map((ekor) => (ekor ? `${AKAR}/${ekor}` : AKAR));
 
-const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai', 'lad'] };
+const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai', 'lad', 'kantin'] };
 
 let asli;
 let mod;
@@ -102,7 +102,8 @@ describe('susunan yang disetujui', () => {
   });
 
   it('tanpa fitur jurusan induk bernama "Kelas"; WhatsApp mengikuti sakelarnya, pengaturan presensi tetap ada', () => {
-    const tanpa = tampil({ fiturEnabledMap: {}, whatsappNonaktif: true, fiturAktif: [] });
+    // Kantin tetap menyala: gerbangnya diuji di apps/kantin-gerbang.
+    const tanpa = tampil({ fiturEnabledMap: {}, whatsappNonaktif: true, fiturAktif: ['kantin'] });
     assert.ok(judul(tanpa).includes('Kelas'));
     assert.ok(!judul(tanpa).includes('Kelas dan jurusan'));
     assert.ok(!judul(tanpa).includes('Jurusan'));

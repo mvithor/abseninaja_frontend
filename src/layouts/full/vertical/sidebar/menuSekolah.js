@@ -67,14 +67,33 @@ export function saringMenuWaka(menu, { didukung = false, jurusan = false, siap =
 }
 
 /**
+ * Butir bertanda `kantin` mengikuti mode kantin akun (apps/kantin-gerbang): 'aktif' semua tampil, 'riwayat' hanya butir
+ * `kantin: 'riwayat'`, selain itu tidak satu pun. Induk yang semua anaknya tersaring ikut dibuang.
+ */
+export function saringMenuKantin(menu, mode) {
+  if (!Array.isArray(menu)) return [];
+  return menu.flatMap((item) => {
+    if (item?.kantin && mode !== 'aktif' && !(mode === 'riwayat' && item.kantin === 'riwayat')) return [];
+    if (!Array.isArray(item?.children)) return [item];
+    const children = saringMenuKantin(item.children, mode);
+    if (children.length === 0) return [];
+    const takBerubah = children.length === item.children.length && children.every((a, i) => a === item.children[i]);
+    return [takBerubah ? item : { ...item, children }];
+  });
+}
+
+/**
  * Menu satu portal untuk sidebar. Portal admin sekolah lebih dulu disaring status fitur jurusan dan WhatsApp
  * (`susunMenuAdminSekolah`); semua portal lalu disusun menurut data sekolah di sesi (`susunMenuSekolah`).
  * `SidebarItems` memakai fungsi ini untuk setiap portal, jadi hasil akhir yang diteruskan ke sidebar diuji di sini.
  */
-export function susunMenuPortal(kunciPortal, menu, {
+export function susunMenuPortal(kunciPortal, menuPortal, {
   fiturEnabledMap = {}, whatsappNonaktif = false, fiturAktif, labelJabatan, aksesWaka,
+  kantin = adaFiturAktif(fiturAktif, 'kantin') ? 'aktif' : 'mati',
 } = {}) {
   const dataSekolah = { fiturAktif, labelJabatan };
+  // Hanya butir bertanda `kantin` (admin sekolah dan admin kantin) yang terpengaruh.
+  const menu = saringMenuKantin(menuPortal, kantin);
   if (kunciPortal === 'admin-sekolah') {
     return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif }), dataSekolah);
   }
