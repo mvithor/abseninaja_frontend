@@ -48,11 +48,11 @@ export const simpanPinDompet = async ({ siswaId, payload }) =>
 export const simpanLimitHarian = async ({ siswaId, payload }) =>
   (await axiosInstance.put(`${KANTIN_API}/dompet/${siswaId}/limit`, payload)).data;
 
-export const prosesTopupSaldo = async (payload) =>
-  (await axiosInstance.post(`${KANTIN_API}/dompet/topup`, payload)).data;
+export const prosesTopupSaldo = async (payload, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_API}/dompet/topup`, payload, konfigurasi)).data;
 
-export const prosesBelanjaKasir = async (payload) =>
-  (await axiosInstance.post(`${KANTIN_API}/transaksi/belanja`, payload)).data;
+export const prosesBelanjaKasir = async (payload, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_API}/transaksi/belanja`, payload, konfigurasi)).data;
 
 export const ambilDaftarTransaksi = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/transaksi`, { params })).data.data;
@@ -60,8 +60,8 @@ export const ambilDaftarTransaksi = async (params = {}) =>
 export const ambilDetailTransaksi = async (id) =>
   (await axiosInstance.get(`${KANTIN_API}/transaksi/${id}`)).data.data;
 
-export const prosesReversalTransaksi = async ({ id, payload }) =>
-  (await axiosInstance.post(`${KANTIN_API}/transaksi/${id}/reversal`, payload)).data;
+export const prosesReversalTransaksi = async ({ id, payload }, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_API}/transaksi/${id}/reversal`, payload, konfigurasi)).data;
 
 export const ambilDaftarPencairan = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/pencairan`, { params })).data.data;
@@ -69,8 +69,8 @@ export const ambilDaftarPencairan = async (params = {}) =>
 export const ambilRingkasanPencairan = async () =>
   (await axiosInstance.get(`${KANTIN_API}/pencairan/ringkasan`)).data.data;
 
-export const ajukanPencairanMandiri = async (payload) =>
-  (await axiosInstance.post(`${KANTIN_API}/pencairan/mandiri`, payload)).data;
+export const ajukanPencairanMandiri = async (payload, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_API}/pencairan/mandiri`, payload, konfigurasi)).data;
 
 export const ambilRekeningKantin = async () =>
   (await axiosInstance.get(`${KANTIN_API}/rekening`)).data.data;

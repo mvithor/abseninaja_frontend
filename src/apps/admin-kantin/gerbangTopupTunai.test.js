@@ -15,6 +15,7 @@ before(async () => {
     dompetSekolah: 'src/views/apps/admin-sekolah/kantin/DompetSekolahPage.jsx',
     pencairanKantin: 'src/views/apps/admin-kantin/PencairanKantinPage.jsx',
     keuanganSekolah: 'src/views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx',
+    dialogCair: 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs.jsx',
     menuKantin: 'src/views/apps/admin-kantin/MenuKantinPage.jsx',
   }, { tiruan: TIRUAN_KANTIN });
 });
@@ -278,4 +279,81 @@ test('MenuKantinPage: tidak menampilkan "0 menu terdaftar" saat galat dan meneru
   const tabel = cariSemua(pohon, (_el, n) => n === 'MenuTable')[0];
   tabel.props.onCobaLagi();
   assert.equal(refetchDipanggil, 1);
+});
+
+// ---------------- Sakelar isi saldo daring (payment gateway) ----------------
+
+const keuanganDengan = (pengaturan, prop) => {
+  const terkirim = [];
+  globalThis.__uji = {
+    state: { user: { userId: 2 } },
+    queryClient: new m.rq.QueryClient(),
+    useMutation: mutasiTiruan,
+    useQuery: (opsi) => (opsi.queryKey[0] === 'admin-sekolah-kantin-pengaturan'
+      ? { isLoading: false, isSuccess: true, isError: false, ...pengaturan }
+      : { data: undefined, isLoading: false, isError: false }),
+    http: async (permintaan) => { terkirim.push(permintaan); return { data: { msg: 'Tersimpan.' } }; },
+  };
+  const r = renderDangkal(m.keuanganSekolah.default, prop);
+  const label = () => cariSemua(r.render(), (_el, n) => n === 'FormControlLabel')[0]?.props;
+  const geser = async (checked) => {
+    label().control.props.onChange({ target: { checked } });
+    await new Promise((res) => setTimeout(res, 0));
+  };
+  return { r, label, geser, terkirim };
+};
+
+test('sakelar isi saldo daring mati (bawaan): admin sekolah tidak dapat menutup isi saldo tunai, hanya membukanya lagi', async () => {
+  const terbuka = keuanganDengan({ data: { topup_tunai_ditutup: false } }, {});
+  assert.equal(terbuka.label(), undefined);
+  assert.doesNotMatch(teksPohon(terbuka.r.render()), /Pengaturan jalur isi saldo tunai/);
+
+  const tertutup = keuanganDengan({ data: { topup_tunai_ditutup: true } }, {});
+  assert.equal(tertutup.label().label, 'Tunai Ditutup');
+  await tertutup.geser(true);
+  assert.equal(tertutup.terkirim.length, 0);
+  await tertutup.geser(false);
+  assert.deepEqual(tertutup.terkirim.map((p) => p.data), [{ topup_tunai_ditutup: false }]);
+
+  const galat = keuanganDengan({ isSuccess: false, isError: true, error: { response: { status: 500 } } }, {});
+  assert.match(teksPohon(galat.r.render()), /Gagal memuat pengaturan jalur isi saldo tunai/);
+});
+
+test('sakelar isi saldo daring nyala: admin sekolah dapat menutup dan membuka isi saldo tunai', async () => {
+  const f = keuanganDengan({ data: { topup_tunai_ditutup: false } }, { isiSaldoDaring: true });
+  assert.equal(f.label().label, 'Tunai Masih Dibuka');
+  await f.geser(true);
+  assert.deepEqual(f.terkirim.map((p) => p.data), [{ topup_tunai_ditutup: true }]);
+  assert.equal(
+    keuanganDengan({ data: { topup_tunai_ditutup: true } }, { isiSaldoDaring: true }).label().label,
+    'Tunai Ditutup (PG Aktif)',
+  );
+});
+
+test('sakelar isi saldo daring: pemberitahuan tunai ditutup hanya mengarahkan ke wali bila isi saldo daring sudah dirilis', () => {
+  globalThis.__uji = {
+    state: { user: { userId: 1 } },
+    outlet: { unitAktif: true },
+    queryClient: new m.rq.QueryClient(),
+    useMutation: mutasiTiruan,
+    useQuery: () => ({ data: { topup_tunai_ditutup: true, items: [] }, isLoading: false, isError: false }),
+  };
+  for (const [halaman, jalanKeluar] of [
+    [m.dompetKantin.default, /Hubungi Admin Sekolah/],
+    [m.dompetSekolah.default, /Buka lagi di halaman Pencairan & Rekonsiliasi/],
+  ]) {
+    const info = (prop) => cariSemua(renderDangkal(halaman, prop).render(), (el, n) => n === 'Alert' && el.props.severity === 'info')
+      .map(teksPohon).join(' ');
+    assert.match(info({}), jalanKeluar);
+    assert.doesNotMatch(info({}), /Payment Gateway|Aplikasi Wali/);
+    assert.match(info({ isiSaldoDaring: true }), /Aplikasi Wali/);
+  }
+});
+
+test('dialog status pencairan menulis status dengan label baca, bukan kode', () => {
+  const pohon = renderDangkal(m.dialogCair.UbahStatusPencairanDialog, {
+    buka: true, pencairan: { id: 1, kode_pencairan: 'PCR-1', status: 'MENUNGGU', nominal: 1000 }, onKirim: () => {}, onTutup: () => {},
+  }).render();
+  assert.equal(cariSemua(pohon, (_el, n) => n === 'Chip')[0].props.label, 'Menunggu');
+  assert.doesNotMatch(teksPohon(pohon), /MENUNGGU|SELESAI|DIBATALKAN/);
 });

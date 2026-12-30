@@ -34,6 +34,8 @@
  *
  * Catatan keamanan: isi kunci hanya pesan tetap dan `konteks` kecil (mis. nama yang dikirim, untuk kueri
  * pemeriksa); tidak pernah memuat alasan, catatan, sandi, email, atau tautan. Isinya hanya hidup di memori.
+ * Satu pengecualian: penanda pencairan kantin oleh sekolah menyimpan isian percobaannya, termasuk nomor bukti dan catatan,
+ * karena kirim ulang dengan kunci lama wajib membawa isian yang persis sama.
  */
 
 import { useCallback, useSyncExternalStore } from 'react';

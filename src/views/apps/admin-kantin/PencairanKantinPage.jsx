@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useOutletContext } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,12 +41,18 @@ import 'src/apps/admin-kantin/kantinDesain.css';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { PESAN_SUDAH_TERCATAT, sasaranPencairanMandiri } from 'src/apps/admin-kantin/kunciKirim';
+import {
+  PESAN_SUDAH_TERCATAT,
+  penandaPencairanMandiri,
+  percobaanBelumPasti,
+  sasaranPencairanMandiri,
+} from 'src/apps/admin-kantin/kunciKirim';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import {
   OPSI_MUTASI_TANPA_JEDA,
   klasifikasiHasilTidakPasti,
-  penyimpanKunciHasilTidakPasti,
   useKunciHasilTidakPasti,
 } from 'src/utils/hasilTidakPasti';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
@@ -64,15 +71,17 @@ import {
   formatRupiah,
   formatWaktu,
   metaStatusPencairan,
-  metaStatusRekening,
   pesanGalatKantin,
+  pesanPenyediaPg,
 } from 'src/apps/admin-kantin/kantin';
 
 const KOLOM = 7;
 
-const PencairanKantinPage = () => {
+/** `isiSaldoDaring` hanya diisi uji; halaman selalu mengikuti sakelarnya. */
+const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   const userId = useSelector((state) => state.user.userId);
   const { profil, unitAktif = true } = useOutletContext() || {};
+  const kantinId = profil?.kantin?.id;
   const timeZone = useSchoolTimezone();
   const queryClient = useQueryClient();
 
@@ -96,10 +105,8 @@ const PencairanKantinPage = () => {
   const [bukaTarik, setBukaTarik] = useState(false);
   const [nominalTarik, setNominalTarik] = useState('');
   const [catatanTarik, setCatatanTarik] = useState('');
-  const [kunciIdemTarik, setKunciIdemTarik] = useState(() => buatKunciIdempotensi('pcr'));
-  const [nominalTarikBelumPasti, setNominalTarikBelumPasti] = useState(null);
   const [galatTarik, setGalatTarik] = useState('');
-  const [infoTakPastiTarik, setInfoTakPastiTarik] = useState('');
+  const [peringatanTarikDitutup, setPeringatanTarikDitutup] = useState(false);
 
   const paramsQuery = {
     page: page + 1,
@@ -167,31 +174,31 @@ const PencairanKantinPage = () => {
   const tarikMutation = useMutasiUang({
     jenis: 'pencairanMandiri',
     kirim: ajukanPencairanMandiri,
-    sasaranDari: ({ nominal }) => sasaranPencairanMandiri(profil?.kantin?.id, nominal),
+    sasaranDari: ({ nominal }) => sasaranPencairanMandiri(kantinId, nominal),
+    penandaDari: ({ nominal }) => ({ kunci: penandaPencairanMandiri(kantinId), nilai: nominal }),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanSemua();
       setBukaTarik(false);
       setNominalTarik('');
       setCatatanTarik('');
-      setNominalTarikBelumPasti(null);
       setGalatTarik('');
-      setInfoTakPastiTarik('');
       setPesanTakPasti('');
-      setKunciIdemTarik(buatKunciIdempotensi('pcr'));
       setErrorMsg('');
       if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairanMandiri);
       else setSuccessMsg(res?.msg || 'Penarikan dana kantin berhasil diproses.');
     },
-    onGagal: (err, { variabel, belumPasti, pesan }) => {
+    onTidakBerjalan: (pesan) => {
+      segarkanSemua();
+      setGalatTarik(pesan);
+    },
+    onGagal: (err, { belumPasti }) => {
       segarkanSemua();
       if (belumPasti) {
-        setNominalTarikBelumPasti(variabel?.nominal ?? null);
-        setGalatTarik('');
-        setInfoTakPastiTarik(pesan);
-        setPesanTakPasti(pesan);
+        // Peringatannya tampil lewat penanda dan kunci nominal ini; pesan penyedia menjelaskan apakah saldo sudah ditahan.
+        setGalatTarik(pesanPenyediaPg(err) || '');
+        setPeringatanTarikDitutup(false);
         return;
       }
-      setInfoTakPastiTarik('');
       setGalatTarik(pesanGalatKantin(err, 'Penarikan dana belum dapat diproses.'));
     },
   });
@@ -210,19 +217,20 @@ const PencairanKantinPage = () => {
     ringkas && nominalAngka > 0 && (ringkas.total_tarik_hari_ini || 0) + nominalAngka > (ringkas.batas_harian_otomatis || 5000000);
 
   const kunciTarik = useKunciHasilTidakPasti(
-    bukaTarik && nominalAngka > 0 ? sasaranPencairanMandiri(profil?.kantin?.id, nominalAngka) : null,
+    bukaTarik && nominalAngka > 0 ? sasaranPencairanMandiri(kantinId, nominalAngka) : null,
   );
-  const punyaTarikBelumPasti = Boolean(
-    nominalTarikBelumPasti &&
-      penyimpanKunciHasilTidakPasti.ambil(sasaranPencairanMandiri(profil?.kantin?.id, nominalTarikBelumPasti)),
-  );
+  // Bertahan sesudah pindah halaman, jadi penarikan yang belum pasti tetap dapat dikirim ulang walau saldo siap cair 0.
+  const { entri: penandaTarik } = useKunciHasilTidakPasti(penandaPencairanMandiri(kantinId));
+  const nominalTarikBelumPasti = percobaanBelumPasti(penandaTarik).at(-1)?.nilai ?? null;
 
+  // Syarat ini hanya untuk penarikan BARU: server menjawab kunci lama sebelum memeriksa tunai, rekening, atau saldo.
+  const bolehTarikBaru = Boolean(
+    ringkasanQuery.isSuccess && ringkas?.topup_tunai_ditutup === true && ringkas?.punya_rekening_disetujui
+  );
   const bisaTarikMandiri = Boolean(
     unitAktif &&
-    ringkasanQuery.isSuccess &&
-    ringkas?.topup_tunai_ditutup === true &&
-    ringkas?.punya_rekening_disetujui &&
-    ((ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000) || punyaTarikBelumPasti)
+    (nominalTarikBelumPasti !== null ||
+      (bolehTarikBaru && (ringkas?.saldo_siap_cair ?? 0) >= (ringkas?.minimal_tarik ?? 50000)))
   );
 
   const kirimRekening = (e) => {
@@ -248,10 +256,13 @@ const PencairanKantinPage = () => {
   const kirimTarik = (e) => {
     e.preventDefault();
     setGalatTarik('');
-    setInfoTakPastiTarik('');
     const minTarik = ringkas?.minimal_tarik ?? 50000;
     if (nominalAngka < minTarik) {
       setGalatTarik(`Minimal penarikan dana kantin adalah ${formatRupiah(minTarik)}.`);
+      return;
+    }
+    if (!kunciTarik.terkunci && !bolehTarikBaru) {
+      setGalatTarik('Penarikan baru belum dapat diajukan untuk sekolah ini. Hanya penarikan yang belum pasti, dengan nominal yang sama, yang dapat dikirim ulang.');
       return;
     }
     // Percobaan sebelumnya yang belum pasti mungkin sudah mengurangi saldo siap cair; loloskan agar server memutus dengan kunci idempoten yang sama.
@@ -261,7 +272,8 @@ const PencairanKantinPage = () => {
     }
     tarikMutation.ajukan({
       nominal: nominalAngka,
-      idempotency_key: kunciIdemTarik,
+      // Selalu kunci baru; `useMutasiUang` menggantinya dengan kunci lama selama nominal yang sama belum pasti.
+      idempotency_key: buatKunciIdempotensi('pcr'),
       ...(catatanTarik.trim() ? { catatan: catatanTarik.trim() } : {}),
     });
   };
@@ -280,11 +292,7 @@ const PencairanKantinPage = () => {
               disabled={!bisaTarikMandiri}
               onClick={() => {
                 setGalatTarik('');
-                setInfoTakPastiTarik('');
-                setKunciIdemTarik(buatKunciIdempotensi('pcr'));
-                setNominalTarik(
-                  String(punyaTarikBelumPasti ? nominalTarikBelumPasti : (ringkas?.saldo_siap_cair || 50000)),
-                );
+                setNominalTarik(String(nominalTarikBelumPasti ?? (ringkas?.saldo_siap_cair || 50000)));
                 setBukaTarik(true);
               }}
             >
@@ -297,6 +305,11 @@ const PencairanKantinPage = () => {
           {pesanTakPasti && (
             <Alert severity="warning" onClose={() => setPesanTakPasti('')}>
               {pesanTakPasti}
+            </Alert>
+          )}
+          {penandaTarik?.pesan && !peringatanTarikDitutup && (
+            <Alert severity="warning" onClose={() => setPeringatanTarikDitutup(true)}>
+              {penandaTarik.pesan}
             </Alert>
           )}
           {!unitAktif && (
@@ -403,7 +416,9 @@ const PencairanKantinPage = () => {
                   <Stack spacing={2}>
                     {ringkas && !ringkas.topup_tunai_ditutup && (
                       <Alert severity="warning">
-                        Tarik dana mandiri lewat Payment Gateway baru aktif setelah Admin Sekolah menutup isi saldo tunai untuk sekolah ini.
+                        {isiSaldoDaring
+                          ? 'Tarik dana mandiri lewat Payment Gateway baru aktif setelah Admin Sekolah menutup isi saldo tunai untuk sekolah ini.'
+                          : 'Tarik dana mandiri belum dibuka untuk sekolah ini. Pencairan dicatat oleh Admin Sekolah.'}
                       </Alert>
                     )}
 
@@ -691,11 +706,14 @@ const PencairanKantinPage = () => {
           <DialogTitle>Tarik Dana Mandiri ke Rekening</DialogTitle>
           <DialogContent>
             <Stack spacing={2} sx={{ mt: 1 }}>
-              {(kunciTarik.entri?.pesan || infoTakPastiTarik) && (
-                <Alert severity="warning">{kunciTarik.entri?.pesan || infoTakPastiTarik}</Alert>
-              )}
+              {kunciTarik.entri?.pesan && <Alert severity="warning">{kunciTarik.entri.pesan}</Alert>}
               {galatTarik && <Alert severity="error">{galatTarik}</Alert>}
-              {ringkas?.rekening_aktif && (
+              {kunciTarik.terkunci && (
+                <Alert severity="info">
+                  Kirim ulang ini mengikuti pengajuan semula. Bila pengajuan itu sudah tercatat, rekening tujuan dan biaya transfernya tetap yang lama, walau rekening aktif sudah berganti. Rinciannya ada di riwayat pencairan.
+                </Alert>
+              )}
+              {!kunciTarik.terkunci && ringkas?.rekening_aktif && (
                 <Paper variant="outlined" sx={{ p: 1.5 }}>
                   <Typography variant="caption" color="text.secondary">Rekening Tujuan Disetujui</Typography>
                   <Typography variant="subtitle2" fontWeight={700}>
@@ -706,31 +724,32 @@ const PencairanKantinPage = () => {
               <TextField
                 label="Nominal Penarikan (Rp)"
                 value={nominalTarik}
-                onChange={(e) => {
-                  setNominalTarik(e.target.value.replace(/[^\d]/g, ''));
-                  setKunciIdemTarik(buatKunciIdempotensi('pcr'));
-                }}
-                helperText={`Maksimal saldo siap cair (>24 jam): ${formatRupiah(ringkas?.saldo_siap_cair ?? 0)}`}
+                onChange={(e) => setNominalTarik(e.target.value.replace(/[^\d]/g, ''))}
+                helperText={kunciTarik.terkunci
+                  ? 'Biarkan nominal ini untuk melanjutkan pengajuan semula.'
+                  : `Maksimal saldo siap cair (>24 jam): ${formatRupiah(ringkas?.saldo_siap_cair ?? 0)}`}
                 fullWidth
                 required
               />
-              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }}>
-                <Stack spacing={0.5}>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2">Nominal ditarik</Typography>
-                    <Typography variant="body2" fontWeight={600}>{formatRupiah(nominalAngka)}</Typography>
+              {!kunciTarik.terkunci && (
+                <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }}>
+                  <Stack spacing={0.5}>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="body2">Nominal ditarik</Typography>
+                      <Typography variant="body2" fontWeight={600}>{formatRupiah(nominalAngka)}</Typography>
+                    </Stack>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="body2">Biaya transfer (ditanggung pedagang)</Typography>
+                      <Typography variant="body2" color="error.main">-{formatRupiah(biayaTransfer)}</Typography>
+                    </Stack>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="subtitle2" fontWeight={700}>Dana diterima di rekening</Typography>
+                      <Typography variant="subtitle2" fontWeight={700} color="success.main">{formatRupiah(danaDiterima)}</Typography>
+                    </Stack>
                   </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2">Biaya transfer (ditanggung pedagang)</Typography>
-                    <Typography variant="body2" color="error.main">-{formatRupiah(biayaTransfer)}</Typography>
-                  </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="subtitle2" fontWeight={700}>Dana diterima di rekening</Typography>
-                    <Typography variant="subtitle2" fontWeight={700} color="success.main">{formatRupiah(danaDiterima)}</Typography>
-                  </Stack>
-                </Stack>
-              </Paper>
-              {melewatiBatasHarian && (
+                </Paper>
+              )}
+              {!kunciTarik.terkunci && melewatiBatasHarian && (
                 <Alert severity="info">
                   Total penarikan hari ini melebihi {formatRupiah(ringkas.batas_harian_otomatis)}. Pengajuan ini akan diteruskan untuk persetujuan Super Admin.
                 </Alert>
@@ -752,10 +771,13 @@ const PencairanKantinPage = () => {
         </form>
       </Dialog>
 
-      {/* Re-export status helper usage check */}
-      {metaStatusRekening && null}
+      <DialogSudahBerhasil mutasi={tarikMutation} />
     </PageContainer>
   );
+};
+
+PencairanKantinPage.propTypes = {
+  isiSaldoDaring: PropTypes.bool,
 };
 
 export default PencairanKantinPage;

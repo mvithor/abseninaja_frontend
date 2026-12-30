@@ -78,8 +78,8 @@ test('metadata chip status unit, kategori, jenis transaksi, dan pencairan memeta
   assert.equal(KATEGORI_MENU.length, 4);
   assert.deepEqual(metaJenisTransaksi('BELANJA'), { label: 'Belanja Kasir', color: 'primary', tanda: '-' });
   assert.deepEqual(metaJenisTransaksi('TOPUP'), { label: 'Top-Up Saldo', color: 'success', tanda: '+' });
-  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'KREDIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '+' });
-  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'DEBIT'), { label: 'Reversal / Refund', color: 'warning', tanda: '-' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'KREDIT'), { label: 'Reversal / Koreksi', color: 'warning', tanda: '+' });
+  assert.deepEqual(metaJenisTransaksi('REVERSAL', 'DEBIT'), { label: 'Reversal / Koreksi', color: 'warning', tanda: '-' });
   assert.deepEqual(metaStatusPencairan('DIBATALKAN'), { label: 'Dibatalkan', color: 'error' });
 });
 
@@ -280,6 +280,19 @@ test('bandingkanKirimanMenu membaca daftar sesudah muat ulang tanpa mengklaim le
   assert.match(bandingkanKirimanMenu(hapusFoto, [{ ...awal, harga: 12000, foto_url: null }]), /sudah sama dengan isian/);
 });
 
+test('pesanGalatKantin dan gerbang tidak meneruskan teks bawaan server berbahasa Inggris atau HTML', () => {
+  const galat = (data, status = 500) => ({ response: { status, data } });
+  for (const data of [{ msg: 'Internal Server Error' }, { message: 'Bad Gateway' }, { errors: ['Internal Server Error'] }, '<html></html>']) {
+    assert.equal(pesanGalatKantin(galat(data), 'Cadangan.'), 'Cadangan.');
+  }
+  assert.equal(pesanGalatKantin(galat({ msg: 'Saldo tidak cukup.' }, 422)), 'Saldo tidak cukup.');
+  assert.equal(pesanGalatKantin(galat({ errors: ['Nominal wajib.', 'Unit wajib.'] }, 422)), 'Nominal wajib., Unit wajib.');
+  for (const status of [403, 404]) {
+    const { keterangan } = bacaStatusGerbangKantin({ isError: true, error: galat({ msg: 'Endpoint not found' }, status) });
+    assert.doesNotMatch(keterangan, /not found/i);
+  }
+});
+
 test('labelStatusMurid, labelTahapPg, dan labelSumberUnitTransaksi memetakan status baku & isi saldo daring PG', () => {
   assert.equal(labelStatusMurid('alumni'), 'Lulus');
   assert.equal(labelStatusMurid('mutasi_keluar'), 'Pindah / Keluar');
@@ -288,6 +301,17 @@ test('labelStatusMurid, labelTahapPg, dan labelSumberUnitTransaksi memetakan sta
 
   assert.equal(labelTahapPg('MENUNGGU_APPROVE_PG'), 'Menunggu persetujuan PG');
   assert.equal(labelTahapPg('DITAHAN_CHARGEBACK'), 'Ditahan karena chargeback');
+  assert.equal(labelTahapPg(null), '');
+  // Semua nilai yang ditulis backend dikenal, dan tidak satu pun tampil sebagai kode mentah.
+  const tahapBackend = [
+    'SIAP_KIRIM', 'SEDANG_DIKIRIM_PG', 'MENUNGGU_CEK_PG', 'MENUNGGU_APPROVE_PG', 'SEDANG_APPROVE_PG', 'TERKIRIM',
+    'PERLU_VERIFIKASI_MANUAL', 'SELESAI_PG', 'SELESAI_MANUAL', 'TUNAI_SEKOLAH', 'DITAHAN_CHARGEBACK',
+    'DITOLAK_AUTH_PG_401', 'DITOLAK_AUTH_PG_403',
+  ];
+  const label = tahapBackend.map(labelTahapPg);
+  assert.equal(new Set(label).size, tahapBackend.length);
+  for (const teks of [...label, labelTahapPg('TAHAP_BARU')]) assert.doesNotMatch(teks, /_|[A-Z]{4,}/);
+  assert.ok(!label.includes(labelTahapPg('TAHAP_BARU')));
 
   assert.equal(
     labelSumberUnitTransaksi({ jenis_transaksi: 'TOPUP', kode_transaksi: 'TPG-20261228-ABC123', kantin: null }),
