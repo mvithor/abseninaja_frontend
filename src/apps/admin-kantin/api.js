@@ -8,6 +8,9 @@ import { KANTIN_API } from './kantin';
 export const ambilProfilKantin = async () =>
   (await axiosInstance.get(`${KANTIN_API}/profil`)).data.data;
 
+export const ambilQrKantin = async () =>
+  (await axiosInstance.get(`${KANTIN_API}/qr-kantin`)).data.data;
+
 export const ambilDaftarMenu = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/menu`, { params })).data.data;
 

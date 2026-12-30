@@ -19,6 +19,7 @@ import {
 import {
   IconCheck,
   IconAlertTriangle,
+  IconQrcode,
   IconReceipt,
   IconShoppingCart,
   IconToolsKitchen2,
@@ -30,6 +31,9 @@ import KepalaHalaman from 'src/components/ui/KepalaHalaman';
 import 'src/apps/admin-kantin/kantinDesain.css';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import KpiKantinRow from 'src/apps/admin-kantin/dashboard/KpiKantinRow';
+import DialogQrKantin from 'src/apps/admin-kantin/dashboard/DialogQrKantin';
+import BannerPembayaranMasuk from 'src/apps/admin-kantin/dashboard/BannerPembayaranMasuk';
+import usePembayaranMasukKantin from 'src/apps/admin-kantin/usePembayaranMasukKantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
 import { ambilDaftarTransaksi, ambilDetailTransaksi, ambilRekonsiliasiKantin } from 'src/apps/admin-kantin/api';
 import {
@@ -53,6 +57,12 @@ const DashboardAdminKantin = () => {
   const userId = user?.userId;
 
   const [trxDipilihId, setTrxDipilihId] = useState(null);
+  const [qrKantinBuka, setQrKantinBuka] = useState(false);
+
+  const pembayaranMasuk = usePembayaranMasukKantin({
+    kantinId: profil?.kantin?.id,
+    aktif: Boolean(profil?.kantin?.id && unitAktif),
+  });
 
   const rekonQuery = useQuery({
     queryKey: [KUNCI_KANTIN.rekonsiliasi, userId, 'ringkas'],
@@ -93,6 +103,14 @@ const DashboardAdminKantin = () => {
           >
             <Button
               variant="outlined"
+              startIcon={<IconQrcode size={17} />}
+              disabled={!unitAktif}
+              onClick={() => setQrKantinBuka(true)}
+            >
+              QR Meja Kantin
+            </Button>
+            <Button
+              variant="outlined"
               startIcon={<IconWallet size={17} />}
               disabled={!unitAktif}
               onClick={() => navigate('/dashboard/admin-kantin/dompet')}
@@ -116,6 +134,17 @@ const DashboardAdminKantin = () => {
               Buka Kasir POS
             </Button>
           </KepalaHalaman>
+
+          {/* Notifikasi Pembayaran Masuk Real-Time (MPM Scan QR Meja) */}
+          <BannerPembayaranMasuk
+            terhubung={pembayaranMasuk.terhubung}
+            suaraAktif={pembayaranMasuk.suaraAktif}
+            onToggleSuara={pembayaranMasuk.setSuaraAktif}
+            daftarMasuk={pembayaranMasuk.daftarMasuk}
+            onHapusNotif={pembayaranMasuk.hapusNotif}
+            onBersihkanSemua={pembayaranMasuk.bersihkanSemua}
+            timeZone={timeZone}
+          />
 
           {/* Kartu KPI Utama */}
           {rekonQuery.isError ? (
@@ -253,6 +282,8 @@ const DashboardAdminKantin = () => {
         timeZone={timeZone}
         onTutup={() => setTrxDipilihId(null)}
       />
+
+      <DialogQrKantin buka={qrKantinBuka} onTutup={() => setQrKantinBuka(false)} />
     </PageContainer>
   );
 };

@@ -479,6 +479,7 @@ const Activation = Loadable(lazy(() => import('../views/authentication/auth/Acti
 const PrivacyPolicy = Loadable(lazy(() => import('../views/privacy-policy/PrivacyPolicy')));
 const VerifikasiDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/VerifikasiDokumen')));
 const CariDokumen = Loadable(lazy(() => import('../views/verifikasi-dokumen/CariDokumen')));
+const EdupayMuridPage = Loadable(lazy(() => import('../views/murid-edupay/EdupayMuridPage')));
 const Error = Loadable(lazy(() => import('../views/authentication/Error')));
 const Forbidden = Loadable(lazy(() => import('../views/authentication/Forbidden')));
 
@@ -495,6 +496,8 @@ const Router = [
         element: <BlankLayout />, 
         children: [
           { path: '/login', element: <Login /> },
+          // Portal web E-Wallet Murid (EduPay): memakai autentikasi mobile siswa tanpa mengubah kebijakan login web utama.
+          { path: '/edupay-murid', element: <EdupayMuridPage /> },
           // Alamat lama login orang tua: kini satu halaman login untuk semua peran.
           { path: '/wali/masuk', element: <Navigate to="/login" replace /> },
           { path: '/404', element: <Error /> },

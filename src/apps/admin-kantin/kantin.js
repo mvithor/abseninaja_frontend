@@ -26,6 +26,7 @@ export const KUNCI_KANTIN = Object.freeze({
   ringkasanPencairan: 'kantin-pencairan-ringkasan',
   rekening: 'kantin-rekening',
   rekonsiliasi: 'kantin-rekonsiliasi',
+  qrKantin: 'kantin-qr-meja',
 });
 
 export const BATAS_KANTIN = Object.freeze({
@@ -35,6 +36,8 @@ export const BATAS_KANTIN = Object.freeze({
   ALASAN_REVERSAL_MIN: 5,
   ALASAN_REVERSAL_MAX: 500,
   PIN_PANJANG: 6,
+  ITEM_BELANJA_MAX: 100,
+  JUMLAH_PER_ITEM_MAX: 1000,
   NOMINAL_TOPUP_PRESET: Object.freeze([10000, 20000, 50000, 100000]),
 });
 
@@ -47,6 +50,56 @@ export const KATEGORI_MENU = Object.freeze([
 
 const KATEGORI_SAH = new Set(KATEGORI_MENU.map((k) => k.kode));
 const POLA_PIN = /^[0-9]{6}$/;
+const POLA_TOKEN_QR_BAYAR = /^EDPQR1\.[A-Za-z0-9_-]{20,120}$/;
+const POLA_QR_KANTIN = /^EDPKNT1\.\d{1,12}\.\d{1,12}\.[A-Za-z0-9_-]{22}$/;
+
+export const apakahTokenQrBayar = (nilai) =>
+  typeof nilai === 'string' && POLA_TOKEN_QR_BAYAR.test(nilai.trim());
+
+export const apakahQrKantin = (nilai) =>
+  typeof nilai === 'string' && POLA_QR_KANTIN.test(nilai.trim());
+
+/** Memainkan bunyi notifikasi singkat (Web Audio API) saat pembayaran QR masuk ke kantin. */
+export const putarBunyiMasuk = () => {
+  try {
+    const AudioCtx = globalThis?.AudioContext || globalThis?.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1320, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.26);
+    osc.onended = () => {
+      ctx.close().catch(() => {});
+    };
+  } catch {
+    // Abaikan bila autoplay audio dibatasi peramban.
+  }
+};
+
+/** Memformat jam:menit:detik (zona waktu sekolah) untuk batas berlaku QR bayar 60 detik. */
+export const formatJamDetik = (iso, timeZone = 'Asia/Jakarta') => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone,
+    }).format(d);
+  } catch {
+    return d.toISOString();
+  }
+};
 
 /** Memformat bilangan bulat rupiah ke tampilan lokal Indonesia. */
 export const formatRupiah = (nilai) => {
@@ -480,7 +533,19 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
  * `kirimUlang`: pesanan yang sama sedang berhasil-belum-pasti. Saldo dan sisa limit mungkin sudah terpotong oleh
  * percobaan itu, jadi keduanya diserahkan ke server (yang memutar ulang transaksi bila memang sudah tersimpan).
  */
-export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
+export const validasiCheckout = ({
+  siswa,
+  dompet,
+  pemakaianHariIni = 0,
+  keranjang,
+  pin,
+  tokenQrBayar = '',
+  tokenQrKedaluwarsaPada = null,
+  catatan = '',
+  unitAktif = true,
+  now = new Date(),
+  kirimUlang = false,
+}) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
   if (!siswa?.id) return 'Pilih atau scan kartu murid terlebih dahulu.';
   if (muridTidakAktif(siswa)) return 'Status murid ini tidak aktif sehingga tidak dapat bertransaksi di kantin.';
@@ -492,7 +557,16 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   }
   const { jumlahItem, totalNominal } = hitungRingkasanKeranjang(keranjang);
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
+  if (jumlahItem > BATAS_KANTIN.ITEM_BELANJA_MAX) {
+    return `Keranjang belanja maksimal berisi ${BATAS_KANTIN.ITEM_BELANJA_MAX} jenis menu.`;
+  }
+  if ((keranjang || []).some((it) => !Number.isInteger(Number(it.jumlah)) || Number(it.jumlah) < 1 || Number(it.jumlah) > BATAS_KANTIN.JUMLAH_PER_ITEM_MAX)) {
+    return `Jumlah setiap item menu harus antara 1 sampai ${BATAS_KANTIN.JUMLAH_PER_ITEM_MAX}.`;
+  }
   if (totalNominal <= 0) return 'Total belanja harus lebih dari Rp 0.';
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
   if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
     return `Saldo murid (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
   }
@@ -500,17 +574,28 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   if (sisa !== null && totalNominal > sisa) {
     return `Total belanja melebihi sisa limit harian murid (${formatRupiah(sisa)}).`;
   }
+  const tokenTrim = String(tokenQrBayar ?? '').trim();
+  if (tokenTrim) {
+    if (!apakahTokenQrBayar(tokenTrim)) {
+      return 'Kode QR bayar tidak valid. Minta murid membuat kode QR bayar baru.';
+    }
+    if (!kirimUlang && tokenQrKedaluwarsaPada && new Date(tokenQrKedaluwarsaPada).getTime() <= now.getTime()) {
+      return 'Kode QR bayar HP sudah kedaluwarsa. Minta murid membuat kode QR bayar baru.';
+    }
+    return '';
+  }
   if (!POLA_PIN.test(String(pin ?? ''))) {
     return 'PIN murid wajib berupa 6 digit angka.';
   }
   return '';
 };
 
-export const bangunPayloadCheckout = ({ siswaId, pin, keranjang, idempotencyKey, catatan }) => {
+export const bangunPayloadCheckout = ({ siswaId, pin, tokenQrBayar = '', keranjang, idempotencyKey, catatan }) => {
   const teks = String(catatan ?? '').trim();
+  const tokenTrim = String(tokenQrBayar ?? '').trim();
   return {
     siswa_id: siswaId,
-    pin: String(pin),
+    ...(tokenTrim ? { token_qr_bayar: tokenTrim } : { pin: String(pin) }),
     items: (keranjang || []).map((it) => ({
       menu_id: Number(it.menu_id),
       jumlah: Math.trunc(Number(it.jumlah)),

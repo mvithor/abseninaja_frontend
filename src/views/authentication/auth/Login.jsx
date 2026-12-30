@@ -226,6 +226,20 @@ const Login = () => {
                 title="Selamat datang kembali"
                 subtext="Satu halaman masuk untuk guru, staf sekolah, dan orang tua/wali. Anda akan diarahkan ke dashboard sesuai akun."
               />
+
+              <Box sx={{ mt: 3, pt: 2, borderTop: 1, borderColor: 'divider', textAlign: 'center' }}>
+                <Typography variant="body2" color="text.secondary">
+                  Murid ingin cek saldo atau bayar kantin lewat browser?{' '}
+                  <Link
+                    component={RouterLink}
+                    to="/edupay-murid"
+                    underline="hover"
+                    sx={{ fontWeight: 600 }}
+                  >
+                    Buka EduPay Murid
+                  </Link>
+                </Typography>
+              </Box>
             </Box>
           </Grid>
         </Grid>
