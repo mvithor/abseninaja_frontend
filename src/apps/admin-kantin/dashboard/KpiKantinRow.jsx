@@ -51,7 +51,7 @@ const KpiKantinRow = ({ saldoMengendap = 0, rekonsiliasi, isLoading = false, onB
       onClick: onBukaTransaksi,
     },
     {
-      label: 'Total reversal / refund',
+      label: 'Total reversal / koreksi',
       nilai: formatRupiah(rekonsiliasi?.total_reversal ?? 0),
       keterangan: 'Koreksi pembatalan transaksi belanja',
       onClick: onBukaTransaksi,

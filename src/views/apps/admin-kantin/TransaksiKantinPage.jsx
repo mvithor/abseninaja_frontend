@@ -164,7 +164,7 @@ const TransaksiKantinPage = () => {
                   <MenuItem value="">Semua Jenis Transaksi</MenuItem>
                   <MenuItem value="BELANJA">Belanja Kasir</MenuItem>
                   <MenuItem value="TOPUP">Top-Up Saldo</MenuItem>
-                  <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
+                  <MenuItem value="REVERSAL">Reversal / Koreksi</MenuItem>
                 </CustomSelect>
 
                 <IsianTanggalString
