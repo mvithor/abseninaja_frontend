@@ -47,6 +47,27 @@ export const KATEGORI_MENU = Object.freeze([
 
 const KATEGORI_SAH = new Set(KATEGORI_MENU.map((k) => k.kode));
 const POLA_PIN = /^[0-9]{6}$/;
+const POLA_TOKEN_QR_BAYAR = /^EDPQR1\.[A-Za-z0-9_-]{20,120}$/;
+
+export const apakahTokenQrBayar = (nilai) =>
+  typeof nilai === 'string' && POLA_TOKEN_QR_BAYAR.test(nilai.trim());
+
+/** Memformat jam:menit:detik (zona waktu sekolah) untuk batas berlaku QR bayar 60 detik. */
+export const formatJamDetik = (iso, timeZone = 'Asia/Jakarta') => {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  try {
+    return new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone,
+    }).format(d);
+  } catch {
+    return d.toISOString();
+  }
+};
 
 /** Memformat bilangan bulat rupiah ke tampilan lokal Indonesia. */
 export const formatRupiah = (nilai) => {
@@ -480,7 +501,17 @@ export const bangunPayloadTopup = ({ siswaId, nominal, idempotencyKey, catatan }
  * `kirimUlang`: pesanan yang sama sedang berhasil-belum-pasti. Saldo dan sisa limit mungkin sudah terpotong oleh
  * percobaan itu, jadi keduanya diserahkan ke server (yang memutar ulang transaksi bila memang sudah tersimpan).
  */
-export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjang, pin, unitAktif = true, now = new Date(), kirimUlang = false }) => {
+export const validasiCheckout = ({
+  siswa,
+  dompet,
+  pemakaianHariIni = 0,
+  keranjang,
+  pin,
+  tokenQrBayar = '',
+  unitAktif = true,
+  now = new Date(),
+  kirimUlang = false,
+}) => {
   if (!unitAktif) return 'Unit kantin sedang dinonaktifkan sehingga transaksi kasir dikunci sementara.';
   if (!siswa?.id) return 'Pilih atau scan kartu murid terlebih dahulu.';
   if (muridTidakAktif(siswa)) return 'Status murid ini tidak aktif sehingga tidak dapat bertransaksi di kantin.';
@@ -500,17 +531,25 @@ export const validasiCheckout = ({ siswa, dompet, pemakaianHariIni = 0, keranjan
   if (sisa !== null && totalNominal > sisa) {
     return `Total belanja melebihi sisa limit harian murid (${formatRupiah(sisa)}).`;
   }
+  const tokenTrim = String(tokenQrBayar ?? '').trim();
+  if (tokenTrim) {
+    if (!apakahTokenQrBayar(tokenTrim)) {
+      return 'Kode QR bayar tidak valid. Minta murid membuat kode QR bayar baru.';
+    }
+    return '';
+  }
   if (!POLA_PIN.test(String(pin ?? ''))) {
     return 'PIN murid wajib berupa 6 digit angka.';
   }
   return '';
 };
 
-export const bangunPayloadCheckout = ({ siswaId, pin, keranjang, idempotencyKey, catatan }) => {
+export const bangunPayloadCheckout = ({ siswaId, pin, tokenQrBayar = '', keranjang, idempotencyKey, catatan }) => {
   const teks = String(catatan ?? '').trim();
+  const tokenTrim = String(tokenQrBayar ?? '').trim();
   return {
     siswa_id: siswaId,
-    pin: String(pin),
+    ...(tokenTrim ? { token_qr_bayar: tokenTrim } : { pin: String(pin) }),
     items: (keranjang || []).map((it) => ({
       menu_id: Number(it.menu_id),
       jumlah: Math.trunc(Number(it.jumlah)),

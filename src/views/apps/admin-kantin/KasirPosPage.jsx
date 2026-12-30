@@ -56,8 +56,10 @@ import {
   HALAMAN_MENU_KASIR,
   KATEGORI_MENU,
   KUNCI_KANTIN,
+  apakahTokenQrBayar,
   bangunPayloadCheckout,
   buatKunciIdempotensi,
+  formatJamDetik,
   formatRupiah,
   gabungHalamanMenu,
   halamanMenuBerikutnya,
@@ -91,6 +93,7 @@ const KasirPosPage = () => {
   const cariSiswaDebounced = useDebouncedValue(cariSiswaInput, 300);
 
   const [targetLookup, setTargetLookup] = useState(null); // { siswa_id } | { kode_qr }
+  const [tokenQrAktif, setTokenQrAktif] = useState(null);
   const [keranjang, setKeranjang] = useState([]);
   const [catatan, setCatatan] = useState('');
 
@@ -146,10 +149,16 @@ const KasirPosPage = () => {
     kirim: prosesBelanjaKasir,
     sasaranDari: sasaranBelanja,
     onBerhasil: (res, { variabel, sudahTercatat }) => {
+      // Token QR bayar bersifat sekali pakai: beralih ke lookup siswa_id sebelum menyegarkan dompet
+      // agar muat ulang saldo tidak mengulang scan token yang baru saja hangus.
+      const pembeli = siswaTerpilih?.id === variabel.siswa_id ? siswaTerpilih : undefined;
+      if (variabel.token_qr_bayar) {
+        setTokenQrAktif(null);
+        if (pembeli?.id) setTargetLookup({ siswa_id: pembeli.id });
+      }
       segarkanSesudahBelanja();
       // Jawaban belanja tidak memuat murid dan unit; struk memakai yang sedang dipilih kasir.
       const transaksi = res?.data?.transaksi;
-      const pembeli = siswaTerpilih?.id === variabel.siswa_id ? siswaTerpilih : undefined;
 
       setDialogPinBuka(false);
       setPinInput('');
@@ -166,8 +175,14 @@ const KasirPosPage = () => {
           : null,
       );
     },
-    onGagal: (err, { belumPasti, pesan }) => {
+    onGagal: (err, { variabel, belumPasti, pesan }) => {
+      const pakaiQrDinamis = Boolean(variabel?.token_qr_bayar);
       if (belumPasti) {
+        // Beralih lookup dompet ke siswa_id agar muat ulang saldo tidak memicu 422 pada token QR yang mungkin sudah terpakai,
+        // sambil mempertahankan tokenQrAktif untuk retry idempoten pesanan yang sama.
+        if (pakaiQrDinamis && siswaTerpilih?.id) {
+          setTargetLookup({ siswa_id: siswaTerpilih.id });
+        }
         segarkanSesudahBelanja();
         // Peringatan menetap tampil dari kunci; pesan halaman menjaga kasir tetap tahu bila dialog sudah ditutup.
         setErrorPin('');
@@ -176,6 +191,20 @@ const KasirPosPage = () => {
       }
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
+      const pesanServer = pesanGalatKantin(err, 'Gagal memproses pembayaran kasir.');
+
+      if (pakaiQrDinamis) {
+        if (kode === 'TOKEN_QR_TIDAK_VALID') {
+          setTokenQrAktif(null);
+          if (siswaTerpilih?.id) setTargetLookup({ siswa_id: siswaTerpilih.id });
+        }
+        if (status === 403 || status === 422 || status === 423) {
+          queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
+        }
+        setErrorMsg(pesanServer);
+        return;
+      }
+
       // PIN salah/terkunci tidak membentuk transaksi, maka siapkan idempotency key baru agar retry tidak konflik.
       // 403 lain (kantin, akun, atau dompet nonaktif) bukan soal PIN: isian dan kunci dibiarkan.
       const pinSalah = status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI';
@@ -185,7 +214,7 @@ const KasirPosPage = () => {
       }
       // Status dompet dimuat ulang juga pada 403 lain supaya dompet yang dinonaktifkan terlihat.
       if (pinSalah || status === 403) queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.dompet, userId] });
-      setErrorPin(pesanGalatKantin(err, 'Gagal memproses pembayaran kasir.'));
+      setErrorPin(pesanServer);
     },
   });
 
@@ -204,6 +233,12 @@ const KasirPosPage = () => {
   const kunciBelanja = useKunciHasilTidakPasti(
     siswaTerpilih && keranjang.length > 0 ? sasaranBelanja({ siswa_id: siswaTerpilih.id, items: keranjang }) : null,
   );
+  // Mode QR Bayar HP aktif bila token EDPQR1 telah dipindai dan cocok dengan murid terpilih (atau sedang retry hasil belum pasti).
+  const modeQrDinamisAktif = Boolean(
+    tokenQrAktif &&
+      siswaTerpilih &&
+      ((detailDompet?.mode_qr_bayar_dinamis && !dompetQuery.isError) || kunciBelanja.terkunci),
+  );
 
   const handleScanQrSubmit = (e) => {
     e.preventDefault();
@@ -211,12 +246,42 @@ const KasirPosPage = () => {
     if (!qr) return;
     setErrorMsg('');
     setKodeQrInput('');
-    // Kartu yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
+    setTokenQrAktif(apakahTokenQrBayar(qr) ? qr : null);
+    // Kartu atau token yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
     if (targetLookup?.kode_qr === qr) dompetQuery.refetch();
     else setTargetLookup({ kode_qr: qr });
   };
 
   const handleBukaKonfirmasiBayar = () => {
+    if (modeQrDinamisAktif) {
+      const galatQr = validasiCheckout({
+        siswa: siswaTerpilih,
+        dompet,
+        pemakaianHariIni,
+        keranjang,
+        tokenQrBayar: tokenQrAktif,
+        unitAktif,
+        kirimUlang: kunciBelanja.terkunci,
+      });
+      if (galatQr) {
+        setErrorMsg(galatQr);
+        return;
+      }
+      setErrorMsg('');
+      const kunciBaru = buatKunciIdempotensi('kasir');
+      setKunciIdem(kunciBaru);
+      checkoutMutation.ajukan(
+        bangunPayloadCheckout({
+          siswaId: siswaTerpilih.id,
+          tokenQrBayar: tokenQrAktif,
+          keranjang,
+          idempotencyKey: kunciBaru,
+          catatan,
+        }),
+      );
+      return;
+    }
+
     // Validasi tanpa PIN dulu sebelum membuka dialog PIN.
     const galatPra = validasiCheckout({
       siswa: siswaTerpilih,
@@ -276,7 +341,7 @@ const KasirPosPage = () => {
         <div className="ktn-badan">
           <KepalaHalaman
             judul={`Kasir POS · ${profil?.kantin?.nama_kantin || 'Kantin'}`}
-            sub={['Scan kode QR kartu murid, susun pesanan, lalu otorisasi dengan PIN 6 digit murid.']}
+            sub={['Scan kartu QR murid + PIN, atau scan QR bayar dinamis dari ponsel murid untuk pembayaran cepat.']}
           >
             <div className="ktn-pil">
               <span>Saldo Mengendap:</span>
@@ -429,7 +494,7 @@ const KasirPosPage = () => {
                   <div className="ktn-kartu-judul">
                     <div>
                       <h2>1. Identifikasi pembeli</h2>
-                      <p>Scan kartu QR murid atau cari berdasarkan nama / NISN.</p>
+                      <p>Scan kartu QR / QR bayar HP murid atau cari berdasarkan nama / NISN.</p>
                     </div>
                   </div>
 
@@ -438,7 +503,7 @@ const KasirPosPage = () => {
                       size="small"
                       value={kodeQrInput}
                       onChange={(e) => setKodeQrInput(e.target.value)}
-                      placeholder="Scan / ketik kode QR kartu lalu Enter..."
+                      placeholder="Scan / ketik kode QR kartu atau QR bayar HP lalu Enter..."
                       fullWidth
                     />
                     <Button
@@ -461,6 +526,7 @@ const KasirPosPage = () => {
                     onChange={(_, val) => {
                       if (val?.id) {
                         setErrorMsg('');
+                        setTokenQrAktif(null);
                         setTargetLookup({ siswa_id: val.id });
                       }
                     }}
@@ -504,12 +570,38 @@ const KasirPosPage = () => {
                           </Typography>
                         </Box>
                         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+                          {modeQrDinamisAktif && (
+                            <Chip size="small" label="QR Bayar HP (Terotorisasi PIN)" color="info" />
+                          )}
                           {muridTidakAktif(siswaTerpilih) && (
                             <Chip size="small" label="Murid Tidak Aktif" color="error" />
                           )}
                           <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
                         </Stack>
                       </Box>
+
+                      {modeQrDinamisAktif && (
+                        <Alert
+                          severity="info"
+                          sx={{ mt: 1.25 }}
+                          action={(
+                            <Button
+                              color="inherit"
+                              size="small"
+                              onClick={() => {
+                                setTokenQrAktif(null);
+                                if (siswaTerpilih?.id) setTargetLookup({ siswa_id: siswaTerpilih.id });
+                              }}
+                            >
+                              Pakai PIN
+                            </Button>
+                          )}
+                        >
+                          {detailDompet?.token_qr_kedaluwarsa_pada
+                            ? `Pembayaran langsung tanpa ketik PIN ulang. Berlaku hingga ${formatJamDetik(detailDompet.token_qr_kedaluwarsa_pada, timeZone)}.`
+                            : 'Pembayaran langsung tanpa ketik PIN ulang menggunakan QR bayar HP.'}
+                        </Alert>
+                      )}
 
                       <Box sx={{ mt: 1.25 }}>
                         <Typography variant="body2">
@@ -625,11 +717,15 @@ const KasirPosPage = () => {
                         variant="contained"
                         size="large"
                         startIcon={<IconShoppingCart size={20} />}
-                        disabled={!unitAktif || keranjang.length === 0}
+                        disabled={!unitAktif || keranjang.length === 0 || checkoutMutation.isPending}
                         onClick={handleBukaKonfirmasiBayar}
                         fullWidth
                       >
-                        Bayar Sekarang (Verifikasi PIN)
+                        {checkoutMutation.isPending
+                          ? 'Memproses pembayaran...'
+                          : modeQrDinamisAktif
+                            ? 'Bayar Sekarang (QR HP)'
+                            : 'Bayar Sekarang (Verifikasi PIN)'}
                       </Button>
                     </Stack>
                   )}
