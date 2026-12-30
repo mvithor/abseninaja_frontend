@@ -25,8 +25,8 @@ export const cariSiswaDompetSekolah = async (params = {}) =>
 export const ambilDetailDompetSekolah = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/dompet`, { params })).data.data;
 
-export const prosesTopupSekolah = async (payload) =>
-  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/dompet/topup`, payload)).data;
+export const prosesTopupSekolah = async (payload, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/dompet/topup`, payload, konfigurasi)).data;
 
 export const simpanPinSekolah = async ({ siswaId, payload }) =>
   (await axiosInstance.put(`${KANTIN_SEKOLAH_API}/dompet/${siswaId}/pin`, payload)).data;
@@ -43,14 +43,14 @@ export const ambilDaftarTransaksiSekolah = async (params = {}) =>
 export const ambilDetailTransaksiSekolah = async (id) =>
   (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/transaksi/${id}`)).data.data;
 
-export const prosesReversalSekolah = async ({ id, payload }) =>
-  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/transaksi/${id}/reversal`, payload)).data;
+export const prosesReversalSekolah = async ({ id, payload }, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/transaksi/${id}/reversal`, payload, konfigurasi)).data;
 
 export const ambilDaftarPencairanSekolah = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/pencairan`, { params })).data.data;
 
-export const buatPencairanSekolah = async ({ kantinId, payload }) =>
-  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/${kantinId}/pencairan`, payload)).data;
+export const buatPencairanSekolah = async ({ kantinId, payload }, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/${kantinId}/pencairan`, payload, konfigurasi)).data;
 
 export const ubahStatusPencairanSekolah = async ({ id, payload }) =>
   (await axiosInstance.patch(`${KANTIN_SEKOLAH_API}/pencairan/${id}/status`, payload)).data;

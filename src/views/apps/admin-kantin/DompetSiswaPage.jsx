@@ -48,6 +48,7 @@ import {
 } from 'src/apps/admin-kantin/dompet/DompetAksiDialogs';
 import { KUNCI_KANTIN, formatRupiah, metaStatusDompet, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { PESAN_SUDAH_TERCATAT, sasaranTopup } from 'src/apps/admin-kantin/kunciKirim';
@@ -414,6 +415,8 @@ const DompetSiswaPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
         onCobaLagi={() => detailDompetQuery.refetch()}
         onTutup={() => setSiswaDetailId(null)}
       />
+
+      <DialogSudahBerhasil mutasi={topupMutation} />
     </PageContainer>
   );
 };

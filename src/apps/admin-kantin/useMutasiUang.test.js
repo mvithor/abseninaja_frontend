@@ -1,9 +1,11 @@
 // Penjaga kiriman uang di hook bersama: kunci disimpan sebelum POST dan bertahan saat halaman dipasang ulang.
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
 import { mutasiTiruan, tunggu } from './ujiKantin.js';
 
+const axios = createRequire(import.meta.url)('axios');
 const HTTP = (status, data = {}) => ({ response: { status, data } });
 const SASARAN = 'kantin:uji:1000';
 
@@ -17,6 +19,9 @@ before(async () => {
     hook: 'src/apps/admin-kantin/useMutasiUang.js',
     kunci: 'src/apps/admin-kantin/kunciKirim.js',
     hasil: 'src/utils/hasilTidakPasti.js',
+    rq: '@tanstack/react-query',
+    cache: 'src/utils/cacheSesi.js',
+    interceptor: 'src/utils/axiosInterceptors.js',
   });
   penyimpan = m.hasil.penyimpanKunciHasilTidakPasti;
 });
@@ -32,23 +37,24 @@ beforeEach(() => {
 const pasang = (awalan = 'kantin:uji') => {
   const kejadian = [];
   let kini = awalan;
-  let ajukan;
+  let hook;
   const r = renderDangkal(() => {
-    ({ ajukan } = m.hook.default({
+    hook = m.hook.default({
       jenis: 'pencairan',
       kirim: ({ idempotency_key: kunci }) => new Promise((jawab, gagal) => { terkirim.push({ kunci, jawab, gagal }); }),
       sasaranDari: ({ nominal }) => `${kini}:${nominal}`,
       onBerhasil: (_res, { sudahTercatat }) => kejadian.push(sudahTercatat ? 'sudah tercatat' : 'berhasil'),
       onTidakBerjalan: () => kejadian.push('tidak berjalan'),
       onGagal: (_galat, { belumPasti }) => kejadian.push(belumPasti ? 'belum pasti' : 'ditolak'),
-    }));
+    });
     return null;
   });
   return {
     kejadian,
+    hook: () => { r.render(); return hook; },
     kirim: async (nominal = 1000) => {
       nomor += 1;
-      ajukan({ nominal, idempotency_key: `k-${nomor}` });
+      hook.ajukan({ nominal, idempotency_key: `k-${nomor}` });
       await tunggu();
     },
     gantiProp: (baru) => { kini = baru; r.render(); },
@@ -80,20 +86,48 @@ test('percobaan yang masih berjalan menahan isi yang sama dari halaman baru; 504
   assert.equal(terkirim[2].kunci, 'k-1');
 });
 
-test('berhasil sesudah halaman ditinggalkan: kiriman berikutnya hanya memastikan, baru sesudahnya kunci baru', async () => {
+test('berhasil sesudah halaman ditinggalkan: tidak ada yang terkirim sebelum dipilih, dan pilihan baru membawa kunci baru', async () => {
   const lama = pasang();
   await lama.kirim();
   lama.tinggalkan();
   await jawab(0, berhasil());
-  assert.match(penyimpan.ambil(SASARAN).pesan, /sudah tercatat saat halaman ditinggalkan/);
+  assert.equal(penyimpan.ambil(SASARAN), null, 'kunci lama tidak diwariskan');
 
   const baru = pasang();
   await baru.kirim();
-  assert.equal(terkirim[1].kunci, 'k-1');
-  await jawab(1, berhasil(true));
-  assert.deepEqual(baru.kejadian, ['sudah tercatat']);
+  assert.equal(terkirim.length, 1);
+  assert.match(baru.hook().pilihan.pesan, /sudah berhasil dicatat tadi/);
+  baru.hook().tutupPilihan();
+  baru.hook().kirimBaru(); // sudah ditutup: tidak berbuat apa pun
+  await tunggu();
+  assert.equal(terkirim.length, 1);
+  await baru.kirim(2000); // isi lain tidak ditanyakan
+  await jawab(1, berhasil());
+
   await baru.kirim();
-  assert.equal(terkirim[2].kunci, 'k-3');
+  const { kirimBaru } = baru.hook();
+  kirimBaru();
+  kirimBaru(); // klik ganda
+  await tunggu();
+  assert.deepEqual(terkirim.map((t) => t.kunci), ['k-1', 'k-3', 'k-4']);
+  await jawab(2, berhasil());
+  await baru.kirim();
+  assert.equal(terkirim.length, 4, 'yang jawabannya terbaca tidak ditanyakan lagi');
+});
+
+test('pilihan yang masih terbuka saat akun berganti tidak dapat dikirim, dan catatannya ikut hilang', async () => {
+  const lama = pasang();
+  await lama.kirim();
+  lama.tinggalkan();
+  await jawab(0, berhasil());
+  const baru = pasang();
+  await baru.kirim();
+  penyimpan.bersihkan();
+  baru.hook().kirimBaru();
+  await tunggu();
+  assert.equal(terkirim.length, 1);
+  await pasang().kirim();
+  assert.equal(terkirim.length, 2, 'catatan akun lama tidak ditanyakan kepada akun baru');
 });
 
 test('penjaga tidak mengunci selamanya: putus, habis waktu, 401, penolakan, dan berhasil semuanya membuka kiriman berikutnya', async () => {
@@ -141,6 +175,21 @@ test('ganti akun membersihkan penjaga, dan jawaban akun lama tidak menyentuh kir
   assert.deepEqual(lama.kejadian, []);
 });
 
+test('jawaban berhasil milik akun lama tidak melepas kunci atau meninggalkan catatan pada akun baru', async () => {
+  const lama = pasang();
+  await lama.kirim();
+  lama.tinggalkan();
+  penyimpan.bersihkan();
+  const baru = pasang();
+  await baru.kirim();
+  await jawab(0, berhasil());
+  assert.equal(penyimpan.ambil(SASARAN).konteks.kunciIdem, 'k-2');
+  await jawab(1, berhasil());
+  await baru.kirim();
+  assert.equal(terkirim.length, 3);
+  assert.deepEqual(lama.kejadian, []);
+});
+
 test('jawaban mengenai sasaran saat dikirim walau prop halaman sudah berganti', async () => {
   const hal = pasang();
   await hal.kirim();
@@ -148,3 +197,69 @@ test('jawaban mengenai sasaran saat dikirim walau prop halaman sudah berganti', 
   await jawab(0, berhasil());
   assert.equal(penyimpan.ambil(SASARAN), null);
 });
+
+// TanStack dan interceptor sungguhan dengan adaptor lokal: token dipilih saat permintaan benar-benar dikirim.
+for (const [saat, tundaGiliran] of [['sebelum onMutate', 0], ['sesudah onMutate', 1], ['sesudah kirim dipanggil', null]]) {
+  test(`ganti akun ${saat}: kiriman akun lama tidak pernah berangkat dengan token akun baru`, async () => {
+    let user = { userId: 'A', accessToken: 'token-A' };
+    let dengarkan;
+    const qc = new m.rq.QueryClient();
+    const lepas = m.cache.pasangPembersihCacheSesi({
+      store: { getState: () => ({ user }), subscribe: (fn) => { dengarkan = fn; return () => {}; } },
+      queryClient: qc,
+    });
+    const gantiAkun = () => { user = { userId: 'B', accessToken: 'token-B' }; dengarkan(); };
+    const berangkat = [];
+    const http = axios.create({
+      adapter: async (config) => {
+        berangkat.push(config.headers.get('Authorization'));
+        return { status: 200, data: { data: {} }, config };
+      },
+    });
+    http.interceptors.request.use(m.interceptor.buatRequestInterceptor({
+      getAccessToken: () => user.accessToken, isTokenExpired: () => false, forceLogout: () => assert.fail('bukan kedaluwarsa'),
+    }));
+    let tugas;
+    globalThis.__uji = {
+      useMutation: (opsi) => ({ mutate: (v) => { tugas = qc.getMutationCache().build(qc, opsi).execute(v); } }),
+    };
+    const layar = [];
+    let dipanggil = 0;
+    let ajukan;
+    renderDangkal(() => {
+      ({ ajukan } = m.hook.default({
+        jenis: 'pencairan',
+        sasaranDari: () => SASARAN,
+        kirim: (isi, konfigurasi) => {
+          dipanggil += 1;
+          const janji = http.post('/uji', isi, konfigurasi);
+          if (tundaGiliran === null) gantiAkun(); // axios menjalankan interceptor pada giliran berikutnya
+          return janji.then((r) => r.data);
+        },
+        onBerhasil: () => layar.push('berhasil'),
+        onGagal: () => layar.push('gagal'),
+      }));
+      return null;
+    });
+    try {
+      ajukan({ nominal: 1000, idempotency_key: 'k-A' });
+      if (tundaGiliran === 0) gantiAkun();
+      if (tundaGiliran === 1) queueMicrotask(gantiAkun);
+      await tugas.catch(() => {});
+      assert.deepEqual(berangkat, []);
+      assert.equal(dipanggil, tundaGiliran === null ? 1 : 0);
+      assert.deepEqual(layar, []);
+      assert.equal(penyimpan.ambil(SASARAN), null, 'kunci akun lama tidak masuk ke sesi baru');
+
+      ajukan({ nominal: 1000, idempotency_key: 'k-B' });
+      if (tundaGiliran !== null) {
+        await tugas;
+        assert.deepEqual(berangkat, ['Bearer token-B'], 'akun baru tetap dapat mengirim');
+      }
+    } finally {
+      await tugas?.catch(() => {});
+      lepas();
+      qc.clear();
+    }
+  });
+}

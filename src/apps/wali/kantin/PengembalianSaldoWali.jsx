@@ -16,6 +16,7 @@ import {
   infoStatusRefund,
   pesanBaca,
 } from './dataKantin';
+import PilihanSudahBerhasil from './PilihanSudahBerhasil';
 import { useAjukanRefund, useAnakLayakRefund, useTagihanPerluRefundWali } from './useKantinWali';
 import 'src/apps/wali/data-anak/da.css';
 import './kantin.css';
@@ -340,6 +341,8 @@ const PengembalianSaldoWali = () => {
           </form>
         </DialogWali>
       )}
+
+      <PilihanSudahBerhasil mutasi={ajukan} />
 
       <Snackbar
         open={Boolean(notifikasi)}

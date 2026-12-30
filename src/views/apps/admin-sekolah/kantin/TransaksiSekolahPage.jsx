@@ -47,6 +47,7 @@ import {
   pesanGalatKantin,
   rentangTanggalQuery,
 } from 'src/apps/admin-sekolah/kantin/kantinSekolah';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranReversal } from 'src/apps/admin-kantin/kunciKirim';
 
@@ -399,6 +400,8 @@ const TransaksiSekolahPage = () => {
         onKirim={(payload) => reversalMutation.ajukan({ id: targetReversal.id, payload })}
         onTutup={() => setTargetReversal(null)}
       />
+
+      <DialogSudahBerhasil mutasi={reversalMutation} />
     </PageContainer>
   );
 };

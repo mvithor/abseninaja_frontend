@@ -66,6 +66,7 @@ import {
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, penandaPencairan, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
 import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
@@ -179,6 +180,7 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     kirim: buatPencairanSekolah,
     sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload),
     penandaDari: ({ kantinId }) => ({ kunci: penandaPencairan(kantinId) }),
+    buktiDari: ({ payload }) => payload.referensi_eksternal,
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');
@@ -966,6 +968,8 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
           setWarningDialog('');
         }}
       />
+
+      <DialogSudahBerhasil mutasi={buatMutation} />
     </PageContainer>
   );
 };

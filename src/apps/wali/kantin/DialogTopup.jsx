@@ -23,6 +23,7 @@ import {
   PRESET_TOPUP_PG,
   rincianKodeBayar,
 } from './dataKantin';
+import PilihanSudahBerhasil from './PilihanSudahBerhasil';
 import { useBuatTagihanTopup, usePratinjauTopup, useSinkronTagihanTopup } from './useKantinWali';
 import 'src/apps/wali/data-anak/da.css';
 import 'src/apps/wali/prestasi/prestasi.css';
@@ -411,6 +412,7 @@ const DialogTopup = ({
 
         {galatIsian && <p className="kngalat" role="alert">{galatIsian}</p>}
       </form>
+      <PilihanSudahBerhasil mutasi={buat} />
     </DialogWali>
   );
 };

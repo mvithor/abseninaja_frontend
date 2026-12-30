@@ -147,9 +147,9 @@ export const useBuatTagihanTopup = (siswaId, { onBerhasil, onTidakBerjalan, onGa
   return useMutasiUang({
     jenis: 'topupDaring',
     kunciMutasi: [AKAR, 'buat-tagihan-topup', siswaId],
-    kirim: async (badan) => {
+    kirim: async (badan, konfigurasi) => {
       const headers = { 'Idempotency-Key': badan.idempotency_key };
-      const r = await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan`, badan, { headers });
+      const r = await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/topup/tagihan`, badan, { ...konfigurasi, headers });
       if (r.data?.data?.tagihan) milikTagihanAnak(r.data.data.tagihan, siswaId);
       return r.data;
     },
@@ -230,9 +230,9 @@ export const useAjukanRefund = ({ onBerhasil, onTidakBerjalan, onGagal }) => {
   };
   return useMutasiUang({
     jenis: 'refundWali',
-    kirim: async ({ siswaId, payload }) => {
+    kirim: async ({ siswaId, payload }, konfigurasi) => {
       const headers = { 'Idempotency-Key': payload.idempotency_key };
-      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, payload, { headers })).data;
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/pengembalian`, payload, { ...konfigurasi, headers })).data;
     },
     sasaranDari: sasaranRefundWali,
     penandaDari: (variabel) => ({ kunci: penandaRefundWali(variabel.siswaId) }),

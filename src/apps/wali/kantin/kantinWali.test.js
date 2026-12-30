@@ -30,12 +30,13 @@ before(async () => {
     persistensi: 'src/store/persistensi.js',
     hasilTakPasti: 'src/utils/hasilTidakPasti.js',
     kunciKirim: 'src/apps/admin-kantin/kunciKirim.js',
+    pilihan: 'src/apps/wali/kantin/PilihanSudahBerhasil.jsx',
   }, {
     tiruan: {
       'utils/axiosInstance$': `export default {
         get: async (url, opsi) => { globalThis.__uji.panggilan.push(['GET', url, opsi?.params]); return { data: { data: globalThis.__uji.jawab } }; },
         put: async (url, badan) => { globalThis.__uji.panggilan.push(['PUT', url, badan]); return { data: { data: {} } }; },
-        post: async (url, badan, opsi) => { if (globalThis.__uji.kirim) return globalThis.__uji.kirim(url, badan); globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
+        post: async (url, badan, opsi) => { if (globalThis.__uji.kirim) return globalThis.__uji.kirim(url, badan, opsi); globalThis.__uji.opsiPost = opsi; globalThis.__uji.panggilan.push(['POST', url, badan, opsi?.headers]); return { data: { data: globalThis.__uji.jawabPost ?? {} } }; },
       };`,
       'wali-data/useAnakWali$': "export const KUNCI_ANAK = ['wali-anak']; export const kunciData = (s, u) => ['wali-data', s, u]; export const useDaftarAnak = () => ({ data: [] }); export const useAnakTerpilih = (opsi) => { globalThis.__uji.opsiAnak = opsi; return globalThis.__uji.anak; };",
       'useLogout$': 'export default () => () => {};',
@@ -728,9 +729,10 @@ describe('top-up Payment Gateway di portal wali', () => {
     });
 
     const badan = { nominal: 50000, metode: 'VA', kanal: 'VA_BCA', idempotency_key: 'wali-pg-1' };
-    const ctxBuat = await opsiBuat.onMutate(badan);
-    await opsiBuat.mutationFn(badan);
-    await opsiBuat.onSuccess({}, badan, ctxBuat);
+    const variabel = { isi: badan, sasaran: 'uji', sesiMasihSama: () => true };
+    await opsiBuat.mutationFn(variabel);
+    assert.equal(globalThis.__uji.opsiPost.sesiMasihSama, variabel.sesiMasihSama, 'tagihan terikat pada sesi pengirimnya');
+    await opsiBuat.onSuccess({}, variabel);
     assert.deepEqual(globalThis.__uji.panggilan[0], [
       'POST',
       '/api/v1/wali/kantin/anak/s1/topup/tagihan',
@@ -873,12 +875,12 @@ describe('top-up Payment Gateway di portal wali', () => {
   /** Mutasi yang jawabannya diberikan uji lewat `berhasil(data)` atau `gagal(galat)`, dengan urutan panggilan TanStack. */
   const mutasiTertahan = (o, dikirim) => ({
     isPending: false,
-    mutate: (badan) => {
-      const konteks = o.onMutate(badan);
+    mutate: (variabel) => {
+      const konteks = o.onMutate(variabel);
       dikirim.push({
-        badan,
-        berhasil: (data) => { o.onSuccess({ data }, badan, konteks); o.onSettled(); },
-        gagal: (galat) => { o.onError(galat, badan, konteks); o.onSettled(); },
+        badan: variabel.isi,
+        berhasil: (data) => { o.onSuccess({ data }, variabel, konteks); o.onSettled(); },
+        gagal: (galat) => { o.onError(galat, variabel, konteks); o.onSettled(); },
       });
     },
   });
@@ -1012,6 +1014,24 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.match(teks(baru.r.render()), /8801099887766/);
   });
 
+  it('tagihan yang berhasil dibuat sesudah dialog ditinggalkan: isi sama ditanyakan dulu, tagihan baru memakai kunci baru', () => {
+    const lama = bukaTopup();
+    lama.kirim();
+    lama.r.bongkar();
+    lama.kirimBuat[0].berhasil({ tagihan: TAGIHAN_VA });
+
+    const baru = bukaTopup({ lanjut: true });
+    baru.kirim();
+    assert.equal(baru.kirimBuat.length, 0);
+    const mutasi = () => cariSemua(baru.r.render(), (_el, n) => n === 'PilihanSudahBerhasil')[0].props.mutasi;
+    assert.match(mutasi().pilihan.pesan, /sudah berhasil dibuat tadi.*TPG-20261226-ABC123/);
+    const pilihan = renderDangkal(m.pilihan.default, { mutasi: mutasi() }).render();
+    tombol(pilihan, /Buat tagihan baru/)[0].props.onClick();
+    assert.notEqual(baru.kirimBuat[0].badan.idempotency_key, lama.kirimBuat[0].badan.idempotency_key);
+    assert.equal(mutasi().pilihan, null);
+    assert.equal(renderDangkal(m.pilihan.default, { mutasi: mutasi() }).render(), null);
+  });
+
   it('tanpa ringkasan biaya tagihan baru tertahan, tetapi tagihan yang belum pasti tetap dapat dipulihkan', () => {
     for (const status of [503, 404]) {
       const f = bukaTopup({ pratinjau: () => ({ isError: true, isFetching: false, error: { response: { status } } }) });
@@ -1070,7 +1090,11 @@ describe('top-up Payment Gateway di portal wali', () => {
       state: AKUN,
       queryClient: { invalidateQueries: () => {} },
       useMutation: mutasiTiruan,
-      kirim: (url, badan) => { dikirim.push(badan); return jawab.shift()(); },
+      kirim: (url, badan, opsi) => {
+        assert.equal(opsi.sesiMasihSama(), true, 'pengajuan terikat pada sesi pengirimnya');
+        dikirim.push(badan);
+        return jawab.shift()();
+      },
       useQuery: (opsi) => ({
         isPending: false,
         isError: false,
@@ -1207,6 +1231,32 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.match(teks(baru.r.render()), /Belum dapat dipastikan/);
     await baru.kirim();
     assert.equal(f.dikirim[1].idempotency_key, f.dikirim[0].idempotency_key);
+  });
+
+  it('PengembalianSaldoWali: pengajuan yang berhasil sesudah halaman ditinggalkan ditanyakan dulu, isian tidak hilang', async () => {
+    let lepaskan;
+    const f = bukaRefund([
+      () => new Promise((ok) => { lepaskan = () => ok({ data: { data: { pengembalian: { status: 'MENUNGGU_SUPER_ADMIN', kode_pengembalian: 'RFT-1' } } } }); }),
+      terjawab({ pengembalian: { status: 'MENUNGGU_SUPER_ADMIN' } }),
+    ]);
+    f.buka();
+    f.isi({ nomor: '1234567890' });
+    await f.kirim();
+    f.r.bongkar();
+    lepaskan();
+    await tunggu();
+
+    const baru = f.pasang();
+    baru.buka();
+    baru.isi({ nomor: '1234567890' });
+    await baru.kirim();
+    assert.equal(f.dikirim.length, 1);
+    const { mutasi } = cariSemua(baru.r.render(), (_el, n) => n === 'PilihanSudahBerhasil')[0].props;
+    assert.match(mutasi.pilihan.pesan, /sudah berhasil dikirim tadi.*RFT-1/);
+    assert.equal(baru.nomor(), '1234567890');
+    mutasi.kirimBaru();
+    await tunggu();
+    assert.notEqual(f.dikirim[1].idempotency_key, f.dikirim[0].idempotency_key);
   });
 
   it('PengembalianSaldoWali: jawaban yang tiba sesudah ganti akun tidak menulis kunci atau peringatan ke sesi baru', async () => {

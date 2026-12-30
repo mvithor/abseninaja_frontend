@@ -1,5 +1,5 @@
 // R3: sesudah hasil tidak pasti, isi yang sama dikirim ulang dengan kunci idempoten yang sama.
-import test, { before, beforeEach } from 'node:test';
+import test, { afterEach, before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import {
@@ -30,6 +30,8 @@ before(async () => {
     aksi: 'src/apps/admin-kantin/dompet/DompetAksiDialogs.jsx',
     reversal: 'src/apps/admin-kantin/transaksi/ReversalDialog.jsx',
     cair: 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs.jsx',
+    sudahBerhasil: 'src/apps/admin-kantin/DialogSudahBerhasil.jsx',
+    pilihanUang: 'src/apps/admin-kantin/DialogPilihanUang.jsx',
   }, {
     tiruan: {
       ...TIRUAN_KANTIN,
@@ -75,6 +77,13 @@ beforeEach(() => {
       return giliran ? giliran() : { data: { msg: 'Berhasil.', data: { idempotent_replay: false } } };
     },
   };
+});
+
+// Interceptor menempelkan token sesudah pemeriksaan ini, jadi SETIAP jalur uang wajib meneruskannya ke axios.
+afterEach(() => {
+  for (const { url, sesiMasihSama } of terkirim) {
+    assert.equal(typeof sesiMasihSama, 'function', `${url} tidak terikat pada sesi pengirimnya`);
+  }
 });
 
 const gagal = (galat) => () => { throw galat; };
@@ -204,7 +213,29 @@ test('POS: saldo yang sudah terpotong tidak menghalangi kirim ulang, dan jawaban
   assert.equal(kunciKe(1), kunciKe(0));
   assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
   assert.equal(satu(r, 'Alerts').props.success, '');
+  // Struk lama dan pengosongan keranjang menunggu tindakan kasir.
+  assert.equal(satu(r, 'StrukTransaksiDialog').props.buka, false);
+  assert.ok(tombol(r, 'Bayar Sekarang (Verifikasi PIN)'), 'keranjang tidak dikosongkan');
+  assert.equal(satu(r, 'DialogPilihanUang').props.buka, true);
+  satu(r, 'DialogPilihanUang').props.onLain();
   assert.match(satu(r, 'StrukTransaksiDialog').props.judul, /Sudah Tercatat/);
+  assert.equal(satu(r, 'StrukTransaksiDialog').props.buka, true);
+  assert.equal(tombol(r, 'Bayar Sekarang (Verifikasi PIN)'), undefined);
+});
+
+test('POS: pesanan baru yang isinya sama tetap dapat dibayar sesudah jawaban "sudah tercatat"', async () => {
+  const r = pos();
+  pilihMurid(r, A);
+  tambahMenu(r, 0);
+  jawab = [gagal(PUTUS()), replay];
+  await bayar(r);
+  tutupDialogPin(r);
+  await bayar(r);
+  satu(r, 'DialogPilihanUang').props.onAman();
+  assert.equal(satu(r, 'StrukTransaksiDialog').props.buka, false);
+  await bayar(r);
+  assert.notEqual(kunciKe(2), kunciKe(0));
+  assert.deepEqual(terkirim[2].data.items, terkirim[0].data.items);
 });
 
 test('POS: berhasil atau ditolak melepas kunci sehingga kiriman berikutnya memakai kunci baru', async () => {
@@ -509,16 +540,22 @@ const pasangPencairan = () => {
   return {
     r,
     dialog,
-    kirim: async ({ metode = 'MANUAL', status = 'SELESAI' } = {}) => {
+    kirim: async ({ metode = 'MANUAL', status = 'SELESAI', referensi = '' } = {}) => {
       dialog.render(satu(r, 'BuatPencairanDialog').props);
       ketik(dialog, 'metode_pencairan', metode);
       ketik(dialog, 'status_awal_pencairan', status);
+      ketik(dialog, 'referensi_eksternal', referensi);
       cariSemua(dialog.render(), (el) => el.props.component === 'form')[0].props.onSubmit({ preventDefault: () => {} });
       await tunggu();
       dialog.render(satu(r, 'BuatPencairanDialog').props);
     },
   };
 };
+const tercatat = (pencairan, ulang = true) => () => ({
+  data: { msg: 'Berhasil.', data: { idempotent_replay: ulang, pencairan: { id: 9, status: 'SELESAI', ...pencairan } } },
+});
+/** Pilihan yang ditahan hook karena isi yang sama sudah berhasil; `null` bila tidak ada. */
+const pilihan = (r) => satu(r, 'DialogSudahBerhasil').props.mutasi.pilihan;
 /** Jawaban yang ditahan sampai `lepas` dipanggil. */
 const tertunda = () => {
   let lepas;
@@ -581,12 +618,107 @@ test('POS: pesanan yang masih berjalan tidak terbayar dua kali sesudah halaman k
   assert.equal(terkirim.length, 1);
   assert.ok(peringatan(baru).some((t) => t.includes('masih menunggu jawaban')));
 
-  // Jawaban berhasil yang tidak sempat dibaca: kiriman berikutnya memastikan, bukan memotong saldo lagi.
-  pertama.lepas.ok({ data: { data: { idempotent_replay: false } } });
+  // Berhasil tanpa sempat dibaca: kasir memilih dulu, keranjang utuh, dan tidak ada yang terkirim.
+  pertama.lepas.ok({ data: { data: { transaksi: { id: 9, kode_transaksi: 'BLJ-9' }, idempotent_replay: false } } });
   await tunggu();
   tutupDialogPin(baru);
   await bayar(baru);
+  assert.equal(terkirim.length, 1);
+  assert.match(pilihan(baru).pesan, /sudah berhasil dibayar tadi.*BLJ-9.*Belum ada yang dikirim/);
+  satu(baru, 'DialogSudahBerhasil').props.mutasi.tutupPilihan();
+  assert.equal(pilihan(baru), null);
+  assert.ok(tombol(baru, 'Bayar Sekarang (Verifikasi PIN)'));
+  tutupDialogPin(baru);
+  await bayar(baru);
+  assert.equal(terkirim.length, 1, 'menutup pilihan bukan persetujuan');
+  satu(baru, 'DialogSudahBerhasil').props.mutasi.kirimBaru();
+  await tunggu();
+  assert.equal(terkirim.length, 2);
+  assert.notEqual(kunciKe(1), kunciKe(0));
+});
+
+/** Pencairan pertama berhasil sesudah halamannya ditinggalkan. */
+const cairLaluTinggalkan = async (referensi) => {
+  const pertama = tertunda();
+  jawab = [pertama.jawab];
+  const lama = pasangPencairan();
+  await lama.kirim({ referensi });
+  lama.r.bongkar();
+  pertama.lepas.ok(tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: referensi || null }, false)());
+  await tunggu();
+  return pasangPencairan();
+};
+
+test('pencairan yang berhasil sesudah halaman ditinggalkan: isi sama ditanyakan dulu dan isian tidak hilang', async () => {
+  for (const [tadi, kini] of [['BUKTI-1', ' bukti-1 '], ['BUKTI-1', ''], ['', 'BUKTI-2'], ['', '']]) {
+    m.hasil.penyimpanKunciHasilTidakPasti.bersihkan();
+    terkirim = [];
+    const f = await cairLaluTinggalkan(tadi);
+    await f.kirim({ referensi: kini });
+    assert.equal(terkirim.length, 1, `${tadi} lalu ${kini}`);
+    assert.match(pilihan(f.r).pesan, /PCR-1/);
+    if (tadi) assert.match(pilihan(f.r).pesan, /nomor bukti BUKTI-1/);
+    assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, true);
+    assert.equal(isian(f.dialog, 'nominal_pencairan').props.value, '50000');
+    satu(f.r, 'DialogSudahBerhasil').props.mutasi.kirimBaru();
+    await tunggu();
+    assert.equal(terkirim.length, 2);
+    assert.notEqual(kunciKe(1), kunciKe(0));
+    assert.equal(satu(f.r, 'Alerts').props.success, 'Berhasil.');
+  }
+});
+
+test('pencairan yang berhasil sesudah halaman ditinggalkan: nomor bukti lain adalah transfer lain dan langsung dicatat', async () => {
+  const f = await cairLaluTinggalkan('BUKTI-1');
+  await f.kirim({ referensi: 'BUKTI-2' });
+  assert.equal(pilihan(f.r), null);
+  assert.equal(terkirim[1].data.referensi_eksternal, 'BUKTI-2');
+  assert.notEqual(kunciKe(1), kunciKe(0));
+  assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
+});
+
+test('pencairan belum pasti yang dijawab dengan nomor bukti lain: yang baru disebut belum tercatat, isian utuh, kunci dilepas', async () => {
+  const f = pasangPencairan();
+  jawab = [gagal(HTTP(504)), tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: 'BUKTI-1' })];
+  await f.kirim({ referensi: 'BUKTI-1' });
+  await f.kirim({ referensi: 'BUKTI-2' });
   assert.equal(kunciKe(1), kunciKe(0));
+  const { buka, errorServer } = satu(f.r, 'BuatPencairanDialog').props;
+  assert.equal(buka, true);
+  assert.match(errorServer, /Yang tercatat .*PCR-1 \(nomor bukti BUKTI-1\).*\(nomor bukti BUKTI-2\) belum tercatat/);
+  assert.equal(isian(f.dialog, 'referensi_eksternal').props.value, 'BUKTI-2');
+  assert.equal(satu(f.r, 'PeringatanTercatat').props.pesan, '');
+  assert.equal(peringatan(f.dialog).length, 0);
+  await f.kirim({ referensi: 'BUKTI-2' });
+  assert.notEqual(kunciKe(2), kunciKe(0));
+  assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, false);
+});
+
+test('pencairan belum pasti yang dijawab dengan nomor bukti sama tetap disebut sudah tercatat', async () => {
+  const f = pasangPencairan();
+  jawab = [gagal(HTTP(504)), tercatat({ referensi_eksternal: 'BUKTI-1' })];
+  await f.kirim({ referensi: 'BUKTI-1' });
+  await f.kirim({ referensi: 'bukti-1' });
+  assert.ok(satu(f.r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
+  assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, false);
+});
+
+test('tarik mandiri: kirim ulang tidak menyebut rekening dan biaya sekarang sebagai tujuan', async () => {
+  const rekening = (nomor) => ({ rekening_aktif: { nama_bank: 'BCA', nomor_rekening: nomor, nama_pemilik: 'Ibu Sari' }, biaya_transfer: 2500 });
+  const f = siapkanTarik(rekening('111111')).pasang();
+  f.tombolTarik().props.onClick();
+  assert.match(teksPohon(f.dialog()), /Rekening Tujuan Disetujui.*111111.*Dana diterima di rekening/);
+  jawab = [gagal(HTTP(504))];
+  await f.kirim();
+  f.r.bongkar();
+
+  const lagi = siapkanTarik(rekening('222222')).pasang();
+  lagi.tombolTarik().props.onClick();
+  const isi = teksPohon(lagi.dialog());
+  assert.doesNotMatch(isi, /222222|Rekening Tujuan Disetujui|Dana diterima|Biaya transfer \(/);
+  assert.match(isi, /mengikuti pengajuan semula/);
+  semua(lagi.dialog(), 'TextField')[0].props.onChange({ target: { value: '60000' } });
+  assert.match(teksPohon(lagi.dialog()), /Rekening Tujuan Disetujui.*222222/, 'penarikan baru memakai rekening sekarang');
 });
 
 test('tarik mandiri: tunai dibuka lagi atau rekening berubah tidak menutup kirim ulang, tetapi penarikan baru tetap tertahan', async () => {
@@ -644,4 +776,20 @@ test('pencairan: klik ganda tetap satu permintaan', async () => {
   prop.onKirim(arg);
   await tunggu();
   assert.equal(terkirim.length, 1);
+});
+
+test('dialog sudah berhasil: hanya tombol kirim baru yang mengirim; menutup dialog sama dengan memeriksa riwayat', () => {
+  const dipanggil = [];
+  const mutasi = {
+    pilihan: { pesan: 'Sudah berhasil tadi.', labelBaru: 'Bayar sebagai pesanan baru' },
+    tutupPilihan: () => dipanggil.push('tutup'),
+    kirimBaru: () => dipanggil.push('kirim'),
+  };
+  const { props } = satu(renderDangkal(m.sudahBerhasil.default, { mutasi }), 'DialogPilihanUang');
+  const r = renderDangkal(m.pilihanUang.default, props);
+  assert.match(teksPohon(r.render()), /Sudah berhasil tadi\./);
+  tombol(r, 'Periksa riwayat dulu').props.onClick();
+  satu(r, 'Dialog').props.onClose();
+  tombol(r, 'Bayar sebagai pesanan baru').props.onClick();
+  assert.deepEqual(dipanggil, ['tutup', 'tutup', 'kirim']);
 });

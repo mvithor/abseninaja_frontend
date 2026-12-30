@@ -41,6 +41,7 @@ import 'src/apps/admin-kantin/kantinDesain.css';
 import usePesanUang from 'src/apps/admin-kantin/usePesanUang';
 import PeringatanTercatat from 'src/apps/admin-kantin/PeringatanTercatat';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import {
   PESAN_SUDAH_TERCATAT,
@@ -707,7 +708,12 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
             <Stack spacing={2} sx={{ mt: 1 }}>
               {kunciTarik.entri?.pesan && <Alert severity="warning">{kunciTarik.entri.pesan}</Alert>}
               {galatTarik && <Alert severity="error">{galatTarik}</Alert>}
-              {ringkas?.rekening_aktif && (
+              {kunciTarik.terkunci && (
+                <Alert severity="info">
+                  Kirim ulang ini mengikuti pengajuan semula. Bila pengajuan itu sudah tercatat, rekening tujuan dan biaya transfernya tetap yang lama, walau rekening aktif sudah berganti. Rinciannya ada di riwayat pencairan.
+                </Alert>
+              )}
+              {!kunciTarik.terkunci && ringkas?.rekening_aktif && (
                 <Paper variant="outlined" sx={{ p: 1.5 }}>
                   <Typography variant="caption" color="text.secondary">Rekening Tujuan Disetujui</Typography>
                   <Typography variant="subtitle2" fontWeight={700}>
@@ -719,27 +725,31 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
                 label="Nominal Penarikan (Rp)"
                 value={nominalTarik}
                 onChange={(e) => setNominalTarik(e.target.value.replace(/[^\d]/g, ''))}
-                helperText={`Maksimal saldo siap cair (>24 jam): ${formatRupiah(ringkas?.saldo_siap_cair ?? 0)}`}
+                helperText={kunciTarik.terkunci
+                  ? 'Biarkan nominal ini untuk melanjutkan pengajuan semula.'
+                  : `Maksimal saldo siap cair (>24 jam): ${formatRupiah(ringkas?.saldo_siap_cair ?? 0)}`}
                 fullWidth
                 required
               />
-              <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }}>
-                <Stack spacing={0.5}>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2">Nominal ditarik</Typography>
-                    <Typography variant="body2" fontWeight={600}>{formatRupiah(nominalAngka)}</Typography>
+              {!kunciTarik.terkunci && (
+                <Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'grey.50' }}>
+                  <Stack spacing={0.5}>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="body2">Nominal ditarik</Typography>
+                      <Typography variant="body2" fontWeight={600}>{formatRupiah(nominalAngka)}</Typography>
+                    </Stack>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="body2">Biaya transfer (ditanggung pedagang)</Typography>
+                      <Typography variant="body2" color="error.main">-{formatRupiah(biayaTransfer)}</Typography>
+                    </Stack>
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography variant="subtitle2" fontWeight={700}>Dana diterima di rekening</Typography>
+                      <Typography variant="subtitle2" fontWeight={700} color="success.main">{formatRupiah(danaDiterima)}</Typography>
+                    </Stack>
                   </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2">Biaya transfer (ditanggung pedagang)</Typography>
-                    <Typography variant="body2" color="error.main">-{formatRupiah(biayaTransfer)}</Typography>
-                  </Stack>
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="subtitle2" fontWeight={700}>Dana diterima di rekening</Typography>
-                    <Typography variant="subtitle2" fontWeight={700} color="success.main">{formatRupiah(danaDiterima)}</Typography>
-                  </Stack>
-                </Stack>
-              </Paper>
-              {melewatiBatasHarian && (
+                </Paper>
+              )}
+              {!kunciTarik.terkunci && melewatiBatasHarian && (
                 <Alert severity="info">
                   Total penarikan hari ini melebihi {formatRupiah(ringkas.batas_harian_otomatis)}. Pengajuan ini akan diteruskan untuk persetujuan Super Admin.
                 </Alert>
@@ -761,6 +771,7 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
         </form>
       </Dialog>
 
+      <DialogSudahBerhasil mutasi={tarikMutation} />
     </PageContainer>
   );
 };

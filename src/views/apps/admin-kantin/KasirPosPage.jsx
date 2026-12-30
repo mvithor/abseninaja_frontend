@@ -73,6 +73,8 @@ import {
 } from 'src/apps/admin-kantin/kantin';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
 import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
+import DialogPilihanUang from 'src/apps/admin-kantin/DialogPilihanUang';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -103,6 +105,8 @@ const KasirPosPage = () => {
   } = usePesanUang();
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
+  // Struk pesanan lama yang dijawab server; keranjang dibiarkan sampai kasir memilih.
+  const [pesananLama, setPesananLama] = useState(null);
 
   const kataMenu = cariMenuDebounced.trim().slice(0, HALAMAN_MENU_KASIR.Q_MAX);
   const paramsMenu = {
@@ -141,6 +145,13 @@ const KasirPosPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
   };
 
+  const selesaikanPesanan = (struk, sudahTercatat) => {
+    setKeranjang([]);
+    setCatatan('');
+    setStrukSudahTercatat(sudahTercatat);
+    setStrukHasil(struk);
+  };
+
   const checkoutMutation = useMutasiUang({
     jenis: 'belanja',
     kirim: prosesBelanjaKasir,
@@ -154,17 +165,18 @@ const KasirPosPage = () => {
       setDialogPinBuka(false);
       setPinInput('');
       setErrorPin('');
-      setKeranjang([]);
-      setCatatan('');
       setErrorMsg('');
-      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.belanja);
-      else setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
-      setStrukSudahTercatat(sudahTercatat);
-      setStrukHasil(
-        transaksi
-          ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
-          : null,
-      );
+      const struk = transaksi
+        ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
+        : null;
+      if (sudahTercatat) {
+        // Keranjang bisa jadi milik pembelian berikutnya yang isinya sama, jadi kasir yang memutuskan.
+        setTercatat(PESAN_SUDAH_TERCATAT.belanja);
+        setPesananLama({ struk });
+        return;
+      }
+      setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
+      selesaikanPesanan(struk, false);
     },
     onGagal: (err, { belumPasti, pesan }) => {
       if (belumPasti) {
@@ -700,6 +712,21 @@ const KasirPosPage = () => {
         timeZone={timeZone}
         onTutup={() => setStrukHasil(null)}
       />
+
+      <DialogPilihanUang
+        buka={Boolean(pesananLama)}
+        judul="Pesanan ini sudah tercatat"
+        pesan={PESAN_SUDAH_TERCATAT.belanja}
+        labelAman="Pertahankan keranjang"
+        onAman={() => setPesananLama(null)}
+        labelLain="Pesanan selesai, buka struknya"
+        onLain={() => {
+          setPesananLama(null);
+          selesaikanPesanan(pesananLama?.struk ?? null, true);
+        }}
+      />
+
+      <DialogSudahBerhasil mutasi={checkoutMutation} />
     </PageContainer>
   );
 };
