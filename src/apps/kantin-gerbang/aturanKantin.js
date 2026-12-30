@@ -36,6 +36,15 @@ export const semuaAnakMati = (jawaban) => (
   Array.isArray(jawaban?.data) && jawaban.data.every((anak) => anak?.kantinAktif === false)
 );
 
+/**
+ * Jawaban `pengembalian/anak` memuat semua anak lulus atau pindah. Yang perlu diurus hanya yang masih bersaldo atau
+ * sudah pernah mengajukan pengembalian.
+ */
+export const adaPengembalian = (data) => (
+  Array.isArray(data?.items)
+  && data.items.some((anak) => Number(anak?.saldo) > 0 || Boolean(anak?.pengembalian_terakhir))
+);
+
 /** Portal wali: ada anak yang sekolahnya menyalakan kantin (jawaban `profile/nama-anak`). */
 export const adaAnakBerkantin = (jawaban) => (
   Array.isArray(jawaban?.data) && jawaban.data.some((anak) => anak?.kantinAktif === true)

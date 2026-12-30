@@ -11,7 +11,8 @@ import { JudulHalaman, KartuWali, Kosong } from 'src/apps/wali/pantau/komponen';
 import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
 import IsiKantin from 'src/apps/wali/kantin/IsiKantin';
 import PengembalianSaldoWali from 'src/apps/wali/kantin/PengembalianSaldoWali';
-import { PESAN_KANTIN_MATI } from 'src/apps/kantin-gerbang/aturanKantin';
+import PengembalianSaatMati from 'src/apps/kantin-gerbang/PengembalianSaatMati';
+import { PESAN_KANTIN_MATI, semuaAnakMati } from 'src/apps/kantin-gerbang/aturanKantin';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/kehadiran/kehadiran.css';
 import 'src/apps/wali/kantin/kantin.css';
@@ -24,6 +25,12 @@ const KantinWali = () => {
     (error?.response?.status === 403 && error?.response?.data?.kode === 'AKSES_TERBATAS_REFUND');
   // Hanya `false` dari server yang menutup: tanpa dompet, isi saldo, atau batas harian untuk sekolah itu.
   const semuaMati = list?.length > 0 && list.every((a) => a.kantinAktif === false);
+  // Panel pengembalian disaring hanya bila daftar anak sudah diketahui tanpa satu pun sekolah berkantin (termasuk tanpa
+  // anak berjalan). Selagi daftar itu dimuat panel ditahan, supaya tidak tampil lalu hilang.
+  const tanpaKantin = !modeTerbatasRefund && !(isError && !anak) && semuaAnakMati({ data: list });
+  let pengembalian = <PengembalianSaldoWali />;
+  if (!modeTerbatasRefund && isLoading) pengembalian = null;
+  else if (tanpaKantin) pengembalian = <PengembalianSaatMati />;
 
   return (
     <PageContainer title="Kantin · Orang Tua / Wali" description="Dompet kantin anak">
@@ -71,7 +78,7 @@ const KantinWali = () => {
             )}
           </>
         )}
-        <PengembalianSaldoWali />
+        {pengembalian}
       </div>
     </PageContainer>
   );

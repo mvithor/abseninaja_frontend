@@ -28,6 +28,7 @@ before(async () => {
     lainnya: 'src/views/apps/wali/LainnyaWali.jsx',
     penyedia: 'src/apps/kantin-gerbang/PenyediaKantinWali.jsx',
     kantinWali: 'src/views/apps/wali/KantinWali.jsx',
+    saatMati: 'src/apps/kantin-gerbang/PengembalianSaatMati.jsx',
     dataRefund: 'src/apps/wali/kantin/useKantinWali.js',
   }, {
     tiruan: {
@@ -195,11 +196,36 @@ describe('portal orang tua', () => {
     assert.deepEqual(tautan({ data: [{ kantinAktif: false }, { kantinAktif: true }] }), { menu: true, lainnya: true });
   });
 
-  it('semua anak mati: daftar pengembalian diminta, dan isinya memunculkan Kantin di menu dan Lainnya', () => {
+  const SALDO = { siswa_id: 1, saldo: 25000, pengembalian_terakhir: null };
+  const RIWAYAT = { siswa_id: 2, saldo: 0, pengembalian_terakhir: { status: 'SELESAI' } };
+  const NOL = { siswa_id: 3, saldo: 0, pengembalian_terakhir: null };
+  // [keadaan daftar pengembalian, isinya, Kantin tampil]
+  const KEADAAN = [
+    ['bersaldo', [NOL, SALDO], true],
+    ['bersaldo nol dengan riwayat pengembalian', [RIWAYAT], true],
+    ['hanya bersaldo nol tanpa riwayat', [NOL], false],
+    ['kosong', [], false],
+  ];
+
+  it('semua anak mati: Kantin di menu dan Lainnya hanya bila ada saldo atau riwayat pengembalian', () => {
     const mati = { data: [{ kantinAktif: false }, { kantinAktif: false }] };
-    assert.deepEqual(tautan(mati, { items: [{ siswa_id: 1 }] }), { menu: true, lainnya: true });
-    assert.ok(permintaanRefund.length > 0 && permintaanRefund.every((o) => o.enabled));
-    assert.deepEqual(tautan(mati, { items: [] }), { menu: false, lainnya: false });
+    for (const [keadaan, items, tampil] of KEADAAN) {
+      assert.deepEqual(tautan(mati, { items }), { menu: tampil, lainnya: tampil }, keadaan);
+      assert.ok(permintaanRefund.length > 0 && permintaanRefund.every((o) => o.enabled), keadaan);
+    }
+  });
+
+  const panel = (refund, tagihan = { data: { items: [] } }) => {
+    globalThis.__uji = { state: { user: WALI }, useQuery: (o) => (o.queryKey.includes('refund-anak') ? refund : tagihan) };
+    return renderDangkal(m.saatMati.default).render() !== null;
+  };
+
+  it('halaman saat mati: panel pengembalian hanya dipasang bila ada yang perlu ditampilkan', () => {
+    for (const [keadaan, items, tampil] of KEADAAN) assert.equal(panel({ data: { items } }), tampil, keadaan);
+    assert.equal(panel({ data: undefined, isFetched: false }), false, 'memuat');
+    assert.equal(panel({ data: undefined, isFetched: true, isError: true }), true, 'galat');
+    assert.equal(panel({ data: undefined, isFetched: true, isError: false }), true, 'diulang sesudah galat');
+    assert.equal(panel({ data: { items: [NOL] } }, { data: { items: [{ id: 1 }] } }), true, 'dana top-up perlu dikembalikan');
   });
 
   it('daftar pengembalian tidak diminta bila ada anak berkantin, jawaban belum tiba, atau bidangnya tidak dikirim', () => {
@@ -223,12 +249,15 @@ describe('portal orang tua', () => {
     };
     const pohon = renderDangkal(m.kantinWali.default).render();
     const ada = (nama) => cariSemua(pohon, (_el, n) => n === nama).length > 0;
-    return { isi: ada('IsiKantin'), pilihan: ada('BilahPilihAnak'), refund: ada('PengembalianSaldoWali'), teks: teksPohon(pohon) };
+    return {
+      isi: ada('IsiKantin'), pilihan: ada('BilahPilihAnak'), refund: ada('PengembalianSaldoWali'),
+      disaring: ada('PengembalianSaatMati'), teks: teksPohon(pohon),
+    };
   };
 
   it('semua anak mati: keterangan tanpa isi dompet, pengembalian saldo tetap ada', () => {
     const hasil = halaman([anak('a', false)]);
-    assert.deepEqual([hasil.isi, hasil.pilihan, hasil.refund], [false, false, true]);
+    assert.deepEqual([hasil.isi, hasil.pilihan, hasil.refund, hasil.disaring], [false, false, false, true]);
     assert.match(hasil.teks, /Kantin belum diaktifkan untuk sekolah ini/);
   });
 
@@ -238,6 +267,19 @@ describe('portal orang tua', () => {
     assert.match(halaman(list, 0).teks, /belum diaktifkan untuk sekolah anak ini/);
     assert.equal(halaman(list, 0).pilihan, true);
     assert.equal(halaman(list, 1).isi, true);
+  });
+
+  it('panel pengembalian: tidak disaring bila ada anak berkantin, ditahan selagi daftar anak dimuat', () => {
+    const campuran = halaman([anak('a', false), anak('b', true)]);
+    assert.deepEqual([campuran.refund, campuran.disaring], [true, false]);
+    assert.equal(halaman([]).disaring, true, 'tanpa anak berjalan');
+    const dengan = (keadaan) => {
+      globalThis.__uji = { state: { user: WALI }, anak: { list: [], anak: null, setAnakId: () => {}, refetch: () => {}, ...keadaan } };
+      const pohon = renderDangkal(m.kantinWali.default).render();
+      return ['PengembalianSaldoWali', 'PengembalianSaatMati'].map((nama) => cariSemua(pohon, (_el, n) => n === nama).length);
+    };
+    assert.deepEqual(dengan({ isLoading: true }), [0, 0]);
+    assert.deepEqual(dengan({ isError: true, error: {} }), [1, 0]);
   });
 
   it('server tanpa bidang kantinAktif tidak menutup halaman', () => {
