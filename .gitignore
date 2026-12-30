@@ -25,3 +25,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Dokumen internal tidak disimpan di repositori publik
+docunentation/
