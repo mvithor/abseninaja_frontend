@@ -152,10 +152,15 @@ describe('halaman Presensi guru', () => {
     bulanan.layar.bongkar();
   });
 
-  it('judul "Presensi", teks pemantauan, tanpa "Anda"', () => {
-    const s = pasang(m.halaman.default);
+  it('judul "Presensi", teks pemantauan tanpa PUSAKA, tanpa "Anda"', () => {
+    const catatanLama = 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.';
+    const s = pasang(m.halaman.default, {
+      hariIni: { isPending: false, isError: false, data: { ...HARI, catatan: catatanLama } },
+      riwayat: { isPending: false, isError: false, data: { zona: 'Asia/Jakarta', daftar: DAFTAR, catatan: catatanLama } },
+    });
     const teks = teksPohon(s.pohon());
-    assert.match(teks, /Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA\./);
+    assert.match(teks, /Presensi sekolah untuk pemantauan\./);
+    assert.doesNotMatch(teks, /pusaka/i);
     assert.doesNotMatch(teks, /\banda\b/i);
     s.layar.bongkar();
   });

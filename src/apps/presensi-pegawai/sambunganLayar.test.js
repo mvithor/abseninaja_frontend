@@ -240,12 +240,17 @@ describe('Kehadiran Pegawai (kepala sekolah)', () => {
     s.layar.bongkar();
   });
 
-  it('teks baku pemantauan ada di kepala layar; hari libur tampil sebagai libur', () => {
-    const data = rekap(2);
+  it('teks baku pemantauan tanpa PUSAKA ada di kepala layar; hari libur tampil sebagai libur', () => {
+    const data = { ...rekap(2), catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.' };
     data.daftar.forEach((b) => { b.status = 'LIBUR'; });
     const s = pasang(m.kepala.default, { kueri: { isPending: false, isError: false, data } });
     const pohon = s.pohon();
-    assert.ok(cariNama(pohon, 'CatatanPemantauan'));
+    const catatan = cariNama(pohon, 'CatatanPemantauan');
+    assert.ok(catatan);
+    const teksCatatan = teksPohon(catatan.type(catatan.props));
+    assert.equal(teksCatatan, 'Presensi sekolah untuk pemantauan');
+    assert.doesNotMatch(teksCatatan, /pusaka/i);
+    assert.doesNotMatch(teksPohon(pohon), /pusaka/i);
     assert.equal(cariNama(pohon, 'RingkasanPegawai').props.libur, true);
     s.layar.bongkar();
   });

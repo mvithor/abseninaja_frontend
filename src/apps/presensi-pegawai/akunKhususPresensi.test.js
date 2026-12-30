@@ -288,6 +288,21 @@ describe('halaman Unduh', () => {
     assert.match(teksPohon(pohon), /Belum ada catatan presensi pada bulan ini/);
   });
 
+  it('teks pemantauan tanpa PUSAKA, dan catatan server bertuliskan PUSAKA tidak tampil', () => {
+    const s = halaman({
+      riwayat: {
+        data: {
+          zona: 'Asia/Jakarta',
+          daftar: DAFTAR,
+          catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.',
+        },
+      },
+    });
+    const teks = teksPohon(s.pohon());
+    assert.match(teks, /Presensi sekolah untuk pemantauan\./);
+    assert.doesNotMatch(teks, /pusaka/i);
+  });
+
   it('memuat, luring, dan galat (termasuk 429 dan sakelar mati) memakai keadaan halaman Presensi', () => {
     const lihat = (riwayat) => halaman({ riwayat }).pohon();
     assert.equal(cariSemua(lihat({ isPending: true, data: undefined }), (e) => e.props.className === 'sk').length, 1);
