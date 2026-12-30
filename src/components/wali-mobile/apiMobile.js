@@ -18,7 +18,18 @@ const isAuth = (url) => String(url || '').includes(MOBILE_AUTH);
 // Login berjalan di latar; tanpa batas yang wajar keadaan "menyiapkan" bisa menggantung.
 const BATAS_LOGIN_MS = 20_000;
 
+// Server menolak aplikasi ponsel lama di rute `/api/v1/mobile/**`; penanda ini menyatakan permintaan dari Portal Wali web.
+// Digabung dengan penanda lain (server memecah nilai header pada koma atau spasi), tidak menimpanya.
+const PENANDA_PORTAL = 'portal-wali-v1';
+const denganPenandaPortal = (nilai) => {
+  const daftar = String(nilai || '').split(/[\s,]+/).filter(Boolean);
+  if (!daftar.includes(PENANDA_PORTAL)) daftar.push(PENANDA_PORTAL);
+  return daftar.join(', ');
+};
+
 axiosMobile.interceptors.request.use((config) => {
+  // Di atas semua cabang: login dan logout juga harus berpenanda.
+  config.headers.set('X-Client-Features', denganPenandaPortal(config.headers.get('X-Client-Features')));
   // Logout membawa tokennya sendiri (dibaca sebelum penyimpanan dibersihkan): jangan ditimpa.
   if (config.headers?.Authorization) return config;
   if (isAuth(config.url) && !String(config.url).endsWith('/logout')) return config;
