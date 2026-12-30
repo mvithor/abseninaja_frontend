@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
+import { mutasiTiruan, tunggu } from '../../admin-kantin/ujiKantin.js';
 
 let m;
 
@@ -15,7 +16,7 @@ before(async () => {
     },
     {
       tiruan: {
-        'utils/axiosInstance$': 'export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }) };',
+        'utils/axiosInstance$': 'export default { get: async () => ({ data: {} }), post: async (url, badan) => (globalThis.__uji.kirim ? globalThis.__uji.kirim(url, badan) : { data: {} }) };',
         'components/alerts/Alerts$': 'export default function Alerts() { return null; }',
         'components/container/PageContainer$': 'export default function PageContainer({ children }) { return children; }',
         'components/forms/theme-elements/CustomSelect$': 'export default function CustomSelect(props) { return null; }',
@@ -411,5 +412,72 @@ describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
     const teksTab3 = teksPohon(r.render());
     assert.match(teksTab3, /Pindah \/ Keluar/);
     assert.doesNotMatch(teksTab3, /mutasi_keluar/);
+  });
+
+  it('penutupan tunai mengirim saldo yang tampil; saldo yang berubah menutup dialog, memberi pesan, dan memuat ulang daftar', async () => {
+    let saldo = 2000;
+    const terkirim = [];
+    const dimuatUlang = [];
+    const jawab = [
+      () => Promise.reject({ response: { status: 409, data: { kode: 'SALDO_BERUBAH', msg: 'Saldo dompet murid berubah.' } } }),
+      () => Promise.resolve({ data: { msg: 'Tercatat.' } }),
+    ];
+    globalThis.__uji = {
+      state: { user: { userId: 1, role: 'super admin' } },
+      queryClient: { invalidateQueries: (q) => dimuatUlang.push(q.queryKey[0]) },
+      useMutation: mutasiTiruan,
+      kirim: (_url, badan) => { terkirim.push(badan); return jawab.shift()(); },
+      useQuery: (opsi) => ({
+        isLoading: false,
+        isError: false,
+        refetch: () => {},
+        data: opsi.queryKey[0] === 'sa-kantin-saldo-kecil'
+          ? { biaya_transfer: 2500, items: [{ siswa_id: 's-1', nama_siswa: 'Salsa', status: 'alumni', saldo }] }
+          : { items: [] },
+      }),
+    };
+    const r = renderDangkal(m.halaman.default, {});
+    pindahTab(r, 3);
+    const dialog = () => cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    const catat = async () => {
+      cariSemua(r.render(), (el, n) => n === 'Button' && /Catat Penutupan Tunai/.test(teksPohon(el)))[0].props.onClick();
+      cariSemua(dialog(), (_el, n) => n === 'TextField')[0].props.onChange({ target: { value: 'KW-01' } });
+      cariSemua(dialog(), (el, n) => n === 'Button' && /Catat & Tutup Saldo/.test(teksPohon(el)))[0].props.onClick();
+      await tunggu();
+    };
+    const alerts = () => cariSemua(r.render(), (_el, n) => n === 'Alerts')[0].props;
+
+    await catat();
+    assert.deepEqual(terkirim[0], { siswa_id: 's-1', saldo_dikonfirmasi: 2000, bukti_penyerahan: 'KW-01' });
+    assert.equal(dialog(), undefined, 'dialog yang memegang saldo lama wajib tertutup');
+    assert.match(alerts().error, /Saldo Salsa bukan lagi Rp 2\.000.*belum dicatat/);
+    assert.ok(dimuatUlang.includes('sa-kantin-saldo-kecil'));
+
+    saldo = 1500;
+    await catat();
+    assert.equal(terkirim[1].saldo_dikonfirmasi, 1500);
+    assert.equal(alerts().success, 'Tercatat.');
+    assert.equal(alerts().error, '');
+  });
+
+  it('tahap PG tampil dengan label baca di tab pencairan dan tab pengembalian, tanpa kode mentah', () => {
+    const { r } = siapkanHalaman({
+      'sa-kantin-pencairan': { data: { items: [{ id: 1, status: 'DIPROSES', tahap_pg: 'SEDANG_DIKIRIM_PG', nominal: 1 }] } },
+      'sa-kantin-refund': {
+        data: {
+          items: [
+            { id: 2, status: 'DIPROSES', tahap_pg: 'MENUNGGU_CEK_PG', nominal: 1 },
+            { id: 3, status: 'MENUNGGU_SUPER_ADMIN', tahap_pg: 'DITAHAN_CHARGEBACK', ditahan_chargeback: true, nominal: 1 },
+          ],
+        },
+      },
+    });
+    const isi = teksPohon(r.render());
+    assert.match(isi, /Sedang dikirim ke PG/);
+    assert.doesNotMatch(isi, /DIPROSES|SEDANG_|SEDANG DIKIRIM/);
+    pindahTab(r, 1);
+    const refund = teksPohon(r.render());
+    assert.match(refund, /Menunggu pengecekan di PG/);
+    assert.doesNotMatch(refund, /MENUNGGU|DITAHAN_/);
   });
 });

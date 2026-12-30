@@ -282,7 +282,21 @@ const PersetujuanKantinPage = () => {
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Penutupan tunai saldo kecil berhasil dicatat.');
     },
-    onError: (err) => tanganiGalatAksi(err, 'Penutupan tunai saldo kecil belum dapat dicatat.', true),
+    onError: (err, variabel) => {
+      if (err?.response?.status === 409 && err.response.data?.kode === 'SALDO_BERUBAH') {
+        // Dialog memegang saldo lama, jadi ditutup: saldo baru hanya dapat dikonfirmasi dari daftar yang dimuat ulang.
+        segarkan();
+        setDialogTunaiKecil(null);
+        setDialogError('');
+        setDialogTakPasti('');
+        setPesanTakPasti('');
+        setErrorMsg(
+          `Saldo ${dialogTunaiKecil?.nama_siswa || 'murid'} bukan lagi ${formatRupiah(variabel.saldo_dikonfirmasi)}, jadi penutupan tunai belum dicatat. Daftar dimuat ulang; periksa saldo terbaru lalu catat lagi.`,
+        );
+        return;
+      }
+      tanganiGalatAksi(err, 'Penutupan tunai saldo kecil belum dapat dicatat.', true);
+    },
   }));
 
   const sibuk =
@@ -374,7 +388,7 @@ const PersetujuanKantinPage = () => {
               <Stack spacing={2}>
                 <div className="ktn-bilah" style={{ marginBottom: 0 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 360px' }}>
-                    Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi DIPROSES yang macet dapat diselesaikan manual berbukti.
+                    Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi yang macet saat diproses bank/PG dapat diselesaikan manual berbukti.
                   </Typography>
                   <CustomSelect
                     size="small"
@@ -604,6 +618,9 @@ const PersetujuanKantinPage = () => {
                                 <Stack spacing={0.5} alignItems="center">
                                   <Chip size="small" label={st.label} color={st.color} />
                                   {item.ditahan_chargeback && <Chip size="small" label="Ditahan Chargeback" color="error" variant="outlined" />}
+                                  {item.tahap_pg && !(item.ditahan_chargeback && item.tahap_pg === 'DITAHAN_CHARGEBACK') && (
+                                    <Typography variant="caption" color="text.secondary">{labelTahapPg(item.tahap_pg)}</Typography>
+                                  )}
                                 </Stack>
                               </TableCell>
                               <TableCell align="center">
@@ -923,8 +940,8 @@ const PersetujuanKantinPage = () => {
             {dialogTakPasti && <Alert severity="warning">{dialogTakPasti}</Alert>}
             {dialogError && <Alert severity="error">{dialogError}</Alert>}
             <CustomSelect size="small" value={keputusanManual} onChange={(e) => setKeputusanManual(e.target.value)}>
-              <MenuItem value="SELESAI">Tandai SELESAI (Dana sudah terkirim di dashboard PG)</MenuItem>
-              <MenuItem value="GAGAL">Tandai GAGAL (Dana tidak terkirim, pulihkan saldo)</MenuItem>
+              <MenuItem value="SELESAI">Tandai selesai (Dana sudah terkirim di dashboard PG)</MenuItem>
+              <MenuItem value="GAGAL">Tandai gagal (Dana tidak terkirim, pulihkan saldo)</MenuItem>
             </CustomSelect>
             <TextField
               label="Nomor Referensi Penyedia / IRIS (opsional)"
@@ -1092,8 +1109,11 @@ const PersetujuanKantinPage = () => {
               if (!dialogTunaiKecil) return;
               setDialogError('');
               setDialogTakPasti('');
+              setErrorMsg('');
               catatTunaiKecilMutation.mutate({
                 siswa_id: dialogTunaiKecil.siswa_id,
+                // Saldo yang dilihat petugas; server menolak bila saldonya sudah berubah.
+                saldo_dikonfirmasi: Number(dialogTunaiKecil.saldo),
                 bukti_penyerahan: buktiTunaiKecil.trim(),
                 ...(catatanTunaiKecil.trim() ? { catatan: catatanTunaiKecil.trim() } : {}),
               });
