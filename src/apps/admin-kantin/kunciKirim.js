@@ -25,7 +25,7 @@ export const sasaranReversal = (transaksiId) => `kantin:reversal:${transaksiId}`
  * Isi yang dibandingkan server pada kunci yang sama (`cekReplayPencairan`): unit, nominal, metode, dan status awal. Metode
  * atau status yang berubah adalah pencairan lain, jadi penolakannya tidak boleh menyentuh kunci percobaan semula.
  */
-export const sasaranPencairan = (kantinId, { nominal, metode_pencairan: metode, status }) =>
+export const lingkupPencairan = (kantinId, { nominal, metode_pencairan: metode, status }) =>
   `kantin:pencairan:${Number(kantinId)}:${Number(nominal)}:${metode || 'MANUAL'}:${status === 'MENUNGGU' ? 'MENUNGGU' : 'SELESAI'}`;
 
 export const sasaranPencairanMandiri = (kantinId, nominal) =>
@@ -49,14 +49,22 @@ const sidik = (teks) => {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 };
 
+const sidikIsian = (daftar) => sidik(JSON.stringify(daftar.map((nilai) => String(nilai ?? '').trim())));
+
+/**
+ * Satu percobaan pencairan: lingkupnya beserta nomor bukti dan catatan yang persis. Server menyimpan keduanya tanpa
+ * membandingkannya, jadi kunci lama hanya boleh membawa isian yang persis sama dengan percobaannya.
+ */
+export const sasaranPencairan = (kantinId, isian) =>
+  `${lingkupPencairan(kantinId, isian)}:${sidikIsian([isian.referensi_eksternal, isian.catatan])}`;
+
 /**
  * Isi pengajuan pengembalian saldo: murid, bank, nomor rekening, nama pemilik, dan catatan. Server hanya membandingkan
  * bank dan nomor rekening pada kunci yang sama, jadi nama atau catatan yang berubah pun wajib memakai kunci baru.
  */
 export const sasaranRefundWali = ({ siswaId, payload = {} }) => {
-  const isi = [payload.kode_bank, payload.nomor_rekening, payload.nama_pemilik_rekening, payload.catatan]
-    .map((nilai) => String(nilai ?? '').trim());
-  return `wali:refund:${String(siswaId || '')}:${sidik(JSON.stringify(isi))}`;
+  const isi = [payload.kode_bank, payload.nomor_rekening, payload.nama_pemilik_rekening, payload.catatan];
+  return `wali:refund:${String(siswaId || '')}:${sidikIsian(isi)}`;
 };
 
 // Penanda mengumpulkan percobaan yang belum pasti di bawah satu murid atau satu unit, supaya peringatan dan kirim ulang
@@ -77,7 +85,7 @@ export const PESAN_BELUM_PASTI = Object.freeze({
   reversal:
     'Hasil pembatalan belum pasti karena jawaban server tidak diterima. Periksa riwayat transaksi. Selama halaman belum dimuat ulang, mengirim ulang pembatalan ini tidak mengembalikan saldo dua kali.',
   pencairan:
-    'Hasil pencairan belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum menyerahkan dana. Selama halaman belum dimuat ulang, mengirim ulang unit, nominal, metode, dan status awal yang sama tidak mencatat pencairan dua kali.',
+    'Hasil pencairan belum pasti karena jawaban server tidak diterima. Periksa riwayat pencairan sebelum menyerahkan dana. Selama halaman belum dimuat ulang, mengirim ulang isian yang persis sama, termasuk nomor bukti dan catatan, tidak mencatat pencairan dua kali.',
   pencairanMandiri:
     'Hasil penarikan dana belum pasti. Periksa riwayat pencairan sebelum mengajukan lagi. Selama halaman belum dimuat ulang, mengirim ulang nominal yang sama tidak menarik dana dua kali.',
   refundWali:
@@ -101,11 +109,10 @@ const PESAN_SUDAH_BERHASIL = Object.freeze({
   topupDaring: 'Tagihan dengan nominal dan metode yang sama sudah berhasil dibuat tadi. Periksa daftar tagihan.',
 });
 
-export const LABEL_KIRIM_BARU = Object.freeze({
+const LABEL_KIRIM_BARU = Object.freeze({
   belanja: 'Bayar sebagai pesanan baru',
   topup: 'Catat sebagai setoran baru',
   reversal: 'Kirim pembatalan lagi',
-  pencairan: 'Catat sebagai pencairan baru',
   pencairanMandiri: 'Ajukan sebagai penarikan baru',
   refundWali: 'Kirim sebagai pengajuan baru',
   topupDaring: 'Buat tagihan baru',
@@ -160,32 +167,49 @@ export const pesanTidakBerjalan = (res, jenis) => {
 // Catatan berhasil yang belum dilihat pengguna, disimpan terpisah dari kunci dan dikumpulkan per lingkup isi. Web tidak
 // menyimpulkan sendiri apakah kiriman berikutnya baru atau ganda (nomor bukti dapat berubah sesudah dicatat): semuanya
 // ditampilkan dan pengguna yang memilih.
-const kunciBerhasil = (sasaran) => `${sasaran}|berhasil`;
+const kunciBerhasil = (lingkup) => `${lingkup}|berhasil`;
 
-export const ambilBerhasil = (sasaran, penyimpan = penyimpanKunciHasilTidakPasti) =>
-  penyimpan.ambilCatatan(kunciBerhasil(sasaran))?.daftar ?? [];
+export const ambilBerhasil = (lingkup, penyimpan = penyimpanKunciHasilTidakPasti) =>
+  penyimpan.ambilCatatan(kunciBerhasil(lingkup))?.daftar ?? [];
 
-export const lupakanBerhasil = (sasaran, penyimpan = penyimpanKunciHasilTidakPasti) =>
-  penyimpan.hapusCatatan(kunciBerhasil(sasaran));
-
-/** Menambah baris jawaban server ke daftar; baris berkode sama diganti keadaan terbarunya. */
-export const tambahBerhasil = (sasaran, res, penyimpan = penyimpanKunciHasilTidakPasti) => {
+/**
+ * Menyimpan baris jawaban server yang belum terbaca, atau menghapus catatannya bila `terbaca`. Hanya baris berkode sama yang
+ * diganti; catatan baris lain di lingkup itu bertahan.
+ */
+export const catatBerhasil = (lingkup, res, { terbaca, penyimpan = penyimpanKunciHasilTidakPasti }) => {
   const { transaksi, pencairan, pengembalian, tagihan } = res?.data ?? {};
   const kode = transaksi?.kode_transaksi || pencairan?.kode_pencairan || pengembalian?.kode_pengembalian || tagihan?.kode_tagihan;
   const status = (pencairan && metaStatusPencairan(pencairan.status).label)
     || (pengembalian && metaStatusPengembalian(pengembalian.status).label);
   const baris = { kode, status, bukti: pencairan?.referensi_eksternal };
-  const lain = ambilBerhasil(sasaran, penyimpan).filter((b) => !kode || b.kode !== kode);
-  penyimpan.pasangCatatan(kunciBerhasil(sasaran), { daftar: [...lain, baris] });
+  const lain = ambilBerhasil(lingkup, penyimpan).filter((b) => !kode || b.kode !== kode);
+  penyimpan.pasangCatatan(kunciBerhasil(lingkup), { daftar: terbaca ? lain : [...lain, baris] });
 };
 
-export const pesanSudahBerhasil = (jenis, daftar) => {
+/** Isian satu pencairan untuk pesan dan label pilihan, tanpa dipotong supaya dua percobaan selalu dapat dibedakan. */
+const sebutIsian = ({ payload: { referensi_eksternal: bukti, catatan } }) => [
+  bukti ? `nomor bukti ${bukti}` : 'tanpa nomor bukti',
+  catatan && `catatan "${catatan}"`,
+].filter(Boolean).join(', ');
+
+export const labelKirimBaru = (jenis, isi) => (jenis === 'pencairan'
+  ? `Catat ${sebutIsian(isi)} sebagai pencairan baru (kunci baru)`
+  : LABEL_KIRIM_BARU[jenis]);
+
+export const labelKirimUlang = (isi) => `Kirim ulang percobaan ${sebutIsian(isi)} (kunci lama)`;
+
+/** Pesan pilihan: `daftar` baris yang sudah tercatat dan `percobaan` lain yang hasilnya belum diketahui. */
+export const pesanPilihan = (jenis, daftar, percobaan) => {
   const rincian = daftar.map(({ kode, status, bukti }) => [
     kode || 'tanpa kode',
     status && `status ${status}`,
     jenis === 'pencairan' && (bukti ? `nomor bukti ${bukti}` : 'tanpa nomor bukti'),
   ].filter(Boolean).join(', '));
-  return `${PESAN_SUDAH_BERHASIL[jenis]} Yang tercatat: ${rincian.join('; ')}. Belum ada transaksi baru yang dibuat dan isian tidak berubah.`;
+  return [
+    rincian.length > 0 && `${PESAN_SUDAH_BERHASIL[jenis]} Yang tercatat: ${rincian.join('; ')}.`,
+    percobaan.length > 0 && `Ada pencairan dengan unit, nominal, metode, dan status awal yang sama tetapi isian lain, dan hasilnya belum pasti: ${percobaan.map((p) => sebutIsian(p.nilai.isi)).join('; ')}. Periksa riwayat pencairan. Kirim ulang dengan kunci lama tidak mencatatnya dua kali.`,
+    'Belum ada transaksi baru yang dibuat dan isian tidak berubah.',
+  ].filter(Boolean).join(' ');
 };
 
 // Jawaban yang dikirim sebelum server memeriksa kunci tidak menyatakan apa pun tentang percobaan terdahulu,
@@ -206,6 +230,11 @@ export const denganKunci = (variabel, kunciIdem) => {
 
 /** Percobaan `{ sasaran, nilai }` yang masih berjalan atau belum pasti di bawah satu penanda, dari yang terlama. */
 export const percobaanBelumPasti = (entriPenanda) => entriPenanda?.konteks?.daftar ?? [];
+
+/** Percobaan pencairan lain di lingkup yang sama, dengan isian yang tidak persis sama. */
+export const percobaanLain = ({ sasaran, lingkup, penanda }, penyimpan = penyimpanKunciHasilTidakPasti) =>
+  percobaanBelumPasti(penyimpan.ambil(penanda?.kunci))
+    .filter((p) => p.nilai?.lingkup === lingkup && p.sasaran !== sasaran);
 
 /** Melepas penanda beserta semua sasaran di dalamnya, sesudah server menyatakan nasib seluruh percobaannya. */
 export const lepasPenandaRefund = (siswaId, penyimpan = penyimpanKunciHasilTidakPasti) => {

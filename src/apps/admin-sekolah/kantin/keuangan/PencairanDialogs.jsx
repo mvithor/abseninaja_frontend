@@ -20,7 +20,7 @@ import {
   validasiPencairanSekolah,
   validasiUbahStatusPencairan,
 } from '../kantinSekolah';
-import { penandaPencairan, sasaranPencairan } from '../../../admin-kantin/kunciKirim';
+import { lingkupPencairan, penandaPencairan, percobaanBelumPasti, sasaranPencairan } from '../../../admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from '../../../../utils/hasilTidakPasti';
 
 export const BuatPencairanDialog = ({
@@ -67,6 +67,8 @@ export const BuatPencairanDialog = ({
     buka && formState.kantin_id ? penandaPencairan(formState.kantin_id) : null,
   );
   const peringatanBelumPasti = kunciCair.entri?.pesan || penandaUnit?.pesan;
+  const adaPercobaanSelingkup = percobaanBelumPasti(penandaUnit)
+    .some((p) => p.nilai?.lingkup === lingkupPencairan(formState.kantin_id, formState));
 
   const ubahIsi = (perubahan) => setFormState((prev) => ({ ...prev, ...perubahan }));
 
@@ -77,8 +79,8 @@ export const BuatPencairanDialog = ({
       ...formState,
       kantin_id: formState.kantin_id ? Number(formState.kantin_id) : null,
       nominal: nominalAngka,
-      // Percobaan yang belum pasti mungkin sudah mengurangi saldo mengendap; server yang memutuskan.
-      saldoMengendap: kunciCair.terkunci ? null : saldoMengendap,
+      // Percobaan yang belum pasti mungkin sudah mengurangi saldo mengendap: pengguna ditanya dulu, lalu server yang memutuskan.
+      saldoMengendap: adaPercobaanSelingkup ? null : saldoMengendap,
     });
     if (galat) {
       setErrorLokal(galat);

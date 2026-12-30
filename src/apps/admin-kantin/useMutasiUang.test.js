@@ -40,7 +40,7 @@ const pasang = (awalan = 'kantin:uji') => {
   let hook;
   const r = renderDangkal(() => {
     hook = m.hook.default({
-      jenis: 'pencairan',
+      jenis: 'topup',
       kirim: ({ idempotency_key: kunci }) => new Promise((jawab, gagal) => { terkirim.push({ kunci, jawab, gagal }); }),
       sasaranDari: ({ nominal }) => `${kini}:${nominal}`,
       onBerhasil: (_res, { sudahTercatat }) => kejadian.push(sudahTercatat ? 'sudah tercatat' : 'berhasil'),
@@ -61,7 +61,9 @@ const pasang = (awalan = 'kantin:uji') => {
     tinggalkan: r.bongkar,
   };
 };
-const berhasil = (ulang = false) => ({ data: { idempotent_replay: ulang } });
+const berhasil = (ulang = false, kode = undefined) => ({
+  data: { idempotent_replay: ulang, transaksi: { kode_transaksi: kode } },
+});
 const jawab = async (i, res) => { terkirim[i].jawab(res); await tunggu(); };
 const gagal = async (i, galat) => { terkirim[i].gagal(galat); await tunggu(); };
 
@@ -90,13 +92,13 @@ test('berhasil sesudah halaman ditinggalkan: tidak ada yang terkirim sebelum dip
   const lama = pasang();
   await lama.kirim();
   lama.tinggalkan();
-  await jawab(0, berhasil());
+  await jawab(0, berhasil(false, 'TRX-1'));
   assert.equal(penyimpan.ambil(SASARAN), null, 'kunci lama tidak diwariskan');
 
   const baru = pasang();
   await baru.kirim();
   assert.equal(terkirim.length, 1);
-  assert.match(baru.hook().pilihan.pesan, /sudah berhasil dicatat tadi/);
+  assert.match(baru.hook().pilihan.pesan, /sudah berhasil tadi.*TRX-1/);
   baru.hook().tutupPilihan();
   baru.hook().kirimBaru(); // sudah ditutup: tidak berbuat apa pun
   await tunggu();
@@ -111,9 +113,11 @@ test('berhasil sesudah halaman ditinggalkan: tidak ada yang terkirim sebelum dip
   await tunggu();
   assert.equal(terkirim.length, 3);
   assert.match(terkirim[2].kunci, /^baru-/);
-  await jawab(2, berhasil());
+  await jawab(2, berhasil(false, 'TRX-2'));
   await baru.kirim();
-  assert.equal(terkirim.length, 4, 'yang jawabannya terbaca tidak ditanyakan lagi');
+  assert.equal(terkirim.length, 3, 'TRX-1 belum pernah terbaca');
+  assert.match(baru.hook().pilihan.pesan, /TRX-1/);
+  assert.doesNotMatch(baru.hook().pilihan.pesan, /TRX-2/);
 });
 
 test('pilihan yang masih terbuka saat akun berganti tidak dapat dikirim, dan catatannya ikut hilang', async () => {

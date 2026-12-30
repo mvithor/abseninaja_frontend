@@ -96,15 +96,20 @@ const kunciKe = (i) => terkirim[i].data.idempotency_key;
 // ---------------- Aturan murni ----------------
 
 test('sasaran mengikuti isi: urutan barang diabaikan, jumlah, barang, murid, dan nominal dibedakan', () => {
-  const { sasaranBelanja, sasaranTopup, sasaranPencairan } = m.kunci;
+  const { lingkupPencairan, sasaranBelanja, sasaranTopup, sasaranPencairan } = m.kunci;
   const dasar = sasaranBelanja({ siswa_id: A, items: [{ menu_id: 1, jumlah: 2 }, { menu_id: 2, jumlah: 1 }] });
   assert.equal(sasaranBelanja({ siswa_id: A, items: [{ menu_id: 2, jumlah: 1 }, { menu_id: 1, jumlah: 2 }] }), dasar);
   assert.notEqual(sasaranBelanja({ siswa_id: A, items: [{ menu_id: 1, jumlah: 1 }, { menu_id: 2, jumlah: 1 }] }), dasar);
   assert.notEqual(sasaranBelanja({ siswa_id: B, items: [{ menu_id: 1, jumlah: 2 }, { menu_id: 2, jumlah: 1 }] }), dasar);
   assert.notEqual(sasaranTopup({ siswa_id: A, nominal: 1000 }), sasaranTopup({ siswa_id: A, nominal: 2000 }));
   const cair = { nominal: 1000, metode_pencairan: 'MANUAL', status: 'SELESAI' };
-  assert.equal(sasaranPencairan(1, { ...cair, catatan: 'x', referensi_eksternal: 'y' }), sasaranPencairan('1', cair));
+  assert.equal(sasaranPencairan(1, { ...cair, catatan: ' ', referensi_eksternal: '' }), sasaranPencairan('1', cair));
   for (const lain of [{ nominal: 2000 }, { metode_pencairan: 'TRANSFER_BANK' }, { status: 'MENUNGGU' }]) {
+    assert.notEqual(lingkupPencairan(1, { ...cair, ...lain }), lingkupPencairan(1, cair));
+    assert.notEqual(sasaranPencairan(1, { ...cair, ...lain }), sasaranPencairan(1, cair));
+  }
+  for (const lain of [{ catatan: 'x' }, { referensi_eksternal: 'x' }, { referensi_eksternal: 'X' }]) {
+    assert.equal(lingkupPencairan(1, { ...cair, ...lain }), lingkupPencairan(1, cair));
     assert.notEqual(sasaranPencairan(1, { ...cair, ...lain }), sasaranPencairan(1, cair));
   }
   assert.notEqual(sasaranPencairan(2, cair), sasaranPencairan(1, cair));
@@ -725,16 +730,17 @@ test('pencairan belum pasti yang barisnya bernomor bukti lain: baris terkini dit
 
 test('memilih catat sebagai baru langsung dari jawaban kiriman ulang membuat kunci baru, sekali walau diklik ganda', async () => {
   const f = pasangPencairan();
-  jawab = [gagal(HTTP(504)), tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: 'BUKTI-1' })];
+  jawab = [gagal(HTTP(504)), tercatat({ kode_pencairan: 'PCR-1', referensi_eksternal: 'BUKTI-9' })];
   await f.kirim({ referensi: 'BUKTI-1' });
-  await f.kirim({ referensi: 'BUKTI-2' });
+  await f.kirim({ referensi: 'BUKTI-1' });
+  assert.deepEqual(pilihan(f.r).kirimUlang, [], 'percobaan yang barisnya sudah diketahui tidak disebut belum pasti');
   const { kirimBaru } = satu(f.r, 'DialogSudahBerhasil').props.mutasi;
   kirimBaru();
   kirimBaru();
   await tunggu();
   assert.equal(terkirim.length, 3);
   assert.notEqual(kunciKe(2), kunciKe(0));
-  assert.equal(terkirim[2].data.referensi_eksternal, 'BUKTI-2');
+  assert.equal(terkirim[2].data.referensi_eksternal, 'BUKTI-1');
   assert.equal(satu(f.r, 'BuatPencairanDialog').props.buka, false);
 });
 
@@ -826,7 +832,7 @@ test('pencairan: klik ganda tetap satu permintaan', async () => {
 test('dialog sudah berhasil: hanya tombol kirim baru yang mengirim; menutup dialog sama dengan memeriksa riwayat', () => {
   const dipanggil = [];
   const mutasi = {
-    pilihan: { pesan: 'Sudah berhasil tadi.', labelBaru: 'Bayar sebagai pesanan baru' },
+    pilihan: { pesan: 'Sudah berhasil tadi.', labelBaru: 'Bayar sebagai pesanan baru', kirimUlang: [{ label: 'Kirim ulang', onPilih: () => dipanggil.push('ulang') }] },
     tutupPilihan: () => dipanggil.push('tutup'),
     kirimBaru: () => dipanggil.push('kirim'),
   };
@@ -836,5 +842,6 @@ test('dialog sudah berhasil: hanya tombol kirim baru yang mengirim; menutup dial
   tombol(r, 'Periksa riwayat dulu').props.onClick();
   satu(r, 'Dialog').props.onClose();
   tombol(r, 'Bayar sebagai pesanan baru').props.onClick();
-  assert.deepEqual(dipanggil, ['tutup', 'tutup', 'kirim']);
+  tombol(r, 'Kirim ulang').props.onClick();
+  assert.deepEqual(dipanggil, ['tutup', 'tutup', 'kirim', 'ulang']);
 });

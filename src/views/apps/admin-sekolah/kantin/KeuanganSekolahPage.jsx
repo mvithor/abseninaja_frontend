@@ -68,7 +68,7 @@ import {
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { PESAN_SUDAH_TERCATAT, penandaPencairan, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { PESAN_SUDAH_TERCATAT, lingkupPencairan, penandaPencairan, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
 import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { OPSI_MUTASI_TANPA_JEDA, klasifikasiHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
@@ -179,7 +179,10 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     jenis: 'pencairan',
     kirim: buatPencairanSekolah,
     sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload),
-    penandaDari: ({ kantinId }) => ({ kunci: penandaPencairan(kantinId) }),
+    lingkupDari: ({ kantinId, payload }) => lingkupPencairan(kantinId, payload),
+    penandaDari: (isi) => ({
+      kunci: penandaPencairan(isi.kantinId), nilai: { lingkup: lingkupPencairan(isi.kantinId, isi.payload), isi },
+    }),
     buktiDari: ({ payload }) => payload.referensi_eksternal,
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
