@@ -49,7 +49,7 @@ test('KasirPosPage: scan token EDPQR1 menampilkan badge QR Bayar HP, bayar langs
             siswa: { id: 's-1', nama: 'Budi Santoso', nis: '20260001', kelas: 'X IPA 1', status: 'aktif' },
             dompet: { id: 42, saldo: 50000, limit_harian: 30000, is_aktif: true, punya_pin: true, terkunci_sampai: null },
             pemakaian_hari_ini: 0,
-            ...(modeQr ? { mode_qr_bayar_dinamis: true, token_qr_kedaluwarsa_pada: '2026-12-30T10:05:00.000Z' } : {}),
+            ...(modeQr ? { mode_qr_bayar_dinamis: true, token_qr_kedaluwarsa_pada: new Date(Date.now() + 60_000).toISOString() } : {}),
           },
           isFetching: false,
           isError: false,

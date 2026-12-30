@@ -269,10 +269,16 @@ const KasirPosPage = () => {
         pemakaianHariIni,
         keranjang,
         tokenQrBayar: tokenQrAktif,
+        tokenQrKedaluwarsaPada: detailDompet?.token_qr_kedaluwarsa_pada,
+        catatan,
         unitAktif,
         kirimUlang: kunciBelanja.terkunci,
       });
       if (galatQr) {
+        if (/kedaluwarsa/i.test(galatQr)) {
+          setTokenQrAktif(null);
+          if (siswaTerpilih?.id) setTargetLookup({ siswa_id: siswaTerpilih.id });
+        }
         setErrorMsg(galatQr);
         return;
       }
@@ -298,6 +304,7 @@ const KasirPosPage = () => {
       pemakaianHariIni,
       keranjang,
       pin: '000000',
+      catatan,
       unitAktif,
       kirimUlang: kunciBelanja.terkunci,
     });
@@ -320,6 +327,7 @@ const KasirPosPage = () => {
       pemakaianHariIni,
       keranjang,
       pin: pinInput,
+      catatan,
       unitAktif,
       kirimUlang: kunciBelanja.terkunci,
     });

@@ -10,6 +10,8 @@ import {
   simpanSesiMurid,
   validasiAturPinMurid,
   validasiBayarQrKantin,
+  validasiBuatQrCpm,
+  validasiMasukMurid,
 } from './aturanEdupayMurid.js';
 
 const KODE_KANTIN_VALID = 'EDPKNT1.10.5.AbCdEfGhIjKlMnOpQrStUv';
@@ -107,7 +109,46 @@ test('hitungSisaDetik & validasiAturPinMurid bekerja akurat', () => {
   assert.equal(hitungSisaDetik('2026-12-30T09:59:59.000Z', now), 0);
 
   assert.match(validasiAturPinMurid({ punyaPin: false, sandiAkun: '', pinBaru: '123456', konfirmasiPin: '123456' }), /Sandi akun wajib/);
+  assert.match(validasiAturPinMurid({ punyaPin: false, bisaAturPin: false, sandiAkun: 'abc', pinBaru: '123456', konfirmasiPin: '123456' }), /belum memiliki unit kantin aktif/);
+  assert.match(validasiAturPinMurid({ dompet: { is_aktif: false, punya_pin: true }, pinLama: '123456', pinBaru: '654321', konfirmasiPin: '654321' }), /sedang dinonaktifkan/);
+  assert.match(validasiAturPinMurid({ dompet: { is_aktif: true, punya_pin: true, terkunci_sampai: '2026-12-30T10:15:00.000Z' }, pinLama: '123456', pinBaru: '654321', konfirmasiPin: '654321', now }), /terkunci sementara/);
   assert.match(validasiAturPinMurid({ punyaPin: true, pinLama: '123', pinBaru: '654321', konfirmasiPin: '654321' }), /PIN lama/);
   assert.match(validasiAturPinMurid({ punyaPin: true, pinLama: '123456', pinBaru: '654321', konfirmasiPin: '111111' }), /Konfirmasi PIN/);
   assert.equal(validasiAturPinMurid({ punyaPin: false, sandiAkun: 'rahasia', pinBaru: '123456', konfirmasiPin: '123456' }), '');
+});
+
+test('paritas keamanan klien: validasiMasukMurid, validasiBuatQrCpm, batas item MPM, dan isolasi sasaran per murid', () => {
+  const now = new Date('2026-12-30T10:00:00.000Z');
+  const dompetAktif = { is_aktif: true, punya_pin: true, saldo: 50000, terkunci_sampai: null };
+
+  assert.match(validasiMasukMurid({ email: 'bukan-email', password: 'abc' }), /Format email/);
+  assert.equal(validasiMasukMurid({ email: 'murid@sekolah.sch.id', password: 'abc' }), '');
+
+  assert.match(validasiBuatQrCpm({ dompet: null, pin: '123456', now }), /belum aktif/);
+  assert.match(validasiBuatQrCpm({ dompet: { ...dompetAktif, is_aktif: false }, pin: '123456', now }), /dinonaktifkan/);
+  assert.match(validasiBuatQrCpm({ dompet: { ...dompetAktif, punya_pin: false }, pin: '123456', now }), /belum diatur/);
+  assert.match(validasiBuatQrCpm({ dompet: { ...dompetAktif, terkunci_sampai: '2026-12-30T10:10:00.000Z' }, pin: '123456', now }), /terkunci sementara/);
+  assert.match(validasiBuatQrCpm({ dompet: dompetAktif, pin: '12', now }), /6 digit/);
+  assert.equal(validasiBuatQrCpm({ dompet: dompetAktif, pin: '123456', now }), '');
+
+  assert.match(
+    validasiBayarQrKantin({ kodeQrKantin: KODE_KANTIN_VALID, kantinAktif: false, nominal: 5000, pin: '123456', dompet: dompetAktif, now }),
+    /Unit kantin sedang dinonaktifkan/,
+  );
+  assert.match(
+    validasiBayarQrKantin({
+      kodeQrKantin: KODE_KANTIN_VALID,
+      mode: 'menu',
+      keranjang: [{ menu_id: 1, harga: 1000, jumlah: 1001 }],
+      pin: '123456',
+      dompet: { ...dompetAktif, saldo: 99999999 },
+      now,
+    }),
+    /1 sampai 1000/,
+  );
+
+  assert.notEqual(
+    sasaranBayarQrMurid({ siswa_id: 'murid-a', kode_qr_kantin: KODE_KANTIN_VALID, nominal: 10000 }),
+    sasaranBayarQrMurid({ siswa_id: 'murid-b', kode_qr_kantin: KODE_KANTIN_VALID, nominal: 10000 }),
+  );
 });

@@ -36,6 +36,8 @@ export const BATAS_KANTIN = Object.freeze({
   ALASAN_REVERSAL_MIN: 5,
   ALASAN_REVERSAL_MAX: 500,
   PIN_PANJANG: 6,
+  ITEM_BELANJA_MAX: 100,
+  JUMLAH_PER_ITEM_MAX: 1000,
   NOMINAL_TOPUP_PRESET: Object.freeze([10000, 20000, 50000, 100000]),
 });
 
@@ -538,6 +540,8 @@ export const validasiCheckout = ({
   keranjang,
   pin,
   tokenQrBayar = '',
+  tokenQrKedaluwarsaPada = null,
+  catatan = '',
   unitAktif = true,
   now = new Date(),
   kirimUlang = false,
@@ -553,7 +557,16 @@ export const validasiCheckout = ({
   }
   const { jumlahItem, totalNominal } = hitungRingkasanKeranjang(keranjang);
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
+  if (jumlahItem > BATAS_KANTIN.ITEM_BELANJA_MAX) {
+    return `Keranjang belanja maksimal berisi ${BATAS_KANTIN.ITEM_BELANJA_MAX} jenis menu.`;
+  }
+  if ((keranjang || []).some((it) => !Number.isInteger(Number(it.jumlah)) || Number(it.jumlah) < 1 || Number(it.jumlah) > BATAS_KANTIN.JUMLAH_PER_ITEM_MAX)) {
+    return `Jumlah setiap item menu harus antara 1 sampai ${BATAS_KANTIN.JUMLAH_PER_ITEM_MAX}.`;
+  }
   if (totalNominal <= 0) return 'Total belanja harus lebih dari Rp 0.';
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
   if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
     return `Saldo murid (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
   }
@@ -565,6 +578,9 @@ export const validasiCheckout = ({
   if (tokenTrim) {
     if (!apakahTokenQrBayar(tokenTrim)) {
       return 'Kode QR bayar tidak valid. Minta murid membuat kode QR bayar baru.';
+    }
+    if (!kirimUlang && tokenQrKedaluwarsaPada && new Date(tokenQrKedaluwarsaPada).getTime() <= now.getTime()) {
+      return 'Kode QR bayar HP sudah kedaluwarsa. Minta murid membuat kode QR bayar baru.';
     }
     return '';
   }

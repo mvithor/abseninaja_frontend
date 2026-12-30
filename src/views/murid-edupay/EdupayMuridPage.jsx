@@ -67,7 +67,7 @@ import {
 import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
+import { penyimpanKunciHasilTidakPasti, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
   PRESET_NOMINAL_BAYAR,
   bacaSesiMurid,
@@ -76,6 +76,8 @@ import {
   sasaranBayarQrMurid,
   validasiAturPinMurid,
   validasiBayarQrKantin,
+  validasiBuatQrCpm,
+  validasiMasukMurid,
 } from 'src/apps/murid-edupay/aturanEdupayMurid';
 import {
   ambilDetailTransaksiMurid,
@@ -188,15 +190,25 @@ const EdupayMuridPage = () => {
     return () => clearInterval(timer);
   }, [qrDinamis]);
 
-  // Tangani sesi 401 otomatis
+  // Tangani sesi 401 otomatis di seluruh query maupun mutasi murid (termasuk bersihkan kunci hasil belum pasti)
+  const akhiriSesiKarena401 = () => {
+    keluarMuridMobile().finally(() => {
+      penyimpanKunciHasilTidakPasti.bersihkan();
+      setSesi(null);
+      setInfoQrKantin(null);
+      setQrDinamis(null);
+      setBuktiBayar(null);
+      setGalatMasuk('Sesi akun berakhir. Silakan masuk kembali.');
+      queryClient.clear();
+    });
+  };
+
   useEffect(() => {
     if (dompetQuery.isError && dompetQuery.error?.response?.status === 401) {
-      keluarMuridMobile().finally(() => {
-        setSesi(null);
-        queryClient.clear();
-      });
+      akhiriSesiKarena401();
     }
-  }, [dompetQuery.isError, dompetQuery.error, queryClient]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dompetQuery.isError, dompetQuery.error]);
 
   const riwayatQuery = useQuery({
     queryKey: [KUNCI_MURID.riwayat, sesi?.email, filterJenis],
@@ -218,6 +230,7 @@ const EdupayMuridPage = () => {
 
   const sasaranMpmAktif = infoQrKantin?.kode_qr_kantin
     ? sasaranBayarQrMurid({
+        siswa_id: murid?.id || sesi?.email || '',
         kode_qr_kantin: infoQrKantin.kode_qr_kantin,
         nominal: modeBayar === 'nominal' ? Number(nominalInput || 0) : undefined,
         items: modeBayar === 'menu' ? keranjangMpm : undefined,
@@ -233,7 +246,7 @@ const EdupayMuridPage = () => {
   const bayarMpmMutation = useMutasiUang({
     jenis: 'belanja',
     kirim: bayarQrKantinMurid,
-    sasaranDari: sasaranBayarQrMurid,
+    sasaranDari: (v) => sasaranBayarQrMurid({ ...v, siswa_id: murid?.id || sesi?.email || '' }),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanDompetDanRiwayat();
       setGalatBayarMpm('');
@@ -248,6 +261,10 @@ const EdupayMuridPage = () => {
       });
     },
     onGagal: (err, { belumPasti, pesan }) => {
+      if (err?.response?.status === 401) {
+        akhiriSesiKarena401();
+        return;
+      }
       if (belumPasti) {
         segarkanDompetDanRiwayat();
         setGalatBayarMpm(pesan);
@@ -271,6 +288,10 @@ const EdupayMuridPage = () => {
       setQrDinamis(data);
     },
     onError: (err) => {
+      if (err?.response?.status === 401) {
+        akhiriSesiKarena401();
+        return;
+      }
       setPinCpm('');
       segarkanDompetDanRiwayat();
       setGalatCpm(pesanGalatKantin(err, 'Gagal membuat kode QR bayar.'));
@@ -289,6 +310,10 @@ const EdupayMuridPage = () => {
       segarkanDompetDanRiwayat();
     },
     onError: (err) => {
+      if (err?.response?.status === 401) {
+        akhiriSesiKarena401();
+        return;
+      }
       setSuksesPin('');
       setGalatPin(pesanGalatKantin(err, 'Gagal menyimpan PIN dompet.'));
     },
@@ -297,14 +322,17 @@ const EdupayMuridPage = () => {
   const handleMasuk = async (e) => {
     e.preventDefault();
     if (sedangMasuk) return;
-    if (!email.trim() || !password) {
-      setGalatMasuk('Email dan sandi akun murid wajib diisi.');
+    const galatForm = validasiMasukMurid({ email, password });
+    if (galatForm) {
+      setGalatMasuk(galatForm);
       return;
     }
     setGalatMasuk('');
     setSedangMasuk(true);
     try {
       const hasil = await masukMuridMobile({ email, password });
+      penyimpanKunciHasilTidakPasti.bersihkan();
+      queryClient.clear();
       setSesi(hasil);
       setPassword('');
     } catch (err) {
@@ -316,6 +344,7 @@ const EdupayMuridPage = () => {
 
   const handleKeluar = async () => {
     await keluarMuridMobile();
+    penyimpanKunciHasilTidakPasti.bersihkan();
     setSesi(null);
     setInfoQrKantin(null);
     setQrDinamis(null);
@@ -352,6 +381,7 @@ const EdupayMuridPage = () => {
     const nominalAngka = Number(String(nominalInput || '').replace(/\D/g, ''));
     const galat = validasiBayarQrKantin({
       kodeQrKantin: infoQrKantin?.kode_qr_kantin,
+      kantinAktif: infoQrKantin?.kantin?.is_aktif !== false,
       mode: modeBayar,
       nominal: nominalAngka,
       keranjang: keranjangMpm,
@@ -381,8 +411,9 @@ const EdupayMuridPage = () => {
 
   const handleBuatQrCpm = (e) => {
     e.preventDefault();
-    if (!/^[0-9]{6}$/.test(pinCpm)) {
-      setGalatCpm('PIN transaksi wajib berupa 6 digit angka.');
+    const galat = validasiBuatQrCpm({ dompet, pin: pinCpm });
+    if (galat) {
+      setGalatCpm(galat);
       return;
     }
     setGalatCpm('');
@@ -392,7 +423,9 @@ const EdupayMuridPage = () => {
   const handleSimpanPin = (e) => {
     e.preventDefault();
     const galat = validasiAturPinMurid({
+      dompet,
       punyaPin: Boolean(dompet?.punya_pin),
+      bisaAturPin: dataDompet?.bisa_atur_pin !== false,
       sandiAkun,
       pinLama,
       pinBaru,

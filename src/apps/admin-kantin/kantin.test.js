@@ -349,6 +349,60 @@ test('apakahTokenQrBayar, validasiCheckout, dan bangunPayloadCheckout mendukung 
     /Kode QR bayar tidak valid/,
   );
 
+  // Token QR HP kedaluwarsa ditolak pada percobaan baru, namun tetap lolos pada kirimUlang (replay timeout)
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: tokenValid,
+      tokenQrKedaluwarsaPada: '2026-12-30T07:59:59.000Z',
+      unitAktif: true,
+      now: sekarang,
+    }),
+    /sudah kedaluwarsa/,
+  );
+  assert.equal(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: tokenValid,
+      tokenQrKedaluwarsaPada: '2026-12-30T07:59:59.000Z',
+      unitAktif: true,
+      now: sekarang,
+      kirimUlang: true,
+    }),
+    '',
+  );
+
+  // Batas jumlah per item (>1000) dan catatan (>500) selaras dengan skema backend
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet: { ...dompet, saldo: 99999999, limit_harian: null },
+      keranjang: [{ menu_id: 1, nama_menu: 'Air', harga: 1000, jumlah: 1001 }],
+      pin: '123456',
+      now: sekarang,
+    }),
+    /1 sampai 1000/,
+  );
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet,
+      keranjang,
+      pin: '123456',
+      catatan: 'x'.repeat(501),
+      now: sekarang,
+    }),
+    /maksimal 500/,
+  );
+
   assert.deepEqual(
     bangunPayloadCheckout({
       siswaId: siswa.id,
