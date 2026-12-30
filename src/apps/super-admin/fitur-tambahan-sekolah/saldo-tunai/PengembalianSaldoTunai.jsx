@@ -12,7 +12,7 @@ import TabelSaldoTunai from './TabelSaldoTunai';
 import { formatRupiah } from '../../../admin-kantin/kantin';
 import {
   KUNCI_RIWAYAT_TUNAI, KUNCI_SALDO_TUNAI, URL_PENGEMBALIAN, URL_SALDO_TUNAI, bacaDaftarTunai, hasilGalat, hasilPeriksa,
-  hasilPeriksaGagal, hasilTercatat, parameterPeriksa, pastikanKwitansiBaru, pesanGalatDaftar, susunBadan, tandaPersetujuan,
+  hasilPeriksaGagal, hasilTercatat, parameterPeriksa, pastikanKuitansiBaru, pesanGalatDaftar, susunBadan, tandaPersetujuan, teksSaldoBerubah,
 } from './saldoTunai';
 import {
   akhiriKiriman, catatHasil, kirimanMurid, mulaiKiriman, mulaiPeriksa, nomorKirimanBaru, selesaiPeriksa, tutupHasil, useKeadaanKiriman,
@@ -77,10 +77,11 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     queryClient.invalidateQueries({ queryKey: ['fitur-sekolah', sekolahId] });
   };
 
-  const periksaSaldo = async ({ siswaId, masihSah }, galat = '') => {
+  /** `teksGalat(saldoKini)`: alasan pemeriksaan ulang, dilengkapi begitu saldo terbarunya diketahui. */
+  const periksaSaldo = async ({ siswaId, masihSah }, teksGalat = () => '') => {
     urutan.current += 1;
     const milik = urutan.current;
-    setGalatDialog(galat);
+    setGalatDialog(teksGalat());
     setTerpilih({ siswaId, masihSah, memeriksa: true, disetujui: null });
     const jawaban = await daftar.refetch();
     if (milik !== urutan.current) return;
@@ -89,8 +90,11 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
       return;
     }
     setTerpilih({ siswaId, masihSah, memeriksa: false, disetujui: null });
+    if (jawaban.isError) return;
+    const murid = jawaban.data?.find((item) => item.siswa_id === siswaId);
+    setGalatDialog(teksGalat(murid?.saldo));
     // Murid hilang dari daftar dapat berarti kantin sudah dinyalakan dari tempat lain.
-    if (!jawaban.isError && !jawaban.data?.some((item) => item.siswa_id === siswaId)) segarkanSaklar();
+    if (!murid) segarkanSaklar();
   };
 
   const ambilPengembalianMurid = async (untuk, masihSah, halaman) => {
@@ -104,7 +108,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
     ...jagaMutasiSesi({
       mutationFn: async (dikirim) => {
         const { badan, masihSah } = dikirim;
-        await pastikanKwitansiBaru((halaman) => ambilPengembalianMurid(dikirim, masihSah, halaman), dikirim);
+        await pastikanKuitansiBaru((halaman) => ambilPengembalianMurid(dikirim, masihSah, halaman), dikirim);
         const response = await axiosInstance.post(URL_SALDO_TUNAI, badan, { sesiMasihSama: masihSah });
         return response.data;
       },
@@ -124,7 +128,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
       if (catatan.segarkanSaklar) segarkanSaklar();
       if (!catatan.tutup && terpasang.current) {
         if (catatan.periksaUlang) {
-          periksaSaldo(kiriman, catatan.teks);
+          periksaSaldo(kiriman, (saldoKini) => teksSaldoBerubah(kiriman, saldoKini));
           return;
         }
         setGalatDialog(catatan.teks);
@@ -187,7 +191,7 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
       siswaId: murid.siswa_id,
       nama: murid.nama_siswa || 'murid ini',
       nisn: murid.nis,
-      kwitansi: bukti.trim(),
+      kuitansi: bukti.trim(),
       nominal: murid.saldo,
       murid,
       masihSah: terpilih.masihSah,
@@ -229,7 +233,8 @@ const PengembalianSaldoTunai = ({ sekolahId, saklar, versiSaklar = null }) => {
           variant={catatan.jenis === 'tercatat' ? 'filled' : 'standard'}
           closeText="Tutup"
           onClose={catatan.memeriksa ? undefined : () => tutupHasil(sekolahId, catatan)}
-          sx={{ mb: 2 }}
+          // Nomor kuitansi dapat sepanjang 100 karakter tanpa spasi.
+          sx={{ mb: 2, overflowWrap: 'anywhere' }}
         >
           {catatan.judul && <AlertTitle>{catatan.judul}</AlertTitle>}
           {catatan.teks}

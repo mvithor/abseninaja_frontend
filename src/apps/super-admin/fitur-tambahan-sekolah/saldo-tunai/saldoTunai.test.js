@@ -4,8 +4,8 @@ import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { InfiniteQueryObserver, MutationObserver, QueryClient, QueryObserver } from '@tanstack/react-query';
 import {
-  bacaDaftarTunai, bacaHalamanRiwayat, bacaSaklarKantin, cariMurid, hasilGalat, hasilPeriksa, hasilTercatat, pastikanKwitansiBaru,
-  pesanGalatDaftar, periksaIsian, susunBadan, susunRiwayat, terapkanHasil, totalSaldo,
+  bacaDaftarTunai, bacaHalamanRiwayat, bacaSaklarKantin, cariMurid, hasilGalat, hasilPeriksa, hasilTercatat, pastikanKuitansiBaru,
+  pesanGalatDaftar, periksaIsian, teksSaldoBerubah, susunBadan, susunRiwayat, terapkanHasil, totalSaldo,
 } from './saldoTunai.js';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
 
@@ -18,10 +18,10 @@ const ALUMNI = Object.freeze({ ...ANI, siswa_id: '6f0c2c3e-0000-4000-8000-000000
 const SEKOLAH_LAIN = Object.freeze({ ...ANI, siswa_id: '6f0c2c3e-0000-4000-8000-000000000004', nama_siswa: 'Dodi', sekolah_id: 99 });
 const KIRIMAN = Object.freeze({
   nomor: 1, dikirimPada: Date.parse('2026-12-29T23:04:00.000Z'), siswaId: ANI.siswa_id, sekolahId: 12, nama: 'Ani', nisn: '1001',
-  kwitansi: 'KW-1', nominal: 25000,
+  kuitansi: 'KW-1', nominal: 25000,
 });
 
-const SERAHKAN_ANI = 'Tercatat. Serahkan Rp 25.000 tunai kepada Ani.NISN: 1001. Nomor kwitansi: KW-1.';
+const SERAHKAN_ANI = 'Tercatat. Serahkan Rp 25.000 tunai kepada Ani.NISN: 1001. Nomor kuitansi: KW-1.';
 /** Hanya hasil tercatat yang boleh menyuruh menyerahkan uang. */
 const MENYURUH_SERAHKAN = /(^|\. )Serahkan/;
 
@@ -84,7 +84,7 @@ describe('isian dan badan permintaan', () => {
 });
 
 describe('hasil pencatatan', () => {
-  it('tercatat: menyuruh menyerahkan nominal menurut server, lengkap dengan nama, NISN, dan nomor kwitansi; menetap', () => {
+  it('tercatat: menyuruh menyerahkan nominal menurut server, lengkap dengan nama, NISN, dan nomor kuitansi; menetap', () => {
     const h = hasilTercatat(tercatat(), KIRIMAN);
     assert.equal(h.judul + h.teks, SERAHKAN_ANI);
     assert.deepEqual([h.jenis, h.menetap, h.warna], ['tercatat', true, 'success']);
@@ -107,7 +107,7 @@ describe('hasil pencatatan', () => {
       const h = hasilGalat(galat, KIRIMAN);
       assert.deepEqual([h.jenis, h.menetap, h.tutup], ['belum_pasti', true, true]);
       assert.equal(h.judul, 'Hasil belum pasti. Jangan serahkan uang dulu.');
-      assert.match(h.teks, /nomor kwitansi KW-1.*Periksa pencatatan/);
+      assert.match(h.teks, /nomor kuitansi KW-1.*Periksa pencatatan/);
       assert.equal(h.kiriman, KIRIMAN);
       assert.doesNotMatch(h.teks, /gagal|belum tercatat|Terjadi kesalahan/i);
       assert.doesNotMatch(`${h.judul} ${h.teks}`, MENYURUH_SERAHKAN);
@@ -116,7 +116,7 @@ describe('hasil pencatatan', () => {
 
   it('penolakan memakai msg server, atau cadangan bila tidak ada', () => {
     for (const [status, kode, tutup] of [
-      [409, 'SALDO_BERUBAH', undefined], [409, 'PENGEMBALIAN_SUDAH_DIAJUKAN', true], [409, 'KONFLIK_DATA', undefined],
+      [409, 'PENGEMBALIAN_SUDAH_DIAJUKAN', true], [409, 'KONFLIK_DATA', undefined],
       [409, 'IDEMPOTENCY_KONFLIK', undefined], [422, 'MURID_MASIH_AKTIF', true], [422, 'DOMPET_NONAKTIF', true],
       [422, 'PENGEMBALIAN_TIDAK_SAH', true], [422, 'PARAMETER_TIDAK_VALID', undefined], [400, undefined, undefined],
     ]) {
@@ -130,9 +130,17 @@ describe('hasil pencatatan', () => {
     assert.equal(hasilGalat(galatHttp(422, { kode: 'MURID_MASIH_AKTIF' }), KIRIMAN).segarkanSaklar, true);
   });
 
+  it('SALDO_BERUBAH: kalimat sendiri tanpa msg server, dengan saldo terbaru bila diketahui', () => {
+    const h = hasilGalat(galatHttp(409, { kode: 'SALDO_BERUBAH', msg: 'Muat ulang daftar sebelum mencatat.' }), KIRIMAN);
+    const lanjutan = 'Pengembalian ini belum tercatat. Jangan serahkan uang. Periksa nominalnya, lalu konfirmasi lagi.';
+    assert.deepEqual([h.jenis, h.periksaUlang, h.teks], ['ditolak', true, `Ani: Saldo berubah dari Rp 25.000. ${lanjutan}`]);
+    assert.equal(teksSaldoBerubah(KIRIMAN, 12345), `Ani: Saldo berubah dari Rp 25.000 menjadi Rp 12.345. ${lanjutan}`);
+    for (const saldo of [undefined, null, 0, 25000]) assert.equal(teksSaldoBerubah(KIRIMAN, saldo), h.teks, String(saldo));
+  });
+
   it('SALDO_KOSONG: jangan serahkan uang, kemungkinan sudah dicatat petugas lain, bukan "belum tercatat", dan menunjuk riwayat', () => {
     const { teks } = hasilGalat(galatHttp(422, { kode: 'SALDO_KOSONG', msg: 'Saldo dompet murid sudah Rp0.' }), KIRIMAN);
-    assert.match(teks, /Saldo dompet murid sudah Rp0\. Jangan serahkan uang\. .*sudah dicatat petugas lain/);
+    assert.match(teks, /Saldo dompet murid sudah Rp 0\. Jangan serahkan uang\. .*sudah dicatat petugas lain/);
     assert.match(teks, /Lihat "Riwayat pengembalian tunai"\./);
     assert.doesNotMatch(teks, /belum tercatat/i);
   });
@@ -144,7 +152,7 @@ describe('hasil pencatatan', () => {
   });
 
   it('hasil menetap disimpan per kiriman: kiriman berikutnya untuk murid yang sama tidak menggusurnya', () => {
-    const kedua = { ...KIRIMAN, nomor: 2, kwitansi: 'KW-2' };
+    const kedua = { ...KIRIMAN, nomor: 2, kuitansi: 'KW-2' };
     const pasti1 = hasilGalat(putus(), KIRIMAN);
     const pasti2 = hasilGalat(putus(), kedua);
     const kosong = hasilGalat(galatHttp(422, { kode: 'SALDO_KOSONG' }), { ...KIRIMAN, nomor: 3 });
@@ -160,13 +168,13 @@ describe('hasil pencatatan', () => {
     assert.deepEqual(tambah([kosong, pasti1], pasti2), [pasti2, pasti1], 'penolakan tidak menetap');
   });
 
-  it('sekali tercatat: semua yang belum pasti untuk murid dan nomor kwitansi itu selesai; murid atau nomor lain tidak', () => {
+  it('sekali tercatat: semua yang belum pasti untuk murid dan nomor kuitansi itu selesai; murid atau nomor lain tidak', () => {
     const pasti = (nomor, beda = {}) => hasilGalat(putus(), { ...KIRIMAN, nomor, ...beda });
     const terlihat = hasilPeriksa(riwayat([]), { ...KIRIMAN, nomor: 2 }, 7);
-    const lain = [pasti(3, { kwitansi: 'KW-2' }), pasti(4, { siswaId: BUDI.siswa_id })];
+    const lain = [pasti(3, { kuitansi: 'KW-2' }), pasti(4, { siswaId: BUDI.siswa_id })];
     const ani = hasilTercatat(tercatat(), { ...KIRIMAN, nomor: 5 });
     assert.deepEqual(terapkanHasil({ hasil: [pasti(1), terlihat, ...lain], tuntas: [] }, ani), {
-      hasil: [ani, ...lain], tuntas: [{ idTercatat: 71, siswaId: ANI.siswa_id, kwitansi: 'KW-1' }],
+      hasil: [ani, ...lain], tuntas: [{ idTercatat: 71, siswaId: ANI.siswa_id, kuitansi: 'KW-1' }],
     });
   });
 
@@ -182,7 +190,7 @@ describe('hasil pencatatan', () => {
       assert.doesNotMatch(`${ulangan.judul} ${ulangan.teks}`, MENYURUH_SERAHKAN);
     }
     const budi = hasilTercatat(TERCATAT_BUDI, { ...KIRIMAN, nomor: 3, siswaId: BUDI.siswa_id, nama: 'Budi', nominal: 7500 });
-    assert.deepEqual(terapkanHasil({ hasil: [], tuntas }, budi).hasil, [budi], 'nomor kwitansi sama milik murid lain');
+    assert.deepEqual(terapkanHasil({ hasil: [], tuntas }, budi).hasil, [budi], 'nomor kuitansi sama milik murid lain');
     const kosong = hasilGalat(galatHttp(422, { kode: 'SALDO_KOSONG' }), kedua);
     assert.deepEqual(terapkanHasil({ hasil: [], tuntas }, kosong).hasil, [kosong], 'penolakan tetap terbaca');
   });
@@ -192,11 +200,29 @@ describe('hasil pencatatan', () => {
       const h = hasilPeriksa(riwayat([CATATAN_ANI], 500), KIRIMAN, userId);
       assert.deepEqual([h.jenis, h.menetap, h.warna, h.kiriman, h.idTercatat], ['tercatat', true, 'success', undefined, 71]);
       assert.equal(h.judul, 'Sudah tercatat. Serahkan Rp 25.000 tunai kepada Ani bila belum diserahkan.');
-      assert.match(h.teks, /NISN: 1001\. Nomor kwitansi: KW-1\. Tercatat 30 Des 2026.* WIB\. Jangan serahkan dua kali\./);
+      assert.match(h.teks, /NISN: 1001\. Nomor kuitansi: KW-1\. Tercatat 30 Des 2026.* WIB\. Jangan serahkan dua kali\./);
     }
   });
 
-  it('periksa, nomor kwitansi sama tetapi petugas atau nominal lain: sudah dicatat petugas lain, jangan serahkan uang', () => {
+  it('nomor kuitansi yang hanya berbeda huruf besar kecil atau spasi: catatan yang sama, dengan syarat petugas dan nominal tetap', () => {
+    for (const nomor of ['kw-1', ' KW-1  ']) {
+      const baris = { ...CATATAN_ANI, referensi_eksternal: nomor };
+      assert.equal(hasilPeriksa(riwayat([baris]), KIRIMAN, 7).jenis, 'tercatat', nomor);
+      for (const beda of [{ diputuskan_oleh: 8 }, { nominal: 1 }]) {
+        assert.equal(hasilPeriksa(riwayat([{ ...baris, ...beda }]), KIRIMAN, 7).jenis, 'petugas_lain', nomor);
+      }
+    }
+    const berspasi = { ...KIRIMAN, kuitansi: 'KW  001 a' };
+    assert.equal(hasilPeriksa(riwayat([{ ...CATATAN_ANI, referensi_eksternal: 'kw 001 A' }]), berspasi, 7).jenis, 'tercatat');
+    assert.equal(hasilPeriksa(riwayat([{ ...CATATAN_ANI, referensi_eksternal: 'kw001a' }]), berspasi, 7).jenis, 'belum_terlihat', 'spasi tetap berarti');
+    // Kartu belum pasti dan penjaga satu perintah memakai banding yang sama.
+    const kecil = { ...KIRIMAN, nomor: 2, kuitansi: 'kw-1' };
+    const keadaan = terapkanHasil({ hasil: [hasilGalat(putus(), KIRIMAN)], tuntas: [] }, hasilTercatat(tercatat(25000, { referensi_eksternal: 'kw-1' }), kecil));
+    assert.deepEqual(keadaan.hasil.map(({ jenis }) => jenis), ['tercatat']);
+    assert.equal(terapkanHasil({ ...keadaan, hasil: [] }, hasilGalat(putus(), KIRIMAN)).hasil[0].jenis, 'sudah_tuntas');
+  });
+
+  it('periksa, nomor kuitansi sama tetapi petugas atau nominal lain: sudah dicatat petugas lain, jangan serahkan uang', () => {
     for (const beda of [{ diputuskan_oleh: 8 }, { diputuskan_oleh: null }, { nominal: 30000 }, { nominal: '25000' }]) {
       const h = hasilPeriksa(riwayat([{ ...CATATAN_ANI, ...beda }]), KIRIMAN, 7);
       assert.deepEqual([h.jenis, h.menetap, h.kiriman], ['petugas_lain', true, undefined], JSON.stringify(beda));
@@ -255,11 +281,11 @@ describe('hasil pencatatan', () => {
   });
 });
 
-describe('nomor kwitansi sebelum dikirim', () => {
+describe('nomor kuitansi sebelum dikirim', () => {
   /** Memeriksa halaman-halaman server; halaman di luar daftar gagal. @returns teks penolakan, atau null bila lolos. */
   const periksaHalaman = async (...halaman) => {
     const diminta = [];
-    const teks = await pastikanKwitansiBaru(async (ke) => {
+    const teks = await pastikanKuitansiBaru(async (ke) => {
       diminta.push(ke);
       if (halaman.length < ke) throw putus();
       return halaman[ke - 1];
@@ -280,6 +306,12 @@ describe('nomor kwitansi sebelum dikirim', () => {
     for (const beda of [{}, { referensi_eksternal: null, bukti_manual: 'KW-1' }, { tahap_pg: null, kode_bank: 'TUNAI_SEKOLAH' }, { status: 'GAGAL' }]) {
       const teks = await alasan(riwayat([{ ...CATATAN_ANI, ...beda }], 500));
       assert.match(teks, /KW-1 sudah tercatat untuk Ani pada 30 Des 2026.* WIB\. .*belum dikirim\. Jangan serahkan uang\./, JSON.stringify(beda));
+    }
+  });
+
+  it('hanya berbeda huruf besar kecil atau spasi: tetap ditolak, dan menyebut nomor yang sudah tercatat', async () => {
+    for (const beda of [{ referensi_eksternal: 'kw-1' }, { referensi_eksternal: null, bukti_manual: ' Kw-1 ' }, { referensi_eksternal: 'LAIN', bukti_manual: 'kw-1' }]) {
+      assert.match(await alasan(riwayat([{ ...CATATAN_ANI, ...beda }])), /Nomor kuitansi +kw-1 +sudah tercatat untuk Ani/i, JSON.stringify(beda));
     }
   });
 
@@ -525,6 +557,7 @@ describe('layar: mencatat pengembalian', () => {
     const s = await siapkan();
     await s.buka();
     const { onKirim } = s.setujui();
+    // Dipangkas, selain itu persis seperti diketik.
     onKirim({ bukti: ' KW-1 ', catatan: '' });
     onKirim({ bukti: ' KW-1 ', catatan: '' });
     s.server.items = [BUDI];
@@ -559,7 +592,7 @@ describe('layar: mencatat pengembalian', () => {
     await s.kirim();
     assert.equal(s.post.length, 1);
     assert.match(s.peringatan()[0][1], /belum pasti/i);
-    assert.equal(s.periksa.length, 1, 'hanya pemeriksaan nomor kwitansi sebelum POST');
+    assert.equal(s.periksa.length, 1, 'hanya pemeriksaan nomor kuitansi sebelum POST');
     assert.equal(s.get.length, sebelum + 1);
     // Peringatan tetap ada walau kantin dinyalakan kembali.
     s.ubahProps({ saklar: 'menyala' });
@@ -584,7 +617,7 @@ describe('layar: mencatat pengembalian', () => {
     assert.equal(s.peringatan()[0][0], 'success');
   });
 
-  it('nomor kwitansi diperiksa dulu: sudah tercatat atau gagal diperiksa, tidak ada POST dan dialog menjelaskan', async () => {
+  it('nomor kuitansi diperiksa dulu: sudah tercatat atau gagal diperiksa, tidak ada POST dan dialog menjelaskan', async () => {
     const s = await siapkan();
     await s.buka();
     s.server.riwayat = async () => ({ data: riwayat([CATATAN_ANI]) });
@@ -613,7 +646,7 @@ describe('layar: mencatat pengembalian', () => {
     assert.deepEqual([s.post.length, s.peringatan()], [1, [['success', SERAHKAN_ANI]]]);
   });
 
-  it('halaman ditinggalkan selagi nomor kwitansi diperiksa: penolakannya menunggu di halaman', async () => {
+  it('halaman ditinggalkan selagi nomor kuitansi diperiksa: penolakannya menunggu di halaman', async () => {
     const s = await siapkan();
     await s.buka();
     let jawab;
@@ -670,7 +703,7 @@ describe('layar: mencatat pengembalian', () => {
     await s.kirim();
     const d = s.dialog();
     assert.deepEqual([d.tahap, d.murid.saldo, d.disetujui, d.sibuk], ['siap', 20000, false, false]);
-    assert.match(d.galat, /Saldo murid berubah\..*belum tercatat\. Jangan serahkan uang\..*konfirmasi lagi/);
+    assert.match(d.galat, /^Ani: Saldo berubah dari Rp 25\.000 menjadi Rp 20\.000\. .*belum tercatat\. Jangan serahkan uang\..*konfirmasi lagi\.$/);
     assert.equal(s.get.length, sebelum + 1);
     d.onKirim({ bukti: 'KW-1', catatan: '' });
     await tunggu();
@@ -929,7 +962,7 @@ describe('halaman ditinggalkan lalu dibuka lagi', () => {
       ['tolak', galatHttp(504), 'warning', /belum pasti/i],
       ['selesai', { data: tercatat(30000) }, 'warning', /Serahkan Rp 30\.000/],
       ['tolak', galatHttp(409, { kode: 'KONFLIK_DATA', msg: 'Sedang diproses.' }), 'error', /Sedang diproses\./],
-      ['tolak', galatHttp(409, { kode: 'SALDO_BERUBAH', msg: 'Saldo murid berubah.' }), 'error', /Saldo murid berubah\./],
+      ['tolak', galatHttp(409, { kode: 'SALDO_BERUBAH', msg: 'Saldo murid berubah.' }), 'error', /Saldo berubah dari Rp 25\.000\./],
     ]) {
       const s = await tertunda();
       await s.jawab(cara, nilai);
@@ -956,7 +989,7 @@ describe('halaman ditinggalkan lalu dibuka lagi', () => {
     s.tinggalkan();
     await s.bukaLagi({ saklar: 'menyala' });
     assert.deepEqual(s.peringatan().map(([, teks]) => teks), [
-      'Tercatat. Serahkan Rp 7.500 tunai kepada Budi.NISN: 1002. Nomor kwitansi: KW-1.', SERAHKAN_ANI,
+      'Tercatat. Serahkan Rp 7.500 tunai kepada Budi.NISN: 1002. Nomor kuitansi: KW-1.', SERAHKAN_ANI,
     ]);
     cariSemua(s.pohon(), (el, n) => n === 'Alert' && el.props.onClose)[0].props.onClose();
     s.tinggalkan();
@@ -1010,7 +1043,7 @@ describe('dialog konfirmasi', () => {
   it('memuat nama, NISN, sekolah, nominal; tombol menyebut nominal dan mati sebelum dicentang', async () => {
     const d = await pasangDialog();
     const teks = teksPohon(d.pohon());
-    for (const isi of ['Ani', 'NISN: 1001', 'MTs Contoh', 'Rp 25.000', 'Nomor kwitansi', 'hanya sesudah layar menyatakan tercatat', 'dibatalkan dari layar ini']) assert.ok(teks.includes(isi), isi);
+    for (const isi of ['Ani', 'NISN: 1001', 'MTs Contoh', 'Rp 25.000', 'Nomor kuitansi', 'hanya sesudah layar menyatakan tercatat', 'dibatalkan dari layar ini']) assert.ok(teks.includes(isi), isi);
     assert.doesNotMatch(teks, /\bAnda\b|\u2014/);
     assert.match(teksPohon(d.tombol()), /^Catat Rp 25\.000$/);
     const label = cariNama(d.pohon(), 'FormControlLabel').props.label;
@@ -1079,6 +1112,26 @@ describe('tabel', () => {
     cariNama(t.render(), 'TextField').props.onChange({ target: { value: 'murid 7' } });
     assert.deepEqual([baris(), halaman().page, halaman().count], [1, 0, 1]);
   });
+
+  it('layar sempit: tiap murid satu baris bertumpuk dengan tombol yang sama; tabel hanya di layar lebar', async () => {
+    const s = await siapkan();
+    const el = cariNama(s.pohon(), 'TabelSaldoTunai');
+    const dicatat = [];
+    const pohon = renderDangkal(el.type, { ...el.props, sedangDicatat: [BUDI.siswa_id], onCatat: (item) => dicatat.push(item) }).render();
+    assert.deepEqual(cariNama(pohon, 'TableContainer').props.sx.display, { xs: 'none', sm: 'block' });
+    const daftar = cariSemua(pohon, (e) => e.props.component === 'ul')[0];
+    assert.deepEqual(daftar.props.sx.display, { xs: 'block', sm: 'none' });
+    const [ani, budi] = cariSemua(daftar, (e) => e.props.component === 'li');
+    assert.match(teksPohon(ani), /^AniNISN: 1001Saldo: Rp 25\.000/);
+    const tombol = (baris) => {
+      const t = cariNama(baris, 'TombolCatat');
+      return renderDangkal(t.type, t.props).render();
+    };
+    assert.deepEqual([teksPohon(tombol(ani)), tombol(ani).props.sx.whiteSpace], ['Catat pengembalian tunai', 'nowrap']);
+    tombol(ani).props.onClick();
+    assert.deepEqual(dicatat, [ANI]);
+    assert.deepEqual([teksPohon(tombol(budi)), tombol(budi).props.disabled], ['Sedang dicatat...', true]);
+  });
 });
 
 describe('riwayat pengembalian tunai', () => {
@@ -1128,7 +1181,7 @@ describe('riwayat pengembalian tunai', () => {
     assert.equal(cariNama(luar.render(), 'IsiRiwayatTunai'), null);
   });
 
-  it('satu GET; hanya catatan tunai sekolah ini, dengan waktu, nama, NISN, nominal, nomor kwitansi, dan status', async () => {
+  it('satu GET; hanya catatan tunai sekolah ini, dengan waktu, nama, NISN, nominal, nomor kuitansi, dan status', async () => {
     const tanpaNisn = { ...CATATAN_ANI, id: 70, siswa: { nama: 'Budi', nis: null }, nominal: 7500, referensi_eksternal: 'KW-0' };
     const s = await bukaRiwayat(() => riwayat([CATATAN_ANI, { ...TRANSFER, id: 5 }, { ...CATATAN_ANI, id: 6, sekolah_id: 99 }, tanpaNisn]));
     assert.deepEqual(s.get, [['/api/v1/super-admin/kantin/pengembalian-saldo', { sekolah_id: 12, page: 1, limit: 100 }]]);

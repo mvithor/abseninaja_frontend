@@ -85,6 +85,9 @@ const BARIS_DAMPAK_KANTIN = Object.freeze([
   { kunci: 'jumlah_tagihan_perlu_refund', label: 'Tagihan isi saldo perlu refund' },
 ]);
 
+/** Dompet yang dibekukan ikut dihitung server di pratinjau, tetapi tidak dikirim di daftar pengembalian saldo tunai. */
+export const KALIMAT_DOMPET_DIBEKUKAN = 'Angka dompet dan total saldo termasuk dompet yang dibekukan, yang tidak muncul di daftar pengembalian saldo tunai.';
+
 /** Bilangan bulat tak negatif dari server (angka atau deretan digit); selain itu null, supaya tidak pernah tampil sebagai 0. */
 const bilanganServer = (nilai) => {
   const angka = typeof nilai === 'string' && /^\d+$/.test(nilai) ? Number(nilai) : nilai;
