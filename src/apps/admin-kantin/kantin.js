@@ -149,6 +149,9 @@ const LABEL_TAHAP_PG = Object.freeze({
   DITOLAK_AUTH_PG_403: 'Akses PG ditolak (403)',
 });
 
+/** Kredensial ditolak sebelum transfer dibuat: satu-satunya baris tanpa referensi yang boleh diputuskan tanpa pernyataan. */
+export const ditolakAuthPg = (tahap) => tahap === 'DITOLAK_AUTH_PG_401' || tahap === 'DITOLAK_AUTH_PG_403';
+
 /** Tahap yang belum dikenal tidak ditampilkan sebagai kode mentah. */
 export const labelTahapPg = (tahap) => (tahap ? LABEL_TAHAP_PG[tahap] || 'Tahap transfer lain' : '');
 
@@ -556,6 +559,15 @@ export const pesanGalatKantin = (err, fallback = 'Terjadi kesalahan saat mempros
   const galatIsian = Array.isArray(data?.errors) ? data.errors.map(teksServerAman).filter(Boolean) : [];
   if (galatIsian.length > 0) return galatIsian.join(', ');
   return teksServerAman(data?.msg) || teksServerAman(data?.message) || fallback;
+};
+
+/**
+ * Pesan server untuk 503 `PENYEDIA_PG_GALAT`; `null` untuk galat lain. Kode ini dipakai sebelum saldo dipesan maupun sesudah
+ * transfer yang hasilnya belum pasti, jadi hanya pesannya yang menjelaskan keadaan sebenarnya.
+ */
+export const pesanPenyediaPg = (err) => {
+  const { status, data } = err?.response ?? {};
+  return status === 503 && data?.kode === 'PENYEDIA_PG_GALAT' ? teksServerAman(data.msg) : null;
 };
 
 /** Menafsirkan status GET /api/v1/kantin/profil untuk GerbangKonteksKantin. */
