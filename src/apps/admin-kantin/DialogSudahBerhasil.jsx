@@ -7,6 +7,7 @@ const DialogSudahBerhasil = ({ mutasi: { pilihan, tutupPilihan, kirimBaru } }) =
     buka={Boolean(pilihan)}
     judul="Sudah ada kiriman dengan isi yang sama"
     pesan={pilihan?.pesan}
+    rincian={pilihan?.rincian}
     labelAman="Periksa riwayat dulu"
     onAman={tutupPilihan}
     labelLain={pilihan?.labelBaru || 'Kirim sebagai transaksi baru'}
@@ -17,7 +18,7 @@ const DialogSudahBerhasil = ({ mutasi: { pilihan, tutupPilihan, kirimBaru } }) =
 
 DialogSudahBerhasil.propTypes = {
   mutasi: PropTypes.shape({
-    pilihan: PropTypes.shape({ pesan: PropTypes.string, labelBaru: PropTypes.string, kirimUlang: PropTypes.array }),
+    pilihan: PropTypes.shape({ pesan: PropTypes.string, labelBaru: PropTypes.string, rincian: PropTypes.array, kirimUlang: PropTypes.array }),
     tutupPilihan: PropTypes.func.isRequired,
     kirimBaru: PropTypes.func.isRequired,
   }).isRequired,

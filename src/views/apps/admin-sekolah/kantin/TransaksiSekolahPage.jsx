@@ -110,6 +110,7 @@ const TransaksiSekolahPage = () => {
     jenis: 'reversal',
     kirim: prosesReversalSekolah,
     sasaranDari: ({ id }) => sasaranReversal(id),
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanSesudahReversal();
 

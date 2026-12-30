@@ -1,7 +1,7 @@
 // Urutan beberapa pencairan manual terhadap buku simulasi: satu nomor bukti tidak boleh tercatat dua kali tanpa pilihan sadar.
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { cariSemua, muatModulUji, renderDangkal } from '../../utils/ujiKomponen.js';
+import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { TIRUAN_KANTIN, ketik, mutasiTiruan, satu, tunggu } from './ujiKantin.js';
 
 let m;
@@ -19,6 +19,8 @@ before(async () => {
     keuangan: 'src/views/apps/admin-sekolah/kantin/KeuanganSekolahPage.jsx',
     cair: 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs.jsx',
     rq: '@tanstack/react-query',
+    sudah: 'src/apps/admin-kantin/DialogSudahBerhasil.jsx',
+    dialog: 'src/apps/admin-kantin/DialogPilihanUang.jsx',
   }, { tiruan: { ...TIRUAN_KANTIN, '(^|/)Alerts$': 'export default function Alerts() { return null; }' } });
 });
 
@@ -126,11 +128,13 @@ const jalankan = async (urutan) => {
         return;
       }
       assert.equal(terkirim.length, sebelum, `${nama}: terkirim sebelum dipilih`);
-      assert.ok(pilihan.labelBaru.includes(`${bukti} `) && pilihan.labelBaru.includes('kunci baru'));
+      assert.match(pilihan.labelBaru, /kunci baru/);
+      assert.equal(pilihan.rincian[0].bukti, bukti, nama);
+      assert.equal(pilihan.rincian.length, pilihan.kirimUlang.length + 1, nama);
       if (cara === 'baru') izin[bukti] += 1;
-      const target = cara === 'ulang' && pilihan.kirimUlang[0].label;
+      const target = cara === 'ulang' && pilihan.rincian[1].bukti;
       await pilih(halaman, cara);
-      if (target) assert.ok(target.includes(terkirim.at(-1).referensi_eksternal), `${nama}: isian lain yang dikirim ulang`);
+      if (target) assert.equal(terkirim.at(-1).referensi_eksternal, target, `${nama}: isian lain yang dikirim ulang`);
       if (cara === 'baru') assert.equal(terkirim.at(-1).referensi_eksternal, bukti, nama);
       if (cara === 'tutup') assert.equal(terkirim.length, sebelum, nama);
     });
@@ -199,7 +203,8 @@ test('kunci yang disetujui untuk BUKTI-2 tidak pernah membawa BUKTI-1, dan tetap
   const kembali = buka();
   await kembali.kirim('BUKTI-1');
   assert.equal(terkirim.length, 2);
-  assert.match(kembali.mutasi().pilihan.pesan, /PCR-1.*BUKTI-1.*belum pasti: nomor bukti BUKTI-2\./);
+  assert.match(kembali.mutasi().pilihan.pesan, /PCR-1.*BUKTI-1.*hasilnya belum pasti/);
+  assert.equal(kembali.mutasi().pilihan.rincian[1].bukti, 'BUKTI-2');
   await pilih(kembali, 'tutup');
   await kembali.kirim('BUKTI-2');
   assert.equal(terkirim[2].idempotency_key, terkirim[1].idempotency_key);
@@ -214,7 +219,11 @@ test('kirim ulang percobaan lama memakai isian dan kuncinya sendiri; isian di la
     await halaman.kirim('BUKTI-2');
     assert.deepEqual(
       halaman.mutasi().pilihan.kirimUlang.map(({ label }) => label),
-      ['Kirim ulang percobaan nomor bukti BUKTI-1, catatan "Pekan 1" (kunci lama)'],
+      ['Kirim ulang percobaan 1 (kunci lama)'],
+    );
+    assert.deepEqual(
+      halaman.mutasi().pilihan.rincian[1],
+      { judul: 'Percobaan 1 (hasil belum pasti)', bukti: 'BUKTI-1', catatan: 'Pekan 1' },
     );
     await pilih(halaman, 'ulang');
     assert.deepEqual(terkirim[1], terkirim[0]);
@@ -235,7 +244,7 @@ test('isian yang hanya berbeda catatan atau kapitalisasi bukti bukan percobaan y
     await denganJawaban('504 sampai', halaman, () => halaman.kirim('RefAb12'));
     await halaman.kirim(bukti, { catatan });
     assert.equal(terkirim.length, 1);
-    assert.match(halaman.mutasi().pilihan.pesan, /belum pasti: nomor bukti RefAb12\./);
+    assert.equal(halaman.mutasi().pilihan.rincian[1].bukti, 'RefAb12');
     await pilih(halaman, 'tutup');
     await halaman.kirim('RefAb12');
     assert.equal(terkirim[1].idempotency_key, terkirim[0].idempotency_key);
@@ -269,7 +278,8 @@ test('saldo yang sudah turun oleh percobaan belum pasti tidak menghalangi pertan
   assert.equal(mengendap(1), 0);
   await halaman.kirim('BUKTI-2');
   assert.equal(terkirim.length, 1);
-  assert.match(halaman.mutasi().pilihan?.pesan ?? '', /belum pasti: nomor bukti BUKTI-1\./);
+  assert.match(halaman.mutasi().pilihan?.pesan ?? '', /hasilnya belum pasti/);
+  assert.equal(halaman.mutasi().pilihan.rincian[1].bukti, 'BUKTI-1');
 });
 
 test('dua percobaan yang hanya berbeda di ujung catatan panjang tetap dapat dibedakan pada pilihannya', async () => {
@@ -279,9 +289,27 @@ test('dua percobaan yang hanya berbeda di ujung catatan panjang tetap dapat dibe
   await halaman.kirim('BUKTI-1', { catatan: `${panjang} B` });
   await denganJawaban('504 sampai', halaman, () => pilih(halaman, 'baru'));
   await halaman.kirim('BUKTI-2');
-  const label = halaman.mutasi().pilihan.kirimUlang.map((p) => p.label);
-  assert.equal(label.length, 2);
-  assert.notEqual(label[0], label[1]);
+  const { kirimUlang, rincian } = halaman.mutasi().pilihan;
+  assert.equal(kirimUlang.length, 2);
+  assert.notEqual(kirimUlang[0].label, kirimUlang[1].label);
+  assert.deepEqual(rincian.slice(1).map((p) => p.catatan), [`${panjang} A`, `${panjang} B`]);
+});
+
+test('catatan 500 karakter ditulis utuh di badan dialog, tidak di label tombol', async () => {
+  const catatan = (huruf) => `${'x'.repeat(499)}${huruf}`;
+  const halaman = buka();
+  await denganJawaban('504 sampai', halaman, () => halaman.kirim('BUKTI-1', { catatan: catatan('A') }));
+  await halaman.kirim('BUKTI-1', { catatan: catatan('B') });
+  const { props } = satu(renderDangkal(m.sudah.default, { mutasi: halaman.mutasi() }), 'DialogPilihanUang');
+  const pohon = renderDangkal(m.dialog.default, props).render();
+
+  const badan = teksPohon(cariSemua(pohon, (_el, n) => n === 'DialogContent')[0]);
+  for (const isi of [catatan('A'), catatan('B'), 'Percobaan 1', 'Isian di layar']) assert.ok(badan.includes(isi), isi.slice(-20));
+  assert.ok(!props.pesan.includes('xxxx'), 'peringatan di atas tetap ringkas');
+
+  const label = cariSemua(pohon, (_el, n) => n === 'Button').map((el) => teksPohon(el));
+  assert.equal(label.length, 3);
+  for (const teks of label) assert.ok(teks.length <= 40 && !teks.includes('xxxx'), teks);
 });
 
 test('catatan dan percobaan unit lain atau sesi sebelumnya tidak dipakai', async () => {

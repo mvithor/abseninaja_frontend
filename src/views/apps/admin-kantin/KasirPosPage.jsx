@@ -156,6 +156,7 @@ const KasirPosPage = () => {
     jenis: 'belanja',
     kirim: prosesBelanjaKasir,
     sasaranDari: sasaranBelanja,
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { variabel, sudahTercatat }) => {
       segarkanSesudahBelanja();
       // Jawaban belanja tidak memuat murid dan unit; struk memakai yang sedang dipilih kasir.
@@ -567,7 +568,7 @@ const KasirPosPage = () => {
 
                   {keranjang.length === 0 ? (
                     <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
-                      Klik menu di sebelah kiri untuk menambahkan pesanan.
+                      Klik menu untuk menambahkan pesanan.
                     </Typography>
                   ) : (
                     <Stack spacing={1.25}>

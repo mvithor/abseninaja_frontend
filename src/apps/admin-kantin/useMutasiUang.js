@@ -5,7 +5,7 @@ import { OPSI_MUTASI_TANPA_JEDA } from '../../utils/hasilTidakPasti.js';
 import { buatKunciIdempotensi } from './kantin.js';
 import {
   PESAN_BELUM_PASTI, ambilBerhasil, catatBerhasil, catatJawabanKirim, denganKunci, kunciTersimpan, labelKirimBaru,
-  labelKirimUlang, lepasKunci, mulaiKirim, percobaanLain, pesanPilihan, pesanTidakBerjalan,
+  labelKirimUlang, lepasKunci, mulaiKirim, percobaanLain, pesanPilihan, pesanTidakBerjalan, rincianPilihan,
 } from './kunciKirim.js';
 
 /**
@@ -21,6 +21,8 @@ import {
  * `buktiDari(isi)` (opsional) menyatakan nomor bukti yang disimpan server tetapi tidak ikut dibandingkan pada kunci yang sama.
  * `onTidakBerjalan(pesan)` dipanggil, bukan `onBerhasil`, bila kiriman ulang dijawab dengan baris yang batal, ditolak, atau
  * gagal. Kuncinya sudah dilepas, jadi kiriman berikutnya wajib membawa kunci baru.
+ * `onDikirim()` (opsional) dipanggil tepat sebelum satu permintaan benar-benar dikirim: tempat halaman membersihkan
+ * peringatan milik kiriman terdahulu.
  * `pilihan` terisi bila di lingkup yang sama ada baris tercatat yang belum terbaca atau percobaan belum pasti dengan isian lain,
  * atau bila kiriman ulang dijawab dengan nomor bukti yang tidak persis sama (`onDitahan`). `kirimBaru()` mengirim isian di layar
  * dengan kunci baru; `kirimUlang[]` mengirim percobaan lama dengan isian dan kuncinya sendiri, lalu isian di layar ditanyakan
@@ -28,7 +30,7 @@ import {
  */
 const useMutasiUang = ({
   jenis, kunciMutasi, kirim, sasaranDari, lingkupDari = sasaranDari, penandaDari, buktiDari, belumPasti: aturanBelumPasti,
-  onBerhasil, onTidakBerjalan, onDitahan, onGagal,
+  onDikirim, onBerhasil, onTidakBerjalan, onDitahan, onGagal,
 }) => {
   // Penjaga sinkron: klik kedua dapat tiba sebelum render ulang menonaktifkan tombol.
   const mengirimRef = useRef(false);
@@ -96,6 +98,7 @@ const useMutasiUang = ({
   const kirimkan = (kiriman) => {
     if (!mulaiKirim({ sasaran: kiriman.sasaran, variabel: kiriman.isi, penanda: kiriman.penanda })) return;
     mengirimRef.current = true;
+    onDikirim?.();
     mutation.mutate(kiriman);
   };
 
@@ -125,9 +128,10 @@ const useMutasiUang = ({
     isPending: mutation.isPending,
     pilihan: ditahan ? {
       pesan: ditahan.pesan,
-      labelBaru: labelKirimBaru(jenis, ditahan.isi),
-      kirimUlang: ditahan.percobaan.map(({ nilai: { isi } }) => ({
-        label: labelKirimUlang(isi), onPilih: () => putuskan(isi, ditahan),
+      labelBaru: labelKirimBaru(jenis),
+      rincian: rincianPilihan(jenis, ditahan.isi, ditahan.percobaan),
+      kirimUlang: ditahan.percobaan.map(({ nilai: { isi } }, i) => ({
+        label: labelKirimUlang(i + 1), onPilih: () => putuskan(isi, ditahan),
       })),
     } : null,
     tutupPilihan: () => putuskan(),

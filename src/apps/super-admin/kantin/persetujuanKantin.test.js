@@ -591,4 +591,49 @@ describe('PersetujuanKantinPage (Web #2 & aksi Super Admin)', () => {
     assert.match(refund, /Menunggu pengecekan di PG/);
     assert.doesNotMatch(refund, /MENUNGGU|DITAHAN_/);
   });
+
+  it('kirim ulang yang dijawab saldo sudah Rp0 menutup dialog, memuat ulang daftar, dan menunjuk riwayat', async () => {
+    const terkirim = [];
+    const dimuatUlang = [];
+    const jawab = [
+      () => Promise.reject({ response: { status: 504 } }),
+      () => Promise.reject({ response: { status: 422, data: { kode: 'SALDO_KOSONG', msg: 'Saldo dompet murid sudah Rp0.' } } }),
+    ];
+    globalThis.__uji = {
+      state: { user: { userId: 1, role: 'super admin' } },
+      queryClient: { invalidateQueries: (q) => dimuatUlang.push(q.queryKey[0]) },
+      useMutation: mutasiTiruan,
+      kirim: (_url, badan) => { terkirim.push(badan); return jawab.shift()(); },
+      useQuery: (opsi) => ({
+        isLoading: false,
+        isError: false,
+        refetch: () => {},
+        data: opsi.queryKey[0] === 'sa-kantin-saldo-kecil'
+          ? { biaya_transfer: 2500, items: [{ siswa_id: 's-1', nama_siswa: 'Salsa', status: 'alumni', saldo: 2000 }] }
+          : { items: [] },
+      }),
+    };
+    const r = renderDangkal(m.halaman.default, {});
+    pindahTab(r, 3);
+    const dialog = () => cariSemua(r.render(), (el, n) => n === 'Dialog' && el.props.open === true)[0];
+    const simpan = async () => {
+      cariSemua(dialog(), (el, n) => n === 'Button' && /Catat & Tutup Saldo/.test(teksPohon(el)))[0].props.onClick();
+      await tunggu();
+    };
+    const peringatan = () => cariSemua(r.render(), (el, n) => n === 'Alert' && el.props.severity === 'warning')
+      .map((el) => teksPohon(el)).join(' ');
+
+    cariSemua(r.render(), (el, n) => n === 'Button' && /Catat Penutupan Tunai/.test(teksPohon(el)))[0].props.onClick();
+    cariSemua(dialog(), (_el, n) => n === 'TextField')[0].props.onChange({ target: { value: 'KW-01' } });
+    await simpan();
+    assert.ok(dialog(), 'hasil belum pasti: dialog tetap terbuka');
+    dimuatUlang.length = 0;
+
+    await simpan();
+    assert.equal(terkirim.length, 2);
+    assert.equal(dialog(), undefined, 'dialog ditutup');
+    assert.ok(dimuatUlang.includes('sa-kantin-saldo-kecil'));
+    assert.match(peringatan(), /Saldo Salsa sudah Rp0.*kemungkinan sudah tercatat.*periksa riwayatnya/);
+    assert.equal(cariSemua(r.render(), (_el, n) => n === 'Alerts')[0].props.error, '');
+  });
 });

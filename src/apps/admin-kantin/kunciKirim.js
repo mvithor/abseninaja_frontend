@@ -113,6 +113,7 @@ const LABEL_KIRIM_BARU = Object.freeze({
   belanja: 'Bayar sebagai pesanan baru',
   topup: 'Catat sebagai setoran baru',
   reversal: 'Kirim pembatalan lagi',
+  pencairan: 'Catat pencairan baru (kunci baru)',
   pencairanMandiri: 'Ajukan sebagai penarikan baru',
   refundWali: 'Kirim sebagai pengajuan baru',
   topupDaring: 'Buat tagihan baru',
@@ -186,17 +187,22 @@ export const catatBerhasil = (lingkup, res, { terbaca, penyimpan = penyimpanKunc
   penyimpan.pasangCatatan(kunciBerhasil(lingkup), { daftar: terbaca ? lain : [...lain, baris] });
 };
 
-/** Isian satu pencairan untuk pesan dan label pilihan, tanpa dipotong supaya dua percobaan selalu dapat dibedakan. */
-const sebutIsian = ({ payload: { referensi_eksternal: bukti, catatan } }) => [
-  bukti ? `nomor bukti ${bukti}` : 'tanpa nomor bukti',
-  catatan && `catatan "${catatan}"`,
-].filter(Boolean).join(', ');
+export const labelKirimBaru = (jenis) => LABEL_KIRIM_BARU[jenis];
 
-export const labelKirimBaru = (jenis, isi) => (jenis === 'pencairan'
-  ? `Catat ${sebutIsian(isi)} sebagai pencairan baru (kunci baru)`
-  : LABEL_KIRIM_BARU[jenis]);
+export const labelKirimUlang = (nomor) => `Kirim ulang percobaan ${nomor} (kunci lama)`;
 
-export const labelKirimUlang = (isi) => `Kirim ulang percobaan ${sebutIsian(isi)} (kunci lama)`;
+/**
+ * Isian yang membedakan pilihan pencairan, untuk ditulis utuh di badan dialog. Nomor percobaannya sama dengan nomor pada
+ * `labelKirimUlang`, jadi label tombol tetap pendek walau catatannya panjang.
+ */
+export const rincianPilihan = (jenis, isiLayar, percobaan) => {
+  if (jenis !== 'pencairan') return [];
+  const rinci = (judul, { payload: { referensi_eksternal: bukti, catatan } }) => ({ judul, bukti, catatan });
+  return [
+    rinci('Isian di layar (untuk pencairan baru)', isiLayar),
+    ...percobaan.map((p, i) => rinci(`Percobaan ${i + 1} (hasil belum pasti)`, p.nilai.isi)),
+  ];
+};
 
 /** Pesan pilihan: `daftar` baris yang sudah tercatat dan `percobaan` lain yang hasilnya belum diketahui. */
 export const pesanPilihan = (jenis, daftar, percobaan) => {
@@ -207,7 +213,7 @@ export const pesanPilihan = (jenis, daftar, percobaan) => {
   ].filter(Boolean).join(', '));
   return [
     rincian.length > 0 && `${PESAN_SUDAH_BERHASIL[jenis]} Yang tercatat: ${rincian.join('; ')}.`,
-    percobaan.length > 0 && `Ada pencairan dengan unit, nominal, metode, dan status awal yang sama tetapi isian lain, dan hasilnya belum pasti: ${percobaan.map((p) => sebutIsian(p.nilai.isi)).join('; ')}. Periksa riwayat pencairan. Kirim ulang dengan kunci lama tidak mencatatnya dua kali.`,
+    percobaan.length > 0 && `Ada ${percobaan.length} percobaan pencairan dengan unit, nominal, metode, dan status awal yang sama tetapi isian lain, dan hasilnya belum pasti. Periksa riwayat pencairan. Kirim ulang dengan kunci lama tidak mencatatnya dua kali.`,
     'Belum ada transaksi baru yang dibuat dan isian tidak berubah.',
   ].filter(Boolean).join(' ');
 };

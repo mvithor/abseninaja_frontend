@@ -176,6 +176,7 @@ const PencairanKantinPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     kirim: ajukanPencairanMandiri,
     sasaranDari: ({ nominal }) => sasaranPencairanMandiri(kantinId, nominal),
     penandaDari: ({ nominal }) => ({ kunci: penandaPencairanMandiri(kantinId), nilai: nominal }),
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanSemua();
       setBukaTarik(false);

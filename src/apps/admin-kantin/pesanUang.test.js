@@ -118,19 +118,25 @@ const periksaPeringatan = (r) => {
 };
 
 for (const [judul, halaman, kirim] of HALAMAN) {
-  test(`${judul}: jawaban sudah tercatat menjadi peringatan yang menetap sampai ditutup`, async () => {
+  test(`${judul}: peringatan sudah tercatat menetap sampai ditutup atau kiriman baru diajukan`, async () => {
     const r = renderDangkal(m[halaman].default, {});
     assert.equal(peringatanTercatat(r).pesan, '');
     jawab = [ulang];
     kirim(r, 1);
     await tunggu();
     periksaPeringatan(r);
-    kirim(r, 2); // aksi berikutnya berhasil biasa: peringatan tetap ada
-    await tunggu();
-    assert.equal(pesan(r).success, 'Berhasil disimpan.');
-    assert.match(peringatanTercatat(r).pesan, /sudah tercatat/);
     peringatanTercatat(r).onTutup();
     assert.equal(peringatanTercatat(r).pesan, '');
+
+    jawab = [ulang];
+    kirim(r, 2);
+    await tunggu();
+    periksaPeringatan(r);
+    kirim(r, 3);
+    assert.equal(peringatanTercatat(r).pesan, '', 'dibersihkan begitu kiriman baru diajukan');
+    await tunggu();
+    assert.equal(pesan(r).success, 'Berhasil disimpan.');
+    assert.equal(peringatanTercatat(r).pesan, '', 'tidak bertumpuk dengan pesan berhasil kiriman baru');
   });
 }
 

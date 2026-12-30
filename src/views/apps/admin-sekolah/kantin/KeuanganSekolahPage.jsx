@@ -184,6 +184,7 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
       kunci: penandaPencairan(isi.kantinId), nilai: { lingkup: lingkupPencairan(isi.kantinId, isi.payload), isi },
     }),
     buktiDari: ({ payload }) => payload.referensi_eksternal,
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');

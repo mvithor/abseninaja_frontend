@@ -114,6 +114,7 @@ const DompetSiswaPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
     jenis: 'topup',
     kirim: prosesTopupSaldo,
     sasaranDari: sasaranTopup,
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanCacheDompet();
       setErrorDialog('');

@@ -105,6 +105,7 @@ const TransaksiKantinPage = () => {
     jenis: 'reversal',
     kirim: prosesReversalTransaksi,
     sasaranDari: ({ id }) => sasaranReversal(id),
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanSesudahReversal();
 

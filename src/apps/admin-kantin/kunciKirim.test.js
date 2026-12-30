@@ -238,8 +238,10 @@ test('POS: pesanan baru yang isinya sama tetap dapat dibayar sesudah jawaban "su
   await bayar(r);
   satu(r, 'DialogPilihanUang').props.onAman();
   assert.equal(satu(r, 'StrukTransaksiDialog').props.buka, false);
+  assert.ok(satu(r, 'PeringatanTercatat').props.pesan.includes('sudah tercatat'));
   await bayar(r);
   assert.notEqual(kunciKe(2), kunciKe(0));
+  assert.equal(satu(r, 'PeringatanTercatat').props.pesan, '', 'peringatan lama tidak menemani hasil pesanan baru');
   assert.deepEqual(terkirim[2].data.items, terkirim[0].data.items);
 });
 
@@ -513,6 +515,13 @@ test('tarik mandiri: sesudah pindah halaman dan saldo siap cair 0, peringatan da
   const terakhir = pasang();
   assert.doesNotMatch(teksAlert(terakhir.r.render(), 'warning'), /belum pasti/);
   assert.equal(terakhir.tombolTarik().props.disabled, true);
+
+  // Penarikan baru dari halaman yang masih memegang peringatan itu membersihkannya.
+  keadaan.saldo = 100000;
+  lagi.tombolTarik().props.onClick();
+  await lagi.kirim();
+  assert.equal(terkirim.length, 3);
+  assert.equal(satu(lagi.r, 'PeringatanTercatat').props.pesan, '');
 });
 
 test('tarik mandiri: nominal lain yang terjawab tidak menghapus peringatan nominal yang masih belum pasti', async () => {

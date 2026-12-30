@@ -304,6 +304,19 @@ const PersetujuanKantinPage = () => {
         );
         return;
       }
+      if (err?.response?.data?.kode === 'SALDO_KOSONG') {
+        // Biasanya kirim ulang atas pencatatan yang jawabannya terputus. Peringatannya menetap selagi riwayat diperiksa.
+        segarkan();
+        setDialogTunaiKecil(null);
+        setDialogError('');
+        setDialogTakPasti('');
+        setErrorMsg('');
+        setSuccessMsg('');
+        setPesanTakPasti(
+          `Saldo ${dialogTunaiKecil?.nama_siswa || 'murid'} sudah Rp0, jadi penutupan tunai kemungkinan sudah tercatat. Daftar dimuat ulang; periksa riwayatnya di tab Pengembalian Saldo Murid dengan saringan Selesai.`,
+        );
+        return;
+      }
       tanganiGalatAksi(err, 'Penutupan tunai saldo kecil belum dapat dicatat.', true);
     },
   }));
