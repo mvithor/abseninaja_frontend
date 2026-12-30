@@ -2,12 +2,12 @@
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useNamaAnakBeranda } from 'src/components/wali-mobile/useMobileWali';
-import { adaAnakBerkantin } from './aturanKantin';
 import { KonteksKantinWali } from './konteksKantinWali';
+import useKantinWaliTampil from './useKantinWaliTampil';
 
 export default function PenyediaKantinWali({ children }) {
   const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
-  const kantin = adaAnakBerkantin(useNamaAnakBeranda({ enabled: !terbatasRefund }).data);
+  const kantin = useKantinWaliTampil(useNamaAnakBeranda({ enabled: !terbatasRefund }).data);
   return <KonteksKantinWali.Provider value={kantin}>{children}</KonteksKantinWali.Provider>;
 }
 

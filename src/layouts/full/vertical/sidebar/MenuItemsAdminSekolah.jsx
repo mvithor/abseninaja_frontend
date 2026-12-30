@@ -293,7 +293,7 @@ const MenuitemsAdminSekolah = [
           { id: uniqueId(), title: 'Staf', icon: IconPoint, href: '/dashboard/admin-sekolah/user-staf' },
           { id: uniqueId(), title: 'Murid', icon: IconPoint, href: '/dashboard/admin-sekolah/user-siswa' },
           { id: uniqueId(), title: 'Wali murid', icon: IconPoint, href: '/dashboard/admin-sekolah/user-wali-siswa' },
-          { id: uniqueId(), title: 'Admin kantin', icon: IconPoint, href: '/dashboard/admin-sekolah/admin-kantin', kantin: 'jual' },
+          { id: uniqueId(), title: 'Admin kantin', icon: IconPoint, href: '/dashboard/admin-sekolah/admin-kantin', kantin: 'riwayat' },
           { id: uniqueId(), title: 'Penugasan persona', icon: IconPoint, href: '/dashboard/admin-sekolah/persona-penugasan' },
         ],
       },

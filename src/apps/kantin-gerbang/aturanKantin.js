@@ -31,6 +31,11 @@ export const modeKantin = (user, adaRiwayat = false) => {
 /** Jawaban daftar unit kantin: sekolah pernah memakai kantin bila punya paling sedikit satu unit. */
 export const adaUnitKantin = (data) => Number(data?.pagination?.total ?? data?.items?.length ?? 0) > 0;
 
+/** Jawaban `profile/nama-anak` sudah tiba dan tidak satu pun anak sekolahnya menyalakan kantin. */
+export const semuaAnakMati = (jawaban) => (
+  Array.isArray(jawaban?.data) && jawaban.data.every((anak) => anak?.kantinAktif === false)
+);
+
 /** Portal wali: ada anak yang sekolahnya menyalakan kantin (jawaban `profile/nama-anak`). */
 export const adaAnakBerkantin = (jawaban) => (
   Array.isArray(jawaban?.data) && jawaban.data.some((anak) => anak?.kantinAktif === true)

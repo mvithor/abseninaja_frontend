@@ -736,9 +736,9 @@ const Router = [
                     { path: 'user-wali-siswa', element: <UserWaliSiswaList/> },
                     { path: 'persona-penugasan', element: <PersonaPenugasanList/> },
                     { path: 'persona-penugasan/tambah', element: <PersonaPenugasanAdd/> },
-                    { path: 'admin-kantin', element: <GerbangKantin jenis="jual"><AdminKantinList/></GerbangKantin> },
+                    { path: 'admin-kantin', element: <GerbangKantin jenis="riwayat"><AdminKantinList/></GerbangKantin> },
                     { path: 'admin-kantin/tambah', element: <GerbangKantin jenis="jual"><AdminKantinAdd/></GerbangKantin> },
-                    { path: 'admin-kantin/edit/:id', element: <GerbangKantin jenis="jual"><AdminKantinEdit/></GerbangKantin> },
+                    { path: 'admin-kantin/edit/:id', element: <GerbangKantin jenis="riwayat"><AdminKantinEdit/></GerbangKantin> },
                     // Kantin Cashless Sekolah
                     { path: 'kantin', element: <GerbangKantin jenis="jual"><UnitKantinSekolahPage/></GerbangKantin> },
                     { path: 'kantin/dompet', element: <GerbangKantin jenis="jual"><DompetSekolahPage/></GerbangKantin> },

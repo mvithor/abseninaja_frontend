@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { TIRUAN_KANTIN } from '../admin-kantin/ujiKantin.js';
 import { modeKantin, sakelarKantin } from './aturanKantin.js';
 import { susunMenuPortal } from '../../layouts/full/vertical/sidebar/menuSekolah.js';
 
@@ -27,6 +28,7 @@ before(async () => {
     lainnya: 'src/views/apps/wali/LainnyaWali.jsx',
     penyedia: 'src/apps/kantin-gerbang/PenyediaKantinWali.jsx',
     kantinWali: 'src/views/apps/wali/KantinWali.jsx',
+    dataRefund: 'src/apps/wali/kantin/useKantinWali.js',
   }, {
     tiruan: {
       'utils/axiosInstance$': 'export default { get: async () => ({ data: {} }) };',
@@ -63,9 +65,9 @@ describe('menu samping dan pencarian (sumber butirnya sama)', () => {
   const menu = (kantin) => susunMenuPortal('admin-sekolah', m.menuSekolah.default, { fiturAktif: kantin === 'aktif' ? ['kantin'] : [], kantin });
   const A = '/dashboard/admin-sekolah';
 
-  it('mati tanpa data: tidak satu pun butir kantin; mati dengan data: transaksi dan pencairan; menyala: kelimanya', () => {
+  it('mati tanpa data: tidak satu pun butir kantin; mati dengan data: admin kantin, transaksi, pencairan; menyala: kelimanya', () => {
     assert.deepEqual(hrefKantin(menu('mati')), []);
-    assert.deepEqual(hrefKantin(menu('riwayat')), [`${A}/kantin/transaksi`, `${A}/kantin/pencairan`]);
+    assert.deepEqual(hrefKantin(menu('riwayat')).toSorted(), [`${A}/admin-kantin`, `${A}/kantin/pencairan`, `${A}/kantin/transaksi`]);
     assert.deepEqual(hrefKantin(menu('aktif')).toSorted(), [
       `${A}/admin-kantin`, `${A}/kantin`, `${A}/kantin/dompet`, `${A}/kantin/pencairan`, `${A}/kantin/transaksi`,
     ]);
@@ -148,12 +150,12 @@ describe('gerbang rute', () => {
   it('semua rute kantin terbungkus', () => {
     const router = readFileSync(new URL('../../routes/Router.jsx', import.meta.url), 'utf8');
     for (const elemen of [
-      'AdminKantinList', 'AdminKantinAdd', 'AdminKantinEdit', 'UnitKantinSekolahPage', 'DompetSekolahPage', 'DashboardAdminKantin',
+      'AdminKantinAdd', 'UnitKantinSekolahPage', 'DompetSekolahPage', 'DashboardAdminKantin',
       'KasirPosPage', 'MenuKantinPage', 'DompetSiswaPage',
     ]) {
       assert.match(router, new RegExp(`<GerbangKantin jenis="jual"><${elemen} ?/></GerbangKantin>`), elemen);
     }
-    for (const elemen of ['TransaksiSekolahPage', 'KeuanganSekolahPage']) {
+    for (const elemen of ['AdminKantinList', 'AdminKantinEdit', 'TransaksiSekolahPage', 'KeuanganSekolahPage']) {
       assert.match(router, new RegExp(`<GerbangKantin jenis="riwayat"><${elemen}/></GerbangKantin>`), elemen);
     }
   });
@@ -164,10 +166,17 @@ describe('portal orang tua', () => {
   const anak = (id, kantinAktif) => ({ id, nama: id, kelas: null, kantinAktif });
   const URL_KANTIN = '/dashboard/wali/kantin';
 
-  const tautan = (namaAnak) => {
+  let permintaanRefund;
+  const tautan = (namaAnak, refund = undefined) => {
+    permintaanRefund = [];
     globalThis.__uji = {
       state: { user: WALI },
-      useQuery: (o) => ({ data: o.queryKey.includes('nama-anak') ? namaAnak : undefined }),
+      useQuery: (o) => {
+        if (o.queryKey.includes('nama-anak')) return { data: namaAnak };
+        if (!o.queryKey.includes('refund-anak')) return {};
+        permintaanRefund.push(o);
+        return { data: refund };
+      },
     };
     let butir;
     renderDangkal(() => { butir = m.menuWali.useMenuWali(); return null; });
@@ -184,6 +193,27 @@ describe('portal orang tua', () => {
     assert.deepEqual(tautan(undefined), { menu: false, lainnya: false });
     assert.deepEqual(tautan({ data: [{ kantinAktif: false }] }), { menu: false, lainnya: false });
     assert.deepEqual(tautan({ data: [{ kantinAktif: false }, { kantinAktif: true }] }), { menu: true, lainnya: true });
+  });
+
+  it('semua anak mati: daftar pengembalian diminta, dan isinya memunculkan Kantin di menu dan Lainnya', () => {
+    const mati = { data: [{ kantinAktif: false }, { kantinAktif: false }] };
+    assert.deepEqual(tautan(mati, { items: [{ siswa_id: 1 }] }), { menu: true, lainnya: true });
+    assert.ok(permintaanRefund.length > 0 && permintaanRefund.every((o) => o.enabled));
+    assert.deepEqual(tautan(mati, { items: [] }), { menu: false, lainnya: false });
+  });
+
+  it('daftar pengembalian tidak diminta bila ada anak berkantin, jawaban belum tiba, atau bidangnya tidak dikirim', () => {
+    for (const namaAnak of [undefined, { data: [{ kantinAktif: false }, { kantinAktif: true }] }, { data: [{}] }]) {
+      tautan(namaAnak);
+      assert.ok(permintaanRefund.every((o) => o.enabled === false), JSON.stringify(namaAnak));
+    }
+  });
+
+  it('memakai kunci cache daftar pengembalian halaman Kantin', () => {
+    tautan({ data: [{ kantinAktif: false }] });
+    const [menu] = permintaanRefund;
+    renderDangkal(() => { m.dataRefund.useAnakLayakRefund(); return null; });
+    assert.deepEqual(menu.queryKey, permintaanRefund.at(-1).queryKey);
   });
 
   const halaman = (list, pilih = 0) => {
@@ -212,5 +242,30 @@ describe('portal orang tua', () => {
 
   it('server tanpa bidang kantinAktif tidak menutup halaman', () => {
     assert.equal(halaman([anak('a', undefined)]).isi, true);
+  });
+});
+
+describe('daftar admin kantin milik admin sekolah', () => {
+  let daftar;
+  before(async () => {
+    daftar = await muatModulUji({ halaman: 'src/views/apps/admin-sekolah/admin-kantin/AdminKantinList.jsx' }, {
+      tiruan: {
+        ...TIRUAN_KANTIN,
+        '^react-router-dom$': 'export const useLocation = () => ({}); export const useNavigate = () => () => {};',
+      },
+    });
+  });
+
+  it('sakelar mati: tanpa tombol Tambah, ubah dan nonaktifkan tetap ada; menyala: tombol Tambah ada', () => {
+    for (const [user, adaTambah] of [[MATI, false], [NYALA, true], [{ ...MATI, fiturAktifDiketahui: false }, true]]) {
+      globalThis.__uji = {
+        state: { user }, queryClient: {}, useMutation: () => ({ isPending: false }), useQuery: () => ({ data: [] }),
+      };
+      const pohon = renderDangkal(daftar.halaman.default, {}).render();
+      const ada = (nama) => cariSemua(pohon, (_el, n) => n === nama);
+      assert.equal(ada('AddButton').length > 0, adaTambah, String(user.fiturAktif));
+      const [tabel] = ada('AdminKantinTable');
+      assert.ok(tabel.props.handleEdit && tabel.props.handleStatus);
+    }
   });
 });

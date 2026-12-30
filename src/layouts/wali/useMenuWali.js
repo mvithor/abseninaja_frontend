@@ -12,7 +12,7 @@ import { rapikanJalur } from 'src/theme/admin/rute';
 import { ringkasData, susunAnak } from 'src/apps/wali/dasbor/dataBeranda';
 import { useIsianBeranda, useTugasIzin } from 'src/apps/wali/dasbor/useBeranda';
 import { fiturJadwal } from 'src/apps/wali/jadwal/dataUjianPiket';
-import { adaAnakBerkantin } from 'src/apps/kantin-gerbang/aturanKantin';
+import useKantinWaliTampil from 'src/apps/kantin-gerbang/useKantinWaliTampil';
 
 const KELOMPOK = [
   ['Pantau anak', ['beranda', 'kehadiran', 'jadwal', 'tugas', 'nilai']],
@@ -72,8 +72,8 @@ export const useMenuWali = () => {
   const terbatasRefund = useSelector((state) => Boolean(state.user?.aksesTerbatasRefund));
   const namaAnak = useNamaAnakBeranda({ enabled: !terbatasRefund }).data;
   const { ujian, piket } = fiturJadwal(namaAnak);
-  // Kantin hanya bila ada anak yang sekolahnya menyalakannya; sebelum jawaban tiba butirnya belum tampil.
-  const kantin = adaAnakBerkantin(namaAnak);
+  // Sebelum jawabannya tiba butir Kantin belum tampil.
+  const kantin = useKantinWaliTampil(namaAnak);
   return useMemo(
     () => (terbatasRefund ? MENU_TERBATAS_REFUND : susunMenu(anakMenu({ ujian, piket }), kantin)),
     [terbatasRefund, ujian, piket, kantin],
