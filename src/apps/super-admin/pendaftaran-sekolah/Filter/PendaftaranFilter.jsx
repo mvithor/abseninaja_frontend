@@ -2,6 +2,7 @@ import { Box, Typography, styled } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import { setVisibilityFilter } from "src/store/apps/pendaftaran-sekolah";
 import Grid from "@mui/material/Grid";
+import { teksDiLatarMuda } from 'src/theme/kontras';
 
 const BoxStyled = styled(Box)(() => ({
   padding: '30px',
@@ -68,7 +69,7 @@ const getStatusColor = (status, textColor = false) => {
     Approved: 'success',
     Rejected: 'error',
   };
-  return textColor ? `${colors[status]}.main` : `${colors[status]}.light`;
+  return textColor ? teksDiLatarMuda(colors[status]) : `${colors[status]}.light`;
 };
 
 export default PendaftaranFilter;

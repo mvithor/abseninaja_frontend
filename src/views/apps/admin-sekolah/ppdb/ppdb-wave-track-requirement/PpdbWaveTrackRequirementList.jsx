@@ -44,7 +44,7 @@ const PpdbWaveTrackTestRequirementList = () => {
   const ppdbTestComponentId = searchParams.get("ppdb_test_component_id") || "";
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -71,11 +71,7 @@ const PpdbWaveTrackTestRequirementList = () => {
     queryFn: () => fetchPpdbWaveTrackTestRequirements({ ppdbPeriodId, ppdbWaveTrackId, ppdbTestComponentId }),
     refetchOnWindowFocus: false,
     refetchOnMount: true,
-    placeholderData: (prev) => prev ?? [],
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat Test Requirement");
-      setTimeout(() => setError(""), 3000);
-    }
+    placeholderData: (prev) => prev ?? []
   });
 
   useEffect(() => {
@@ -229,7 +225,7 @@ const PpdbWaveTrackTestRequirementList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus persyaratan ini?
+            Hapus persyaratan ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Catatan: penghapusan hanya valid kalau Period masih DRAFT dan persyaratan belum dipakai.
@@ -243,9 +239,9 @@ const PpdbWaveTrackTestRequirementList = () => {
             variant="contained"
             color="warning"
             onClick={handleDeleteConfirm}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={22} /> : "Hapus"}
+            {deleteMutation.isPending ? <CircularProgress size={22} /> : "Hapus"}
           </Button>
         </DialogActions>
       </Dialog>

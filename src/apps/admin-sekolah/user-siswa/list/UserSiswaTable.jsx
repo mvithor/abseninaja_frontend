@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconBell } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconBell, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const UserSiswaTable = ({
@@ -26,6 +26,7 @@ const UserSiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleOpenPrefs,
+  handleAturSandi,
   handleDelete,       
   isLoading,
   isError,
@@ -81,7 +82,7 @@ const UserSiswaTable = ({
               <TableRow>
                 <TableCell colSpan={5}>
                   <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 100, textAlign: 'center' }}>
-                    <Typography variant="h6">Tidak ada pengguna siswa ditemukan</Typography>
+                    <Typography variant="h6">Tidak ada pengguna murid ditemukan</Typography>
                   </Box>
                 </TableCell>
               </TableRow>
@@ -120,12 +121,20 @@ const UserSiswaTable = ({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Edit" placement="bottom">
-                        <IconButton onClick={() => handleEdit?.(siswaUser.user_id)}>
+                        <IconButton aria-label={`Edit ${siswaUser.name || 'murid'}`} onClick={() => handleEdit?.({ userId: siswaUser.user_id, name: siswaUser.name, email: siswaUser.email })}>
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
+                      <Tooltip title="Atur ulang sandi" placement="bottom">
+                        <IconButton
+                          aria-label={`Atur ulang sandi ${siswaUser.name || 'murid'}`}
+                          onClick={() => handleAturSandi({ userId: siswaUser.user_id, name: siswaUser.name, email: siswaUser.email })}
+                        >
+                          <IconKey width={18} />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete?.(siswaUser.user_id)}>
+                        <IconButton onClick={() => handleDelete?.(siswaUser)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -139,7 +148,7 @@ const UserSiswaTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={5}
                 count={userSiswa?.length ?? 0}
                 rowsPerPage={rowsPerPage}
@@ -147,7 +156,6 @@ const UserSiswaTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>
@@ -165,6 +173,7 @@ UserSiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func,
   handleOpenPrefs: PropTypes.func,
+  handleAturSandi: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,

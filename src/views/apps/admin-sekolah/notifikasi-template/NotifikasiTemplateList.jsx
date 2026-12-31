@@ -33,7 +33,7 @@ const NotificationTemplateList = () => {
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -56,10 +56,6 @@ const NotificationTemplateList = () => {
   } = useQuery({
     queryKey: ["notificationTemplate"],
     queryFn: fetchNotificationTemplate,
-    onError: (err) => {
-      const msg = err?.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(msg);
-    },
   });
 
   // Client-side filter + sort
@@ -83,7 +79,7 @@ const NotificationTemplateList = () => {
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries(["notificationTemplate"]);
+      queryClient.invalidateQueries({ queryKey: ["notificationTemplate"] });
       setSuccess(data?.msg || "Template Notifikasi berhasil dihapus");
       setError("");
       setTimeout(() => setSuccess(""), 2500);
@@ -198,14 +194,14 @@ const NotificationTemplateList = () => {
       <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus template notifikasi?
+            Hapus template notifikasi ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
           <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={handleCloseConfirmDialog}>
             Batal
           </Button>
-          <DeleteButton onClick={handleDelete} isLoading={deleteMutation.isLoading}>
+          <DeleteButton onClick={handleDelete} isLoading={deleteMutation.isPending}>
             Hapus
           </DeleteButton>
         </DialogActions>
@@ -234,7 +230,7 @@ const NotificationTemplateList = () => {
               {Array.isArray(previewData.missingVariables) &&
                 previewData.missingVariables.length > 0 && (
                   <Box sx={{ mt: 2 }}>
-                    <Typography variant="subtitle2" color="warning.main">
+                    <Typography variant="subtitle2" color="text.primary">
                       Variabel belum terisi:
                     </Typography>
                     <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>

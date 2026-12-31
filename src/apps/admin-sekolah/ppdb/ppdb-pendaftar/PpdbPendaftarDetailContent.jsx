@@ -28,24 +28,7 @@ import {
   IconPhone,
   IconId,
 } from "@tabler/icons-react";
-
-const fmtDateTime = (val) => {
-  if (!val) return "-";
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
-  } catch {
-    return "-";
-  }
-};
+import { OPSI_RINCI, useFormatWaktuPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const fmtDateOnly = (val) => {
   if (!val) return "-";
@@ -152,6 +135,8 @@ const EmptyState = ({ title, desc }) => {
 };
 
 const FileCard = ({ title, file }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const has = Boolean(file?.file_url);
   return (
     <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 1 }}>
@@ -161,7 +146,7 @@ const FileCard = ({ title, file }) => {
       </Stack>
 
       <Typography sx={{ color: "text.secondary", mt: 0.75, fontSize: 12 }}>
-        {has ? `Upload: ${fmtDateTime(file?.uploaded_at || file?.created_at)} WIB` : "Belum ada file"}
+        {has ? `Upload: ${fmtDateTime(file?.uploaded_at || file?.created_at)} ${labelZona}` : "Belum ada file"}
       </Typography>
 
       <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
@@ -186,6 +171,9 @@ const FileCard = ({ title, file }) => {
   );
 };
 
+// Fallback stabil agar identitas `t` tidak berubah tiap render (dependensi useMemo).
+const TIMESTAMPS_KOSONG = Object.freeze({});
+
 const buildTimeline = (t) => {
   const steps = [
     { key: "created_at", label: "Registrasi Dibuat", time: t?.created_at },
@@ -203,6 +191,8 @@ const PpdbPendaftarDetailContent = ({
   onPromote,
   isActionLoading,
 }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const [tab, setTab] = useState(0);
 
   const d = useMemo(() => detail || {}, [detail]);
@@ -221,7 +211,7 @@ const PpdbPendaftarDetailContent = ({
   const kontak = d?.kontak || {};
   const berkas = d?.berkas || {};
   const prestasi = Array.isArray(d?.prestasi) ? d.prestasi : [];
-  const t = d?.timestamps || {};
+  const t = d?.timestamps || TIMESTAMPS_KOSONG;
 
   // ===== READINESS (operasional, bukan konfigurasi) =====
   const hasSubmitted = Boolean(t?.finalized_at) || String(d?.status || "").toUpperCase() !== "DRAFT";
@@ -339,7 +329,7 @@ const PpdbPendaftarDetailContent = ({
                   />
                   <MetaRow
                     label="Terakhir Aktivitas"
-                    value={`${fmtDateTime(t?.effective_time)} WIB`}
+                    value={`${fmtDateTime(t?.effective_time)} ${labelZona}`}
                   />
                 </TableBody>
               </Table>
@@ -358,12 +348,12 @@ const PpdbPendaftarDetailContent = ({
                   />
                   <MetaRow
                     label="Periode"
-                    value={`${fmtDateTime(period?.open_at)} - ${fmtDateTime(period?.close_at)} WIB`}
+                    value={`${fmtDateTime(period?.open_at)} - ${fmtDateTime(period?.close_at)} ${labelZona}`}
                   />
                   <MetaRow
                     label="Jalur per Gelombang"
                     value={waveTrack
-                      ? `${fmtDateTime(waveTrack?.open_at)} - ${fmtDateTime(waveTrack?.close_at)} WIB • Kuota: ${waveTrack?.quota ?? "-"}`
+                      ? `${fmtDateTime(waveTrack?.open_at)} - ${fmtDateTime(waveTrack?.close_at)} ${labelZona} • Kuota: ${waveTrack?.quota ?? "-"}`
                       : "-"}
                   />
                   <MetaRow
@@ -447,9 +437,9 @@ const PpdbPendaftarDetailContent = ({
               <Table size="small">
                 <TableBody>
                   <MetaRow label="Status" value={<Chip size="small" label={appStatus.label} color={appStatus.color} />} />
-                  <MetaRow label="Dibuat" value={`${fmtDateTime(t?.created_at)} WIB`} />
-                  <MetaRow label="Diupdate" value={`${fmtDateTime(t?.updated_at)} WIB`} />
-                  <MetaRow label="Terakhir Aktivitas" value={`${fmtDateTime(t?.effective_time)} WIB`} />
+                  <MetaRow label="Dibuat" value={`${fmtDateTime(t?.created_at)} ${labelZona}`} />
+                  <MetaRow label="Diupdate" value={`${fmtDateTime(t?.updated_at)} ${labelZona}`} />
+                  <MetaRow label="Terakhir Aktivitas" value={`${fmtDateTime(t?.effective_time)} ${labelZona}`} />
                   <MetaRow label="Alasan Ditolak" value={d?.keputusan?.rejected_reason || "-"} />
                 </TableBody>
               </Table>
@@ -633,12 +623,12 @@ const PpdbPendaftarDetailContent = ({
                 <MetaRow
                   key={s.key}
                   label={s.label}
-                  value={s.time ? `${fmtDateTime(s.time)} WIB` : "-"}
+                  value={s.time ? `${fmtDateTime(s.time)} ${labelZona}` : "-"}
                 />
               ))}
               <MetaRow
                 label="Terakhir Aktivitas"
-                value={t?.effective_time ? `${fmtDateTime(t.effective_time)} WIB` : "-"}
+                value={t?.effective_time ? `${fmtDateTime(t.effective_time)} ${labelZona}` : "-"}
               />
             </TableBody>
           </Table>

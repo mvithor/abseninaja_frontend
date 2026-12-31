@@ -30,7 +30,7 @@ const fetchKelas = async () => {
 
 const DownloadDataSiswaList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -41,11 +41,7 @@ const DownloadDataSiswaList = () => {
 
   const { data: kelas = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ['kelas'],
-    queryFn: fetchKelas,
-    onError: (error) => {
-      const errorMessage = error?.message || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-    }
+    queryFn: fetchKelas
   });
 
   const handleSearchChange = (event) => {

@@ -7,13 +7,15 @@ import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutli
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import { IconBookmarks } from '@tabler/icons-react'; 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from "src/utils/axiosInstance";
+import { usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const TambahTingkatForm = ({ setSuccess, setError }) => {
     const [namaTingkat, setNamaTingkat] = useState("");
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const mutation = useMutation({
         mutationFn: async (newTingkat) => {
@@ -23,6 +25,7 @@ const TambahTingkatForm = ({ setSuccess, setError }) => {
             return response.data;
         },
         onSuccess: (data) => {
+            usangkanOpsiTingkat(queryClient);
             setSuccess(data.msg);
             setError("");
             setTimeout(() => navigate('/dashboard/admin-sekolah/tingkat'), 3000);

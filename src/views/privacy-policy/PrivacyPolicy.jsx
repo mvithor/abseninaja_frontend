@@ -1,12 +1,8 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Box,
   Container,
-  Typography,
-  Chip,
-  Divider,
-  List,
-  ListItem,
-  ListItemText,
   Link,
   Paper,
   Table,
@@ -15,283 +11,128 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-} from "@mui/material";
+  Typography,
+} from '@mui/material';
+import { BAGIAN, BERLAKU, JUDUL, PERUSAHAAN } from './isiKebijakan';
 
-function BulletList({ children }) {
+// Email, telepon, dan situs menjadi tautan; teksnya tidak diubah.
+const TAUTAN = {
+  'halo@abseninaja.com': 'mailto:halo@abseninaja.com',
+  '+62 895-0631-0124': 'tel:+6289506310124',
+  'https://abseninaja.com': 'https://abseninaja.com',
+};
+const POLA = /(\*\*[^*]+\*\*|halo@abseninaja\.com|\+62 895-0631-0124|https:\/\/abseninaja\.com)/;
+
+/** Teks naskah: `**tebal**` dan alamat kontak. Potongan bernomor ganjil adalah yang cocok dengan pola. */
+function teks(isi) {
+  return isi.split(POLA).map((potong, i) => {
+    if (i % 2 === 0) return potong;
+    if (potong.startsWith('**')) return <strong key={i}>{teks(potong.slice(2, -2))}</strong>;
+    return <Link key={i} href={TAUTAN[potong]}>{potong}</Link>;
+  });
+}
+
+const PARAGRAF = { variant: 'body1', sx: { mb: 1.5, lineHeight: 1.65 } };
+
+// Tabel lebih dari dua kolom ditumpuk per baris di ponsel supaya halaman tidak perlu digeser menyamping.
+const gayaTumpuk = (theme) => ({
+  [theme.breakpoints.down('sm')]: {
+    display: 'block',
+    // Judul kolom tetap terbaca pembaca layar; di layar tampil sebagai label tiap sel.
+    '& thead': { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' },
+    '& tbody, & tr, & td': { display: 'block' },
+    '& tr': { py: 0.75, borderBottom: `1px solid ${theme.palette.divider}` },
+    '& tr:last-child': { borderBottom: 0 },
+    '& td': { border: 0, py: 0.5 },
+    '& td::before': {
+      content: 'attr(data-label)',
+      display: 'block',
+      fontWeight: 600,
+      color: theme.palette.text.secondary,
+    },
+  },
+});
+
+// Peran ditulis eksplisit: mengubah `display` tabel dapat menghilangkan semantik tabel di sebagian peramban.
+function Tabel({ kepala, baris, label }) {
   return (
-    <List
-      component="ul"
-      sx={{
-        pl: 3,
-        listStyleType: "disc",
-        "& .MuiListItem-root": { display: "list-item", py: 0.5, pl: 0 },
-      }}
-    >
-      {children}
-    </List>
+    <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, mb: 2 }}>
+      <Table
+        size="small"
+        role="table"
+        aria-labelledby={label}
+        sx={[
+          { '& th, & td': { verticalAlign: 'top', px: 1.5 } },
+          kepala.length > 2 && gayaTumpuk,
+        ]}
+      >
+        <TableHead role="rowgroup">
+          <TableRow role="row">
+            {kepala.map((judul) => (
+              <TableCell key={judul} role="columnheader" sx={{ fontWeight: 600 }}>{teks(judul)}</TableCell>
+            ))}
+          </TableRow>
+        </TableHead>
+        <TableBody role="rowgroup">
+          {baris.map((sel) => (
+            <TableRow key={sel[0]} role="row">
+              {sel.map((isi, i) => (
+                <TableCell key={kepala[i]} role="cell" data-label={kepala[i]}>{teks(isi)}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 }
 
-function SectionHeading({ id, children }) {
-  return (
-    <Typography id={id} variant="h5" gutterBottom sx={{ mt: 4 }}>
-      {children}
-    </Typography>
-  );
+function Blok({ blok, bagian }) {
+  if (blok.h3) {
+    return (
+      <Typography id={blok.id} variant="h6" component="h3" sx={{ mt: 2.5, mb: 1, scrollMarginTop: 16 }}>
+        {blok.h3}
+      </Typography>
+    );
+  }
+  if (blok.tabel) return <Tabel {...blok.tabel} label={bagian} />;
+  if (blok.ul || blok.ol) {
+    return (
+      <Box component={blok.ul ? 'ul' : 'ol'} sx={{ pl: 3, mt: 0, mb: 1.5, '& li': { mb: 0.5 } }}>
+        {(blok.ul || blok.ol).map((butir) => (
+          <Typography key={butir} component="li" variant="body1" sx={{ lineHeight: 1.65 }}>
+            {teks(butir)}
+          </Typography>
+        ))}
+      </Box>
+    );
+  }
+  return <Typography {...PARAGRAF}>{teks(blok.p)}</Typography>;
 }
 
-export default function PrivacyPolicySection() {
+export default function PrivacyPolicy() {
+  const { hash } = useLocation();
+
+  // Halaman dimuat lazy: peramban belum menemukan jangkar saat alamat dibuka, jadi digulir sesudah isinya ada.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+
   return (
-    <Container component="main" maxWidth="md" sx={{ py: 6 }} lang="id">
-      <Paper variant="outlined" sx={{ p: { xs: 2.5, md: 4, mb: 8 }, borderRadius: 3 }}>
-        {/* Header */}
-        <Typography variant="h4" gutterBottom>
-          Kebijakan Privasi – AbseninAja
-        </Typography>
-        {/* Ringkasan */}
-        <Box sx={{ mb: 2, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-          <Chip size="small" label="Ringkasan" color="default" />
-          <Typography variant="body1">
-            Kami memproses data akun sekolah, admin, guru, siswa, dan wali untuk menghadirkan layanan absensi berbasis
-            QR, komunikasi sekolah, serta pelaporan. <b>Tidak ada iklan pihak ketiga</b> di aplikasi siswa/wali/guru.
-          </Typography>
-        </Box>
+    <Container component="main" maxWidth="md" lang="id" sx={{ py: { xs: 2, md: 6 }, px: { xs: 1.5, sm: 3 } }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3, md: 4 }, borderRadius: 3, overflowWrap: 'break-word' }}>
+        <Typography variant="h4" component="h1" gutterBottom>{JUDUL}</Typography>
+        <Typography {...PARAGRAF}>{teks(PERUSAHAAN)}</Typography>
+        <Typography {...PARAGRAF}>{`Berlaku sejak: ${BERLAKU}`}</Typography>
 
-        <Divider sx={{ my: 3 }} />
-
-        {/* 1. Cakupan & Definisi */}
-        <SectionHeading id="cakupan">1. Cakupan & Definisi</SectionHeading>
-        <Typography variant="body1" sx={{ mb: 1.5 }}>
-          Kebijakan ini berlaku untuk aplikasi Android <b>AbseninAja</b> dan portal web admin/super admin. Peran
-          pengguna: Super Admin, Admin Sekolah, Guru, Siswa, dan Wali. “Data pribadi” adalah informasi yang
-          mengidentifikasi individu atau dapat dikaitkan dengan individu. “Pemrosesan” mencakup pengumpulan, penyimpanan,
-          penggunaan, berbagi, serta penghapusan data.
-        </Typography>
-
-        {/* 2. Data yang Kami Kumpulkan */}
-        <SectionHeading id="data">2. Data yang Kami Kumpulkan</SectionHeading>
-        <Typography variant="subtitle1" sx={{ mt: 1 }}>
-          2.1 Diberikan oleh sekolah
-        </Typography>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Akun & profil: nama, email, nomor HP, peran, sekolah, kelas, foto profil (opsional)." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Data sekolah: nama sekolah, NPSN, alamat, kontak admin." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Perizinan siswa: alasan izin/sakit dan lampiran (jika diunggah oleh wali siswa)" />
-          </ListItem>
-        </BulletList>
-
-        <Typography variant="subtitle1">2.2 Dikumpulkan secara otomatis saat penggunaan</Typography>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Log absensi: waktu scan masuk/pulang, status (Masuk/Terlambat/Hadir/Alpa/Izin/Sakit)" />
-          </ListItem>
-        </BulletList>
-
-        <Typography variant="subtitle1">2.3 Dari pihak ketiga (sesuai fitur)</Typography>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Penyimpanan media (gambar/logo) di bucket cloud kami." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Pengiriman notifikasi (termasuk melalui gateway WhatsApp sisi server)." />
-          </ListItem>
-        </BulletList>
-
-        <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
-          <Chip label="Tidak dikumpulkan" size="small" sx={{ mr: 1, fontWeight: 600 }} />
-          <Typography variant="body1">
-            geolokasi presisi, SMS/Log Panggilan, kontak telepon, mikrofon, atau data kesehatan.
-          </Typography>
-        </Box>
-
-        {/* 3. Tujuan Pemrosesan */}
-        <SectionHeading id="tujuan">3. Tujuan Pemrosesan</SectionHeading>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Layanan inti absensi & pelaporan" />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Keamanan & pencegahan kecurangan" />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Peningkatan keandalan/performa (analitik agregat & crash)" />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Komunikasi operasional (pengumuman/pengingat)" />
-          </ListItem>
-        </BulletList>
-
-        {/* 4. Dasar Pemrosesan & Persetujuan */}
-        <SectionHeading id="dasar">4. Dasar Pemrosesan & Persetujuan</SectionHeading>
-        <Typography variant="body1" sx={{ mb: 2 }}>
-          Kami memproses data berdasarkan <b>pelaksanaan kontrak</b> dengan sekolah/wali, dan <b>kepentingan sah</b> untuk menjaga keamanan layanan. Untuk operasi yang memerlukan persetujuan
-          (misalnya unggah foto), kami meminta <i>consent</i> melalui aplikasi/portal admin.
-        </Typography>
-
-        {/* 5. Hak & Kontrol Pengguna */}
-        <SectionHeading id="hak">5. Hak & Kontrol Pengguna</SectionHeading>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Akses/koreksi profil melalui aplikasi/portal." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Keberatan/pembatasan untuk pemrosesan non-esensial." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Kontrol orang tua untuk akun siswa." />
-          </ListItem>
-        </BulletList>
-
-        {/* 6. Berbagi Data */}
-        <SectionHeading id="berbagi">6. Berbagi Data</SectionHeading>
-        <Typography variant="body1" sx={{ mb: 2 }}>
-          Kami <b>tidak menjual</b> data pribadi. Kami dapat membagikan data kepada penyedia hosting/CDN/bucket, gateway
-          pesan (server-side), layanan crash/monitoring, sekolah (berbasis peran dengan isolasi)
-          <Box
-            component="code"
-            sx={{
-              px: 0.75,
-              py: 0.25,
-              borderRadius: 1,
-              bgcolor: "action.hover",
-              fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-            }}
-          >
+        {BAGIAN.map(({ id, judul, isi }) => (
+          <Box component="section" key={id} aria-labelledby={id}>
+            <Typography id={id} variant="h5" component="h2" sx={{ mt: 4, mb: 1.5, scrollMarginTop: 16 }}>
+              {judul}
+            </Typography>
+            {isi.map((blok, i) => <Blok key={i} blok={blok} bagian={id} />)}
           </Box>
-       
-        </Typography>
-
-        {/* 7. Keamanan, Retensi & Transfer */}
-        <SectionHeading id="keamanan">7. Keamanan, Retensi, & Transfer</SectionHeading>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Enkripsi saat transit (HTTPS), kontrol akses berbasis peran, audit admin, proteksi brute force." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Retensi mengikuti masa kerja sama & kebutuhan pelaporan; data tidak aktif diarsipkan & dihapus sesuai kebijakan." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Server regional (mis. Indonesia/Singapura); transfer lintas negara tunduk pada perlindungan memadai." />
-          </ListItem>
-        </BulletList>
-
-        {/* 8. Anak & Families */}
-        <SectionHeading id="anak">8. Anak & Families</SectionHeading>
-        <Typography variant="body1" sx={{ mb: 2 }}>
-          Akun siswa disediakan oleh sekolah/wali untuk tujuan pendidikan. Tidak ada iklan pihak ketiga dalam pengalaman
-          anak; pengumpulan data diminimalkan dan berada di bawah pengawasan orang tua/wali atau sekolah.
-        </Typography>
-
-        {/* 9. Penghapusan Akun & Data */}
-        <SectionHeading id="hapus">9. Penghapusan Akun & Data</SectionHeading>
-        <Box component="ol" sx={{ pl: 3, "& li": { mb: 0.5 } }}>
-          <li>Ajukan via menu akun di aplikasi atau email.</li>
-          <li>Verifikasi kepemilikan.</li>
-          <li>Nonaktifkan akun & hentikan notifikasi.</li>
-          <li>Hapus data yang tidak diwajibkan hukum; simpan catatan minimal untuk audit.</li>
-          <li>Konfirmasi kepada pemohon dalam 30 hari.</li>
-        </Box>
-
-        {/* 10. Izin Android & SDK */}
-        <SectionHeading id="izin">10. Izin Android & SDK</SectionHeading>
-        <BulletList>
-          <ListItem>
-            <ListItemText primary="Camera — pemindaian QR absensi." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Photos/Media — unggah foto profil (opsional)." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Post Notifications (Android 13+) — pengingat operasional (opsional, dapat dimatikan pengguna)." />
-          </ListItem>
-          <ListItem>
-            <ListItemText primary="Internet/Network — koneksi API." />
-          </ListItem>
-        </BulletList>
-        <Typography variant="body1" sx={{ mb: 2 }}>
-          <em>Tidak</em> meminta SMS/Log Panggilan, Kontak, Lokasi presisi, atau Mikrofon.
-        </Typography>
-
-        {/* 11. Keamanan Data (ringkas untuk Data safety) */}
-        <SectionHeading id="datasafety">11. Ringkasan “Keamanan Data” (untuk Play Console)</SectionHeading>
-        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, mb: 2 }}>
-          <Table size="small" aria-label="Data Safety Mapping">
-            <TableHead>
-              <TableRow>
-                <TableCell><b>Kategori</b></TableCell>
-                <TableCell><b>Data</b></TableCell>
-                <TableCell><b>Dikumpulkan</b></TableCell>
-                <TableCell><b>Dibagikan</b></TableCell>
-                <TableCell><b>Tujuan</b></TableCell>
-                <TableCell><b>Taut ke Identitas</b></TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              <TableRow>
-                <TableCell>Informasi pribadi</TableCell>
-                <TableCell>Nama, email, no. HP, peran, sekolah/kelas</TableCell>
-                <TableCell>Ya</TableCell>
-                <TableCell>Tidak</TableCell>
-                <TableCell>Akun & layanan inti</TableCell>
-                <TableCell>Ya</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Foto/Media</TableCell>
-                <TableCell>Foto profil (opsional), lampiran izin (opsional)</TableCell>
-                <TableCell>Opsional</TableCell>
-                <TableCell>Tidak</TableCell>
-                <TableCell>Identitas akun/administrasi</TableCell>
-                <TableCell>Ya</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Aktivitas aplikasi</TableCell>
-                <TableCell>Log absensi, interaksi fitur agregat</TableCell>
-                <TableCell>Ya</TableCell>
-                <TableCell>Tidak</TableCell>
-                <TableCell>Layanan inti & peningkatan</TableCell>
-                <TableCell>Ya (log absensi)</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>Info aplikasi & performa</TableCell>
-                <TableCell>Crash log, diagnostik</TableCell>
-                <TableCell>Ya</TableCell>
-                <TableCell>Tidak</TableCell>
-                <TableCell>Keandalan aplikasi</TableCell>
-                <TableCell>Tidak</TableCell>
-              </TableRow>
-              <TableRow>
-                <TableCell>ID perangkat/aplikasi</TableCell>
-                <TableCell>Instance ID (anti-penyalahgunaan)</TableCell>
-                <TableCell>Ya</TableCell>
-                <TableCell>Tidak</TableCell>
-                <TableCell>Keamanan</TableCell>
-                <TableCell>Ya</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Keamanan: enkripsi saat transit; kontrol akses berbasis peran; audit admin; proses penghapusan akun/data tersedia.
-        </Typography>
-
-        {/* Footer */}
-        <Box
-          component="footer"
-          sx={{
-            mt: 4,
-            pt: 2,
-            borderTop: (theme) => `1px solid ${theme.palette.divider}`,
-          }}
-        >
-          <Typography variant="body2" color="text.secondary" align="center">
-            © 2025 AbseninAja / Pixel Learning
-          </Typography>
-        </Box>
+        ))}
       </Paper>
     </Container>
   );

@@ -1,32 +1,37 @@
-// src/utils/socket.ts
+// Soket WhatsApp. TIDAK tersambung saat modul dimuat (`autoConnect: false`): `pakaiSoket` menyambungnya untuk konsumen aktif
+// dan memutusnya saat konsumen terakhir lepas atau sesi berakhir (`utils/soketSesi.js`). Lihat `soketKonsumen.js`.
 import { io } from 'socket.io-client'
+import { store } from '../store/Store.js'
+import { daftarkanPendengarGenerasi } from './cacheSesi.js'
+import { logDev } from './konsolDev.js'
+import { buatPengelolaSoket, opsiSoket } from './soketKonsumen.js'
+import { daftarkanPemutusSoket } from './soketSesi.js'
 
-const SOCKET_URL  = import.meta.env.VITE_SOCKET_URL
-const SOCKET_PATH = import.meta.env.VITE_SOCKET_PATH
+// Token dibaca saat menyambung (bukan saat modul dimuat), jadi sambung ulang selalu membawa token sesi yang berlaku.
+const ambilToken = () => store.getState().user.accessToken
+const konfigurasi = opsiSoket(import.meta.env, ambilToken)
 
-if (!SOCKET_URL || !SOCKET_PATH) {
-  throw new Error('Env VITE_SOCKET_URL / VITE_SOCKET_PATH belum diset')
-}
+const pengelola = buatPengelolaSoket(
+  () => io(konfigurasi.url, konfigurasi.opsi),
+  (soket) => {
+    soket.on('connect', () => logDev.info('[socket] connected', soket.id))
+    soket.on('connect_error', (err) => logDev.error('[socket] connect_error', err.message))
+    soket.io.on('reconnect_attempt', (n) => logDev.warn('[socket] reconnect_attempt', n))
+  },
+)
 
-const transports = (import.meta.env.VITE_SOCKET_TRANSPORTS ?? 'websocket,polling')
-  .split(',')
-  .map(s => s.trim())
+// Sesi berakhir: pendengar konsumen dilepas dan soket diputus tanpa menunggu layarnya dilepas.
+daftarkanPemutusSoket(() => pengelola.putuskanSemua())
+// Sekolah atau persona berganti pada akun yang sama hanya menaikkan generasi sesi. Ruang soket di server terikat token saat
+// menyambung, jadi soket lama diputus; layar yang masih terpasang memasang pendengarnya lagi dan tersambung dengan token baru.
+daftarkanPendengarGenerasi(() => pengelola.putuskanSemua())
 
-const timeout = Number(import.meta.env.VITE_SOCKET_TIMEOUT ?? 20000)
-
-export const socket = io(SOCKET_URL, {
-  path: SOCKET_PATH,
-  transports,
-  withCredentials: true,
-  reconnection: true,
-  reconnectionAttempts: Infinity,
-  reconnectionDelay: 1000,
-  reconnectionDelayMax: 5000,
-  timeout,
-})
-
-socket.on('connect', () => console.info('[socket] connected', socket.id))
-socket.on('connect_error', (err) => console.error('[socket] connect_error', err.message))
-socket.on('reconnect_attempt', (n) => console.warn('[socket] reconnect_attempt', n))
-
-export default socket
+/**
+ * Memasang pendengar satu konsumen (nama peristiwa ke fungsi) dan menyambung soket bila ini konsumen pertama.
+ * Tanpa sesi masuk tidak ada yang dipasang atau disambungkan.
+ * @returns {() => void} pelepas; dipanggil saat konsumen dilepas
+ */
+export const pakaiSoket = (pendengar) => (ambilToken() ? pengelola.pakai(pendengar) : () => {})
+/** Menyambungkan lagi soket yang ditolak atau diputus server, bila ada konsumen aktif. Lihat `soketKonsumen.js`. */
+export const sambungkanLagi = () => pengelola.sambungkanLagi()
+export const putuskanSoket = () => pengelola.putuskanSemua()

@@ -18,52 +18,9 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import dayjs from "dayjs";
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base = dateVal?.isValid()
-    ? dateVal
-    : timeVal?.isValid()
-      ? timeVal
-      : null;
-
-  if (!base) return "";
-
-  const merged = dayjs()
-    .year(base.year())
-    .month(base.month())
-    .date(base.date())
-    .hour(timeVal?.hour() ?? base.hour())
-    .minute(timeVal?.minute() ?? base.minute())
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
-
-const PICKER_TEXTFIELD_PROPS = {
-  fullWidth: true,
-  variant: "outlined",
-  size: "medium",
-  InputProps: {
-    sx: {
-      height: "46px",
-      paddingHorizontal: 0,
-    },
-  },
-};
+import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const PpdbWaveTrackEditForm = ({
   waveTrackData,
@@ -72,6 +29,7 @@ const PpdbWaveTrackEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   // Kalau period ARCHIVED, backend akan menolak update.
   // FE: disable jika status period ARCHIVED.
   const periodStatus = String(waveTrackData?.Wave?.PpdbPeriod?.status || "").toUpperCase();
@@ -102,7 +60,7 @@ const PpdbWaveTrackEditForm = ({
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <PenyediaTanggalDayjs>
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -3 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -145,7 +103,7 @@ const PpdbWaveTrackEditForm = ({
                 borderRadius: 1,
                 px: 1.25,
                 gap: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
@@ -217,17 +175,14 @@ const PpdbWaveTrackEditForm = ({
           {/* Open Date */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Buka Jalur (Override)</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
               value={openDate}
               onChange={(val) => emitChange("open_at", mergeDateTimeToIso(val, openTime))}
               disabled={isArchived}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -242,20 +197,15 @@ const PpdbWaveTrackEditForm = ({
           {/* Open Time (modern) */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Buka Jalur (Override)</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={openTime}
-              onChange={(val) => emitChange("open_at", mergeDateTimeToIso(openDate || val, val))}
+              onChange={(val) => emitChange("open_at", mergeTimeToIso(openDate, val))}
               disabled={isArchived}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam buka",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -270,18 +220,15 @@ const PpdbWaveTrackEditForm = ({
           {/* Close Date */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Tutup Jalur (Override)</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
               value={closeDate}
               onChange={(val) => emitChange("close_at", mergeDateTimeToIso(val, closeTime))}
               minDate={openDate || undefined}
               disabled={isArchived}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -296,20 +243,15 @@ const PpdbWaveTrackEditForm = ({
           {/* Close Time (modern) */}
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Tutup Jalur (Override)</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={closeTime}
-              onChange={(val) => emitChange("close_at", mergeDateTimeToIso(closeDate || val, val))}
+              onChange={(val) => emitChange("close_at", mergeTimeToIso(closeDate, val))}
               disabled={isArchived}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam tutup",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -327,7 +269,7 @@ const PpdbWaveTrackEditForm = ({
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
       </Box>
-    </LocalizationProvider>
+    </PenyediaTanggalDayjs>
   );
 };
 

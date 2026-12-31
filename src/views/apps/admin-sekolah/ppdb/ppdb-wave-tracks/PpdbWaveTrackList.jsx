@@ -39,7 +39,7 @@ const PpdbWaveTrackList = () => {
   const ppdbPeriodId = searchParams.get("ppdb_period_id") || "";
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -61,11 +61,7 @@ const PpdbWaveTrackList = () => {
     queryFn: () => fetchPpdbWaveTrack({ ppdbWaveId, ppdbPeriodId }),
     refetchOnWindowFocus: false,
     refetchOnMount: true,
-    placeholderData: (prev) => prev ?? [],
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat PMB jalur per gelombang");
-      setTimeout(() => setError(""), 3000);
-    }
+    placeholderData: (prev) => prev ?? []
   });
 
   useEffect(() => {
@@ -209,7 +205,7 @@ const PpdbWaveTrackList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus mapping jalur pada gelombang ini?
+            Hapus mapping jalur pada gelombang ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: "center", mb: 2 }}>
@@ -220,9 +216,9 @@ const PpdbWaveTrackList = () => {
             variant="contained"
             color="warning"
             onClick={handleDeleteConfirm}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={22} /> : "Hapus"}
+            {deleteMutation.isPending ? <CircularProgress size={22} /> : "Hapus"}
           </Button>
         </DialogActions>
       </Dialog>

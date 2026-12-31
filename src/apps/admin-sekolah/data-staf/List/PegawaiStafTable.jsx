@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconUserOff } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const PegawaiStafTable = ({
@@ -26,6 +26,7 @@ const PegawaiStafTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  handleNonaktifkan,
   isLoading,
   isError,
   errorMessage
@@ -158,8 +159,16 @@ const PegawaiStafTable = ({
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
+                      <Tooltip title="Nonaktifkan" placement="bottom">
+                        <IconButton
+                          onClick={() => handleNonaktifkan(pegawaiStaf.id, getNama(pegawaiStaf))}
+                          aria-label="Nonaktifkan pegawai"
+                        >
+                          <IconUserOff width={18} />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(pegawaiStaf.id)}>
+                        <IconButton onClick={() => handleDelete(pegawaiStaf)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -173,14 +182,13 @@ const PegawaiStafTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={6}
                 count={(staf || []).length}
                 rowsPerPage={rowsPerPage}
                 page={page}
                 SelectProps={{
-                  inputProps: { 'aria-label': 'rows per page' },
-                  native: true,
+                  inputProps: { 'aria-label': 'baris per halaman' },
                 }}
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
@@ -202,6 +210,7 @@ PegawaiStafTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  handleNonaktifkan: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

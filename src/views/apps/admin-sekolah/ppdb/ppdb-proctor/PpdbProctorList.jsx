@@ -46,7 +46,7 @@ const PpdbProctorList = () => {
   const initialSessionId = urlParams.get("ppdb_test_session_id") || "";
   const initialRoomId = urlParams.get("ppdb_test_session_room_id") || "";
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters] = useState({
     ppdb_test_session_id: initialSessionId,
@@ -64,17 +64,13 @@ const PpdbProctorList = () => {
 
   const { data: proctorList = [], isLoading, isError, error: queryError } = useQuery({
     queryKey,
-    queryFn: () => fetchPpdbProctors(filters),
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat Pengawas");
-      setTimeout(() => setError(""), 3000);
-    }
+    queryFn: () => fetchPpdbProctors(filters)
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => axiosInstance.delete(`/api/v1/admin-sekolah/ppdb-proctor/${id}`),
     onSuccess: (res) => {
-      queryClient.invalidateQueries(queryKey);
+      queryClient.invalidateQueries({ queryKey });
       setSuccess(res.data?.msg || "Pengawas berhasil dihapus");
       setTimeout(() => setSuccess(""), 3000);
     },
@@ -189,7 +185,7 @@ const PpdbProctorList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus Pengawas ini?
+            Hapus pengawas ini?
           </Typography>
           <Typography variant="body1" align="center" sx={{ mt: -1 }}>
             Jika sesi ujian sudah Berjalan/Selesai/Dibatalkan, Sistem akan menolak penghapusan demi keamanan proses ujian.
@@ -204,9 +200,9 @@ const PpdbProctorList = () => {
             variant="contained"
             color="warning"
             onClick={handleDelete}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={22} /> : "Hapus"}
+            {deleteMutation.isPending ? <CircularProgress size={22} /> : "Hapus"}
           </Button>
         </DialogActions>
       </Dialog>

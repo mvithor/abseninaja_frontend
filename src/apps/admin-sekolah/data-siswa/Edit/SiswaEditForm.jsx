@@ -8,23 +8,17 @@ import {
 import axiosInstance from 'src/utils/axiosInstance';
 import { useQuery } from '@tanstack/react-query';
 import { IconIdBadge2, IconUser, IconMail } from '@tabler/icons-react';
-import { LocalizationProvider } from '@mui/x-date-pickers';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
-import { DatePicker } from '@mui/x-date-pickers';
+import PemilihTanggal from 'src/components/forms/pemilih/PemilihTanggal';
 import SubmitButton from 'src/components/button-group/SubmitButton';
 import CancelButton from 'src/components/button-group/CancelButton';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, isLoading }) => {
-  const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: async () => {
-      const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-      return response.data.data;
-    },
-  });
+  const { data: kelasOptions = [], isLoading: isKelasLoading } = useQuery(opsiKelasDropdown(axiosInstance));
 
   if (isLoading) {
     return (
@@ -38,7 +32,7 @@ const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, is
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -5 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
-            <CustomFormLabel htmlFor="name" sx={{ mt: 3 }}>Nama Siswa</CustomFormLabel>
+            <CustomFormLabel htmlFor="name" sx={{ mt: 3 }}>Nama Murid</CustomFormLabel>
             <CustomOutlinedInput
               id="name"
               name="name"
@@ -46,7 +40,6 @@ const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, is
               onChange={handleChange}
               startAdornment={<InputAdornment position="start"><IconUser /></InputAdornment>}
               fullWidth
-              readOnly
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -128,33 +121,20 @@ const SiswaEditForm = ({ siswaData, handleChange, handleSubmit, handleCancel, is
             <CustomFormLabel htmlFor="tanggal_lahir" sx={{ mt: 1.85 }}>
                 Tanggal Lahir
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-                <DatePicker
-                value={
-                    siswaData.tanggal_lahir
-                    ? new Date(siswaData.tanggal_lahir)
-                    : null
-                }
-                onChange={(date) =>
-                    handleChange({
-                    target: { name: 'tanggal_lahir', value: date },
-                    })
-                }
-                slotProps={{
-                    textField: {
-                      fullWidth: true,
-                      variant: 'outlined',
-                      size: 'medium',
-                      InputProps: {
-                        sx: {
-                          height: '46px', // samakan tinggi input
-                          paddingHorizontal: 0,
-                        },
-                      },
-                    },
-                  }}
-                />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_lahir"
+              name="tanggal_lahir"
+              value={
+                siswaData.tanggal_lahir
+                  ? bacaTanggalPolos(siswaData.tanggal_lahir)
+                  : null
+              }
+              onChange={(date) =>
+                handleChange({
+                  target: { name: 'tanggal_lahir', value: date },
+                })
+              }
+            />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="kode_qr" sx={{ mt: 1.85 }}>QR Code</CustomFormLabel>

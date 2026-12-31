@@ -1,0 +1,6 @@
+/* Saringan rentang tanggal pada tab realisasi guru, dibatasi ke .kp. */
+.kp .lg-rt{display:flex;flex-direction:column;gap:16px;margin-bottom:20px}
+.kp .lg-rt-f{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.kp .lg-rt-f .lg-tgl{width:220px}
+@media (max-width:760px){.kp .lg-rt-f .lg-tgl{width:100%}}
+.kp .lg-rt-f .lg-tgl .MuiInputBase-root{min-height:44px}

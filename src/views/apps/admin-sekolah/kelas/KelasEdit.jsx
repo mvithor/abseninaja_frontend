@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import KelasEditForm from "src/apps/admin-sekolah/kelas/Edit/KelasEditForm";
+import { usangkanOpsiKelas } from 'src/apps/admin-sekolah/opsiDropdown';
 
 const fetchKelasById = async (id) => {
     try {
@@ -26,18 +27,14 @@ const KelasEdit = () => {
     const [success, setSuccess] = useState("");
     const [kelasData, setKelasData] = useState({
         nama_kelas: "",
-        tingkat_id: ""
+        tingkat_id: "",
+        jurusan_id: ""
     });
     const queryClient = useQueryClient();
 
     const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
         queryKey: ["kelas", id],
         queryFn: () => fetchKelasById(id),
-        onError: (error) => {
-            const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-            setError(errorMessage);
-            setTimeout(() => setError(""), 3000);
-        }
     });
 
     useEffect(() => {
@@ -50,13 +47,15 @@ const KelasEdit = () => {
         mutationFn: async (kelas) => {
             const response = await axiosInstance.put(`/api/v1/admin-sekolah/kelas/${id}`, {
                 nama_kelas: kelas.nama_kelas,
-                tingkat_id: kelas.tingkat_id
+                tingkat_id: kelas.tingkat_id,
+                jurusan_id: kelas.jurusan_id || null,
             });
             return response.data;
         },
         onSuccess: (response) => {
             setSuccess(response.msg);
-            queryClient.invalidateQueries(["kelas", id]);
+            queryClient.invalidateQueries({ queryKey: ["kelas", id] });
+            usangkanOpsiKelas(queryClient);
             setTimeout(() => navigate("/dashboard/admin-sekolah/kelas"), 3000);
         },
         onError: (error) => {
@@ -99,7 +98,7 @@ const KelasEdit = () => {
                     handleChange={handleChange}
                     handleSubmit={handleSubmit}
                     handleCancel={handleCancel}
-                    isLoading={isFetching || mutation.isLoading}
+                    isLoading={isFetching || mutation.isPending}
                 />
             </ParentCard>
         </PageContainer>

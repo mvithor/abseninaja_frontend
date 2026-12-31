@@ -34,6 +34,7 @@ import {
   IconBan,
 } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const PARTICIPANT_STATUS_LABEL = {
   ASSIGNED: 'Assigned',
@@ -86,13 +87,6 @@ const getQrChipProps = (p) => {
   return { label: 'QR Revoked', color: 'error', variant: 'outlined' };
 };
 
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-};
-
 const getRoomLabel = (sr) => {
   if (!sr) return '-';
   const mode = String(sr?.mode || '').toUpperCase();
@@ -116,14 +110,24 @@ const getGateReason = (sessionStatus, operation = 'Aksi') => {
   return null;
 };
 
-const EmptyState = ({ sessionId, sessionRoomId }) => {
+// Tabel lebih lebar dari layar ponsel: isi satu baris penuh (memuat, galat, kosong) menempel di kiri selebar wadah yang
+// tampak, bukan dipusatkan pada selebar tabel.
+const SEL_PENUH = { px: 2 };
+const ISI_PENUH = {
+  position: 'sticky', left: 16, width: 'calc(100cqw - 32px)', display: 'flex', justifyContent: 'center', alignItems: 'center',
+  minHeight: 140, textAlign: 'center',
+};
+
+const EmptyState = ({ sessionId, sessionRoomId, tanpaPeriodeBuka }) => {
   const hasSession = !!String(sessionId || '').trim();
   const hasRoom = !!String(sessionRoomId || '').trim();
 
   let title = 'Belum ada peserta tes';
   let helper = 'Tambahkan peserta dari halaman tambah peserta.';
 
-  if (!hasSession) {
+  if (!hasSession && tanpaPeriodeBuka) {
+    helper = 'Daftar sesi tes baru bisa dipilih setelah periode PPDB dibuka.';
+  } else if (!hasSession) {
     title = 'Pilih sesi tes dulu';
     helper = 'Filter minimal by session agar data tampil lebih relevan.';
   } else if (hasSession && !hasRoom) {
@@ -132,7 +136,7 @@ const EmptyState = ({ sessionId, sessionRoomId }) => {
   }
 
   return (
-    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140, textAlign: 'center', px: 2 }}>
+    <Box sx={ISI_PENUH}>
       <Box>
         <Typography variant="h6">{title}</Typography>
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.6 }}>
@@ -146,6 +150,7 @@ const EmptyState = ({ sessionId, sessionRoomId }) => {
 EmptyState.propTypes = {
   sessionId: PropTypes.string,
   sessionRoomId: PropTypes.string,
+  tanpaPeriodeBuka: PropTypes.bool,
 };
 
 const PpdbPesertaTesTable = ({
@@ -162,12 +167,13 @@ const PpdbPesertaTesTable = ({
   errorMessage,
   sessionId,
   sessionRoomId,
+  tanpaPeriodeBuka,
 }) => {
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
     <Paper variant="outlined">
-      <TableContainer>
+      <TableContainer sx={{ containerType: 'inline-size' }}>
         <Table>
           <TableHead>
             <TableRow>
@@ -216,17 +222,17 @@ const PpdbPesertaTesTable = ({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={10}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140 }}>
+                <TableCell colSpan={10} sx={SEL_PENUH}>
+                  <Box sx={ISI_PENUH}>
                     <CircularProgress />
                   </Box>
                 </TableCell>
               </TableRow>
             ) : isError ? (
               <TableRow>
-                <TableCell colSpan={10}>
-                  <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 140, px: 2 }}>
-                    <Box sx={{ textAlign: 'center' }}>
+                <TableCell colSpan={10} sx={SEL_PENUH}>
+                  <Box sx={ISI_PENUH}>
+                    <Box>
                       <Typography color="error" variant="h6">{errorMessage || 'Gagal memuat data'}</Typography>
                       <Typography variant="body2" sx={{ color: 'text.secondary', mt: 0.6 }}>
                         Coba periksa filter sesi tes/ruangan, atau ulangi beberapa saat lagi.
@@ -237,8 +243,8 @@ const PpdbPesertaTesTable = ({
               </TableRow>
             ) : (participantList?.length || 0) === 0 ? (
               <TableRow>
-                <TableCell colSpan={10}>
-                  <EmptyState sessionId={sessionId} sessionRoomId={sessionRoomId} />
+                <TableCell colSpan={10} sx={SEL_PENUH}>
+                  <EmptyState sessionId={sessionId} sessionRoomId={sessionRoomId} tanpaPeriodeBuka={tanpaPeriodeBuka} />
                 </TableCell>
               </TableRow>
             ) : (
@@ -305,7 +311,6 @@ const PpdbPesertaTesTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>
@@ -337,6 +342,7 @@ const RowWithMenu = ({
   canRegenerateQr,
   onAction
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const [anchorEl, setAnchorEl] = useState(null);
   const open = Boolean(anchorEl);
 
@@ -549,6 +555,7 @@ PpdbPesertaTesTable.propTypes = {
   errorMessage: PropTypes.string,
   sessionId: PropTypes.string,
   sessionRoomId: PropTypes.string,
+  tanpaPeriodeBuka: PropTypes.bool,
 };
 
 export default PpdbPesertaTesTable;

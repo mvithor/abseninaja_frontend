@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconBell } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconBell, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const UserStafTable = ({
@@ -27,6 +27,7 @@ const UserStafTable = ({
   handleEdit,
   handleDelete,
   handleOpenPrefs,
+  handleAturSandi,
   isLoading,
   isError,
   errorMessage
@@ -135,16 +136,27 @@ const UserStafTable = ({
                         <Tooltip title="Edit" placement="bottom">
                           <IconButton
                             disabled={!userId}
-                            onClick={() => handleEdit(userId)}
+                            aria-label={`Edit ${user?.name || 'staf'}`}
+                            onClick={() => handleEdit({ userId, name: user?.name, email: user?.email })}
                           >
                             <IconEdit width={18} />
+                          </IconButton>
+                        </Tooltip>
+
+                        <Tooltip title="Atur ulang sandi" placement="bottom">
+                          <IconButton
+                            disabled={!userId}
+                            aria-label={`Atur ulang sandi ${user?.name || 'staf'}`}
+                            onClick={() => handleAturSandi({ userId, name: user?.name, email: user?.email })}
+                          >
+                            <IconKey width={18} />
                           </IconButton>
                         </Tooltip>
 
                         <Tooltip title="Hapus" placement="bottom">
                           <IconButton
                             disabled={!userId}
-                            onClick={() => handleDelete(userId)}
+                            onClick={() => handleDelete(row)}
                           >
                             <IconTrash width={18} />
                           </IconButton>
@@ -160,7 +172,7 @@ const UserStafTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={5}
                 count={safeData.length}
                 rowsPerPage={rowsPerPage}
@@ -168,7 +180,6 @@ const UserStafTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>
@@ -187,6 +198,7 @@ UserStafTable.propTypes = {
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
   handleOpenPrefs: PropTypes.func,
+  handleAturSandi: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

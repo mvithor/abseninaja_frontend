@@ -9,6 +9,7 @@ import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import IsianTanggalSemester from "../IsianTanggalSemester";
 
 const semesterOptions = [
   { value: "ganjil", label: "Ganjil" },
@@ -36,10 +37,15 @@ const SemesterAjaranEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
+  isSubmitting = false,
+  keteranganTanggal = "",
+  galatTanggal = "",
+  tanggalTerkunci = false,
 }) => {
   const isLocked = convertBooleanToString(semesterData.is_locked) === "true";
 
   const handleLocalChange = (event) => {
+    if (isSubmitting) return;
     const { name, value } = event.target;
 
     // Guard: tidak boleh aktif + terkunci
@@ -107,7 +113,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={isLocked}
+            disabled={isLocked || isSubmitting}
           >
             <MenuItem value="">Pilih Semester</MenuItem>
             {semesterOptions.map((option) => (
@@ -130,7 +136,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={loadingTahun || isLocked}
+            disabled={loadingTahun || isLocked || isSubmitting}
           >
             <MenuItem value="">
               {loadingTahun ? "Memuat tahun ajaran..." : "Pilih Tahun Ajaran (Terbuka)"}
@@ -149,10 +155,10 @@ const SemesterAjaranEditForm = ({
           )}
         </Grid>
 
-        {/* Status Aktif */}
+        {/* Status Semester */}
         <Grid size={{ xs: 12, md: 6 }}>
           <CustomFormLabel htmlFor="is_aktif" sx={{ mt: 1.85 }}>
-            Status Aktif
+            Status Semester
           </CustomFormLabel>
           <CustomSelect
             id="is_aktif"
@@ -161,7 +167,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
-            disabled={isLocked}
+            disabled={isLocked || isSubmitting}
           >
             {isAktifOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -183,6 +189,7 @@ const SemesterAjaranEditForm = ({
             onChange={handleLocalChange}
             fullWidth
             required
+            disabled={isSubmitting}
           >
             {isLockedOptions.map((option) => (
               <MenuItem key={option.value} value={option.value}>
@@ -192,11 +199,23 @@ const SemesterAjaranEditForm = ({
           </CustomSelect>
         </Grid>
 
+        {/* Tanggal semester */}
+        <IsianTanggalSemester
+          nilai={{
+            tanggal_mulai: semesterData.tanggal_mulai,
+            tanggal_selesai: semesterData.tanggal_selesai,
+          }}
+          onChange={handleLocalChange}
+          disabled={isLocked || tanggalTerkunci || isSubmitting}
+          keterangan={keteranganTanggal}
+          galat={galatTanggal}
+        />
+
         {/* Tombol */}
         <Grid size={{ xs: 12 }}>
           <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 3 }}>
-            <SubmitButton type="submit">Simpan</SubmitButton>
-            <CancelButton onClick={handleCancel}>Batal</CancelButton>
+            <SubmitButton isLoading={isSubmitting}>Simpan</SubmitButton>
+            <CancelButton onClick={handleCancel} />
           </Box>
         </Grid>
       </Grid>

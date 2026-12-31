@@ -18,6 +18,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const getStatusChipProps = (status) => {
   const s = String(status || '').toUpperCase();
@@ -25,13 +26,6 @@ const getStatusChipProps = (status) => {
   if (s === 'DRAFT') return { label: 'DRAFT', color: 'default' };
   if (s === 'CLOSED') return { label: 'CLOSED', color: 'warning' };
   return { label: s || '-', color: 'default' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const PpdbWaveTable = ({
@@ -48,6 +42,7 @@ const PpdbWaveTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -205,7 +200,7 @@ const PpdbWaveTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={8}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
@@ -213,7 +208,6 @@ const PpdbWaveTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

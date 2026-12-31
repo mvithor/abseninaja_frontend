@@ -3,7 +3,7 @@ import {
   Box,
   CircularProgress,
 } from "@mui/material";
-import { TimePicker } from "@mui/x-date-pickers";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
@@ -37,21 +37,13 @@ const PengaturanJamEditForm = ({
             <CustomFormLabel htmlFor={field} sx={{ mt: 1.85 }}>
               {getFieldLabel(field)}
             </CustomFormLabel>
-            <TimePicker
-                ampm={false}
-                disableMaskedInput
-                value={jamData[field] ? new Date(`1970-01-01T${jamData[field]}`) : null}
-                onChange={(value) => handleTimeChange(field, value)}
-                desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-                enableAccessibleFieldDOMStructure={false}
-                slotProps={{
-                    textField: {
-                    fullWidth: true,
-                    size: 'medium',
-                    required: true,
-                    },
-                }}
-                />
+            <PemilihJam
+              id={field}
+              name={field}
+              value={jamData[field] ? new Date(`1970-01-01T${jamData[field]}`) : null}
+              onChange={(value) => handleTimeChange(field, value)}
+              required
+            />
           </Grid>
         ))}
       </Grid>

@@ -48,7 +48,7 @@ const highlightVariables = (text) => {
 
 const WaTemplateList = () => {
     const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -60,11 +60,7 @@ const WaTemplateList = () => {
 
     const { data: template = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['template'],
-        queryFn: fetchWaTemplate,
-        onError: (error) => {
-            const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-            setError(errorMessage);
-        }
+        queryFn: fetchWaTemplate
     });
 
     const deleteMutation = useMutation({
@@ -73,7 +69,7 @@ const WaTemplateList = () => {
             return response.data;
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries(['template']); 
+            queryClient.invalidateQueries({ queryKey: ['template'] }); 
             setSuccess(data.msg || "Template WhatsApp berhasil dihapus"); 
             setTimeout(() => setSuccess(""), 3000);
         },
@@ -194,7 +190,7 @@ const WaTemplateList = () => {
             >
                 <DialogContent>
                     <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                        Apakah Anda yakin ingin menghapus template WhatsApp?
+                        Hapus template WhatsApp ini?
                     </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -208,7 +204,7 @@ const WaTemplateList = () => {
                     </Button>
                     <DeleteButton
                         onClick={handleDelete}
-                        isLoading={deleteMutation.isLoading}
+                        isLoading={deleteMutation.isPending}
                     >
                         Hapus
                     </DeleteButton>

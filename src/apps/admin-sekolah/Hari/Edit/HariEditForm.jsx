@@ -3,31 +3,18 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
+  FormHelperText,
 } from "@mui/material";
 import { IconCalendar } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers";
+import { KATEGORI_HARI, TIPE_HARI_LAMA, TIPE_HARI_POLA, adalahBarisLama, tanggalLamaKeYMD } from "../aturanHari.js";
+import { formatTanggal } from "src/apps/agenda-akademik/aturanAgenda";
+import PemberitahuanAgenda from "../PemberitahuanAgenda";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
-
-const kategoriHariOptions = [
-    { value: "KBM", label: "KBM" },
-    { value: "Ekstrakurikuler", label: "Ekstrakurikuler" },
-    { value: "Libur", label: "Libur" },
-    { value: "Pulang Cepat", label: "Pulang Cepat" },
-];
-
-const tipeHariOptions = [
-    { value: "Reguler", label: "Reguler" },
-    { value: "Akhir Pekan", label: "Akhir Pekan" },
-    { value : "Libur Khusus", label: "Libur Khusus"}
-];
 
 const isAktifOptions = [
     { value: 'true', label: "Aktif" },
@@ -37,7 +24,6 @@ const isAktifOptions = [
 const HariEditForm = ({ 
     hariData,
     handleChange,
-    handleDateChange,
     handleSubmit,
     handleCancel,
     isLoading
@@ -51,9 +37,15 @@ const HariEditForm = ({
         );
     }
 
+    const barisLama = adalahBarisLama(hariData);
+    const tipeTersedia = barisLama ? TIPE_HARI_LAMA : TIPE_HARI_POLA;
+
     return (
         <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
             <Grid container spacing={2} rowSpacing={1}>
+                <Grid size={{ xs: 12 }} sx={{ mt: 4 }}>
+                    <PemberitahuanAgenda />
+                </Grid>
                 <Grid size={{ xs: 12, sm: 6 }}>
                     <CustomFormLabel htmlFor="nama_hari" sx={{ mt: 1.85 }}>Nama Hari</CustomFormLabel>
                     <CustomOutlinedInput
@@ -81,9 +73,9 @@ const HariEditForm = ({
                         required
                     >
                         <MenuItem value="">Pilih Kategori</MenuItem>
-                        {kategoriHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {KATEGORI_HARI.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
@@ -99,36 +91,25 @@ const HariEditForm = ({
                         required
                     >
                         <MenuItem value="">Pilih Tipe</MenuItem>
-                        {tipeHariOptions.map((option) => (
-                            <MenuItem key={option.value} value={option.value}>
-                                {option.label}
+                        {tipeTersedia.map((nilai) => (
+                            <MenuItem key={nilai} value={nilai}>
+                                {nilai}
                             </MenuItem>
                         ))}
                     </CustomSelect>
                 </Grid>
-                {hariData.tipe_hari === "Libur Khusus" && (
+                {barisLama && (
                     <Grid size={{ xs: 12, sm: 6 }}>
                         <CustomFormLabel htmlFor="tanggal_khusus" sx={{ mt: 1.85 }}>Tanggal Khusus</CustomFormLabel>
-                        <LocalizationProvider dateAdapter={AdapterDateFns}>
-                        <DatePicker
-                            value={hariData.tanggal_khusus || null}
-                            onChange={handleDateChange}
-                            placeholder="Tanggal Khusus"
-                            slotProps={{
-                                textField: {
-                                fullWidth: true,
-                                size: 'medium',
-                                required: true,
-                                InputProps: {
-                                    sx: {
-                                    height: '46px',
-                                    paddingHorizontal: 0,
-                                    },
-                                },
-                                },
-                            }}
-                            />
-                        </LocalizationProvider>
+                        <CustomOutlinedInput
+                            id="tanggal_khusus"
+                            value={formatTanggal(tanggalLamaKeYMD(hariData.tanggal_khusus))}
+                            inputProps={{ readOnly: true, "aria-describedby": "keterangan-tanggal-khusus" }}
+                            fullWidth
+                        />
+                        <FormHelperText id="keterangan-tanggal-khusus">
+                            Data lama, rapikan lewat Agenda Akademik.
+                        </FormHelperText>
                     </Grid>
                 )}
 

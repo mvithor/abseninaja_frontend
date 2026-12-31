@@ -1,8 +1,3 @@
-import img1 from 'src/assets/images/profile/user-1.jpg';
-import img2 from 'src/assets/images/profile/user-2.jpg';
-import img3 from 'src/assets/images/profile/user-3.jpg';
-import img4 from 'src/assets/images/profile/user-4.jpg';
-
 import icon1 from 'src/assets/images/svgs/icon-account.svg';
 
 import ddIcon1 from 'src/assets/images/svgs/icon-dd-chat.svg';
@@ -14,58 +9,16 @@ import ddIcon6 from 'src/assets/images/svgs/icon-dd-lifebuoy.svg';
 import ddIcon7 from 'src/assets/images/svgs/icon-dd-message-box.svg';
 import ddIcon8 from 'src/assets/images/svgs/icon-dd-application.svg';
 
-const notifications = [
-    {
-      avatar: img1,
-      title: 'Roman Joined the Team!',
-      subtitle: 'Congratulate him',
-    },
-    {
-      avatar: img2,
-      title: 'New message received',
-      subtitle: 'Salma sent you new message',
-    },
-    {
-      avatar: img3,
-      title: 'New Payment received',
-      subtitle: 'Check your earnings',
-    },
-    {
-      avatar: img4,
-      title: 'Jolly completed tasks',
-      subtitle: 'Assign her new tasks',
-    },
-    {
-      avatar: img1,
-      title: 'Roman Joined the Team!',
-      subtitle: 'Congratulate him',
-    },
-    {
-      avatar: img2,
-      title: 'New message received',
-      subtitle: 'Salma sent you new message',
-    },
-    {
-      avatar: img3,
-      title: 'New Payment received',
-      subtitle: 'Check your earnings',
-    },
-    {
-      avatar: img4,
-      title: 'Jolly completed tasks',
-      subtitle: 'Assign her new tasks',
-    },
-  ];
-  
   //
   // Profile dropdown
   //
   
+  // Hanya tautan yang benar-benar ada rutenya. "My Profile" (/dashboard/admin/account-settings) tidak punya halaman.
   const profileAdmin = [
     {
-      href: '/dashboard/admin/account-settings',
-      title: 'My Profile',
-      subtitle: 'Account Settings',
+      href: '/akun/ganti-password',
+      title: 'Ganti Password',
+      subtitle: 'Ubah password akun',
       icon: icon1,
     },
   ]
@@ -167,4 +120,4 @@ const notifications = [
     },
   ];
   
-  export { notifications, profileAdmin, profileSiswa, pageLinks, appsLink };
+  export { profileAdmin, profileSiswa, pageLinks, appsLink };

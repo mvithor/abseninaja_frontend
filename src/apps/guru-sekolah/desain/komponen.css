@@ -1,0 +1,53 @@
+/* Komponen bersama Tugas, Penilaian, Nilai, dan Unduh guru (rancangan guru.html), dibatasi ke .kp. */
+
+/* kotak nilai */
+.kp .inp.kn{flex:none;width:76px;padding:0 8px;text-align:center;font-variant-numeric:tabular-nums}
+.kp .inp.kn.kn-putus{border-style:dashed}
+.kp .inp.kn.kn-ubah{border-style:solid;border-color:var(--m500);box-shadow:0 0 0 2px var(--m200)}
+.kp .inp.kn.kn-bawah{border-color:var(--alpa);background:var(--alpa-l)}
+.kp .inp.kn[aria-invalid=true]{border-color:var(--alpa);box-shadow:0 0 0 2px var(--alpa)}
+.kp .inp.kn:disabled{color:var(--t7)}
+.kp .inp.kn:disabled:not(.kn-bawah){background:var(--kb)}
+
+/* bilah simpan */
+.kp .bs{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 0 2px;border-top:1px solid var(--gr);background:var(--kp)}
+.kp .bs.bs-ada,.kp .bs.bs-form{position:sticky;bottom:0;z-index:5}
+.kp .bs.bs-form{padding:16px 0}
+.kp .bs .bs-ket{margin-right:auto;color:var(--t5);font-size:13px}
+
+/* panel samping */
+.ps-kertas.MuiPaper-root{max-width:100vw;border-radius:16px 0 0 16px;background-image:none;background:var(--kp);overflow:hidden}
+.kp.ps{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--kp);color:var(--t9);font-family:'Open Sans',sans-serif}
+.kp .ps-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:28px 28px 12px}
+.kp .ps-h h2{margin:0;font:600 18px/1.4 'Poppins',sans-serif}
+.kp .ps-h p{margin:2px 0 0;font-size:15px;color:var(--t5)}
+.kp .ps-x{flex:0 0 44px;width:44px;height:44px;margin:-8px -10px 0 0;border:0;border-radius:var(--r-btn);background:transparent;color:var(--t7);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.kp .ps-x:hover{background:var(--kb)}
+.kp .ps-x:focus-visible{outline:3px solid var(--m300);outline-offset:2px}
+.kp .ps-b{flex:1;min-height:0;overflow:auto;padding:12px 28px 20px}
+.kp .ps-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 28px 28px}
+
+/* pilih tujuan pembelajaran */
+.kp .ptp{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kp .kq.ptp-cari{flex:none;max-width:360px}
+.kp .ptp-kolom{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));align-items:start;gap:16px}
+.kp .ptp-bab{display:flex;flex-direction:column;gap:8px;min-width:0}
+.kp .ptp-bab h3{margin:4px 0 0;color:var(--t5);font:600 13px/1.4 'Poppins',sans-serif}
+.kp .ptp-pil{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.5 'Open Sans',sans-serif;text-align:left;cursor:pointer}
+.kp .ptp-pil:hover{background:var(--kb)}
+.kp .ptp-pil>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.kp .ptp-pil>i{display:flex;flex:0 0 16px;color:var(--m600);visibility:hidden}
+.kp .ptp-pil[aria-pressed=true]{border-color:var(--m500);background:var(--m50)}
+.kp .ptp-pil[aria-pressed=true]>i{visibility:visible}
+.kp .ptp-pil:disabled{opacity:.55;cursor:not-allowed}
+.kp .ptp-ket{margin:0;font-size:13px;color:var(--t5)}
+
+@media (max-width:767px){
+  .ps-kertas.MuiPaper-root{width:100%;max-height:92vh;border-radius:12px 12px 0 0}
+  .kp .ps-h{padding:12px 20px 8px}
+  .kp .ps-b{padding:8px 20px 16px}
+  .kp .ps-f{padding:12px 20px calc(20px + env(safe-area-inset-bottom,0px))}
+  .kp .bs .bs-ket{flex:1 1 100%}
+  .kp .bs.bs-form .btn-p,.kp .bs.bs-form .btn-s{flex:1 1 0;padding:0 10px}
+  .kp .bs.bs-ada .btn-p{flex:1}
+}

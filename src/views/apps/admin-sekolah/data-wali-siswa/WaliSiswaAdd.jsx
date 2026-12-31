@@ -19,8 +19,8 @@ const WaliSiswaAdd = () => {
     };
 
     return (
-        <PageContainer title="Tambah Wali Siswa" description="Tambah Wali Siswa">
-            <ParentCard title="Tambah Wali Siswa">
+        <PageContainer title="Tambah Wali Murid" description="Tambah Wali Murid">
+            <ParentCard title="Tambah Wali Murid">
                 <Alerts error={error} success={success} />
 
                 <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3, mt: -1 }}>

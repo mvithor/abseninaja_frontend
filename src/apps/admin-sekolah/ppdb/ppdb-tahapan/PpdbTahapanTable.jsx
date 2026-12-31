@@ -20,18 +20,12 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const getActiveChipProps = (isActive) => {
   if (isActive === true) return { label: 'AKTIF', color: 'success' };
   if (isActive === false) return { label: 'NONAKTIF', color: 'default' };
   return { label: '-', color: 'default' };
-};
-
-const formatDateTime = (val) => {
-  if (!val) return '-';
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 };
 
 const PpdbTahapanTable = ({
@@ -48,6 +42,7 @@ const PpdbTahapanTable = ({
   isError,
   errorMessage
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const baseIndex = rowsPerPage === -1 ? 0 : page * rowsPerPage;
 
   return (
@@ -202,7 +197,7 @@ const PpdbTahapanTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 20, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={8}
                 count={totalCount}
                 rowsPerPage={rowsPerPage}
@@ -210,7 +205,6 @@ const PpdbTahapanTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>

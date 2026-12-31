@@ -19,8 +19,8 @@ const SiswaAdd = () => {
     };
 
     return (
-        <PageContainer title="Tambah Siswa" description="Tambah Siswa">
-            <ParentCard title="Tambah Siswa">
+        <PageContainer title="Tambah Murid" description="Tambah Murid">
+            <ParentCard title="Tambah Murid">
                 <Alerts error={error} success={success} />
 
                 <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3, mt: -1 }}>

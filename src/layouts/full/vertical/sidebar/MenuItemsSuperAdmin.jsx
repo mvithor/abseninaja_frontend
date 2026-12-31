@@ -4,6 +4,10 @@ import {
     IconHealthRecognition,
     IconTargetArrow,
     IconDashboard,
+    IconSchool,
+    IconDeviceMobile,
+    IconCalendarOff,
+    IconCashBanknote,
   } from '@tabler/icons-react';
   
 import { uniqueId } from 'lodash';
@@ -51,6 +55,36 @@ import { uniqueId } from 'lodash';
                 href: '/dashboard/super-admin/pendaftaran-sekolah/tambah',
             },
         ],
+    },
+    {
+        id: uniqueId(),
+        title: 'Fitur Tambahan Sekolah',
+        icon: IconHealthRecognition,
+        href: '/dashboard/super-admin/fitur-tambahan',
+    },
+    {
+        id: uniqueId(),
+        title: 'Guru Mandiri',
+        icon: IconSchool,
+        href: '/dashboard/super-admin/guru-mandiri',
+    },
+    {
+        id: uniqueId(),
+        title: 'Libur Nasional',
+        icon: IconCalendarOff,
+        href: '/dashboard/super-admin/libur-nasional',
+    },
+    {
+        id: uniqueId(),
+        title: 'Versi Aplikasi',
+        icon: IconDeviceMobile,
+        href: '/dashboard/super-admin/versi-aplikasi',
+    },
+    {
+        id: uniqueId(),
+        title: 'Persetujuan Kantin',
+        icon: IconCashBanknote,
+        href: '/dashboard/super-admin/kantin-persetujuan',
     },
     {
         id: uniqueId(),

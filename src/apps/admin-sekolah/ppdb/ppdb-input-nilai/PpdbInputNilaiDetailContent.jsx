@@ -28,24 +28,7 @@ import {
   IconLock,
   IconEdit,
 } from "@tabler/icons-react";
-
-const fmtDateTime = (val) => {
-  if (!val) return "-";
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
-  } catch {
-    return "-";
-  }
-};
+import { OPSI_RINCI, useFormatWaktuPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
 
@@ -214,6 +197,8 @@ const PpdbInputNilaiDetailContent = ({
   onSubmitNilai,
   onReopen,
 }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const d = useMemo(() => detail || {}, [detail]);
 
   const application = useMemo(() => d?.Application || {}, [d]);
@@ -499,9 +484,9 @@ const PpdbInputNilaiDetailContent = ({
                     label="Waktu Sesi"
                     value={
                       <>
-                        <b>{session?.start_at ? `${fmtDateTime(session.start_at)} WIB` : "-"}</b>{" "}
+                        <b>{session?.start_at ? `${fmtDateTime(session.start_at)} ${labelZona}` : "-"}</b>{" "}
                         s/d{" "}
-                        <b>{session?.end_at ? `${fmtDateTime(session.end_at)} WIB` : "-"}</b>
+                        <b>{session?.end_at ? `${fmtDateTime(session.end_at)} ${labelZona}` : "-"}</b>
                       </>
                     }
                   />
@@ -526,7 +511,7 @@ const PpdbInputNilaiDetailContent = ({
                   />
                   <MetaRow
                     label="Check-in At"
-                    value={attendance?.checkin_at ? `${fmtDateTime(attendance.checkin_at)} WIB` : "-"}
+                    value={attendance?.checkin_at ? `${fmtDateTime(attendance.checkin_at)} ${labelZona}` : "-"}
                   />
                   <MetaRow
                     label="Score (Result)"
@@ -538,7 +523,7 @@ const PpdbInputNilaiDetailContent = ({
                   />
                   <MetaRow
                     label="Graded At"
-                    value={result?.graded_at ? `${fmtDateTime(result.graded_at)} WIB` : "-"}
+                    value={result?.graded_at ? `${fmtDateTime(result.graded_at)} ${labelZona}` : "-"}
                   />
                   <MetaRow
                     label="Graded By"

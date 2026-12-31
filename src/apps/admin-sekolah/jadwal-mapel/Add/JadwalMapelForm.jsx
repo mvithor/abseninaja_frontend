@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Box, MenuItem, Typography, Button } from "@mui/material";
+import { Alert, Box, MenuItem, Typography, Button } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
@@ -8,12 +8,17 @@ import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
+import { isiKacaRingan } from "src/components/glass/glassGaya";
+import KeteranganNonKbm from "src/apps/admin-sekolah/jadwal-mapel/KeteranganNonKbm";
+import { susunNonKbmHari } from "src/apps/admin-sekolah/jadwal-mapel/barisNonKbm";
+import { muatUlangAngkaDasbor } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
+import { useLayar, useKonfigSemester } from 'src/portals/konteksLayar';
 
 const SlotRow = ({
   namaHari,
   index,
   slot,
-  hariIdStr,
   waktuOptionsHariIniFiltered,
   usedTakenSetForDay,
   findWaktuById,
@@ -26,7 +31,6 @@ const SlotRow = ({
 }) => {
   const kategori = slot.kategori_waktu || findWaktuById(slot.waktu_id)?.kategori_waktu;
   const isKBM = kategori === "KBM";
-  const hid = hariIdStr;
 
   const guruByOffering =
     guruByOfferingMap.get((slot.offering_id ?? "").toString().trim()) || [];
@@ -70,6 +74,13 @@ const SlotRow = ({
           })}
         </CustomSelect>
       </Grid>
+
+      {/* Jam non-KBM: jelaskan mengapa offering dan guru tidak ada */}
+      {kategori && !isKBM && (
+        <Grid size={{ xs: 12, sm: 8 }}>
+          <KeteranganNonKbm />
+        </Grid>
+      )}
 
       {/* Offering */}
       {isKBM && (
@@ -138,17 +149,18 @@ const SlotRow = ({
 
 const JadwalMapelForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('jadwal-mapel');
+  const konfigSemester = useKonfigSemester();
   const queryClient = useQueryClient();
   const [selectedClass, setSelectedClass] = useState("");
   const [formState, setFormState] = useState({});
+  // Galat simpan ditulis juga di atas tombol Simpan: pesan di puncak halaman berada di luar layar pada form panjang.
+  const [galatSimpan, setGalatSimpan] = useState("");
 
   const fetchData = async (url) => (await axiosInstance.get(url)).data.data;
 
   // 🔹 Dropdown Kelas
-  const { data: kelasOptions = [] } = useQuery({
-    queryKey: ["kelasOptions"],
-    queryFn: () => fetchData("/api/v1/admin-sekolah/dropdown/kelas"),
-  });
+  const { data: kelasOptions = [] } = useQuery(opsiKelasDropdown(axiosInstance));
 
   // 🔹 Dropdown Waktu (per sekolah, berisi hari_id di tiap item)
   const { data: waktuOptions = [] } = useQuery({
@@ -177,7 +189,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     queryFn: () => fetchData(`/api/v1/admin-sekolah/dropdown/hari?kelas_id=${selectedClass}`),
   });
 
-  const { data: hariTersedia = [] } = useQuery({
+  const { data: hariTersediaData } = useQuery({
     queryKey: ["hariTersedia", selectedClass],
     enabled: !!selectedClass,
     queryFn: async () => {
@@ -186,15 +198,21 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
       );
       return res.data.data.map((h) => h.nama_hari);
     },
-    onSuccess: (data) => {
-      const initial = {};
-      data.forEach((h) => (initial[h] = []));
-      setFormState(initial);
-    },
   });
+  const hariTersedia = useMemo(() => hariTersediaData ?? [], [hariTersediaData]);
+
+  // v5: onSuccess pada useQuery dihapus. Form direset saat daftar hari tersedia berganti
+  // (ganti kelas). Referensi data stabil selama isinya sama, jadi refetch saat jendela
+  // kembali fokus tidak lagi menghapus isian yang sedang dikerjakan (di v4 onSuccess ikut jalan).
+  useEffect(() => {
+    if (!hariTersediaData) return;
+    const initial = {};
+    hariTersediaData.forEach((h) => (initial[h] = []));
+    setFormState(initial);
+  }, [hariTersediaData]);
 
   // === Ambil "terpakai" per-hari (KBM+Non-KBM) dalam SATU query supaya hooks tidak dinamis ===
-  const { data: takenPerDay = {} } = useQuery({
+  const { data: takenPerDay, isError: isTakenError } = useQuery({
     queryKey: ["takenPerDay", selectedClass, (hariAktif || []).map(h => h.id).join(",")],
     enabled: !!selectedClass && (hariAktif || []).length > 0,
     queryFn: async () => {
@@ -214,6 +232,9 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
       return Object.fromEntries(results); // { '1': {set, items}, ... }
     },
   });
+
+  // Sebelum daftar terpakai tiba, semua jam non-KBM terlihat kosong dan akan terkirim ulang.
+  const menungguTerpakai = !!selectedClass && takenPerDay === undefined;
 
   // helper
   const findWaktuById = (id) => waktuOptions.find((w) => String(w.id) === String(id));
@@ -295,6 +316,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
   };
 
   const removeSlot = (day, index) => {
+    setGalatSimpan("");
     const updated = [...formState[day]];
     updated.splice(index, 1);
     setFormState((prev) => ({ ...prev, [day]: updated }));
@@ -302,6 +324,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
   // Perubahan nilai
   const handleJadwalChange = (day, index, field, value) => {
+    setGalatSimpan("");
     setFormState((prev) => {
       const list = [...(prev[day] || [])];
 
@@ -375,58 +398,39 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
     return lines.join("\n");
   };
 
-  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM')
+  // 🔧 Helper: auto-append Non-KBM berdasarkan definisi "waktu" (kategori_waktu != 'KBM'); aturannya di barisNonKbm.js
   const buildNonKbmPayloadForDay = (hariNama) => {
-    const hariObj = (hariAktif || []).find((h) => h.nama_hari === hariNama);
-    if (!hariObj) return [];
-
-    const hid = String(hariObj.id);
-    const waktuHariIni = waktuByHari.get(hid) || [];
-    const takenSetAll = usedByDay.get(hid) || new Set();
-
-    // Semua slot Non-KBM untuk hari tsb
-    const nonKbmWaktu = waktuHariIni.filter((w) => w.kategori_waktu !== "KBM");
-
-    // Jangan kirim yang sudah ada di DB atau sudah dipilih lokal
-    const localPicked = new Set(
-      (formState[hariNama] || [])
-        .map((s) => String(s.waktu_id))
-        .filter(Boolean)
-    );
-
-    const payload = [];
-    for (const w of nonKbmWaktu) {
-      const wid = String(w.id);
-      if (takenSetAll.has(wid)) continue;   // sudah ada
-      if (localPicked.has(wid)) continue;   // user kebetulan memilih
-      payload.push({
-        hari_id: hariObj.id,
-        waktu_id: w.id,
-        offering_id: null,
-        guru_id: null,
-      });
-    }
-    return payload;
+    const hari = (hariAktif || []).find((h) => h.nama_hari === hariNama);
+    return susunNonKbmHari({
+      hari,
+      waktu: waktuOptions,
+      terpakai: usedByDay.get(String(hari?.id)),
+      dipilih: (formState[hariNama] || []).map((slot) => slot.waktu_id),
+    });
   };
 
   // Submit
   const mutation = useMutation({
     mutationFn: async (newJadwal) =>
-      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal)).data,
+      (await axiosInstance.post("/api/v1/admin-sekolah/jadwal-mapel", newJadwal, konfigSemester)).data,
     onSuccess: (res) => {
       setSuccess(res.msg);
-      queryClient.invalidateQueries(["jadwalMapel"]);
-      setTimeout(() => navigate("/dashboard/admin-sekolah/jadwal-mapel"), 2500);
+      queryClient.invalidateQueries({ queryKey: ["jadwal-mapel-paged"] });
+      muatUlangAngkaDasbor(queryClient);
+      setTimeout(() => navigate(layar.alamat('jadwal-mapel')), 2500);
     },
     onError: (err) => {
       const message = extractErrorMessage(err);
       setError(message);
+      setGalatSimpan(message);
       setTimeout(() => setError(""), 6000);
     },
   });
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (menungguTerpakai) return;
+    setGalatSimpan("");
 
     // 1) Item dari input user (hanya valid)
     const jadwalItems = (hariTersedia || []).flatMap((hariNama) => {
@@ -451,6 +455,17 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
         });
     });
 
+    // Server menolak jam bermata pelajaran tanpa guru dengan pesan teknis: dicegah di sini.
+    const tanpaGuru = jadwalItems.find((item) => item.offering_id && !item.guru_id);
+    if (tanpaGuru) {
+      const nama = (hariAktif || []).find((h) => h.id === tanpaGuru.hari_id)?.nama_hari;
+      const pesan = `Pilih guru untuk setiap jam pelajaran hari ${nama} yang mata pelajarannya sudah diisi.`;
+      setError(pesan);
+      setGalatSimpan(pesan);
+      setTimeout(() => setError(""), 6000);
+      return;
+    }
+
     // 2) AUTO: tambahkan Non-KBM (offering_id & guru_id = null) berdasarkan definisi "waktu"
     const autoNonKbm = (hariTersedia || []).flatMap((hariNama) =>
       buildNonKbmPayloadForDay(hariNama)
@@ -472,7 +487,7 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
           <CustomFormLabel>Pilih Kelas</CustomFormLabel>
           <CustomSelect
             value={selectedClass}
-            onChange={(e) => setSelectedClass(e.target.value)}
+            onChange={(e) => { setGalatSimpan(""); setSelectedClass(e.target.value); }}
             fullWidth
             required
             displayEmpty
@@ -553,12 +568,12 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
 
           return (
             <Grid key={namaHari} size={{ xs: 12 }}>
-              <Box sx={{ border: "1px solid #e0e0e0", borderRadius: 1, p: 2, backgroundColor: "#fff" }}>
+              <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1, p: 2, bgcolor: isiKacaRingan }}>
                 <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                   <Typography variant="h6" fontWeight="bold">{namaHari}</Typography>
                   <Button
                     variant="contained"
-                    sx={{ background: "#2F327D", textTransform: "none", borderRadius: 1 }}
+                    sx={{ color: "#fff", background: "#2F327D", textTransform: "none", borderRadius: 1 }}
                     onClick={() => addSlot(namaHari)}
                     disabled={addBtnDisabled}
                   >
@@ -584,7 +599,6 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
                       namaHari={namaHari}
                       index={index}
                       slot={slot}
-                      hariIdStr={hid}
                       waktuOptionsHariIniFiltered={buildFilteredOptionsForSlot(slot)}
                       usedTakenSetForDay={takenSetAll}
                       findWaktuById={findWaktuById}
@@ -602,8 +616,20 @@ const JadwalMapelForm = ({ setSuccess, setError }) => {
           );
         })}
 
+        {menungguTerpakai && isTakenError && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error">Gagal memuat jam yang sudah terpakai. Muat ulang halaman.</Alert>
+          </Grid>
+        )}
+
+        {galatSimpan && (
+          <Grid size={{ xs: 12 }}>
+            <Alert severity="error" role="alert" sx={{ whiteSpace: "pre-line" }}>{galatSimpan}</Alert>
+          </Grid>
+        )}
+
         <Grid size={{ xs: 12 }} sx={{ display: "flex", gap: 2 }}>
-          <SubmitButton isLoading={mutation.isLoading}>Simpan</SubmitButton>
+          <SubmitButton isLoading={mutation.isPending} disabled={menungguTerpakai}>Simpan</SubmitButton>
           <CancelButton onClick={() => navigate(-1)}>Batal</CancelButton>
         </Grid>
       </Grid>

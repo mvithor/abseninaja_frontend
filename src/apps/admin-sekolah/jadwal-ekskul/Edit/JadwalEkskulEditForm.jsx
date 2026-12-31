@@ -1,5 +1,5 @@
 import { Box, CircularProgress, MenuItem } from "@mui/material";
-import { TimePicker } from "@mui/x-date-pickers";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
@@ -130,46 +130,30 @@ const JadwalEkskulEditForm = ({
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                     <CustomFormLabel htmlFor="jam_mulai" sx={{ mt: 1.85 }}>Jam Mulai</CustomFormLabel>
-                    <TimePicker
-                        ampm={false}
-                        disableMaskedInput
+                    <PemilihJam
+                        id="jam_mulai"
+                        name="jam_mulai"
                         value={
                             jadwalEkskulData.jam_mulai
                             ? new Date(`1970-01-01T${jadwalEkskulData.jam_mulai.replace('.', ':')}`)
                             : null
                         }
                         onChange={(value) => handleTimeChange("jam_mulai", value)}
-                        desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-                        enableAccessibleFieldDOMStructure={false}
-                        slotProps={{
-                            textField: {
-                            fullWidth: true,
-                            size: "medium",
-                            required: true,
-                            },
-                        }}
+                        required
                     />
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                     <CustomFormLabel htmlFor="jam_selesai" sx={{ mt: 1.85 }}>Jam Selesai</CustomFormLabel>
-                    <TimePicker
-                        ampm={false}
-                        disableMaskedInput
+                    <PemilihJam
+                        id="jam_selesai"
+                        name="jam_selesai"
                         value={
                             jadwalEkskulData.jam_selesai
                             ? new Date(`1970-01-01T${jadwalEkskulData.jam_selesai.replace('.', ':')}`)
                             : null
                         }
                         onChange={(value) => handleTimeChange("jam_selesai", value)}
-                        desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-                        enableAccessibleFieldDOMStructure={false}
-                        slotProps={{
-                            textField: {
-                            fullWidth: true,
-                            size: "medium",
-                            required: true,
-                            },
-                        }}
+                        required
                     />
                 </Grid>
             </Grid>

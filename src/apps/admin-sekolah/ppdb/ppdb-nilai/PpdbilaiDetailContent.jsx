@@ -27,24 +27,7 @@ import {
   IconAlertTriangle,
   IconCircleCheck,
 } from "@tabler/icons-react";
-
-const fmtDateTime = (val) => {
-  if (!val) return "-";
-  try {
-    const d = new Date(val);
-    if (Number.isNaN(d.getTime())) return "-";
-    return new Intl.DateTimeFormat("id-ID", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "short",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(d);
-  } catch {
-    return "-";
-  }
-};
+import { OPSI_RINCI, useFormatWaktuPpdb, useWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
 
@@ -157,6 +140,8 @@ const toPct = (num, den) => {
 };
 
 const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
+  const fmtDateTime = useFormatWaktuPpdb(OPSI_RINCI);
+  const { labelZona } = useWaktuPpdb();
   const [tab, setTab] = useState(0);
 
   const d = useMemo(() => detail || {}, [detail]);
@@ -294,11 +279,11 @@ const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
                     label="Status Pendaftaran"
                     value={<Chip size="small" label={appStatus.label} color={appStatus.color} />}
                   />
-                  <MetaRow label="Submitted" value={`${fmtDateTime(application?.submitted_at)} WIB`} />
-                  <MetaRow label="Finalized" value={`${fmtDateTime(application?.finalized_at)} WIB`} />
-                  <MetaRow label="Verified" value={`${fmtDateTime(application?.verified_at)} WIB`} />
-                  <MetaRow label="Accepted" value={`${fmtDateTime(application?.accepted_at)} WIB`} />
-                  <MetaRow label="Rejected" value={`${fmtDateTime(application?.rejected_at)} WIB`} />
+                  <MetaRow label="Submitted" value={`${fmtDateTime(application?.submitted_at)} ${labelZona}`} />
+                  <MetaRow label="Finalized" value={`${fmtDateTime(application?.finalized_at)} ${labelZona}`} />
+                  <MetaRow label="Verified" value={`${fmtDateTime(application?.verified_at)} ${labelZona}`} />
+                  <MetaRow label="Accepted" value={`${fmtDateTime(application?.accepted_at)} ${labelZona}`} />
+                  <MetaRow label="Rejected" value={`${fmtDateTime(application?.rejected_at)} ${labelZona}`} />
                 </TableBody>
               </Table>
             </Grid>
@@ -458,9 +443,9 @@ const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
                             Sesi: {t?.session?.title || "-"}
                           </Typography>
                           <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
-                            {t?.session?.start_at ? `${fmtDateTime(t.session.start_at)} WIB` : "-"}{" "}
+                            {t?.session?.start_at ? `${fmtDateTime(t.session.start_at)} ${labelZona}` : "-"}{" "}
                             s/d{" "}
-                            {t?.session?.end_at ? `${fmtDateTime(t.session.end_at)} WIB` : "-"}
+                            {t?.session?.end_at ? `${fmtDateTime(t.session.end_at)} ${labelZona}` : "-"}
                           </Typography>
 
                           <Divider sx={{ my: 0.75 }} />
@@ -469,7 +454,7 @@ const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
                             Attendance: <b>{t?.attendance?.status || "-"}</b>
                           </Typography>
                           <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25 }}>
-                            Check-in: {t?.attendance?.checkin_at ? `${fmtDateTime(t.attendance.checkin_at)} WIB` : "-"}
+                            Check-in: {t?.attendance?.checkin_at ? `${fmtDateTime(t.attendance.checkin_at)} ${labelZona}` : "-"}
                           </Typography>
                         </TableCell>
 
@@ -500,7 +485,7 @@ const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
                               />
                               <MetaRow
                                 label="Graded At"
-                                value={t?.result?.graded_at ? `${fmtDateTime(t.result.graded_at)} WIB` : "-"}
+                                value={t?.result?.graded_at ? `${fmtDateTime(t.result.graded_at)} ${labelZona}` : "-"}
                               />
                               <MetaRow
                                 label="Catatan"
@@ -551,7 +536,7 @@ const PpdbNilaiDetailContent = ({ detail, onBack, isActionLoading }) => {
                 <MetaRow
                   key={s.key}
                   label={s.label}
-                  value={s.time ? `${fmtDateTime(s.time)} WIB` : "-"}
+                  value={s.time ? `${fmtDateTime(s.time)} ${labelZona}` : "-"}
                 />
               ))}
             </TableBody>

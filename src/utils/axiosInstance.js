@@ -1,7 +1,17 @@
 import axios from 'axios';
 import { store } from '../store/Store';
-import { setUser, clearUser } from '../store/apps/user/userSlice';
-import {jwtDecode} from 'jwt-decode';
+import { kepemilikanSesi, penyimpananSinkron } from '../store/sesiBersama';
+import { clearUser } from '../store/apps/user/userSlice';
+import isTokenExpired from './isTokenExpired';
+import {
+  buatRequestInterceptor,
+  buatResponseErrorInterceptor,
+} from './axiosInterceptors';
+import { penyimpanKunciHasilTidakPasti } from './hasilTidakPasti.js';
+import { logDev } from './konsolDev.js';
+import { identitasSesi, KUNCI_SESI } from './penjagaSesi.js';
+import { identitasDariIsi } from './kepemilikanSesi.js';
+import { catatSesiBerakhir } from './penandaSesiBerakhir.js';
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL,
@@ -9,74 +19,50 @@ const axiosInstance = axios.create({
   withCredentials: true,
 });
 
-console.log(import.meta.env.VITE_API_URL)
+// Satu jalur untuk mengeluarkan pengguna ketika sesi tidak berlaku lagi.
+// Penanda isForcingLogout mencegah banyak request paralel yang gagal bersamaan
+// memicu pengalihan berkali-kali, dan tidak dialihkan bila sudah di halaman login.
+let isForcingLogout = false;
+export const forceLogout = () => {
+  // Kepemilikan diperiksa SEBELUM clearUser: bila kunci sesi sudah milik sesi lain (tab lain masuk, atau tab ini sudah
+  // dihentikan), penulisan kosong dari clearUser dibuang adaptor penyimpanan dan tab tidak dialihkan ke ?expired, yang
+  // sesudah muat ulang akan mengosongkan sesi baru itu. Tab cukup dimuat ulang dan mengikuti sesi tersimpan.
+  let milikTab = true;
+  try {
+    milikTab = kepemilikanSesi.bolehMenghapus(identitasDariIsi(penyimpananSinkron.getItem(KUNCI_SESI)));
+  } catch {
+    milikTab = true;
+  }
+  catatSesiBerakhir(identitasSesi(store.getState().user));
+  store.dispatch(clearUser());
+  // Sudah di halaman login berarti tidak ada muat ulang halaman, jadi memori sesi dikosongkan di sini.
+  penyimpanKunciHasilTidakPasti.bersihkan();
+  if (isForcingLogout || window.location.pathname === '/login') return;
+  isForcingLogout = true;
+  if (!milikTab) {
+    window.location.reload();
+    return;
+  }
+  window.location.href = '/login?expired=true';
+};
+
+const getAccessToken = () => store.getState().user.accessToken;
 
 axiosInstance.interceptors.request.use(
-  (config) => {
-    const state = store.getState();
-    const token = state.user.accessToken;
-
-    if (token) {
-      try {
-        const decodedToken = jwtDecode(token); 
-        const currentTime = Math.floor(Date.now() / 1000);
-
-        // Periksa apakah token sudah kadaluarsa
-        if (decodedToken.exp < currentTime) {
-          store.dispatch(clearUser());
-          window.location.href = '/';
-          return Promise.reject(new Error('Token expired'));
-        }
-
-        config.headers['Authorization'] = `Bearer ${token}`;
-        config.headers['x-user-id'] = decodedToken.userId; 
-      } catch (error) {
-        console.error('Token decoding error:', error?.message || error);
-        store.dispatch(clearUser());
-        window.location.href = '/';
-        return Promise.reject(error);
-      }
-    }
-
-    return config;
-  },
+  buatRequestInterceptor({
+    getAccessToken,
+    isTokenExpired,
+    forceLogout,
+  }),
   (error) => {
-    console.error('Request Error:', error.message);
+    logDev.error('Request Error:', error.message);
     return Promise.reject(error);
   }
 );
 
 axiosInstance.interceptors.response.use(
-  (response) => {
-    const newToken = response.headers['x-access-token'];
-    if (newToken) {
-      try {
-        const decodedToken = jwtDecode(newToken);
-        store.dispatch(
-          setUser({
-            name: decodedToken.name, 
-            role: decodedToken.role,
-            userId: decodedToken.userId,
-            accessToken: newToken,
-          })
-        );
-      } catch (error) {
-        console.error('Error saat memproses token baru:', error.message);
-      }
-    }
-    return response;
-  },
-  (error) => {
-    if (error.response?.status === 401) {
-      store.dispatch(clearUser());
-      window.location.href = '/';
-    }
-
-    console.error('Response Error:', error.message);
-    return Promise.reject(error);
-  }
+  (response) => response,
+  buatResponseErrorInterceptor({ forceLogout, getAccessToken })
 );
 
 export default axiosInstance;
-
-

@@ -15,7 +15,7 @@ import {
   Paper,
   CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconUserOff } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 
 const getNamaPegawai = (row) => {
@@ -43,6 +43,7 @@ const PegawaiGuruTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
+  handleNonaktifkan,
   isLoading,
   isError,
   errorMessage
@@ -171,8 +172,16 @@ const PegawaiGuruTable = ({
                           <IconEdit width={18} />
                         </IconButton>
                       </Tooltip>
+                      <Tooltip title="Nonaktifkan" placement="bottom">
+                        <IconButton
+                          onClick={() => handleNonaktifkan(pegawaiGuru.id, getNamaPegawai(pegawaiGuru))}
+                          aria-label="Nonaktifkan pegawai"
+                        >
+                          <IconUserOff width={18} />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Hapus" placement="bottom">
-                        <IconButton onClick={() => handleDelete(pegawaiGuru.id)}>
+                        <IconButton onClick={() => handleDelete(pegawaiGuru)}>
                           <IconTrash width={18} />
                         </IconButton>
                       </Tooltip>
@@ -186,7 +195,7 @@ const PegawaiGuruTable = ({
           <TableFooter>
             <TableRow>
               <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                 colSpan={6}
                 count={safeGuru.length}
                 rowsPerPage={rowsPerPage}
@@ -194,7 +203,6 @@ const PegawaiGuruTable = ({
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
                 ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
               />
             </TableRow>
           </TableFooter>
@@ -212,6 +220,7 @@ PegawaiGuruTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
+  handleNonaktifkan: PropTypes.func.isRequired,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string

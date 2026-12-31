@@ -20,11 +20,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import { Switch, FormControlLabel } from "@mui/material";
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
 import dayjs from "dayjs";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const toIntOrNull = (val) => {
   if (val === undefined || val === null) return null;
@@ -35,56 +33,6 @@ const toIntOrNull = (val) => {
   const i = parseInt(String(n), 10);
   if (Number.isNaN(i)) return null;
   return i;
-};
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base =
-    dateVal && dateVal.isValid()
-      ? dateVal
-      : timeVal && timeVal.isValid()
-        ? timeVal
-        : null;
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
-
-const PICKER_TEXTFIELD_PROPS = {
-  fullWidth: true,
-  variant: "outlined",
-  size: "medium",
-  InputProps: {
-    sx: {
-      height: "46px",
-      paddingHorizontal: 0,
-    },
-  },
 };
 
 const normalizeIsoOrEmpty = (iso) => {
@@ -117,6 +65,7 @@ const TypographyNote = ({ text }) => {
 };
 
 const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
@@ -264,7 +213,6 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
       setSuccess(data?.msg || "Jadwal tahapan PMB berhasil dibuat");
       setError("");
       await queryClient.invalidateQueries({ queryKey: ["ppdb-jadwal-paged"] });
-      await queryClient.invalidateQueries({ queryKey: ["ppdb-jadwal-tahapan"] });
 
       setTimeout(() => {
         navigate("/dashboard/admin-sekolah/ppdb-jadwal-tahapan");
@@ -411,7 +359,7 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
   };
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <PenyediaTanggalDayjs>
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -3 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -593,20 +541,17 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               Tanggal Mulai (Wajib)
             </CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={startDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, startTime);
                 emitChange("start_at", iso);
               }}
-              format="DD MMM YYYY"
               disabled={isPeriodArchived}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal mulai",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -624,23 +569,18 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               Jam Mulai (Wajib)
             </CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               disabled={isPeriodArchived}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam mulai",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -658,21 +598,18 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               Tanggal Selesai (Opsional)
             </CustomFormLabel>
 
-            <DatePicker
+            <PemilihTanggalDayjs
               value={endDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, endTime);
                 emitChange("end_at", iso);
               }}
-              format="DD MMM YYYY"
               minDate={startDate || undefined}
               disabled={isPeriodArchived}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal selesai",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -690,23 +627,18 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
               Jam Selesai (Opsional)
             </CustomFormLabel>
 
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               disabled={isPeriodArchived}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam selesai",
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -767,13 +699,13 @@ const TambahPpdbJadwalTahapanForm = ({ setSuccess, setError }) => {
         </Grid>
 
         <Box sx={{ display: "flex", justifyContent: "flex-start", gap: 2, mt: 4 }}>
-          <SubmitButton isLoading={loading || mutation.isLoading} disabled={!canSubmit}>
+          <SubmitButton isLoading={loading || mutation.isPending} disabled={!canSubmit}>
             Simpan
           </SubmitButton>
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
       </Box>
-    </LocalizationProvider>
+    </PenyediaTanggalDayjs>
   );
 };
 

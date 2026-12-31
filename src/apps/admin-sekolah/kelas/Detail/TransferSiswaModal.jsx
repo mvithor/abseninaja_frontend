@@ -14,11 +14,8 @@ import {
 } from '@mui/material';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
+import { opsiKelasDropdown } from 'src/apps/admin-sekolah/opsiDropdown';
 
-const fetchKelasOptions = async () => {
-  const response = await axiosInstance.get('/api/v1/admin-sekolah/dropdown/kelas');
-  return response?.data?.data || [];
-};
 
 const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess }) => {
   const queryClient = useQueryClient();
@@ -42,11 +39,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
     isLoading: isKelasLoading,
     isError: isKelasError,
     error: kelasLoadError,
-  } = useQuery({
-    queryKey: ['kelasOptions'],
-    queryFn: fetchKelasOptions,
-    enabled: open === true,
-  });
+  } = useQuery(opsiKelasDropdown(axiosInstance, { enabled: open === true }));
 
   const filteredOptions = useMemo(
     () => (kelasOptions || []).filter((k) => String(k.id) !== String(fromKelasId)),
@@ -62,7 +55,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
       });
     },
     onSuccess: async (res) => {
-      await queryClient.invalidateQueries(['dataKelasDetail', String(fromKelasId)]);
+      await queryClient.invalidateQueries({ queryKey: ['dataKelasDetail', String(fromKelasId)] });
       onSuccess?.(res?.data?.msg || 'Transfer berhasil');
       onClose();
       setKelasTujuan(null);
@@ -94,7 +87,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
   };
 
   return (
-    <Dialog open={open} onClose={mutation.isLoading ? undefined : onClose} fullWidth maxWidth="sm" keepMounted>
+    <Dialog open={open} onClose={mutation.isPending ? undefined : onClose} fullWidth maxWidth="sm" keepMounted>
       <DialogTitle>Transfer Siswa</DialogTitle>
       <DialogContent dividers>
         <Box display="flex" flexDirection="column" gap={2}>
@@ -114,7 +107,7 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
               loading={isKelasLoading}
               value={kelasTujuan}
               onChange={(_, val) => setKelasTujuan(val)}
-              disabled={mutation.isLoading}
+              disabled={mutation.isPending}
               renderOption={(props, option) => (
                 <li {...props} key={option.id}>
                   {option.nama_kelas}
@@ -148,15 +141,15 @@ const TransferSiswaModal = ({ open, onClose, fromKelasId, selectedIds, onSuccess
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} variant="outlined" disabled={mutation.isLoading}>Batal</Button>
+        <Button onClick={onClose} variant="outlined" disabled={mutation.isPending}>Batal</Button>
         <Button
           onClick={handleSubmit}
           variant="contained"
-          disabled={!kelasTujuan?.id || !selectedIds?.length || mutation.isLoading || isKelasLoading}
-          sx={{ backgroundColor: '#2F327D', '&:hover': { backgroundColor: '#280274' } }}
-          startIcon={mutation.isLoading ? <CircularProgress size={16} /> : null}
+          disabled={!kelasTujuan?.id || !selectedIds?.length || mutation.isPending || isKelasLoading}
+          sx={{ color: '#fff', backgroundColor: '#2F327D', '&:hover': { backgroundColor: '#280274' } }}
+          startIcon={mutation.isPending ? <CircularProgress size={16} /> : null}
         >
-          {mutation.isLoading ? 'Memproses…' : 'Transfer'}
+          {mutation.isPending ? 'Memproses…' : 'Transfer'}
         </Button>
       </DialogActions>
     </Dialog>

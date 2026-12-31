@@ -23,6 +23,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axiosInstance from "src/utils/axiosInstance";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const toIntOrNull = (val) => {
   if (val === undefined || val === null) return null;
@@ -319,7 +320,7 @@ const TambahPpdbTrackForm = ({ setSuccess, setError }) => {
               borderRadius: 1,
               px: 1.25,
               gap: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
@@ -354,7 +355,7 @@ const TambahPpdbTrackForm = ({ setSuccess, setError }) => {
       </Grid>
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, mt: 4 }}>
-        <SubmitButton isLoading={loading || mutation.isLoading} disabled={!canSubmit}>
+        <SubmitButton isLoading={loading || mutation.isPending} disabled={!canSubmit}>
           Simpan
         </SubmitButton>
         <CancelButton onClick={handleCancel}>Batal</CancelButton>

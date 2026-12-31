@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import axiosInstance from "src/utils/axiosInstance";
 import { useNavigate, useParams } from "react-router-dom";
 import { Box, Button, Stack, Chip } from "@mui/material";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Alerts from "src/components/alerts/Alerts";
 import FilterButton from "src/components/button-group/FilterButton";
 import SearchButton from "src/components/button-group/SearchButton";
@@ -10,6 +10,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import KelasTableDetail from "src/apps/admin-sekolah/kelas/Detail/KelasTableDetail";
 import TransferSiswaModal from "src/apps/admin-sekolah/kelas/Detail/TransferSiswaModal";
+import { judulDetailKelas, tentukanNamaKelas } from "./judulDetailKelas";
 
 const fetchKelasBySiswa = async (id) => {
   const response = await axiosInstance.get(`/api/v2/admin-sekolah/siswa/${id}`);
@@ -26,7 +27,6 @@ const KelasDetail = () => {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
-  const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
   const [selectedIds, setSelectedIds] = useState([]);
@@ -35,15 +35,16 @@ const KelasDetail = () => {
   const { data, isError, error: queryError, isLoading } = useQuery({
     queryKey: ["dataKelasDetail", String(id)],
     queryFn: () => fetchKelasBySiswa(id),
-    onError: (err) => {
-      const errorMessage = err?.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-      setTimeout(() => setError(""), 3000);
-    },
   });
 
-  const namaKelas = data?.nama_kelas || "Tidak Diketahui";
-  const dataKelasDetail = data?.siswa || [];
+  const queryClient = useQueryClient();
+  // Kelas tanpa murid tidak membawa nama_kelas di respons: pakai daftar kelas yang sudah ada di cache (tanpa permintaan baru).
+  const namaKelas = tentukanNamaKelas({
+    namaDariRespons: data?.nama_kelas,
+    daftarKelas: queryClient.getQueryData(["kelas"]),
+    id,
+  });
+  const dataKelasDetail = useMemo(() => data?.siswa || [], [data?.siswa]);
 
   // ---- SEARCH & SORT: hanya filter nama siswa (User.name) ----
   const filteredKelasBySiswa = useMemo(() => {
@@ -94,8 +95,8 @@ const KelasDetail = () => {
 
   return (
     <PageContainer title="Detail Kelas" description="Detail Kelas">
-      <ParentCard title={`Detail Kelas: ${namaKelas}`}>
-        <Alerts error={error || (isError && (queryError?.response?.data?.msg || queryError?.message))} success={success} />
+      <ParentCard title={judulDetailKelas(namaKelas)}>
+        <Alerts error={isError && (queryError?.response?.data?.msg || queryError?.message)} success={success} />
 
         <Box
           sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, mt: 2 }}
@@ -110,7 +111,7 @@ const KelasDetail = () => {
               <Chip label={`${selectedIds.length} terpilih`} color="primary" variant="outlined" />
             )}
             <Button
-              sx={{ backgroundColor: "#2F327D", "&:hover": { backgroundColor: "#280274" } }}
+              sx={{ color: "#fff", backgroundColor: "#2F327D", "&:hover": { backgroundColor: "#280274" } }}
               variant="contained"
               color="secondary"
               type="button"

@@ -1,0 +1,14 @@
+/* Halaman Pengumuman guru: daftar memakai .pl/.pt/.pm rancangan; di sini hanya tautan baris dan isi rincian.
+   Dibatasi ke .kp, warna lewat variabel (variabel.js). Dimuat sesudah guru.css. */
+.kp .gr-pg a{display:block;margin:0 -12px;padding:8px 12px;border-radius:var(--r-btn);overflow-wrap:anywhere}
+.kp .gr-pg a:hover{background:var(--kb)}
+.kp .gr-pg a:focus-visible{outline:2px solid var(--m500);outline-offset:2px}
+.kp .gr-pg .gr-pg-jd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.kp .gr-pg .pt{min-width:0}
+.kp .gr-pg .gr-pg-jd .ph-tg{flex:0 0 auto}
+.kp .gr-pg .gr-pg-baru .pt{font-weight:700}
+.kp .gr-pg .gr-pg-rk{display:block;margin-top:2px;color:var(--t7)}
+.kp .gr-pg-nav{justify-content:center}
+.kp .gr-kembali{align-self:flex-start}
+.kp .gr-pd h2{overflow-wrap:anywhere}
+.kp .gr-isi{margin:0;font-size:15px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}

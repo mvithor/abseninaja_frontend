@@ -19,15 +19,9 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { useFormatWaktuPpdb } from "src/apps/admin-sekolah/ppdb/waktuPpdb";
 
 const safeStr = (v) => (v === null || v === undefined || v === "" ? "-" : String(v));
-
-const formatDateTime = (val) => {
-  if (!val) return "-";
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return "-";
-  return d.toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-};
 
 const isSessionLocked = (status) => {
   const s = String(status || "").toUpperCase();
@@ -78,6 +72,7 @@ const PpdbProctorEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const formatDateTime = useFormatWaktuPpdb();
   const sessionTitle = proctorData?.SessionRoom?.Session?.title || "-";
   const sessionStatus = proctorData?.SessionRoom?.Session?.status || "-";
   const startAt = proctorData?.SessionRoom?.Session?.start_at || null;

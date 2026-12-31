@@ -1,6 +1,6 @@
 // PpdbPesertaTesList.jsx
 import { useMemo, useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -20,7 +20,8 @@ import {
   DialogActions,
   Alert,
   FormControlLabel,
-  Switch
+  Switch,
+  Link
 } from '@mui/material';
 import { IconUserPlus } from '@tabler/icons-react';
 import Alerts from 'src/components/alerts/Alerts';
@@ -30,9 +31,10 @@ import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import PpdbPesertaTesTable from 'src/apps/admin-sekolah/ppdb/ppdb-peserta-tes/PpdbPesertaTesTable';
+import { bilaTanpaPeriodeBuka, RUTE_PERIODE_PPDB } from 'src/apps/admin-sekolah/ppdb/periodeKosong';
 
 const PARTICIPANT_STATUS_LABEL = {
   ASSIGNED: 'Assigned',
@@ -50,6 +52,8 @@ const prettyParticipantStatus = (s) => {
 };
 
 const API_BASE = '/api/v1/admin-sekolah/ppdb-participants';
+
+const saatTanpaPeriodeBuka = bilaTanpaPeriodeBuka({ resolvedPeriod: null, data: [], tanpaPeriodeBuka: true });
 
 const MENU_PROPS = {
   anchorOrigin: { vertical: 'bottom', horizontal: 'left' },
@@ -112,12 +116,11 @@ const fetchTestSessionsDropdown = async ({ periodId, q, waveTrackId, componentId
   if (mode) params.set('mode', mode);
   if (status) params.set('status', status);
 
-  const res = await axiosInstance.get(`/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants?${params.toString()}`);
-
-  return {
-    resolvedPeriod: res.data?.resolved_period || null,
-    data: Array.isArray(res.data?.data) ? res.data.data : [],
-  };
+  return axiosInstance.get(`/api/v1/admin-sekolah/dropdown/ppdb-test-session-participants?${params.toString()}`)
+    .then((res) => ({
+      resolvedPeriod: res.data?.resolved_period || null,
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+    }), saatTanpaPeriodeBuka);
 };
 
 const fetchSessionRoomsDropdown = async ({ sessionId, q, mode, limit = 200 }) => {
@@ -217,8 +220,11 @@ const PpdbPesertaTesList = () => {
         componentId: null,
         limit: 200,
       }),
-    staleTime: 60 * 1000,
+    staleTime: (kueri) => (kueri.state.data?.tanpaPeriodeBuka ? 0 : 60 * 1000),
   });
+
+  // Sesi dari tautan tetap dipakai walau periodenya sudah ditutup, jadi keadaan kosong hanya tanpa sesi terpilih.
+  const sesiTakTersedia = !!sessionDropdown?.tanpaPeriodeBuka && !sessionId;
 
   const sessionOptions = useMemo(() => {
     return Array.isArray(sessionDropdown?.data) ? sessionDropdown.data : [];
@@ -231,6 +237,9 @@ const PpdbPesertaTesList = () => {
   const selectedSession = useMemo(() => {
     return sessionOptions.find((s) => String(s?.id) === String(sessionId)) || null;
   }, [sessionOptions, sessionId]);
+
+  // Selagi daftar dimuat, sesi dari tautan belum tentu di luar daftar.
+  const labelSesiTanpaJudul = isLoadingSessions ? 'Memuat sesi...' : 'Sesi dari tautan';
 
   // ============ Dropdown: Session Rooms (for filter) ============
   const roomDropdownKey = useMemo(
@@ -280,7 +289,7 @@ const PpdbPesertaTesList = () => {
         sessionId: sessionId || null,
         sessionRoomId: sessionRoomId || null,
       }),
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
   });
 
   const participantList = data?.data || [];
@@ -291,7 +300,7 @@ const PpdbPesertaTesList = () => {
     const chips = [];
 
     if (sessionId) {
-      const label = selectedSession?.title ? `Session: ${selectedSession.title}` : `Session: ${sessionId}`;
+      const label = `Session: ${selectedSession?.title || labelSesiTanpaJudul}`;
       chips.push({ key: 'ppdb_test_session_id', label });
     }
 
@@ -300,7 +309,7 @@ const PpdbPesertaTesList = () => {
         selectedRoom?.label ||
         selectedRoom?.room_label ||
         selectedRoom?.Room?.nama ||
-        (sessionRoomId ? `Room: ${sessionRoomId}` : '');
+        'Room: Ruang dari tautan';
       chips.push({ key: 'ppdb_test_session_room_id', label });
     }
 
@@ -308,7 +317,7 @@ const PpdbPesertaTesList = () => {
     if (q) chips.push({ key: 'q', label: `Cari: ${q}` });
 
     return chips.filter(Boolean);
-  }, [sessionId, sessionRoomId, status, q, selectedSession, selectedRoom]);
+  }, [sessionId, sessionRoomId, status, q, selectedSession, selectedRoom, labelSesiTanpaJudul]);
 
   const isFilterBroken =
     isErrorSessions || (!!sessionId && isErrorRooms);
@@ -602,22 +611,33 @@ const PpdbPesertaTesList = () => {
                     }}
                     fullWidth
                     displayEmpty
-                    disabled={isLoadingSessions}
+                    disabled={isLoadingSessions || sesiTakTersedia}
                     inputProps={{ 'aria-label': 'Pilih Sesi Tes' }}
                     MenuProps={MENU_PROPS}
                   >
                     <MenuItem value="">
-                      {isLoadingSessions ? 'Memuat sesi...' : 'Semua Sesi Tes'}
+                      {isLoadingSessions
+                        ? 'Memuat sesi...'
+                        : sesiTakTersedia
+                          ? 'Belum ada periode PPDB yang dibuka'
+                          : 'Semua Sesi Tes'}
                     </MenuItem>
                     {sessionOptions.map((s) => (
                       <MenuItem key={s.id} value={s.id}>
                         {s.title} — {String(s.mode || '').toUpperCase()} · {String(s.status || '').toUpperCase()}
                       </MenuItem>
                     ))}
+                    {sessionId && !selectedSession ? (
+                      <MenuItem value={sessionId}>{labelSesiTanpaJudul}</MenuItem>
+                    ) : null}
                   </CustomSelect>
 
                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                    Pilih sesi untuk menampilkan peserta dan memuat room.
+                    {sesiTakTersedia ? (
+                      <Link component={RouterLink} to={RUTE_PERIODE_PPDB} underline="hover">
+                        Buka periode PPDB di menu Periode untuk memilih sesi.
+                      </Link>
+                    ) : 'Pilih sesi untuk menampilkan peserta dan memuat room.'}
                   </Typography>
                 </Grid>
 
@@ -671,7 +691,7 @@ const PpdbPesertaTesList = () => {
                 </Grid>
               </Grid>
 
-              {!sessionId ? (
+              {sesiTakTersedia ? null : !sessionId ? (
                 <Box sx={{ mt: 1.5 }}>
                   <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                     Tips: pilih <b>Sesi Tes</b> agar daftar peserta lebih relevan. Tombol <b>Tambah Peserta</b> tetap bisa dipakai dan sesi dapat dipilih di halaman tambah.
@@ -751,6 +771,7 @@ const PpdbPesertaTesList = () => {
           errorMessage={error?.response?.data?.msg || error?.message}
           sessionId={sessionId}
           sessionRoomId={sessionRoomId}
+          tanpaPeriodeBuka={sesiTakTersedia}
         />
 
         {/* ===================== ACTION DIALOGS ===================== */}
@@ -818,46 +839,55 @@ const PpdbPesertaTesList = () => {
               <Box sx={{ mt: 2 }}>
                 <Grid container spacing={2}>
                   <Grid size={{ xs: 12 }}>
-                    <TextField
-                      select
+                    <CustomFormLabel htmlFor="reschedule_sesi_tujuan" sx={{ mt: 0 }}>
+                      Sesi tujuan
+                    </CustomFormLabel>
+                    <CustomSelect
+                      id="reschedule_sesi_tujuan"
+                      name="reschedule_sesi_tujuan"
                       fullWidth
                       size="small"
-                      label="Sesi tujuan"
+                      displayEmpty
                       value={targetSessionId}
                       onChange={(e) => {
                         setTargetSessionId(e.target.value);
                         setTargetRoomId('');
                       }}
                       disabled={!gateForParticipant.ok || isMutating}
-                      helperText="Boleh pindah sesi (opsional). Default tetap sesi yang sama."
+                      MenuProps={MENU_PROPS}
                     >
+                      <MenuItem value="" disabled>
+                        Pilih sesi tujuan
+                      </MenuItem>
                       {sessionOptions.map((s) => (
                         <MenuItem key={s.id} value={s.id}>
                           {s.title} — {String(s.mode || '').toUpperCase()} · {String(s.status || '').toUpperCase()}
                         </MenuItem>
                       ))}
-                    </TextField>
+                    </CustomSelect>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      Boleh pindah sesi (opsional). Default tetap sesi yang sama.
+                    </Typography>
                   </Grid>
 
                   <Grid size={{ xs: 12 }}>
-                    <TextField
-                      select
+                    <CustomFormLabel htmlFor="reschedule_room_tujuan" sx={{ mt: 0 }}>
+                      Room tujuan
+                    </CustomFormLabel>
+                    <CustomSelect
+                      id="reschedule_room_tujuan"
+                      name="reschedule_room_tujuan"
                       fullWidth
                       size="small"
-                      label="Room tujuan"
+                      displayEmpty
                       value={targetRoomId}
                       onChange={(e) => setTargetRoomId(e.target.value)}
                       disabled={!gateForParticipant.ok || isMutating || !targetSessionId || isLoadingRescheduleRooms}
-                      helperText={
-                        !targetSessionId
-                          ? 'Pilih sesi dulu.'
-                          : isLoadingRescheduleRooms
-                            ? 'Memuat room...'
-                            : isErrorRescheduleRooms
-                              ? (rescheduleRoomError?.response?.data?.msg || rescheduleRoomError?.message || 'Gagal memuat room')
-                              : 'Wajib pilih room tujuan.'
-                      }
+                      MenuProps={MENU_PROPS}
                     >
+                      <MenuItem value="" disabled>
+                        Pilih room tujuan
+                      </MenuItem>
                       {rescheduleRooms.map((r) => {
                         const label =
                           r?.label ||
@@ -873,7 +903,16 @@ const PpdbPesertaTesList = () => {
                           </MenuItem>
                         );
                       })}
-                    </TextField>
+                    </CustomSelect>
+                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                      {!targetSessionId
+                        ? 'Pilih sesi dulu.'
+                        : isLoadingRescheduleRooms
+                          ? 'Memuat room...'
+                          : isErrorRescheduleRooms
+                            ? (rescheduleRoomError?.response?.data?.msg || rescheduleRoomError?.message || 'Gagal memuat room')
+                            : 'Wajib pilih room tujuan.'}
+                    </Typography>
                   </Grid>
 
                   <Grid size={{ xs: 12, md: 6 }}>

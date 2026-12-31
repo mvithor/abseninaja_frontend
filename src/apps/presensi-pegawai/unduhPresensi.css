@@ -1,0 +1,65 @@
+/* Unduh presensi per semester (rancangan guru.html `.un-*`), dibatasi ke .kp. Tabel rincian ada di panel samping. */
+.kp .un-bar{margin-left:auto;width:300px;max-width:100%}
+.kp .un-bar>*{width:100%}
+.kp .unx{display:flex;flex-direction:column;gap:20px;min-width:0;container:unx/inline-size}
+.kp .unx .kt.un-kartu{display:flex;flex-direction:column;gap:20px;min-width:0;padding:24px}
+.kp .un-daftar{display:flex;flex-direction:column;gap:28px;min-width:0}
+.kp .un-sk{height:420px;border-radius:12px}
+.kp .un-sh{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.kp .un-sh h2{margin:0;font:600 18px/1.4 'Poppins',sans-serif}
+.kp .un-sh p{margin:4px 0 0;font-size:14px;color:var(--t5)}
+.kp .unx .ga-mn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--m200);border-radius:12px;background:#fff;color:var(--m700);font:600 13px/1 'Open Sans',sans-serif;white-space:nowrap;cursor:pointer}
+.kp .unx .ga-mn:hover{background:var(--m50);border-color:var(--m400)}
+.kp .unx .ga-mn:focus-visible{outline:2px solid var(--m500);outline-offset:2px}
+.kp .unx .ga-mn:disabled{opacity:.45;cursor:default}
+.kp .unx .ga-mn.un-lihat{border-color:var(--gr);color:var(--t7)}
+.kp .unx .ga-mn.un-lihat:hover{background:var(--kb);border-color:var(--t4)}
+.kp .un-ak{display:inline-flex;align-items:center;gap:8px}
+.kp .un-ak .ga-mn{min-width:80px}
+.kp .un-bt{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.kp .un-bt th.cb{width:200px}
+.kp .un-bt th.cp{width:112px}
+.kp .un-bt th.ca{width:196px}
+.kp .un-bt .hs{display:none}
+.kp .un-bt th{padding:12px 4px;background:var(--kb);text-align:center;font:600 12px/1.3 'Open Sans',sans-serif;color:var(--t7);white-space:nowrap}
+.kp .un-bt td{height:72px;padding:12px 4px;border-top:1px solid var(--gr);text-align:center;font-size:14px;color:var(--t9);white-space:nowrap}
+.kp .un-bt tbody tr:first-child td{border-top:0}
+.kp .un-bt td.bl{padding-left:16px;text-align:left}
+.kp .un-bt td.bl b{font-weight:600}
+.kp .un-bt td.un-tunggu span{margin-left:12px;color:var(--t5);font-size:13px}
+.kp .un-kini{display:inline-block;margin-left:8px;padding:3px 8px;border-radius:var(--r-tag);background:var(--m50);font:600 12px/1.3 'Open Sans',sans-serif;color:var(--m700)}
+.kp .un-galat{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.kp .un-ket{margin:0 0 12px;font-size:14px;line-height:1.6;color:var(--t5)}
+.kp.ps .un-tb{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.kp.ps .un-tb th{position:sticky;top:-12px;padding:12px 6px;background:var(--kb);text-align:center;font:600 12px/1.3 'Open Sans',sans-serif;color:var(--t7);white-space:nowrap}
+.kp.ps .un-tb td{padding:13px 6px;border-top:1px solid var(--gr);text-align:center;white-space:nowrap;color:var(--t9)}
+.kp.ps .un-tb th:first-child,.kp.ps .un-tb td:first-child{padding-left:12px;text-align:left}
+.kp.ps .un-tb tbody tr:first-child td{border-top:0}
+.kp.ps .un-tb tr.lb td{color:var(--t5)}
+
+/* sempit: tiap bulan jadi satu kartu sendiri, tanpa kartu di dalam kartu semester */
+@container unx (max-width:848px){
+  .kp .unx .kt.un-sem{gap:12px;padding:0;border:0;background:none;box-shadow:none}
+  .kp .un-sh{padding-bottom:4px}
+  .kp .un-bt>thead{display:none}
+  .kp .un-bt,.kp .un-bt>tbody{display:block}
+  .kp .un-bt tr.un-br{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;padding:16px;border:1px solid var(--gr);border-radius:12px;background:var(--kp)}
+  .kp .un-bt tr.un-br+tr.un-br{margin-top:12px}
+  .kp .un-bt tr.un-br td{display:block;height:auto;padding:0;border:0}
+  .kp .un-bt tr.un-br td.hs{display:block}
+  .kp .un-bt tr.un-br td.bl{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px}
+  .kp .un-bt tr.un-br td.n{padding:10px 4px;border-radius:10px;background:var(--kb);font:600 18px/1.2 'Poppins',sans-serif;white-space:normal}
+  .kp .un-bt tr.un-br td.n::before{content:attr(data-l);display:block;margin-bottom:4px;font:400 12px/1.3 'Open Sans',sans-serif;color:var(--t5)}
+  .kp .un-bt tr.un-br td.un-td-ak{grid-column:1/-1;padding-top:4px}
+  .kp .un-bt .un-kini{margin-left:0}
+  .kp .un-bt .un-ak{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+}
+@container unx (min-width:609px) and (max-width:848px){
+  .kp .un-bt tr.un-br{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .kp .un-bt .un-ak{display:flex;width:auto;justify-content:flex-end}
+  .kp .un-bt tr.un-br td.un-td-ak{display:flex;justify-content:flex-end}
+}
+@container unx (max-width:640px){
+  .kp .un-sh>.ga-mn{width:100%}
+}
+@media (max-width:640px){.kp .un-bar{margin-left:0;width:100%}}

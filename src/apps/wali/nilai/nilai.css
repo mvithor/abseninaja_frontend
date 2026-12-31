@@ -1,0 +1,68 @@
+/* Halaman Nilai orang tua. Disalin dari rancangan (ortu.html, `nl`), dibatasi ke .bw. Dasar (kt, tg, inf) dari beranda.css. */
+.bw .nlisi{display:flex;flex-direction:column;gap:32px;min-width:0}
+.bw .nlsl{min-width:208px}
+.bw .nlsl [role=combobox]{font-size:15px}
+
+.bw .has-inf{position:relative}
+.bw .nlrk>.inf{top:22px;right:20px}
+.bw .kt.nlsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.bw .nlst{display:flex;align-items:flex-start;gap:16px;min-width:0;padding-right:44px}
+.bw .nlst>.inf{top:-6px;right:-10px}
+.bw .nlst .bx{flex:0 0 auto;width:44px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--m100);color:var(--m700)}
+.bw .nlst.ok .bx{background:var(--hadir-l);color:var(--hadir-t)}
+.bw .nlst.low .bx{background:var(--alpa-l);color:var(--alpa-t)}
+.bw .nlst>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bw .nlst .lb{font-size:14px;line-height:1.5;color:var(--t5)}
+.bw .nlst b{font:600 32px/1.25 'Poppins',sans-serif;font-variant-numeric:tabular-nums}
+.bw .nlst small{font-size:13px;line-height:1.6;color:var(--t5)}
+
+.bw .kt-h.nlh{flex-wrap:wrap;padding-right:44px}
+.bw .nltw{overflow-x:auto}
+.bw .nltb{border-collapse:separate;border-spacing:8px;margin:-8px;width:calc(100% + 16px)}
+.bw .nltb th{font:600 12px/1.5 'Open Sans',sans-serif;color:var(--t5);text-align:center;vertical-align:bottom}
+.bw .nltb thead th:first-child{text-align:left}
+.bw .nltb tbody th{font-size:14px;color:var(--t9);text-align:left;vertical-align:middle;padding-right:8px}
+.bw .nltb td{text-align:center;vertical-align:middle}
+.bw .nltb td:nth-child(2),.bw .nltb td:nth-child(3){width:96px}
+.bw .nlc{display:flex;align-items:center;justify-content:center;width:100%;min-width:52px;min-height:44px;padding:4px;border-radius:8px;background:var(--kb);color:var(--t9);font:600 15px/1.4 'Open Sans',sans-serif;font-variant-numeric:tabular-nums}
+.bw .nlc span{display:inline-flex;align-items:center;gap:4px}
+.bw .nlc.low{background:var(--alpa-l);color:var(--alpa-t)}
+.bw .nlc.none{background:transparent;color:var(--t5)}
+
+.bw .nlcards{display:none;list-style:none;margin:0;padding:0;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bw .nlcards li{display:flex;flex-direction:column;gap:16px;padding:16px;border:1px solid var(--gr);border-radius:var(--r-btn);min-width:0}
+.bw .nlcards .ch{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.bw .nlcards .ch>div:first-child{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}
+.bw .nlcards h3{margin:0;font:600 15px/1.5 'Poppins',sans-serif}
+.bw .nlcards .ak{display:flex;flex-direction:column;align-items:flex-end;flex:0 0 auto}
+.bw .nlcards .ak small{font-size:12px;color:var(--t5)}
+.bw .nlcards .ak b{font:600 26px/1.3 'Poppins',sans-serif}
+.bw .nlkktp{font-size:13px;color:var(--t5)}
+/* Judul tugas (Proyek, Susulan) di bawah nama mapel. */
+.bw .nltb tbody th .nlkktp{font-weight:400;overflow-wrap:anywhere}
+.bw .nlcards .ch .nlkktp{overflow-wrap:anywhere}
+.bw .nlnote{display:flex;gap:8px;margin:20px 0 0;font-size:13px;line-height:1.65;color:var(--t5)}
+.bw .nlnote svg{flex:0 0 auto;margin-top:3px}
+
+@media (max-width:1100px){
+.bw .nltw{display:none}
+.bw .nlcards{display:grid}
+}
+@media (max-width:720px){
+.bw .nlisi{gap:24px}
+.bw .nlsl{width:100%}
+.bw .kt.nlsum{grid-template-columns:minmax(0,1fr);gap:10px;padding:0;border:0}
+.bw .nlst{align-items:center;gap:14px;min-height:76px;padding:14px 8px 14px 14px;border:1px solid var(--gr);border-radius:var(--r-btn)}
+.bw .nlst>div{flex:1 1 0;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"lb n" "sm n";align-items:center;gap:2px 12px}
+.bw .nlst .lb{grid-area:lb;font-weight:600;color:var(--t9)}
+.bw .nlst small{grid-area:sm}
+.bw .nlst b{grid-area:n;font-size:28px}
+.bw .nlst>.inf{position:static;flex:0 0 44px}
+.bw .kt.nlrk{padding:0;border:0}
+.bw .nlrk>.inf{top:0;right:-8px}
+.bw .kt-h.nlh{padding-right:0}
+.bw .nlh>div{padding-right:44px}
+.bw .nlcards{grid-template-columns:minmax(0,1fr);gap:16px}
+.bw .nlcards li{gap:18px;padding:18px 16px}
+.bw .nlnote{margin-top:16px}
+}

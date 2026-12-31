@@ -23,6 +23,7 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
 
@@ -304,7 +305,7 @@ const PpdbTestComponentEditForm = ({
               border: "1px solid",
               borderColor: "divider",
               borderRadius: 1,
-              bgcolor: "background.paper",
+              bgcolor: isiKacaRingan,
             }}
           >
             <IconInfoCircle size={18} />

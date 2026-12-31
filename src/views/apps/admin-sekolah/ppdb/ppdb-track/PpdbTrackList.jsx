@@ -34,7 +34,7 @@ const PpdbTrackList = () => {
   const ppdbPeriodId = searchParams.get("ppdb_period_id") || "";
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -43,11 +43,7 @@ const PpdbTrackList = () => {
 
   const { data: tracks = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ["ppdb-track", ppdbPeriodId],
-    queryFn: () => fetchPpdbTrack(ppdbPeriodId),
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat jalur PMB");
-      setTimeout(() => setError(""), 3000);
-    }
+    queryFn: () => fetchPpdbTrack(ppdbPeriodId)
   });
 
   const deleteMutation = useMutation({
@@ -166,7 +162,7 @@ const PpdbTrackList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus jalur pendaftaran PMB ini?
+            Hapus jalur pendaftaran PMB ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ opacity: 0.8 }}>
             Jalur hanya bisa dihapus jika Period masih <b>DRAFT</b> dan belum dipakai pada pengaturan Gelombang.
@@ -180,9 +176,9 @@ const PpdbTrackList = () => {
             variant="contained"
             color="warning"
             onClick={handleDeleteConfirm}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={22} /> : "Hapus"}
+            {deleteMutation.isPending ? <CircularProgress size={22} /> : "Hapus"}
           </Button>
         </DialogActions>
       </Dialog>

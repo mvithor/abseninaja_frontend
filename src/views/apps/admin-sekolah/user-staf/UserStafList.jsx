@@ -1,23 +1,28 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress
-} from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusUserStaf,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
+import { sasaranHapusUserPegawai } from "src/components/hapus/sasaranHapus";
 import UserStafTable from "src/apps/admin-sekolah/user-staf/List/UserStafTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-staf/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
 
 const fetchUserStaf = async () => {
   const response = await axiosInstance.get('/api/v1/admin-sekolah/users/staf');
@@ -26,47 +31,59 @@ const fetchUserStaf = async () => {
 
 const UserStafList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [deleteUserStaf, setDeleteUserStaf] = useState(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [aksiAkun, setAksiAkun] = useState(null);
+  const dialogHapus = useDialogHapus();
 
   // state drawer prefs
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: '' });
 
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: userStaf = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ['userStaf'],
-    queryFn: fetchUserStaf,
-    onError: (err) => {
-      const errorMessage = err?.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-    }
+    queryFn: fetchUserStaf
   });
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, userStaf, sasaranHapusUserPegawai);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, userStaf, perbaruiSasaran]);
+
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, type }) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/users/${id}`, {
-        params: { type }
-      });
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusUserStaf(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries(['userStaf']);
-      setSuccess(data.msg || "Pengguna staf berhasil dihapus");
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['userStaf'] });
+      const hasil = dialogHapus.catatBerhasil(data, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+        pesanBawaan: "Pengguna staf berhasil dihapus",
+      });
+      setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
-    onError: (err) => {
-      const errorDetails = err.response?.data?.errors || [];
-      const errorMsg = err.response?.data?.msg || 'Terjadi kesalahan saat menghapus pengguna staf';
-      setError(errorDetails.length ? errorDetails.join(', ') : errorMsg);
-      setSuccess('');
-      setTimeout(() => setError(''), 3000);
+    onError: (err, variables) => {
+      const penolakan = bacaPenolakanHapus(err, {
+        pesanBawaan: 'Terjadi kesalahan saat menghapus pengguna staf',
+      });
+      dialogHapus.catatGalat(penolakan, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+      });
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+        queryClient.invalidateQueries({ queryKey: ['userStaf'] });
+      }
     }
   });
 
@@ -93,31 +110,28 @@ const UserStafList = () => {
 
   const handleChangePage = (event, newPage) => setPage(newPage);
 
-  const handleEdit = (userId) => {
-    // TODO: arahkan ke halaman edit staf kalau sudah ada
-    // navigate(`/admin-sekolah/users/${userId}/edit`);
-    navigate('#');
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userStaf');
   };
 
-  const handleOpenConfirmDialog = (id) => {
-    setDeleteUserStaf(id);
-    setConfirmDialogOpen(true);
-  };
-
-  const handleCloseConfirmDialog = () => {
-    setConfirmDialogOpen(false);
-    setDeleteUserStaf(null);
-  };
-
-  const handleDelete = (user_id, type = 'pegawai') => {
-    const idNum = Number(user_id);
-    if (!idNum || Number.isNaN(idNum)) {
+  const handleOpenConfirmDialog = (row) => {
+    const sasaran = sasaranHapusUserPegawai(row);
+    if (!sasaran) {
       setError('Akun staf tidak valid');
       return;
     }
+    dialogHapus.buka(sasaran);
+  };
 
-    deleteMutation.mutate({ id: idNum, type });
-    setConfirmDialogOpen(false);
+  const handleDelete = (konfirmasiNama) => {
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
+    dialogHapus.bersihkanGalat();
+    deleteMutation.mutate(variabel);
   };
 
   const handleRowsPerPageChange = (event) => {
@@ -136,6 +150,11 @@ const UserStafList = () => {
     <PageContainer title="Pengguna Staf" description="Pengguna Staf">
       <ParentCard title="Pengguna Staf">
         <Alerts error={error} success={success} />
+        <PanelPeringatanHapus
+          peringatan={dialogHapus.daftarPeringatan}
+          onTutup={dialogHapus.bersihkanPeringatan}
+          sx={{ mb: 2 }}
+        />
 
         <Box sx={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:2, width:'100%', mb:3 }}>
           <SearchButton value={searchQuery} onChange={handleSearchChange} placeholder="Cari Nama Staf" />
@@ -149,6 +168,7 @@ const UserStafList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleDelete={handleOpenConfirmDialog}
           handleOpenPrefs={handleOpenPrefs}
           isLoading={isLoading}
@@ -158,26 +178,17 @@ const UserStafList = () => {
       </ParentCard>
 
       {/* Dialog konfirmasi hapus */}
-      <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus pengguna staf ?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent:'center', mb:2 }}>
-          <Button sx={{ mr:3 }} variant="outlined" color="secondary" onClick={handleCloseConfirmDialog}>
-            Batal
-          </Button>
-          <Button
-            sx={{ mr:3, backgroundColor:"#F48C06", '&:hover': { backgroundColor:"#f7a944" } }}
-            variant="contained"
-            onClick={() => handleDelete(deleteUserStaf, 'pegawai')}
-            disabled={deleteMutation.isLoading}
-          >
-            {deleteMutation.isLoading ? <CircularProgress size={24} /> : 'Hapus'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <DialogKonfirmasiHapus
+        open={dialogHapus.open}
+        entitas="akun staf"
+        nama={dialogHapus.target?.nama ?? ''}
+        memproses={deleteMutation.isPending}
+        galat={dialogHapus.galat}
+        onBatal={dialogHapus.tutup}
+        onKonfirmasi={handleDelete}
+      />
+
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
 
       <NotificationPrefsDrawer
         open={prefsOpen}

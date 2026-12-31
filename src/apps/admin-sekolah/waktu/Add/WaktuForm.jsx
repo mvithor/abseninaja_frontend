@@ -2,18 +2,18 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Box, MenuItem, CircularProgress } from "@mui/material";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { TimePicker } from "@mui/x-date-pickers";
+import PemilihJam from "src/components/forms/pemilih/PemilihJam";
 import Grid from "@mui/material/Grid";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import axiosInstance from "src/utils/axiosInstance";
+import { useLayar } from 'src/portals/konteksLayar';
 
 const WaktuForm = ({ setSuccess, setError }) => {
   const navigate = useNavigate();
+  const layar = useLayar('waktu');
   const [loading, setLoading] = useState(false);
   const [formState, setFormState] = useState({
     jam_mulai: null,
@@ -47,7 +47,7 @@ const WaktuForm = ({ setSuccess, setError }) => {
     onSuccess: (data) => {
       setSuccess(data.msg);
       setError("");
-      setTimeout(() => navigate("/dashboard/admin-sekolah/waktu"), 3000);
+      setTimeout(() => navigate(layar.alamat('waktu')), 3000);
     },
     onError: (error) => {
       const errorDetails = error.response?.data?.errors || [];
@@ -105,52 +105,35 @@ const WaktuForm = ({ setSuccess, setError }) => {
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>
-      <LocalizationProvider dateAdapter={AdapterDateFns}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="jam_mulai" sx={{ mt: 1.85 }}>Waktu Mulai</CustomFormLabel>
-            <TimePicker
-              ampm={false}
-              disableMaskedInput
+            <PemilihJam
+              id="jam_mulai"
+              name="jam_mulai"
               value={
                 formState.jam_mulai
                   ? new Date(`1970-01-01T${formState.jam_mulai.replace('.', ':')}:00`)
                   : null
               }
               onChange={(value) => handleTimeChange("jam_mulai", value)}
-              desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-              enableAccessibleFieldDOMStructure={false}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  size: "medium",
-                  required: true,
-                  disabled: loading,    // ← nonaktif saat loading
-                },
-              }}
+              required
+              disabled={loading}    // ← nonaktif saat loading
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="jam_selesai" sx={{ mt: 1.85 }}>Waktu Selesai</CustomFormLabel>
-            <TimePicker
-              ampm={false}
-              disableMaskedInput
+            <PemilihJam
+              id="jam_selesai"
+              name="jam_selesai"
               value={
                 formState.jam_selesai
                   ? new Date(`1970-01-01T${formState.jam_selesai.replace('.', ':')}:00`)
                   : null
               }
               onChange={(value) => handleTimeChange("jam_selesai", value)}
-              desktopModeMediaQuery="@media (min-width:9999px)" // Paksa gunakan mobile
-              enableAccessibleFieldDOMStructure={false}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  size: "medium",
-                  required: true,
-                  disabled: loading,    // ← nonaktif saat loading
-                },
-              }}
+              required
+              disabled={loading}    // ← nonaktif saat loading
             />
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -213,7 +196,6 @@ const WaktuForm = ({ setSuccess, setError }) => {
             Batal
           </CancelButton>
         </Box>
-      </LocalizationProvider>
     </Box>
   );
 };

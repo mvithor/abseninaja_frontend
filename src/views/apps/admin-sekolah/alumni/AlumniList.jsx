@@ -9,7 +9,7 @@ import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
 import AlumniTable from 'src/apps/admin-sekolah/alumni/List/AlumniTable';
 import AlumniDetailContent from 'src/apps/admin-sekolah/alumni/List/AlumniDetailContent';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import axiosInstance from 'src/utils/axiosInstance';
 import {
   Dialog,
@@ -19,6 +19,8 @@ import {
 } from '@mui/material';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
+import { hariIniSekolah } from 'src/utils/waktuSekolah';
 
 const fetchAlumni = async ({ queryKey }) => {
   const [, params] = queryKey;
@@ -41,15 +43,15 @@ const fetchAlumniDetail = async (id) => {
   return res.data?.data;
 };
 
-const currentYear = new Date().getFullYear();
-const tahunOptions = Array.from({ length: 10 }, (_, i) => currentYear - i);
-
 const AlumniList = () => {
   const navigate = useNavigate();
+  // Sepuluh tahun terakhir, dihitung dari tahun berjalan di sekolah.
+  const tahunSekolah = Number(hariIniSekolah(useSchoolTimezone()).slice(0, 4));
+  const tahunOptions = Array.from({ length: 10 }, (_, i) => tahunSekolah - i);
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [success] = useState('');
   const [exportingId, setExportingId] = useState(null);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedAlumniId, setSelectedAlumniId] = useState(null);
@@ -62,9 +64,8 @@ const AlumniList = () => {
   const { data, isLoading, isError, error: queryError } = useQuery({
     queryKey: ['alumni', { page: page + 1, limit: effectiveLimit, ...filters }],
     queryFn: fetchAlumni,
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
-    onError: (err) => setError(err?.response?.data?.msg || 'Gagal memuat data alumni'),
   });
 
   const {
@@ -77,7 +78,6 @@ const AlumniList = () => {
     queryFn: () => fetchAlumniDetail(selectedAlumniId),
     enabled: Boolean(selectedAlumniId),
     refetchOnWindowFocus: false,
-    onError: (err) => setError(err?.response?.data?.msg || 'Gagal memuat detail alumni'),
   });
 
   const rows = data?.rows ?? [];

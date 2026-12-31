@@ -9,35 +9,35 @@ import ParentCard from "src/components/shared/ParentCard";
 import PerizinanSiswaTable from "src/apps/admin-sekolah/perizinan-siswa/List/PerizinanSiswaTable";
 import { useQuery } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 const fetchPerizinanSiswa = async () => {
     try {
         const response = await axiosInstance.get('/api/v1/admin-sekolah/perizinan-siswa');
         return response.data.data;
     } catch (error) {
+        if (adalahTanpaSemesterAktif(error)) throw error;
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching perizinan siswa:', error);
         }
-        throw new Error('Terjadi kesalahan saat mengambil data perizinan siswa. Silakan coba lagi'); 
+        throw new Error('Terjadi kesalahan saat mengambil data perizinan murid. Silakan coba lagi.'); 
     }
 };
 
 const PerizinanSiswaList = () => {
     const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [searchQuery, setSearchQuery] = useState("");
-    const [error, setError] = useState("");
     const navigate = useNavigate();
 
     const { data: perizinan = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['perizinanSiswa'],
         queryFn: fetchPerizinanSiswa,
-        onError: (error) => {
-            const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-            setError(errorMessage);
-        },
         select: (data) => Array.isArray(data) ? data : [], 
     });
+    // Libur semester: keadaan kosong, bukan galat.
+    const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
     const handleSearchChange = (event) => {
         setSearchQuery(event.target.value);
@@ -61,9 +61,8 @@ const PerizinanSiswaList = () => {
     };
 
     return (
-        <PageContainer title="Perizinan Siswa" description="Perizinan Siswa">
-            <ParentCard title="Perizinan Siswa">
-                <Alerts error={error}/>
+        <PageContainer title="Perizinan Murid" description="Perizinan Murid">
+            <ParentCard title="Perizinan Murid">
                 <Box
                     sx={{
                         display: 'flex',
@@ -77,21 +76,25 @@ const PerizinanSiswaList = () => {
                 <SearchButton
                     value={searchQuery}
                     onChange={handleSearchChange}
-                    placeholder="Cari Siswa"
+                    placeholder="Cari Nama Murid"
                 />
                 <FilterButton/>
                 </Box>
-                <PerizinanSiswaTable
-                    perizinan={filteredPerizinanSiswa}
-                    page={page}
-                    rowsPerPage={rowsPerPage}
-                    handleChangePage={handleChangePage}
-                    handleChangeRowsPerPage={handleRowsPerPageChange}
-                    handleEdit={handleEdit}
-                    isLoading={isLoading}
-                    isError={isError}
-                    errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
-                />
+                {semesterKosong ? (
+                  <SemesterKosong peran="admin" />
+                ) : (
+                  <PerizinanSiswaTable
+                      perizinan={filteredPerizinanSiswa}
+                      page={page}
+                      rowsPerPage={rowsPerPage}
+                      handleChangePage={handleChangePage}
+                      handleChangeRowsPerPage={handleRowsPerPageChange}
+                      handleEdit={handleEdit}
+                      isLoading={isLoading}
+                      isError={isError}
+                      errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}  
+                  />
+                )}
             </ParentCard>
         </PageContainer>
     );

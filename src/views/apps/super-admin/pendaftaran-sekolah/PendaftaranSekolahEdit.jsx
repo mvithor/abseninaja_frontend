@@ -1,88 +1,57 @@
-import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
-import { useQuery } from '@tanstack/react-query';
-import axiosInstance from 'src/utils/axiosInstance';
+import PropTypes from 'prop-types';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Box } from '@mui/material';
 import PageContainer from 'src/components/container/PageContainer';
 import ParentCard from 'src/components/shared/ParentCard';
+import CancelButton from 'src/components/button-group/CancelButton';
+import TungguPotretFormEdit from 'src/components/berkas/TungguPotretFormEdit';
+import usePotretFormEdit from 'src/components/berkas/usePotretFormEdit';
+import { kunciSimpanEdit } from 'src/components/berkas/potretFormEdit';
+import axiosInstance from 'src/utils/axiosInstance';
 import PendaftaranEditForm from 'src/apps/super-admin/pendaftaran-sekolah/Edit/PendaftaranEditForm';
-import Alerts from 'src/components/alerts/Alerts';
-import { fetchPendaftaranSekolahById, setEditingItem } from 'src/store/apps/pendaftaran-sekolah';
+import {
+  ambilPendaftaran,
+  kunciDetailPendaftaran,
+  ulangiMuatPendaftaran,
+} from 'src/apps/super-admin/pendaftaran-sekolah/Edit/permintaanUbahPendaftaran';
 
-const fetchStatusPendaftaran = async () => {
-  const response = await axiosInstance.get('/api/v1/super-admin/pendaftaran/status');
-  return response.data;
+/** Formulir hanya dibuat dari data segar sekolah pada URL; selama belum ada, tidak ada yang dapat disimpan. */
+const HalamanUbah = ({ id }) => {
+  const navigate = useNavigate();
+  const { potret, status, galat, cobaLagi } = usePotretFormEdit({
+    id,
+    queryKey: kunciDetailPendaftaran(id),
+    queryFn: () => ambilPendaftaran(axiosInstance, id),
+    mutationKey: kunciSimpanEdit('pendaftaran-sekolah', id),
+    retry: ulangiMuatPendaftaran,
+  });
+
+  return (
+    <PageContainer title="Ubah Pendaftaran Sekolah" description="Ubah status dan bentuk pendidikan sekolah">
+      <ParentCard title="Ubah Pendaftaran Sekolah">
+        {potret ? (
+          <PendaftaranEditForm key={potret.versi} id={id} awal={potret.data} />
+        ) : (
+          <>
+            <TungguPotretFormEdit status={status} galat={galat} onCobaLagi={cobaLagi} />
+            <Box sx={{ mt: 2 }}>
+              <CancelButton onClick={() => navigate('/dashboard/super-admin/pendaftaran-sekolah')} />
+            </Box>
+          </>
+        )}
+      </ParentCard>
+    </PageContainer>
+  );
+};
+
+HalamanUbah.propTypes = {
+  id: PropTypes.string.isRequired,
 };
 
 const PendaftaranEdit = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-
-  const selectedPendaftaran = useSelector((state) => state.pendaftaran.selectedPendaftaran);
-
-  const { data: statusOptions = [], isLoading: isLoadingStatus } = useQuery({
-    queryKey: ['statusPendaftaran'],
-    queryFn: fetchStatusPendaftaran,
-  });
-
-  useEffect(() => {
-    if (id) {
-      dispatch(fetchPendaftaranSekolahById(id)).catch(() =>
-        setError('Gagal memuat data pendaftaran'),
-      );
-    }
-  }, [dispatch, id]);
-
-  useEffect(() => {
-    if (selectedPendaftaran) {
-      dispatch(setEditingItem(selectedPendaftaran));
-    }
-  }, [dispatch, selectedPendaftaran]);
-
-  /**
-   * handleSubmit hanya menerima { status_id } dari PendaftaranEditForm.
-   * Tidak perlu destructure/strip apapun karena form memang hanya
-   * mengirim satu field — tidak ada field kotor yang perlu dibuang.
-   */
-  const handleSubmit = async ({ status_id }) => {
-    try {
-      const response = await axiosInstance.put(
-        `/api/v1/super-admin/pendaftaran/${id}`,
-        { status_id }, // eksplisit — hanya ini yang dikirim
-      );
-      setSuccess(response.data.msg);
-      setError('');
-      setTimeout(() => navigate('/dashboard/super-admin/pendaftaran-sekolah'), 3000);
-    } catch (err) {
-      const errorDetails = err.response?.data?.errors || [];
-      const errorMsg = err.response?.data?.msg || 'Terjadi kesalahan saat memperbarui data';
-      setError(errorDetails.length > 0 ? errorDetails.join(', ') : errorMsg);
-      setSuccess('');
-    }
-  };
-
-  const handleCancel = () => navigate(-1);
-
-  return (
-    <PageContainer
-      title="Edit Pendaftaran Sekolah"
-      description="Edit Status Pendaftaran Sekolah"
-    >
-      <Alerts error={error} success={success} />
-      <ParentCard title="Form Edit Pendaftaran Sekolah">
-        <PendaftaranEditForm
-          statusOptions={statusOptions}
-          isLoadingStatus={isLoadingStatus}
-          selectedPendaftaran={selectedPendaftaran}
-          handleSubmit={handleSubmit}
-          handleCancel={handleCancel}
-        />
-      </ParentCard>
-    </PageContainer>
-  );
+  // Berpindah sekolah tanpa meninggalkan rute: seluruh keadaan halaman dibuang.
+  return <HalamanUbah key={id} id={id} />;
 };
 
 export default PendaftaranEdit;

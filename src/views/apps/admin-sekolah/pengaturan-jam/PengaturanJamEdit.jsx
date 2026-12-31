@@ -6,6 +6,7 @@ import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
 import PengaturanJamEditForm from "src/apps/admin-sekolah/pengaturan-jam/Edit/PengaturanJamEditForm";
+import { KUNCI_JAM_BELUM_DIATUR } from "src/utils/jamSekolah";
 
 const fetchJamById = async (id) => {
     try {
@@ -34,14 +35,6 @@ const PengaturanJamEdit = () => {
     const { data, isLoading: isFetching, isError, error: queryError } = useQuery({
         queryKey: ["jam", id],
         queryFn: () => fetchJamById(id),
-        onSuccess: (fetchedData) => {
-            setJamData({
-                jam_masuk: fetchedData.jam_masuk || "",
-                jam_terlambat: fetchedData.jam_terlambat || "",
-                jam_alpa: fetchedData.jam_alpa || "",
-                jam_pulang: fetchedData.jam_pulang || "",
-            });
-        },
     });
 
     useEffect(() => {
@@ -61,7 +54,11 @@ const PengaturanJamEdit = () => {
         },
         onSuccess: (response) => {
             setSuccess(response.data.msg);
-            queryClient.invalidateQueries(["jam"]);
+            queryClient.invalidateQueries({ queryKey: ["jam"] });
+            // Reset, bukan hanya invalidasi: jawaban lama "belum diatur" tidak boleh tampil sekilas lagi.
+            queryClient.resetQueries({ queryKey: KUNCI_JAM_BELUM_DIATUR });
+            // Spanduk dasbor membaca tanda yang sama dari ringkasan, yang masih dianggap segar 30 detik.
+            queryClient.resetQueries({ queryKey: ['dasbor', 'ringkasan'] });
             setTimeout(() => {
                 navigate("/dashboard/admin-sekolah/pengaturan-jam");
             }, 3000);
@@ -108,7 +105,7 @@ const PengaturanJamEdit = () => {
                     handleSubmit={handleSubmit}
                     handleCancel={handleCancel}
                     handleTimeChange={handleTimeChange}
-                    isLoading={isFetching || mutation.isLoading}
+                    isLoading={isFetching || mutation.isPending}
                 />
             </ParentCard>
         </PageContainer>

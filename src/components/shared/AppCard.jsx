@@ -2,9 +2,10 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { Card } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../store/customizer/tampilanPeran.js';
 
 const AppCard = ({ children }) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
   return (
     <Card
       sx={{ display: 'flex', p: 0 }}

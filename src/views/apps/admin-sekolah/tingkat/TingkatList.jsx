@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Box,
@@ -9,21 +9,37 @@ import {
   Button,
   CircularProgress
 } from "@mui/material";
-import { IconPlus } from "@tabler/icons-react";
 import Alerts from "src/components/alerts/Alerts";
-import AddButton from "src/components/button-group/AddButton";
-import FilterButton from "src/components/button-group/FilterButton";
-import SearchButton from "src/components/button-group/SearchButton";
 import PageContainer from "src/components/container/PageContainer";
-import ParentCard from "src/components/shared/ParentCard";
-import TingkatTable from "src/apps/admin-sekolah/tingkat/List/TingkatTable";
+import PanelPenolakanHapus from "src/components/hapus/PanelPenolakanHapus";
+import {
+  DURASI_PESAN_SUKSES_HAPUS,
+  KEADAAN_AWAL_HAPUS_SEDERHANA,
+  pesanBawaanGalatHapus,
+  putuskanHapusSederhana,
+  reducerHapusSederhana,
+} from "src/components/hapus/keadaanHapusSederhana";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusTingkat,
+  perluMuatUlangSetelahGalatHapus,
+} from "src/components/hapus/permintaanHapus";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import { bacaHasilHapus, bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { ambilTingkat, usangkanOpsiTingkat } from 'src/apps/admin-sekolah/opsiDropdown';
+import { useLayar } from 'src/portals/konteksLayar';
+import KepalaHalaman from 'src/components/ui/KepalaHalaman';
+import { KolomCari } from 'src/components/ui/Alat';
+import { KeadaanGagal, KeadaanKosong, KeadaanMuat } from 'src/components/ui/Keadaan';
+import TingkatKartu from 'src/apps/admin-sekolah/tingkat/List/TingkatKartu';
+import { BingkaiData, SubInfo, TombolTambah } from 'src/apps/admin-sekolah/data-sekolah/bagian';
+import { petaWali } from 'src/apps/admin-sekolah/data-sekolah/aturan';
+import { opsiKelas, opsiWaliKelas } from 'src/apps/admin-sekolah/data-sekolah/kueri';
 
 const fetchTingkat = async () => {
     try {
-        const response = await axiosInstance.get('/api/v1/admin-sekolah/tingkat')
-        return response.data.data;
+        return await ambilTingkat(axiosInstance);
     } catch (error) {
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching tingkat:', error);
@@ -33,94 +49,68 @@ const fetchTingkat = async () => {
 };
 
 const TingkatList = () => {
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
-  const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [deleteTingkat, setDeleteTingkat] = useState(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [cari, setCari] = useState("");
+  const [hapusState, dispatchHapus] = useReducer(
+    reducerHapusSederhana,
+    KEADAAN_AWAL_HAPUS_SEDERHANA,
+  );
+  const kunciHapusRef = useRef(false);
+  const pewaktuSuksesRef = useRef(null);
   const navigate = useNavigate();
+  const layar = useLayar('tingkat');
 
-  const { data: tingkat = [], isLoading, isError, error: queryError } = useQuery({
+  useEffect(() => () => clearTimeout(pewaktuSuksesRef.current), []);
+
+  const jadwalBersihkanSukses = (durasi = DURASI_PESAN_SUKSES_HAPUS) => {
+    clearTimeout(pewaktuSuksesRef.current);
+    pewaktuSuksesRef.current = setTimeout(() => {
+      dispatchHapus({ type: 'PEWAKTU_SUKSES_HABIS' });
+    }, durasi);
+  };
+
+  // Urutan jenjang sudah dari server; tidak diurutkan ulang di layar.
+  const { data: tingkat = [], isLoading, isError, error: queryError, refetch } = useQuery({
     queryKey: ['tingkatKelas'],
-    queryFn: fetchTingkat,
-    onError: (error) => {
-      const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-    }
+    queryFn: fetchTingkat
   });
+  const kelas = useQuery(opsiKelas);
+  const wali = useQuery(opsiWaliKelas);
   const queryClient = useQueryClient();
 
   const deleteMutation = useMutation({
+    ...OPSI_MUTASI_HAPUS,
     mutationFn: async (id) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/tingkat/${id}`);
-      return response.data
+      const { url } = buatPermintaanHapusTingkat(id);
+      const response = await axiosInstance.delete(url);
+      return response.data;
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries(['tingkatKelas']);
-      setSuccess(data.msg || "Tingkat kelas berhasil dihapus");
-      setTimeout(() => {
-        setSuccess("");
-      }, 3000);
+      queryClient.invalidateQueries({ queryKey: ['tingkatKelas'] });
+      usangkanOpsiTingkat(queryClient);
+      const hasil = bacaHasilHapus(data, { pesanBawaan: "Tingkat kelas berhasil dihapus" });
+      dispatchHapus({ type: 'HAPUS_BERHASIL', pesan: hasil.pesan });
+      setError("");
+      jadwalBersihkanSukses();
     },
-    onError: (error) => {
-        const errorDetails = error.response?.data?.errors || []; 
-        const errorMsg = error.response?.data?.msg || 'Terjadi kesalahan saat menghapus mata pelajaran';
-        if (errorDetails.length > 0) {
-            setError(errorDetails.join(', '));
-        } else {
-            setError(errorMsg);
-        }
-        setSuccess('');
-        setTimeout(() => setError(''), 3000); 
-    }
+    onError: (err) => {
+      const pesanBawaan = pesanBawaanGalatHapus(
+        err,
+        'Terjadi kesalahan saat menghapus tingkat kelas',
+      );
+      const penolakan = bacaPenolakanHapus(err, { pesanBawaan });
+      clearTimeout(pewaktuSuksesRef.current);
+      dispatchHapus({ type: 'HAPUS_GALAT', galat: penolakan });
+      setError('');
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+        queryClient.invalidateQueries({ queryKey: ['tingkatKelas'] });
+      usangkanOpsiTingkat(queryClient);
+      }
+    },
+    onSettled: () => {
+      kunciHapusRef.current = false;
+    },
   });
-
-  const handleSearchChange = (event) => {
-    setSearchQuery(event.target.value);
-  };
-
-  const filteredTingkat = tingkat
-    .filter((tingkat) => 
-      tingkat.nama_tingkat.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-    .sort((a, b) => {
-        // Jika nama_tingkat berupa angka
-        const numA = parseInt(a.nama_tingkat, 10);
-        const numB = parseInt(b.nama_tingkat, 10);
-
-        if (!isNaN(numA) && !isNaN(numB)) {
-            return numA - numB; // Sorting berdasarkan angka
-        }
-
-        // Jika nama_tingkat berupa string (misal "VII", "VIII")
-        const romanToInt = (roman) => {
-            const romanMap = { I: 1, V: 5, X: 10 };
-            let value = 0;
-
-            for (let i = 0; i < roman.length; i++) {
-                const current = romanMap[roman[i]];
-                const next = romanMap[roman[i + 1]];
-
-                if (next > current) {
-                    value += next - current;
-                    i++;
-                } else {
-                    value += current;
-                }
-            }
-            return value;
-        };
-
-        const intA = romanToInt(a.nama_tingkat.toUpperCase());
-        const intB = romanToInt(b.nama_tingkat.toUpperCase());
-        return intA - intB; // Sorting berdasarkan nilai angka dari roman numeral
-    });
-
-  const handleChangePage = (event, newPage) => {
-    setPage(newPage);
-  };
 
   const handleAdd = () => {
     navigate('/dashboard/admin-sekolah/tingkat/tambah-tingkat')
@@ -131,81 +121,117 @@ const TingkatList = () => {
   };
 
   const handleDelete = () => {
-    if(!deleteTingkat) {
+    const keputusan = putuskanHapusSederhana({
+      idSasaran: hapusState.idSasaran,
+      memproses: deleteMutation.isPending,
+      terkunci: kunciHapusRef.current,
+    });
+    if (!keputusan.kirim) {
+      if (keputusan.alasan === 'TIDAK_ADA_SASARAN') {
         setError("Tingkat kelas tidak ditemukan");
-    return;
+      }
+      return;
     }
-    deleteMutation.mutate(deleteTingkat);
-    setConfirmDialogOpen(false);
-    setDeleteTingkat(null);
+    kunciHapusRef.current = true;
+    dispatchHapus({ type: 'MULAI_HAPUS' });
+    deleteMutation.mutate(keputusan.id);
   };
 
   const handleOpenConfirmDialog = (id) => {
-    setDeleteTingkat(id);
-    setConfirmDialogOpen(true);
+    dispatchHapus({ type: 'BUKA_DIALOG', id });
   };
 
   const handleCloseConfirmDialog = () => {
-    setConfirmDialogOpen(false);
-    setDeleteTingkat(null);
+    if (deleteMutation.isPending || kunciHapusRef.current) return;
+    dispatchHapus({ type: 'TUTUP_DIALOG' });
   };
 
-  const handleRowsPerPageChange = (event) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
-  };
+  const kata = layar.bacaSaja ? '' : cari.trim().toLowerCase();
+  const tampil = kata ? tingkat.filter((t) => t.nama_tingkat.toLowerCase().includes(kata)) : tingkat;
+  const peta = wali.data && !wali.isError ? petaWali(wali.data) : null;
+  const tahun = wali.data?.[0]?.tahun_ajaran;
+  const daftarKelas = kelas.data && !kelas.isError ? kelas.data : null;
+
+  let isi;
+  if (isLoading) {
+    isi = <KeadaanMuat teks="Memuat daftar tingkat" />;
+  } else if (isError) {
+    isi = <KeadaanGagal judul="Daftar tingkat gagal dimuat" pesan={queryError?.message} onUlang={() => refetch()} />;
+  } else if (!tingkat.length) {
+    isi = (
+      <section className="kt">
+        <KeadaanKosong
+          ikon="klsg"
+          judul="Belum ada tingkat"
+          teks={layar.boleh('tambah') ? 'Tingkat yang ditambahkan tampil di sini.' : 'Tingkat muncul setelah diisi oleh admin sekolah.'}
+        />
+      </section>
+    );
+  } else {
+    isi = (
+      <>
+        {kelas.isError && <KeadaanGagal judul="Daftar kelas gagal dimuat" onUlang={() => kelas.refetch()} />}
+        {!layar.bacaSaja && <div className="ds-alat"><KolomCari nilai={cari} onUbah={setCari} petunjuk="Cari tingkat kelas" label="Cari tingkat kelas" /></div>}
+        {tampil.length ? (
+          <div className="ds-kartu">
+            {tampil.map((t) => (
+              <TingkatKartu
+                key={t.id}
+                tingkat={t}
+                kelas={daftarKelas}
+                peta={peta}
+                bacaSaja={layar.bacaSaja}
+                onLihat={(nama) => navigate(layar.alamat('kelas'), { state: { tingkat: nama } })}
+                onEdit={handleEdit}
+                onHapus={handleOpenConfirmDialog}
+              />
+            ))}
+          </div>
+        ) : (
+          <section className="kt"><KeadaanKosong ikon="cari" judul="Tidak ada tingkat yang cocok" /></section>
+        )}
+      </>
+    );
+  }
 
   return (
     <PageContainer title="Tingkat Kelas" description="Tingkat Kelas">
-        <ParentCard title="Tingkat Kelas">
-            <Alerts error={error} success={success}/>
-            <Box
-                sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 2, 
-                    width: '100%',
-                    mb: 2,
-                    mt: -1
-                    }}
-                >
-                <SearchButton
-                    value={searchQuery}
-                    onChange={handleSearchChange}
-                    placeholder="Cari Tingkat Kelas"
+        <Box sx={{ mb: -5 }}>
+          <BingkaiData>
+            <KepalaHalaman
+              judul="Tingkat"
+              sub={[(
+                <SubInfo
+                  key="sub"
+                  teks={`Tingkat kelas di sekolah${tahun ? ` tahun ajaran ${tahun}` : ''}`}
+                  judul="Tingkat"
+                  info={layar.bacaSaja
+                    ? 'Halaman ini hanya untuk melihat. Tingkat diatur oleh admin sekolah. Jumlah kelas, murid, dan wali kelas dihitung dari daftar kelas.'
+                    : 'Jumlah kelas, murid, dan wali kelas dihitung dari daftar kelas.'}
+                  sumber="Data tingkat, kelas, dan wali kelas tahun ajaran aktif"
                 />
-                <AddButton
-                  icon={<IconPlus size={20} color="white" />} 
-                  onClick={handleAdd}
-                  >
-                  Tambah Tingkat
-                </AddButton>
-                <FilterButton/>
-                
-            </Box>
-            <TingkatTable
-                tingkat={filteredTingkat}
-                page={page}
-                rowsPerPage={rowsPerPage}
-                handleChangePage={handleChangePage}
-                handleChangeRowsPerPage={handleRowsPerPageChange}
-                handleEdit={handleEdit}
-                handleDelete={handleOpenConfirmDialog}
-                isLoading={isLoading}
-                isError={isError}
-                errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"} 
+              )]}
+            >
+              {layar.boleh('tambah') && <TombolTambah label="Tambah tingkat" onClick={handleAdd} />}
+            </KepalaHalaman>
+            <Alerts error={error} success={hapusState.pesanSukses}/>
+            <PanelPenolakanHapus
+              penolakan={hapusState.penolakan}
+              onTutup={() => dispatchHapus({ type: 'TUTUP_PENOLAKAN' })}
             />
-        </ParentCard>
+            {isi}
+          </BingkaiData>
+        </Box>
         <Dialog
-            open={confirmDialogOpen}
+            open={hapusState.dialogTerbuka}
             onClose={handleCloseConfirmDialog}
+            disableEscapeKeyDown={deleteMutation.isPending}
             maxWidth="sm"
             fullWidth
         >
             <DialogContent>
             <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                Apakah Anda yakin ingin menghapus tingkat kelas ?
+                Hapus tingkat kelas ini?
             </Typography>
             </DialogContent>
             <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -214,6 +240,7 @@ const TingkatList = () => {
                 variant="outlined"
                 color="secondary"
                 onClick={handleCloseConfirmDialog}
+                disabled={deleteMutation.isPending}
             >
                 Batal
             </Button>
@@ -225,9 +252,9 @@ const TingkatList = () => {
                 }}
                 variant="contained"
                 onClick={handleDelete}
-                disabled={deleteMutation.isLoading}
+                disabled={deleteMutation.isPending}
             >
-                {deleteMutation.isLoading ? <CircularProgress size={24} /> : 'Hapus'}
+                {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
             </Button>
             </DialogActions>
         </Dialog>

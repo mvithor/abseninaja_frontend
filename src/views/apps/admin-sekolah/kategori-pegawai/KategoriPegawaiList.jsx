@@ -35,7 +35,7 @@ const fetchKategoriPegawai = async () => {
 
 const KategoriPegawaiList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -45,11 +45,7 @@ const KategoriPegawaiList = () => {
 
   const { data: pegawai = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ['kategoriPegawai'],
-    queryFn: fetchKategoriPegawai,
-    onError: (error) => {
-      const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-    }
+    queryFn: fetchKategoriPegawai
   });
   const queryClient = useQueryClient();
 
@@ -59,7 +55,7 @@ const KategoriPegawaiList = () => {
       return response.data
     },
     onSuccess: (data) => {
-      queryClient.invalidateQueries(['kategoriPegawai']);
+      queryClient.invalidateQueries({ queryKey: ['kategoriPegawai'] });
       setSuccess(data.msg || "Kategori pegawai berhasil dihapus");
       setTimeout(() => {
         setSuccess("");
@@ -74,7 +70,7 @@ const KategoriPegawaiList = () => {
             setError(errorMsg);
         }
         setSuccess('');
-        setTimeout(() => setError(''), 3000); 
+        setTimeout(() => setError(''), 6000); 
     }
   });
 
@@ -179,7 +175,7 @@ const KategoriPegawaiList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus kategori pegawai ?
+            Hapus kategori pegawai ini?
           </Typography>
         </DialogContent>
         <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -199,9 +195,9 @@ const KategoriPegawaiList = () => {
             }}
             variant="contained"
             onClick={handleDelete}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={24} /> : 'Hapus'}
+            {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
           </Button>
         </DialogActions>
       </Dialog>

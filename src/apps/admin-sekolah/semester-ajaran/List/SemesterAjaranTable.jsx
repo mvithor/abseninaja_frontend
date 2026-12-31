@@ -1,235 +1,91 @@
+// Semester per tahun ajaran (rancangan .thn-tb); di layar sempit jadi daftar kartu. Admin Sekolah: ubah, isi tanggal, dan
+// salin. Portal Waka (`hanyaPratinjau`): hanya tombol pratinjau salin, `handleEdit` tidak diberikan.
 import PropTypes from 'prop-types';
-import {
-  Typography,
-  TableHead,
-  Table,
-  TableBody,
-  Tooltip,
-  TableCell,
-  TablePagination,
-  TableRow,
-  TableFooter,
-  IconButton,
-  TableContainer,
-  Box,
-  Paper,
-  CircularProgress,
-  Chip
-} from '@mui/material';
-import { IconEdit } from '@tabler/icons-react';
-import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { TombolIkon } from '../../data-sekolah/bagian.jsx';
+import { namaSemester, periodeSemester, statusSemester, teksKunci } from '../../kalender-waktu/aturan.js';
+import { bolehSalinKe } from '../salin/salinSemester.js';
+import { statusBarisSemester } from './barisSemester.js';
 
 const SemesterAjaranTable = ({
-  semester,
-  page,
-  rowsPerPage,
-  handleChangePage,
-  handleChangeRowsPerPage,
-  handleEdit,
-  isLoading,
-  isError,
-  errorMessage,
-}) => {
-
-  return (
-    <Paper variant='outlined'>
-      <TableContainer>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  No
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Semester
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Tahun Ajaran
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status Tahun Ajaran
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Status Penguncian
-                </Typography>
-              </TableCell>
-              <TableCell align="center">
-                <Typography variant="h6" sx={{ fontSize: '1rem' }}>
-                  Aksi
-                </Typography>
-              </TableCell>
-            </TableRow>
-          </TableHead>
-
-          <TableBody>
-            {isLoading ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      minHeight: '100px',
-                    }}
-                  >
-                    <CircularProgress />
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : isError ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      minHeight: '100px',
-                    }}
-                  >
-                    <Typography color="error" variant="h6">
-                      {errorMessage}
-                    </Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : semester.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6}>
-                  <Box
-                    sx={{
-                      display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      height: '100%',
-                      minHeight: '100px',
-                      textAlign: 'center',
-                    }}
-                  >
-                    <Typography variant="h6">
-                      Semester dan Tahun Ajaran Belum Tersedia
-                    </Typography>
-                  </Box>
-                </TableCell>
-              </TableRow>
-            ) : (
-              (rowsPerPage > 0
-                ? semester.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
-                : semester
-              ).map((item, index) => {
-                const tahunAjaranLabel = item?.TahunAjaran?.tahun_ajaran || 'Tidak ditemukan';
-                const tahunAjaranAktif = item?.TahunAjaran?.is_aktif === true; // AUTO sync dari semester aktif
-                const semesterLocked = item?.is_locked === true;
-
-                return (
-                  <TableRow key={item.id} sx={(item)}>
-                    <TableCell>
-                      <Typography sx={{ fontSize: '1rem' }}>
-                        {page * rowsPerPage + index + 1}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell align="center">
-                      <Typography sx={{ fontSize: '1rem' }}>
-                        {item?.semester || 'Tidak ditemukan'}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell align="center">
-                      <Typography sx={{ fontSize: '1rem' }}>
-                        {tahunAjaranLabel}
-                      </Typography>
-                    </TableCell>
-
-                    <TableCell align="center">
-                      <Chip
-                        label={tahunAjaranAktif ? "Aktif" : "Nonaktif"}
-                        size="medium"
-                        sx={{
-                          borderRadius: '8px',
-                          backgroundColor: tahunAjaranAktif ? '#34C759' : '#E0E0E0',
-                          color: tahunAjaranAktif ? '#fff' : '#424242',
-                          fontWeight: 600
-                        }}
-                      />
-                    </TableCell>
-
-                    <TableCell align="center">
-                      <Chip
-                        label={semesterLocked ? "Terkunci" : "Terbuka"}
-                        size="medium"
-                        sx={{
-                          borderRadius: '8px',
-                          backgroundColor: semesterLocked ? '#FF3B30' : '#007AFF',
-                          color: '#fff',
-                          fontWeight: 600
-                        }}
-                      />
-                    </TableCell>
-
-                    <TableCell align="center">
-                      <Box
-                        sx={{
-                          display: 'flex',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          height: '100%',
-                        }}
-                      >
-                        <Tooltip title="Edit" placement="bottom">
-                          <IconButton onClick={() => handleEdit(item.id)}>
-                            <IconEdit width={18} />
-                          </IconButton>
-                        </Tooltip>
-                      </Box>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-
-          <TableFooter>
-            <TableRow>
-              <TablePagination
-                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
-                colSpan={6}
-                count={semester.length}
-                rowsPerPage={rowsPerPage}
-                page={page}
-                onPageChange={handleChangePage}
-                onRowsPerPageChange={handleChangeRowsPerPage}
-                ActionsComponent={TablePaginationActions}
-                labelRowsPerPage="Rows per page:"
-              />
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </TableContainer>
-    </Paper>
-  );
-};
+  kelompok, hariIni, handleEdit, handleSalin, adaSemesterLain = false, hanyaPratinjau = false,
+}) => (
+  <table className="ds-tb thn-tb">
+    <thead>
+      <tr>
+        <th scope="col">Semester</th>
+        <th scope="col">Periode</th>
+        <th scope="col">Status</th>
+        <th scope="col">Penguncian</th>
+        <th scope="col">Aksi</th>
+      </tr>
+    </thead>
+    {kelompok.map((tahun) => (
+      <tbody key={tahun.id}>
+        <tr className="thn-grup">
+          <th scope="rowgroup" colSpan={5}>
+            <b>{`Tahun ajaran ${tahun.tahun_ajaran ?? '-'}`}</b>
+            <span>{`${tahun.is_aktif ? 'Aktif' : 'Nonaktif'}, ${teksKunci(tahun.is_locked).toLowerCase()}`}</span>
+          </th>
+        </tr>
+        {tahun.semester.length === 0 && (
+          <tr><td className="c-nm thn-tanpa" colSpan={5}>Belum ada semester</td></tr>
+        )}
+        {tahun.semester.map((item) => {
+          const status = statusBarisSemester(item);
+          const periode = periodeSemester(item);
+          const nama = `${namaSemester(item.semester)} ${tahun.tahun_ajaran ?? ''}`.trim();
+          const kunci = teksKunci(status.terkunci);
+          const bolehSalin = bolehSalinKe(item);
+          const isiTanggal = periode.perluDiisi && handleEdit && (
+            <button type="button" className="dabt lunak ds-kecil thn-isi" onClick={() => handleEdit(item.id)}>Isi tanggal</button>
+          );
+          const tombolSalin = bolehSalin && (
+            <button
+              type="button"
+              className="dabt lunak"
+              aria-label={hanyaPratinjau ? `Pratinjau salin ke semester ${nama}` : `Salin dari semester lain ke ${nama}`}
+              title={adaSemesterLain ? undefined : 'Belum ada semester lain untuk disalin'}
+              disabled={!adaSemesterLain}
+              onClick={() => handleSalin(item.id)}
+            >
+              {hanyaPratinjau ? 'Pratinjau salin' : 'Salin semester'}
+            </button>
+          );
+          return (
+            <tr key={item.id}>
+              <td className="c-nm"><b>{namaSemester(item.semester)}</b></td>
+              <td className="c-lb">{periode.teks}{isiTanggal}</td>
+              <td className="c-ak">{statusSemester(item, hariIni)}</td>
+              <td className="c-lb">{kunci}</td>
+              <td className="c-rk">
+                <span>{periode.teks}</span>
+                <span>{`Penguncian: ${kunci.toLowerCase()}`}</span>
+                {isiTanggal}
+              </td>
+              <td className={handleEdit || bolehSalin ? 'c-btn' : 'c-btn thn-tanpa'}>
+                {handleEdit || bolehSalin ? (
+                  <div className="thn-aksi">
+                    {tombolSalin}
+                    {handleEdit && <TombolIkon nama="revisi" label={`Ubah semester ${nama}`} onClick={() => handleEdit(item.id)} />}
+                  </div>
+                ) : 'Tidak tersedia'}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    ))}
+  </table>
+);
 
 SemesterAjaranTable.propTypes = {
-  semester: PropTypes.array.isRequired,
-  page: PropTypes.number.isRequired,
-  rowsPerPage: PropTypes.number.isRequired,
-  handleChangePage: PropTypes.func.isRequired,
-  handleChangeRowsPerPage: PropTypes.func.isRequired,
-  handleEdit: PropTypes.func.isRequired,
-  isLoading: PropTypes.bool.isRequired,
-  isError: PropTypes.bool.isRequired,
-  errorMessage: PropTypes.string,
+  /** Dari `susunAjaran`. */
+  kelompok: PropTypes.array.isRequired,
+  hariIni: PropTypes.string.isRequired,
+  handleEdit: PropTypes.func,
+  handleSalin: PropTypes.func.isRequired,
+  adaSemesterLain: PropTypes.bool,
+  hanyaPratinjau: PropTypes.bool,
 };
 
 export default SemesterAjaranTable;

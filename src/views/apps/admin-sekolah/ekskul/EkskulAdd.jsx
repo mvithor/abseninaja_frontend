@@ -9,8 +9,8 @@ const EkskulAdd = () => {
     const [error, setError] = useState("");
 
     return (
-        <PageContainer title="Tambah Ekstrakurikuler" description="Tambah Ekstrakurikuler">
-            <ParentCard title="Form Tambah Ekstrakurikuler">
+        <PageContainer title="Tambah Ekskul" description="Tambah Ekskul">
+            <ParentCard title="Form Tambah Ekskul">
                 <Alerts error={error} success={success}/>
                 <TambahEkskulForm setError={setError} setSuccess={setSuccess}/>
             </ParentCard>

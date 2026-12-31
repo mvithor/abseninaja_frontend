@@ -1,0 +1,31 @@
+/* Tabel Kinerja Guru dan Kehadiran Pegawai (MUI) berupa tabel rancangan: kepala kabut, garis halus, avatar inisial. */
+.kp.kg-hal .MuiTableContainer-root{border:1px solid var(--gr);border-radius:var(--r-btn)}
+.kp.kg-hal .MuiTableHead-root .MuiTableCell-root{background:var(--kb);color:var(--t5);font-weight:600;font-size:13px}
+.kp.kg-hal .MuiTableCell-root{font-size:15px;padding:12px 16px;border-color:var(--gr);color:var(--t9)}
+.kp.kg-hal .MuiTableHead-root .MuiTableCell-root{color:var(--t5)}
+.kp.kg-hal .MuiTableBody-root .MuiTableRow-root:last-child .MuiTableCell-root{border-bottom:0}
+.kp.kg-hal .kg-nm{font-weight:600}
+.kp.kg-hal .kg-nm::before{content:attr(data-ini);display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin-right:10px;vertical-align:middle;border-radius:16px;background:var(--m100);color:var(--m700);font:600 13px/1 'Open Sans',sans-serif}
+.kp.kg-hal .kt{padding:20px 24px}
+
+/* Tab di dalam satu kartu: isi tab tidak berbingkai kartu lagi. Kotak peringkat dan batang nilai seperti rancangan. */
+.kp.kg-hal .kg-main .kt{border:0;padding:0;background:none;box-shadow:none}
+.kp.kg-hal .kg-rk{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;border-radius:8px;background:var(--kb);font-weight:600}
+.kp.kg-hal .MuiTableCell-root .kg-bar{margin:4px 0;max-width:150px}
+.kp.kg-hal .kg-main .kg-ctl{display:flex;flex-wrap:nowrap;align-items:center;gap:12px}
+.kp.kg-hal .kg-main .kg-ctl>*:first-child{min-width:210px}
+/* Kepala isi tab: judul dan subjudul di kiri, kendali dan ikon info sebaris di kanan. */
+.kp.kg-hal .kg-main .kx-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 20px}
+.kp.kg-hal .kg-main .kx-hd>div:first-child{flex:1 1 280px;min-width:0}
+.kp.kg-hal .kg-main .kx-hd .kx-ct{display:flex;align-items:center;flex-wrap:nowrap;gap:12px}
+.kp.kg-hal .kg-main .kx-hd .kg-hari{min-width:240px}
+.kp.kg-hal .MuiTableCell-root .kg-bar{margin-left:auto;margin-right:auto}
+/* Perangkat ajar dan Tugas: bilah sebaran tidak menimpa angka di kolom sebelahnya. */
+.kp .kg-t-doc .sb{min-width:0;overflow:hidden}
+.kp .kg-t-doc .sb .kg-seg{width:100%}
+/* Layar sempit: kendali turun ke baris sendiri dan membungkus, supaya halaman tidak bergeser ke samping. */
+@media (max-width:600px){
+.kp .kg-t-day .kg-r>.f::before{content:attr(data-l);font-size:13px;color:var(--t5)}
+.kp.kg-hal .kg-main .kx-hd .kx-ct,.kp.kg-hal .kg-main .kg-ctl{flex-wrap:wrap;width:100%;min-width:0}
+.kp.kg-hal .kg-main .kg-ctl>*:first-child,.kp.kg-hal .kg-main .kx-hd .kg-hari{min-width:0;flex:1 1 200px}
+}

@@ -41,7 +41,7 @@ const PpdbSesiRoomList = () => {
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
 
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -73,11 +73,7 @@ const PpdbSesiRoomList = () => {
     }),
     refetchOnWindowFocus: false,
     refetchOnMount: true,
-    placeholderData: (prev) => prev ?? [],
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat mapping sesi ruangan tes");
-      setTimeout(() => setError(""), 3000);
-    }
+    placeholderData: (prev) => prev ?? []
   });
 
   useEffect(() => {
@@ -239,7 +235,7 @@ const PpdbSesiRoomList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus mapping sesi ruangan tes ini?
+            Hapus mapping sesi ruangan tes ini?
           </Typography>
           <Typography align="center" sx={{ opacity: 0.8 }}>
             Jika sesi ruangan sudah memiliki peserta terdaftar, Sistem akan menolak penghapusan.
@@ -253,9 +249,9 @@ const PpdbSesiRoomList = () => {
             variant="contained"
             color="warning"
             onClick={handleDeleteConfirm}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? <CircularProgress size={22} /> : "Hapus"}
+            {deleteMutation.isPending ? <CircularProgress size={22} /> : "Hapus"}
           </Button>
         </DialogActions>
       </Dialog>

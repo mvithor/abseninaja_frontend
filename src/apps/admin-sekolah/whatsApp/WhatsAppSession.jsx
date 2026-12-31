@@ -15,6 +15,7 @@ import {
   CircularProgress,
 } from '@mui/material';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const WhatsAppSession = ({
   scan,
@@ -29,6 +30,7 @@ const WhatsAppSession = ({
   handleLogout,
   handleShowQR,
 }) => {
+    const zona = useSchoolTimezone();
     return (
         <Paper variant='outlined'>
             <TableContainer>
@@ -102,7 +104,7 @@ const WhatsAppSession = ({
                                 }}
                             >
                                 <Typography variant="h6">
-                                Anda belum terhubung ke WhatsApp, Silahkan scan untuk login ke WhatsApp
+                                Belum terhubung ke WhatsApp. Pindai kode QR untuk masuk ke WhatsApp.
                                 </Typography>
                             </Box>
                             </TableCell>
@@ -128,7 +130,7 @@ const WhatsAppSession = ({
                                 </TableCell>
                                 <TableCell align="center">
                                 <Typography sx={{ fontSize: '1rem' }}>
-                                    {item.updated_at ? new Date(item.updated_at).toLocaleString() : '-'}
+                                    {item.updated_at ? new Date(item.updated_at).toLocaleString(undefined, { timeZone: zona }) : '-'}
                                 </Typography>
                                 </TableCell>
                                 <TableCell align="center">
@@ -187,7 +189,6 @@ const WhatsAppSession = ({
                             onPageChange={handleChangePage}
                             onRowsPerPageChange={handleChangeRowsPerPage}
                             ActionsComponent={TablePaginationActions}
-                            labelRowsPerPage="Rows per page:"
                         />
                         </TableRow>
                     </TableFooter>

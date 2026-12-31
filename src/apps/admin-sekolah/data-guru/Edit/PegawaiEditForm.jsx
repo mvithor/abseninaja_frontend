@@ -4,19 +4,18 @@ import {
   InputAdornment,
   CircularProgress,
   MenuItem,
+  FormHelperText,
 } from "@mui/material";
 import axiosInstance from "src/utils/axiosInstance";
 import { useQuery } from "@tanstack/react-query";
-import { IconIdBadge2, IconUser, IconMail, IconLock } from "@tabler/icons-react";
-import { LocalizationProvider } from "@mui/x-date-pickers";
-import { AdapterDateFns } from "@mui/x-date-pickers/AdapterDateFns";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { IconIdBadge2, IconUser, IconMail } from "@tabler/icons-react";
+import PemilihTanggal from "src/components/forms/pemilih/PemilihTanggal";
 import SubmitButton from "src/components/button-group/SubmitButton";
 import CancelButton from "src/components/button-group/CancelButton";
-import CustomTextField from "src/components/forms/theme-elements/CustomTextField";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
+import { bacaTanggalPolos } from 'src/utils/waktuSekolah';
 
 const PegawaiGuruEditForm = ({
   guruData,
@@ -24,7 +23,6 @@ const PegawaiGuruEditForm = ({
   handleSubmit,
   handleCancel,
   isLoading,
-  originalEmail,
 }) => {
   const { data: kategoriOptions = [], isLoading: isKategoriLoading } = useQuery({
     queryKey: ["kategoriOptions"],
@@ -53,8 +51,6 @@ const PegawaiGuruEditForm = ({
   )
     ? guruData?.subkategori_pegawai_id
     : "";
-
-  const isEmailChanged = Boolean(originalEmail) && String(guruData?.email || "").trim() !== String(originalEmail || "").trim();
 
   if (isLoading) {
     return (
@@ -103,29 +99,10 @@ const PegawaiGuruEditForm = ({
               }
               fullWidth
               readOnly
+              aria-describedby="email-keterangan"
             />
+            <FormHelperText id="email-keterangan">Ubah di menu Pengguna</FormHelperText>
           </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <CustomFormLabel htmlFor="current_password" sx={{ mt: 1.85 }}>
-              Password Saat Ini {isEmailChanged ? "(wajib untuk ubah email)" : "(opsional)"}
-            </CustomFormLabel>
-            <CustomOutlinedInput
-              id="current_password"
-              name="current_password"
-              type="password"
-              value={guruData?.current_password || ""}
-              onChange={handleChange}
-              startAdornment={
-                <InputAdornment position="start">
-                  <IconLock />
-                </InputAdornment>
-              }
-              fullWidth
-              readOnly
-              required={isEmailChanged}
-            />
-          </Grid>
-
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel htmlFor="nip" sx={{ mt: 1.85 }}>
               NIP
@@ -225,24 +202,15 @@ const PegawaiGuruEditForm = ({
             <CustomFormLabel htmlFor="tanggal_lahir" sx={{ mt: 1.85 }}>
               Tanggal Lahir
             </CustomFormLabel>
-            <LocalizationProvider dateAdapter={AdapterDateFns}>
-              <DatePicker
-                value={guruData?.tanggal_lahir ? new Date(guruData.tanggal_lahir) : null}
-                onChange={(date) =>
-                  handleChange({ target: { name: "tanggal_lahir", value: date } })
-                }
-                format="dd/MM/yyyy"
-                disableFuture
-                enableAccessibleFieldDOMStructure={false}
-                slots={{ textField: CustomTextField }}
-                slotProps={{
-                  textField: {
-                    fullWidth: true,
-                    size: "medium",
-                  },
-                }}
-              />
-            </LocalizationProvider>
+            <PemilihTanggal
+              id="tanggal_lahir"
+              name="tanggal_lahir"
+              value={guruData?.tanggal_lahir ? bacaTanggalPolos(guruData.tanggal_lahir) : null}
+              onChange={(date) =>
+                handleChange({ target: { name: "tanggal_lahir", value: date } })
+              }
+              disableFuture
+            />
           </Grid>
 
           <Grid size={{ xs: 12, md: 6 }}>

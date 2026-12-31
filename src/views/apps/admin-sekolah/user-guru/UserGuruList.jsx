@@ -1,23 +1,29 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Typography,
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  CircularProgress
-} from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+import { Box } from "@mui/material";
 import Alerts from "src/components/alerts/Alerts";
 import SearchButton from "src/components/button-group/SearchButton";
 import FilterButton from "src/components/button-group/FilterButton";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
+import DialogKonfirmasiHapus from "src/components/hapus/DialogKonfirmasiHapus";
+import PanelPeringatanHapus from "src/components/hapus/PanelPeringatanHapus";
+import useDialogHapus from "src/components/hapus/useDialogHapus";
+import { sinkronkanSasaranDialog } from "src/components/hapus/keadaanDialogHapus";
+import {
+  OPSI_MUTASI_HAPUS,
+  buatPermintaanHapusUserGuru,
+  perluMuatUlangSetelahGalatHapus,
+  siapkanVariabelHapusAkun,
+} from "src/components/hapus/permintaanHapus";
+import { sasaranHapusUserPegawai } from "src/components/hapus/sasaranHapus";
 import UserGuruTable from "src/apps/admin-sekolah/user-guru/list/UserGuruTable";
 import NotificationPrefsDrawer from "src/apps/admin-sekolah/user-guru/prefs/NotificationPrefsDrawer";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import DialogAksiPengguna from "src/apps/pengguna/DialogAksiPengguna";
+import { segarkanSesudahUbahPengguna } from "src/apps/pengguna/segarkanSesudahUbah";
+import { bacaPenolakanHapus } from "src/utils/penolakanHapus";
+import { muatUlangDasborGuru } from 'src/apps/admin-sekolah/kunciAngkaDasbor';
 
 const fetchUserGuru = async () => {
   const response = await axiosInstance.get('/api/v1/admin-sekolah/users/guru');
@@ -26,47 +32,60 @@ const fetchUserGuru = async () => {
 
 const UserGuruList = () => {
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [deleteUserGuru, setDeleteUserGuru] = useState(null);
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [aksiAkun, setAksiAkun] = useState(null);
+  const dialogHapus = useDialogHapus();
 
   // state drawer prefs
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [prefsUser, setPrefsUser] = useState({ id: null, name: '' });
 
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const { data: userGuru = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ['userGuru'],
-    queryFn: fetchUserGuru,
-    onError: (err) => {
-      const errorMessage = err?.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-      setError(errorMessage);
-    }
+    queryFn: fetchUserGuru
   });
 
+  const { target: targetHapus, galat: galatHapus, perbaruiSasaran } = dialogHapus;
+  useEffect(() => {
+    if (!targetHapus || !galatHapus?.adalahKonfirmasiNamaSalah) return;
+    const sasaranTerbaru = sinkronkanSasaranDialog(targetHapus, userGuru, sasaranHapusUserPegawai);
+    if (sasaranTerbaru) perbaruiSasaran(sasaranTerbaru);
+  }, [targetHapus, galatHapus, userGuru, perbaruiSasaran]);
+
   const deleteMutation = useMutation({
-    mutationFn: async ({ id, type }) => {
-      const response = await axiosInstance.delete(`/api/v1/admin-sekolah/users/${id}`, {
-        params: { type }
-      });
+    ...OPSI_MUTASI_HAPUS,
+    mutationFn: async (variabel) => {
+      const { url, opsi } = buatPermintaanHapusUserGuru(variabel);
+      const response = await axiosInstance.delete(url, opsi);
       return response.data;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries(['userGuru']);
-      setSuccess(data.msg || "Pengguna guru berhasil dihapus");
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['userGuru'] });
+      muatUlangDasborGuru(queryClient);
+      const hasil = dialogHapus.catatBerhasil(data, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+        pesanBawaan: "Pengguna guru berhasil dihapus",
+      });
+      setSuccess(hasil.pesan);
       setTimeout(() => setSuccess(""), 3000);
     },
-    onError: (err) => {
-      const errorDetails = err.response?.data?.errors || [];
-      const errorMsg = err.response?.data?.msg || 'Terjadi kesalahan saat menghapus pengguna guru';
-      setError(errorDetails.length ? errorDetails.join(', ') : errorMsg);
-      setSuccess('');
-      setTimeout(() => setError(''), 3000);
+    onError: (err, variables) => {
+      const penolakan = bacaPenolakanHapus(err, {
+        pesanBawaan: 'Terjadi kesalahan saat menghapus pengguna guru',
+      });
+      dialogHapus.catatGalat(penolakan, {
+        idSasaran: variables.id,
+        nama: variables.nama,
+      });
+      if (perluMuatUlangSetelahGalatHapus(penolakan)) {
+        queryClient.invalidateQueries({ queryKey: ['userGuru'] });
+      }
     }
   });
 
@@ -98,29 +117,29 @@ const UserGuruList = () => {
     setPage(0);
   };
 
-  const handleEdit = (userId) => {
-    // TODO: arahkan ke halaman edit user guru kalau sudah ada
-    // navigate(`/admin-sekolah/users/${userId}/edit`);
-    navigate('#');
+  const handleEdit = (akun) => setAksiAkun({ jenis: 'ubah', akun });
+  const handleAturSandi = (akun) => setAksiAkun({ jenis: 'sandi', akun });
+  const handleAksiBerhasil = (pesan, jenis) => {
+    setSuccess(pesan);
+    setTimeout(() => setSuccess(''), 4000);
+    if (jenis === 'ubah') segarkanSesudahUbahPengguna(queryClient, 'userGuru');
   };
 
   // delete flow
-  const handleOpenConfirmDialog = (id) => {
-    setDeleteUserGuru(id);
-    setConfirmDialogOpen(true);
-  };
-  const handleCloseConfirmDialog = () => {
-    setConfirmDialogOpen(false);
-    setDeleteUserGuru(null);
-  };
-
-  const handleDelete = (user_id, type = 'pegawai') => {
-    if (!user_id || isNaN(Number(user_id))) {
+  const handleOpenConfirmDialog = (row) => {
+    const sasaran = sasaranHapusUserPegawai(row);
+    if (!sasaran) {
       setError('User tidak valid');
       return;
     }
-    deleteMutation.mutate({ id: user_id, type });
-    setConfirmDialogOpen(false);
+    dialogHapus.buka(sasaran);
+  };
+
+  const handleDelete = (konfirmasiNama) => {
+    const variabel = siapkanVariabelHapusAkun(dialogHapus.target, konfirmasiNama);
+    if (!variabel) return;
+    dialogHapus.bersihkanGalat();
+    deleteMutation.mutate(variabel);
   };
 
   // prefs flow
@@ -134,6 +153,11 @@ const UserGuruList = () => {
     <PageContainer title="Pengguna Guru" description="Pengguna Guru">
       <ParentCard title="Pengguna Guru">
         <Alerts error={error} success={success} />
+        <PanelPeringatanHapus
+          peringatan={dialogHapus.daftarPeringatan}
+          onTutup={dialogHapus.bersihkanPeringatan}
+          sx={{ mb: 2 }}
+        />
 
         <Box sx={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:2, width:'100%', mb:3 }}>
           <SearchButton value={searchQuery} onChange={handleSearchChange} placeholder="Cari Nama Guru" />
@@ -147,6 +171,7 @@ const UserGuruList = () => {
           handleChangePage={handleChangePage}
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
+          handleAturSandi={handleAturSandi}
           handleDelete={handleOpenConfirmDialog}
           handleOpenPrefs={handleOpenPrefs}
           isLoading={isLoading}
@@ -156,26 +181,17 @@ const UserGuruList = () => {
       </ParentCard>
 
       {/* Dialog konfirmasi hapus */}
-      <Dialog open={confirmDialogOpen} onClose={handleCloseConfirmDialog} maxWidth="sm" fullWidth>
-        <DialogContent>
-          <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus pengguna guru ?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
-          <Button sx={{ mr: 3 }} variant="outlined" color="secondary" onClick={handleCloseConfirmDialog}>
-            Batal
-          </Button>
-          <Button
-            sx={{ mr: 3, backgroundColor: "#F48C06", '&:hover': { backgroundColor: "#f7a944" } }}
-            variant="contained"
-            onClick={() => handleDelete(deleteUserGuru, 'pegawai')}
-            disabled={deleteMutation.isLoading}
-          >
-            {deleteMutation.isLoading ? <CircularProgress size={24} /> : 'Hapus'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <DialogKonfirmasiHapus
+        open={dialogHapus.open}
+        entitas="akun guru"
+        nama={dialogHapus.target?.nama ?? ''}
+        memproses={deleteMutation.isPending}
+        galat={dialogHapus.galat}
+        onBatal={dialogHapus.tutup}
+        onKonfirmasi={handleDelete}
+      />
+
+      <DialogAksiPengguna aksi={aksiAkun} onTutup={() => setAksiAkun(null)} onBerhasil={handleAksiBerhasil} />
 
       <NotificationPrefsDrawer
         open={prefsOpen}

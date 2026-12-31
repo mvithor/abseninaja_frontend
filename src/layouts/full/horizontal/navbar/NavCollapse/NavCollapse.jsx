@@ -39,7 +39,9 @@ const NavCollapse = ({ menu, level, pathWithoutLastPart, pathDirect, hideMenu })
     borderRadius: `${customizer.borderRadius}px`,
     whiteSpace: 'nowrap',
     color:
-      open || pathname.includes(menu.href) || !level > 1 ? 'white' : theme.palette.text.secondary,
+      open || pathname.includes(menu.href) || !level > 1
+        ? theme.palette.primary.contrastText
+        : theme.palette.text.secondary,
     backgroundColor: open || pathname.includes(menu.href) ? theme.palette.primary.main : '',
     //color: pathname.includes(menu.href) && pathname !== menu.href ? 'white' : 'inherit',
     '&:hover': {

@@ -29,7 +29,7 @@ const PpdbPanitiaList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -38,17 +38,14 @@ const PpdbPanitiaList = () => {
 
   const { data: panitiaList = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ["ppdb-panitia"],
-    queryFn: fetchPpdbPanitia,
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat Petugas PMB");
-    }
+    queryFn: fetchPpdbPanitia
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) =>
       axiosInstance.delete(`/api/v1/admin-sekolah/ppdb-panitia/${id}`),
     onSuccess: (res) => {
-      queryClient.invalidateQueries(["ppdb-panitia"]);
+      queryClient.invalidateQueries({ queryKey: ["ppdb-panitia"] });
       setSuccess(res.data?.msg || "Petugas PMB berhasil dihapus");
       setTimeout(() => setSuccess(""), 3000);
     },
@@ -145,7 +142,7 @@ const PpdbPanitiaList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus petugas PMB ini?
+            Hapus petugas PMB ini?
           </Typography>
           <Typography variant="body1" align="center" sx={{ mt: -1 }}>
             Jika PMB Period sudah berjalan, sistem akan menonaktifkan panitia agar jejak audit tetap aman.
@@ -160,9 +157,9 @@ const PpdbPanitiaList = () => {
             variant="contained"
             color="warning"
             onClick={handleDelete}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? (
+            {deleteMutation.isPending ? (
               <CircularProgress size={22} />
             ) : (
               "Hapus"

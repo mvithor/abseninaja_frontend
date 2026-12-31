@@ -1,44 +1,19 @@
-import axiosInstance from 'src/utils/axiosInstance';
-import { useNavigate } from 'react-router-dom';
 import { Box, Avatar, Typography, IconButton, Tooltip, useMediaQuery, Container } from '@mui/material';
-import { useSelector, useDispatch } from 'react-redux';
-import { persistor } from 'src/store/Store';
+import { useSelector } from 'react-redux';
 import img1 from 'src/assets/images/profile/user-1.jpg';
+import isiAvatarProfil from '../../../isiAvatarProfil.js';
 import { IconPower } from '@tabler/icons-react';
-import { clearUser } from 'src/store/apps/user/userSlice';
+import useLogout from 'src/hooks/useLogout';
+import { getUserPortals, labelPortal } from 'src/portals/registry';
 
 export const Profile = () => {
   const customizer = useSelector((state) => state.customizer);
   const user = useSelector((state) => state.user);
   const lgUp = useMediaQuery((theme) => theme.breakpoints.up('lg'));
   const hideMenu = lgUp ? customizer.isCollapse && !customizer.isSidebarHover : '';
-  const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const handleLogout = useLogout();
+  const roleLabel = getUserPortals(user).map((portal) => labelPortal(portal, user)).join(', ') || user?.role || 'User';
 
-  const handleLogout = async () => {
-    try {
-       await axiosInstance.delete('/api/v1/logout', {
-        headers: {
-          'x-device-id': user.deviceId,
-          Authorization: `Bearer ${user.accessToken}`,
-        },
-      });
-  
-      // Bersihkan data setelah berhasil
-      localStorage.clear();
-      sessionStorage.clear();
-      dispatch(clearUser());
-      await persistor.purge();
-      navigate('/');
-    } catch (error) {
-      console.error('❌ [FE] Logout failed:', error);
-      console.error('📥 [FE] Response error:', error?.response?.data || error.message);
-    }
-  };
-  
-  
-
-  
   return (
     <Container
       sx={{
@@ -62,16 +37,16 @@ export const Profile = () => {
       >
         {!hideMenu ? (
           <>
-            <Avatar alt={user?.name || 'User'} src={img1} />
+            <Avatar alt={user?.name || 'User'} {...isiAvatarProfil(user, img1)} />
 
             <Box>
               <Typography variant="h6" color="textPrimary">{user?.name || 'Guest'}</Typography>
-              <Typography variant="caption" color="textSecondary">{user?.role || 'User'}</Typography>
+              <Typography variant="caption" color="textSecondary">{roleLabel}</Typography>
             </Box>
             <Box sx={{ ml: 'auto' }}>
               <Tooltip title="Logout" placement="top">
                 <IconButton color="primary" onClick={handleLogout} aria-label="logout" size="small">
-                  <IconPower size="20" />
+                  <IconPower size="20" aria-hidden="true" />
                 </IconButton>
               </Tooltip>
             </Box>

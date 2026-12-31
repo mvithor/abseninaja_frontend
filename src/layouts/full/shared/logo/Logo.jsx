@@ -1,38 +1,37 @@
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../../../store/customizer/tampilanPeran.js';
 import { Link } from 'react-router-dom';
-import logoDark from 'src/assets/images/logos/dark-logo.svg';
-import logoLight from 'src/assets/images/logos/light-logo.svg';
 import { styled } from '@mui/material';
+import LogoAbseninaja from './LogoAbseninaja';
 
 const Header = styled('header')({
   display: 'flex',
   alignItems: 'center',
+  justifyContent: 'center',
   height: '80px',
-  padding: '0 4px',
+  padding: '12px',
 });
 
 const LogoWrapper = styled(Link)({
-  display: 'block',
-  height: '30px',
-  '& img': {
-    height: '100%',
-    width: 'auto',
-  },
+  display: 'flex',
+  alignItems: 'center',
+  height: '32px',
+  textDecoration: 'none',
 });
 
-const Logo = () => {
-  const customizer = useSelector((state) => state.customizer);
+const Logo = ({ ciut = false }) => {
+  const customizer = useSelector(pilihTampilan);
 
   return (
     <Header>
       <LogoWrapper to="/">
-        <img
-          src={customizer.activeMode === 'dark' ? logoLight : logoDark}
-          alt="Logo"
-        />
+        <LogoAbseninaja ciut={ciut} putih={customizer.activeMode === 'dark'} />
       </LogoWrapper>
     </Header>
   );
 };
+
+Logo.propTypes = { ciut: PropTypes.bool };
 
 export default Logo;

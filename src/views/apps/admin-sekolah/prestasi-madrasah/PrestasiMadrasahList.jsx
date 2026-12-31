@@ -19,12 +19,15 @@ import ParentCard from "src/components/shared/ParentCard";
 import PrestasiMadrasahTable from "src/apps/admin-sekolah/prestasi-madrasah/List/PrestasiMadrasahTable";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
+import SemesterKosong from "src/components/semester-kosong/SemesterKosong";
+import { adalahTanpaSemesterAktif } from "src/utils/semesterKosong";
 
 const fetchPrestasiMadrasah = async () => {
     try {
         const response = await axiosInstance.get('/api/v1/admin-sekolah/prestasi-madrasah');
         return response.data.data;
     } catch (error) {
+        if (adalahTanpaSemesterAktif(error)) throw error;
         if (process.env.NODE_ENV !== 'production') {
             console.error('Error fetching prestasi madrasah:', error);
         }
@@ -34,7 +37,7 @@ const fetchPrestasiMadrasah = async () => {
 
 const PrestasiMadrasahList = () => {
     const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
     const [searchQuery, setSearchQuery] = useState("");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
@@ -45,12 +48,10 @@ const PrestasiMadrasahList = () => {
 
     const { data: prestasi = [], isLoading, isError, error: queryError } = useQuery({
         queryKey: ['prestasiMadrasah'],
-        queryFn: fetchPrestasiMadrasah,
-        onError: (error) => {
-            const errorMessage = error.response?.data?.msg || "Terjadi kesalahan saat memuat data";
-            setError(errorMessage);
-            }
+        queryFn: fetchPrestasiMadrasah
     });
+    // Libur semester: keadaan kosong, bukan galat.
+    const semesterKosong = adalahTanpaSemesterAktif(queryError);
 
     const deleteMutation = useMutation({
         mutationFn: async (id) => {
@@ -58,7 +59,7 @@ const PrestasiMadrasahList = () => {
             return response.data; 
         },
         onSuccess: (data) => {
-            queryClient.invalidateQueries(['prestasiMadrasah']); 
+            queryClient.invalidateQueries({ queryKey: ['prestasiMadrasah'] }); 
             setSuccess(data.msg || "Prestasi madrasah berhasil dihapus"); 
             setTimeout(() => {
                 setSuccess("");
@@ -151,18 +152,22 @@ const PrestasiMadrasahList = () => {
                 </AddButton>
                 <FilterButton/>
             </Box>
-            <PrestasiMadrasahTable
-                prestasi={filteredPrestasiMadrasah}
-                page={page}
-                rowsPerPage={rowsPerPage}
-                handleChangePage={handleChangePage}
-                handleChangeRowsPerPage={handleRowsPerPageChange}
-                handleEdit={handleEdit}
-                handleDelete={handleOpenConfirmDialog}
-                isLoading={isLoading}
-                isError={isError}
-                errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
-            />
+            {semesterKosong ? (
+              <SemesterKosong peran="admin" />
+            ) : (
+              <PrestasiMadrasahTable
+                  prestasi={filteredPrestasiMadrasah}
+                  page={page}
+                  rowsPerPage={rowsPerPage}
+                  handleChangePage={handleChangePage}
+                  handleChangeRowsPerPage={handleRowsPerPageChange}
+                  handleEdit={handleEdit}
+                  handleDelete={handleOpenConfirmDialog}
+                  isLoading={isLoading}
+                  isError={isError}
+                  errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}
+              />
+            )}
             </ParentCard>
             <Dialog
                 open={confirmDialogOpen}
@@ -172,7 +177,7 @@ const PrestasiMadrasahList = () => {
             >
                 <DialogContent>
                 <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-                    Apakah Anda yakin ingin menghapus data prestasi Institusi ?
+                    Hapus data prestasi institusi ini?
                 </Typography>
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'center', mb: 2 }}>
@@ -192,9 +197,9 @@ const PrestasiMadrasahList = () => {
                     }}
                     variant="contained"
                     onClick={handleDelete}
-                    disabled={deleteMutation.isLoading}
+                    disabled={deleteMutation.isPending}
                 >
-                    {deleteMutation.isLoading ? <CircularProgress size={24} /> : 'Hapus'}
+                    {deleteMutation.isPending ? <CircularProgress size={24} /> : 'Hapus'}
                 </Button>
             </DialogActions>
         </Dialog>

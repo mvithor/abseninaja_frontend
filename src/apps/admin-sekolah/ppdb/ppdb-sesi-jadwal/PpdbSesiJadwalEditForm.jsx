@@ -23,60 +23,11 @@ import CancelButton from "src/components/button-group/CancelButton";
 import CustomFormLabel from "src/components/forms/theme-elements/CustomFormLabel";
 import CustomOutlinedInput from "src/components/forms/theme-elements/CustomOutlinedInput";
 import CustomSelect from "src/components/forms/theme-elements/CustomSelect";
-import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
-import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import { TimePicker } from "@mui/x-date-pickers/TimePicker";
-import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
-import dayjs from "dayjs";
+import { PenyediaTanggalDayjs, PemilihJamDayjs, PemilihTanggalDayjs } from "src/apps/admin-sekolah/ppdb/pemilihDayjs";
+import { isiKacaRingan } from "src/components/glass/glassGaya";
+import { useWaktuPpdb } from "../waktuPpdb";
 
 const safeUpper = (v) => String(v || "").trim().toUpperCase();
-
-const toDayjs = (val) => {
-  if (!val) return null;
-  const d = dayjs(val);
-  return d.isValid() ? d : null;
-};
-
-const mergeDateTimeToIso = (dateVal, timeVal) => {
-  if (!dateVal && !timeVal) return "";
-
-  const base = dateVal && dateVal.isValid()
-    ? dateVal
-    : (timeVal && timeVal.isValid() ? timeVal : null);
-
-  if (!base) return "";
-
-  const y = base.year();
-  const m = base.month();
-  const d = base.date();
-
-  const tBase = timeVal && timeVal.isValid() ? timeVal : base;
-  const hh = tBase.hour();
-  const mm = tBase.minute();
-
-  const merged = dayjs()
-    .year(y)
-    .month(m)
-    .date(d)
-    .hour(hh)
-    .minute(mm)
-    .second(0)
-    .millisecond(0);
-
-  return merged.isValid() ? merged.toISOString() : "";
-};
-
-const PICKER_TEXTFIELD_PROPS = {
-  fullWidth: true,
-  variant: "outlined",
-  size: "medium",
-  InputProps: {
-    sx: {
-      height: "46px",
-      paddingHorizontal: 0,
-    },
-  },
-};
 
 function AttachAndSanitizeInt(val) {
   return String(val ?? "").replace(/[^\d]/g, "");
@@ -92,6 +43,7 @@ const PpdbSesiJadwalEditForm = ({
   handleCancel,
   isLoading,
 }) => {
+  const { toDayjs, mergeDateTimeToIso, mergeTimeToIso } = useWaktuPpdb();
   const sessionStatus = safeUpper(formData?.status || "");
   const periodStatus = safeUpper(formData?.PpdbPeriod?.status || "");
   const isArchived = periodStatus === "ARCHIVED";
@@ -137,7 +89,7 @@ const PpdbSesiJadwalEditForm = ({
   }
 
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs}>
+    <PenyediaTanggalDayjs>
       <Box component="form" onSubmit={handleSubmit} sx={{ mt: -3 }}>
         <Grid container spacing={2} rowSpacing={1}>
           <Grid size={{ xs: 12, md: 6 }}>
@@ -181,7 +133,7 @@ const PpdbSesiJadwalEditForm = ({
                 border: "1px solid",
                 borderColor: "divider",
                 borderRadius: 1,
-                bgcolor: "background.paper",
+                bgcolor: isiKacaRingan,
               }}
             >
               <FormControlLabel
@@ -346,20 +298,17 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Mulai</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
+              disabled={disableAll}
               value={startDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, startTime);
                 emitChange("start_at", iso);
               }}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal mulai",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -372,23 +321,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Mulai</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={startTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(startDate || val, val);
+                const iso = mergeTimeToIso(startDate, val);
                 emitChange("start_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam mulai",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -401,21 +345,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Selesai</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
+              disabled={disableAll}
               value={endDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, endTime);
                 emitChange("end_at", iso);
               }}
-              format="DD MMM YYYY"
               minDate={startDate || undefined}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal selesai",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -428,23 +369,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Selesai</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={endTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(endDate || val, val);
+                const iso = mergeTimeToIso(endDate, val);
                 emitChange("end_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam selesai",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -462,20 +398,17 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Check-in Dibuka (Opsional)</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
+              disabled={disableAll}
               value={checkinOpenDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, checkinOpenTime);
                 emitChange("checkin_open_at", iso);
               }}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal check-in dibuka",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -488,23 +421,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Check-in Dibuka (Opsional)</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={checkinOpenTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinOpenDate || val, val);
+                const iso = mergeTimeToIso(checkinOpenDate, val);
                 emitChange("checkin_open_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam check-in dibuka",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -517,20 +445,17 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Terlambat Setelah (Opsional)</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
+              disabled={disableAll}
               value={lateAfterDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, lateAfterTime);
                 emitChange("late_after_at", iso);
               }}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal late",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -543,23 +468,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Terlambat Setelah (Opsional)</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={lateAfterTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(lateAfterDate || val, val);
+                const iso = mergeTimeToIso(lateAfterDate, val);
                 emitChange("late_after_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam late",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -572,20 +492,17 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Tanggal Check-in Ditutup (Opsional)</CustomFormLabel>
-            <DatePicker
+            <PemilihTanggalDayjs
+              disabled={disableAll}
               value={checkinCloseDate}
               onChange={(val) => {
                 const iso = mergeDateTimeToIso(val, checkinCloseTime);
                 emitChange("checkin_close_at", iso);
               }}
-              format="DD MMM YYYY"
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih tanggal check-in ditutup",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconCalendarTime />
@@ -598,23 +515,18 @@ const PpdbSesiJadwalEditForm = ({
           </Grid>
           <Grid size={{ xs: 12, md: 6 }}>
             <CustomFormLabel sx={{ mt: 1.85 }}>Jam Check-in Ditutup (Opsional)</CustomFormLabel>
-            <TimePicker
-              ampm={false}
+            <PemilihJamDayjs
+              disabled={disableAll}
               timeSteps={{ minutes: 5 }}
               value={checkinCloseTime}
               onChange={(val) => {
-                const iso = mergeDateTimeToIso(checkinCloseDate || val, val);
+                const iso = mergeTimeToIso(checkinCloseDate, val);
                 emitChange("checkin_close_at", iso);
               }}
-              desktopModeMediaQuery="@media (min-width:9999px)"
-              enableAccessibleFieldDOMStructure={false}
               slotProps={{
                 textField: {
-                  ...PICKER_TEXTFIELD_PROPS,
                   placeholder: "Pilih jam check-in ditutup",
-                  disabled: disableAll,
                   InputProps: {
-                    ...PICKER_TEXTFIELD_PROPS.InputProps,
                     startAdornment: (
                       <InputAdornment position="start">
                         <IconClock />
@@ -632,7 +544,7 @@ const PpdbSesiJadwalEditForm = ({
           <CancelButton onClick={handleCancel}>Batal</CancelButton>
         </Box>
       </Box>
-    </LocalizationProvider>
+    </PenyediaTanggalDayjs>
   );
 };
 

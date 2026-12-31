@@ -17,6 +17,7 @@ import {
 } from '@mui/material';
 import { IconEdit, IconTrash, IconEye } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
+import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 
 const WaTemplateTabel = ({
     template,
@@ -31,6 +32,7 @@ const WaTemplateTabel = ({
     isError,
     errorMessage
 }) => {
+    const zona = useSchoolTimezone();
     
     return(
         <Paper variant='outlined'>
@@ -149,7 +151,8 @@ const WaTemplateTabel = ({
                                         {item.createdAt ? new Date(item.createdAt).toLocaleDateString('id-ID', {
                                             day: '2-digit',
                                             month: 'long',
-                                            year: 'numeric'
+                                            year: 'numeric',
+                                            timeZone: zona
                                         }) : '-'}
                                         </Typography>
                                     </TableCell>
@@ -186,7 +189,7 @@ const WaTemplateTabel = ({
                     <TableFooter>
                         <TableRow>
                             <TablePagination
-                                rowsPerPageOptions={[5, 10, 25, { label: 'All', value: -1 }]}
+                                rowsPerPageOptions={[10, 25, 50, { label: 'Semua', value: -1 }]}
                                 colSpan={8}
                                 count={template.length}
                                 rowsPerPage={rowsPerPage}
@@ -194,7 +197,6 @@ const WaTemplateTabel = ({
                                 onPageChange={handleChangePage}
                                 onRowsPerPageChange={handleChangeRowsPerPage}
                                 ActionsComponent={TablePaginationActions}
-                                labelRowsPerPage="Rows per page:"
                             />
                         </TableRow>
                     </TableFooter>

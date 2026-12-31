@@ -1,0 +1,65 @@
+/* Disalin dari gaya rancangan kepala sekolah, dibatasi ke .kp. Warna lewat variabel (variabel.js). */
+.kp .hb-sr{display:flex;align-items:center;gap:16px 24px;flex-wrap:wrap;margin-bottom:24px}
+.kp .hb-sr .pg-q{flex:1 1 360px;max-width:640px}
+.kp .hb-upd{font-size:14px;color:var(--t5)}
+.kp .hb-sk{display:flex;flex-direction:column;gap:16px}
+.kp .hb-meta{display:flex;flex-wrap:wrap;gap:14px 40px;margin:0 0 20px;padding:0}
+.kp .hb-meta div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kp .hb-meta dt{font-size:14px;color:var(--t5)}
+.kp .hb-meta dd{margin:0;font:600 13px/1.4 'Open Sans',sans-serif;color:var(--t9)}
+.kp .hb-en p{margin:0 0 16px;font-size:14px;line-height:1.75;color:var(--t7)}
+.kp .hb-en p:last-child{margin-bottom:0}
+.kp .hb-help{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.kp .hb-help b{font:600 14px/1.4 'Poppins',sans-serif;color:var(--t9)}
+.kp .hb-help p{margin:0 0 8px;font-size:15px;line-height:1.6;color:var(--t5)}
+.kp .hb-help.m{display:none}
+.kp .hb-main{min-width:0}
+.kp .hb-main .kx-hd{margin-bottom:12px}
+.kp .hb-main .kx-sb{max-width:none}
+.kp .hb-b{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
+.kp .hb-sec .kx-hd{margin-bottom:8px}
+.kp .hb-sec .kx-sb{max-width:none}
+.kp .hb-en{padding:32px 0;border-top:1px solid var(--garis-halus,var(--garis-halus));scroll-margin-top:96px;max-width:78ch}
+.kp .hb-en:first-of-type{border-top:0}
+.kp .hb-en h3{margin:0 0 16px;font:600 17px/1.35 'Poppins',sans-serif;color:var(--t9)}
+.kp .hb-toc{position:sticky;top:88px;display:flex;flex-direction:column;gap:24px;max-height:calc(100vh - 112px)}
+.kp .hb-toc>.kt{overflow:auto;padding:20px}
+.kp .hb-toc>.kt>b{display:block;margin-bottom:4px;font:600 14px/1.4 'Poppins',sans-serif}
+.kp .hb-toc .g{margin:18px 0 8px;font:600 12px/1.3 'Open Sans',sans-serif;color:var(--t5)}
+.kp .hb-toc ul{list-style:none;margin:0;padding:0}
+.kp .hb-toc a{display:block;padding:7px 0 7px 14px;border-left:2px solid var(--gr);font-size:15px;line-height:1.4;color:var(--t7);text-decoration:none}
+.kp .hb-toc a:hover{color:var(--m700)}
+.kp .hb-toc a.on{border-left-color:var(--m500);color:var(--m800);font-weight:600}
+@media (max-width:1100px){
+  .kp .hb-b{grid-template-columns:1fr}
+  .kp .hb-help.d{display:none}
+  .kp .hb-help.m{display:flex}
+  .kp .hb-toc{display:none}
+}
+@media (max-width:720px){
+  .kp .hb-sr{margin-bottom:20px}
+  .kp .hb-sr .pg-q{flex-basis:100%}
+  .kp .hb-meta{gap:14px 24px}
+}
+.kp .hb-main .kx-hd>div,.kp .hb-sec .kx-hd>div{flex:1;min-width:0}
+.kp .hb-b>*{min-width:0}
+.kp .hb-en{max-width:none}
+.kp .hb-en p{text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto}
+.kp .hb-sec .kx-hd>div{flex:1;min-width:0}
+.kp .hb-sec .kx-sb{max-width:none}
+.kp .hb-sec .kx-hd{margin-bottom:0;padding-bottom:24px;border-bottom:2px solid var(--m100)}
+.kp .hb-sec .kx-hd h2{font:700 28px/1.25 'Poppins',sans-serif;letter-spacing:-.01em;color:var(--t9)}
+.kp .hb-sec .kx-hd .kx-sb{margin-top:10px;font-size:14px;line-height:1.6}
+.kp .hb-en:first-of-type{padding-top:36px}
+@media (max-width:720px){
+  .kp .hb-sec .kx-hd h2{font-size:22px}
+  .kp .hb-sec .kx-hd{padding-bottom:20px}
+}
+.kp .hb-sec .kx-hd p.kx-sb{max-width:none;width:100%}
+.kp .hb-b{grid-template-columns:minmax(0,1fr) 260px}
+@media (max-width:1100px){
+  .kp .hb-b{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .kp .hb-en p{text-align:left}
+}

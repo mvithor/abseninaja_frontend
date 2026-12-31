@@ -29,7 +29,7 @@ const PpdbPeriodList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -38,17 +38,14 @@ const PpdbPeriodList = () => {
 
   const { data: periods = [], isLoading, isError, error: queryError } = useQuery({
     queryKey: ["ppdb-period"],
-    queryFn: fetchPpdbPeriod,
-    onError: (err) => {
-      setError(err?.response?.data?.msg || "Gagal memuat PPDB Period");
-    }
+    queryFn: fetchPpdbPeriod
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) =>
       axiosInstance.delete(`/api/v1/admin-sekolah/ppdb-period/${id}`),
     onSuccess: (res) => {
-      queryClient.invalidateQueries(["ppdb-period"]);
+      queryClient.invalidateQueries({ queryKey: ["ppdb-period"] });
       setSuccess(res.data?.msg || "Periode PPDB berhasil dihapus");
       setTimeout(() => setSuccess(""), 3000);
     },
@@ -88,6 +85,7 @@ const PpdbPeriodList = () => {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            flexWrap: "wrap",
             gap: 2,
             width: "100%",
             mb: 2,
@@ -145,7 +143,7 @@ const PpdbPeriodList = () => {
       >
         <DialogContent>
           <Typography variant="h5" align="center" sx={{ mt: 2, mb: 2 }}>
-            Apakah Anda yakin ingin menghapus periode PMB ini?
+            Hapus periode PMB ini?
           </Typography>
           <Typography variant="body2" align="center" sx={{ color: "text.secondary" }}>
             Catatan: Penghapusan hanya bisa dilakukan jika status masih <b>DRAFT</b> dan belum memiliki konfigurasi Gelombang/Jalur.
@@ -159,9 +157,9 @@ const PpdbPeriodList = () => {
             variant="contained"
             color="warning"
             onClick={handleDelete}
-            disabled={deleteMutation.isLoading}
+            disabled={deleteMutation.isPending}
           >
-            {deleteMutation.isLoading ? (
+            {deleteMutation.isPending ? (
               <CircularProgress size={22} />
             ) : (
               "Hapus"
