@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  DAFTAR_BANK_OUTBOUND_OPSI,
   KUNCI_SESI_MURID,
   MAKS_SAKU_AKTIF_PER_DOMPET,
   bacaSesiMurid,
@@ -410,9 +411,72 @@ test('Tahap 2-4: validasi Koperasi (bebas limit jajan), Kegiatan Sekolah, dan Ta
       jendela: { terbuka_sekarang: true },
       saku: sakuTab,
       dompet: dompetAktif,
-      kode_bank: 'bca',
+      kode_bank: 'BCA',
       nomor_rekening: '1234567890',
       nama_pemilik_rekening: 'Budi Santoso',
+    }),
+    '',
+  );
+
+  // Paranoid parity: 8 bank outbound sinkron, batas max 500jt, biaya transfer dinamis, kirimUlang pasca timeout/504
+  assert.equal(DAFTAR_BANK_OUTBOUND_OPSI.length, 8);
+  assert.match(
+    validasiAjukanPencairanKegiatan({
+      kegiatan: { saldo_terkumpul: 600_000_000 },
+      nominal: '500000001',
+      kode_bank: 'BCA',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'SMA Negeri 1',
+    }),
+    /500\.000\.000/,
+  );
+  assert.match(
+    validasiAjukanPencairanKegiatan({
+      kegiatan: kegAktif,
+      nominal: '10000',
+      kode_bank: 'BANK_PALSU',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'SMA Negeri 1',
+    }),
+    /didukung/,
+  );
+  assert.equal(
+    validasiAjukanPencairanKegiatan({
+      kegiatan: { saldo_terkumpul: 0 },
+      nominal: '50000',
+      kode_bank: 'PERMATA',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'SMA Negeri 1',
+      kirimUlang: true,
+    }),
+    '',
+  );
+  assert.match(
+    validasiBuatKegiatan({ nama_kegiatan: 'Study Tour', nominal_tagihan: '50000', batas_bayar: 'tanggal-palsu' }),
+    /batas waktu/,
+  );
+  assert.match(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: true },
+      saku: { ...sakuTab, saldo: 3500 },
+      dompet: dompetAktif,
+      kode_bank: 'BTN',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+      biayaTransfer: 4000,
+    }),
+    /biaya transfer/,
+  );
+  assert.equal(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: true },
+      saku: { ...sakuTab, saldo: 0 },
+      dompet: dompetAktif,
+      kode_bank: 'BTN',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+      biayaTransfer: 4000,
+      kirimUlang: true,
     }),
     '',
   );

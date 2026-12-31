@@ -12,7 +12,7 @@ import {
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
 import { hasilAjukanRefund, hasilBuatTagihan, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
-import { sasaranBayarKegiatan, sasaranPindahDanaSaku } from 'src/apps/murid-edupay/aturanEdupayMurid';
+import { sasaranBayarKegiatan, sasaranCairTabunganSemester, sasaranPindahDanaSaku } from 'src/apps/murid-edupay/aturanEdupayMurid';
 
 const AKAR = 'wali-kantin';
 
@@ -420,7 +420,12 @@ export const useCairkanTabunganSemesterAnak = (siswaId, { onBerhasil, onGagal })
       return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/saku/${sakuId}/cairkan-semester`, payload, { ...konfigurasi, headers })).data;
     },
     sasaranDari: ({ sakuId, payload }) =>
-      `cair-tabungan:${String(siswaId)}:${Number(sakuId)}:${String(payload?.kode_bank || '')}:${String(payload?.nomor_rekening || '')}`,
+      sasaranCairTabunganSemester({
+        siswaId,
+        sakuId,
+        kodeBank: payload?.kode_bank,
+        nomorRekening: payload?.nomor_rekening,
+      }),
     onBerhasil: (res, info) => {
       segarkan();
       onBerhasil?.(res, info);

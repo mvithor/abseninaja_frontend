@@ -10,11 +10,13 @@ import { Kosong } from 'src/apps/wali/pantau/komponen';
 import { BATAS_KANTIN, buatKunciIdempotensi, formatRupiah, pesanGalatKantin } from 'src/apps/admin-kantin/kantin';
 import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
+  DAFTAR_BANK_OUTBOUND_OPSI,
   KATEGORI_SAKU_OPSI,
   MAKS_SAKU_AKTIF_PER_DOMPET,
   PRESET_NOMINAL_SAKU,
   bangunPayloadSimpanSaku,
   labelKategoriSaku,
+  sasaranCairTabunganSemester,
   sasaranPindahDanaSaku,
   validasiCairkanTabunganSemester,
   validasiPindahDanaSaku,
@@ -30,15 +32,6 @@ import {
   useTutupSakuAnak,
   useUbahSakuAnak,
 } from './useKantinWali';
-
-const DAFTAR_BANK_SEMESTER = Object.freeze([
-  { kode: 'BCA', label: 'BCA' },
-  { kode: 'BNI', label: 'BNI' },
-  { kode: 'BRI', label: 'BRI' },
-  { kode: 'MANDIRI', label: 'Mandiri' },
-  { kode: 'BSI', label: 'BSI' },
-  { kode: 'CIMB', label: 'CIMB' },
-]);
 
 const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) => {
   const q = useSakuAnak(siswaId);
@@ -119,6 +112,15 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
       })
     : null;
   const kunciPindah = useKunciHasilTidakPasti(sasaranPindah);
+  const sasaranCairSem = dialogCairSem
+    ? sasaranCairTabunganSemester({
+        siswaId,
+        sakuId: dialogCairSem.id,
+        kodeBank: bankSem,
+        nomorRekening: rekSem,
+      })
+    : null;
+  const kunciCairSem = useKunciHasilTidakPasti(sasaranCairSem);
 
   const muatUlang = () => {
     if (q.error?.response?.status === 404) muatAnak?.();
@@ -129,6 +131,7 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
   if (!data) return <Galat pesan={pesanBaca(q.error, 'Data saku anak gagal dimuat.')} onAksi={muatUlang} />;
 
   const daftarSaku = data.items || [];
+  const biayaTransfer = Number(data.biaya_transfer ?? 2500);
   const jendelaTabungan = data.jendela_cair_tabungan || null;
   const jendelaTerbuka = Boolean(jendelaTabungan?.terbuka_sekarang);
   const saldoUtama = Number(data.saldo_utama ?? dompet?.saldo ?? 0);
@@ -186,7 +189,9 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
       kode_bank: bankSem,
       nomor_rekening: rekSem,
       nama_pemilik_rekening: namaRekSem,
+      biayaTransfer,
       catatan: catatanSem,
+      kirimUlang: kunciCairSem.terkunci,
     });
     if (galat) {
       setGalatSem(galat);
@@ -197,7 +202,7 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
     cairSemMut.ajukan({
       sakuId: dialogCairSem.id,
       payload: {
-        kode_bank: bankSem.toLowerCase(),
+        kode_bank: bankSem.toUpperCase(),
         nomor_rekening: rekSem.replace(/\D/g, ''),
         nama_pemilik_rekening: namaRekSem.trim(),
         idempotency_key: buatKunciIdempotensi('wali-cair-sem'),
@@ -443,7 +448,7 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
                   <button type="button" className="btn-s" disabled={!bisaKelola} onClick={() => bukaTutup(saku)}>
                     Tutup
                   </button>
-                  {jendelaTerbuka && String(saku.kategori || '').toUpperCase() === 'TABUNGAN' && Number(saku.saldo || 0) > 2500 && (
+                  {jendelaTerbuka && String(saku.kategori || '').toUpperCase() === 'TABUNGAN' && Number(saku.saldo || 0) > biayaTransfer && (
                     <button type="button" className="btn-p" disabled={!bisaKelola} onClick={() => bukaCairSem(saku)}>
                       Cairkan semester
                     </button>
@@ -641,13 +646,14 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
           <DialogTitle>{`Cairkan Saku Tabungan "${dialogCairSem?.nama_saku || ''}"`}</DialogTitle>
           <DialogContent dividers className="bw knform" style={{ display: 'flex', flexDirection: 'column' }}>
             <span className="mt-s">
-              {`Saldo tabungan: ${formatRupiah(dialogCairSem?.saldo ?? 0)} · Biaya transfer bank Rp 2.500 · Diverifikasi Super Admin sebelum transfer.`}
+              {`Saldo tabungan: ${formatRupiah(dialogCairSem?.saldo ?? 0)} · Biaya transfer bank ${formatRupiah(biayaTransfer)} · Diverifikasi Super Admin sebelum transfer.`}
             </span>
+            {kunciCairSem.entri && <div className="knpesan" role="status">{kunciCairSem.entri.pesan}</div>}
             {galatSem && <p className="kngalat" role="alert">{galatSem}</p>}
             <div className="knbank-wrap">
               <span className="mt-s">Bank tujuan rekening wali</span>
               <div className="knpreset">
-                {DAFTAR_BANK_SEMESTER.map((b) => (
+                {DAFTAR_BANK_OUTBOUND_OPSI.map((b) => (
                   <button
                     key={b.kode}
                     type="button"
@@ -655,7 +661,7 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
                     aria-pressed={bankSem === b.kode}
                     onClick={() => setBankSem(b.kode)}
                   >
-                    {b.label}
+                    {b.kode}
                   </button>
                 ))}
               </div>

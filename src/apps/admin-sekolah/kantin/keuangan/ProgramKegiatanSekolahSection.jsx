@@ -30,7 +30,7 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { OPSI_MUTASI_TANPA_JEDA } from 'src/utils/hasilTidakPasti';
+import { OPSI_MUTASI_TANPA_JEDA, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 import {
   BATAS_KANTIN,
@@ -40,8 +40,10 @@ import {
   pesanGalatKantin,
 } from 'src/apps/admin-kantin/kantin';
 import {
+  DAFTAR_BANK_OUTBOUND_OPSI,
   JENIS_KEGIATAN_OPSI,
   labelJenisKegiatan,
+  sasaranPencairanKegiatan,
   validasiAjukanPencairanKegiatan,
   validasiBuatKegiatan,
 } from 'src/apps/murid-edupay/aturanEdupayMurid';
@@ -53,15 +55,6 @@ import {
   buatKegiatanSekolah,
   ubahStatusKegiatanSekolah,
 } from '../api';
-
-const BANK_SEKOLAH_OPSI = Object.freeze([
-  { kode: 'bca', label: 'Bank Central Asia (BCA)' },
-  { kode: 'bni', label: 'Bank Negara Indonesia (BNI)' },
-  { kode: 'bri', label: 'Bank Rakyat Indonesia (BRI)' },
-  { kode: 'mandiri', label: 'Bank Mandiri' },
-  { kode: 'bsi', label: 'Bank Syariah Indonesia (BSI)' },
-  { kode: 'cimb', label: 'CIMB Niaga' },
-]);
 
 const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, onSegarkanRekon }) => {
   const queryClient = useQueryClient();
@@ -81,11 +74,16 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
   // Dialog ajukan pencairan ke rekening resmi sekolah
   const [targetCair, setTargetCair] = useState(null);
   const [nominalCair, setNominalCair] = useState('');
-  const [bankCair, setBankCair] = useState('bca');
+  const [bankCair, setBankCair] = useState('BCA');
   const [rekCair, setRekCair] = useState('');
   const [namaRekCair, setNamaRekCair] = useState('');
   const [catatanCair, setCatatanCair] = useState('');
   const [galatCair, setGalatCair] = useState('');
+
+  const sasaranCairAktif = targetCair
+    ? sasaranPencairanKegiatan({ kegiatanId: targetCair.id, nominal: nominalCair, nomorRekening: rekCair })
+    : null;
+  const kunciCair = useKunciHasilTidakPasti(sasaranCairAktif);
 
   const kegiatanQuery = useQuery({
     queryKey: [KUNCI_KANTIN_SEKOLAH.kegiatan, userId],
@@ -132,7 +130,8 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
   const cairMut = useMutasiUang({
     jenis: 'pencairanKegiatan',
     kirim: ajukanPencairanKegiatanSekolah,
-    sasaranDari: ({ id, payload }) => `pcr-keg:${Number(id)}:${Number(payload?.nominal || 0)}:${String(payload?.nomor_rekening || '')}`,
+    sasaranDari: ({ id, payload }) =>
+      sasaranPencairanKegiatan({ kegiatanId: id, nominal: payload?.nominal, nomorRekening: payload?.nomor_rekening }),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkan();
       setTargetCair(null);
@@ -159,6 +158,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
       nama_kegiatan: namaKegiatan,
       jenis_kegiatan: jenisKegiatan,
       nominal_tagihan: nominalTagihan,
+      batas_bayar: batasBayar,
       catatan: catatanBuat,
     });
     if (err) {
@@ -186,6 +186,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
       nomor_rekening: rekCair,
       nama_pemilik_rekening: namaRekCair,
       catatan: catatanCair,
+      kirimUlang: kunciCair.terkunci,
     });
     if (err) {
       setGalatCair(err);
@@ -333,7 +334,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
                         onClick={() => {
                           setTargetCair(keg);
                           setNominalCair(String(keg.saldo_terkumpul || ''));
-                          setBankCair('bca');
+                          setBankCair('BCA');
                           setRekCair('');
                           setNamaRekCair('');
                           setCatatanCair('');
@@ -546,6 +547,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
               <Alert severity="info">
                 Dana kegiatan hanya dicairkan ke rekening resmi sekolah setelah diverifikasi Super Admin. Saldo terkumpul: <strong>{formatRupiah(targetCair?.saldo_terkumpul ?? 0)}</strong>.
               </Alert>
+              {kunciCair.entri && <Alert severity="warning">{kunciCair.entri.pesan}</Alert>}
               {galatCair && <Alert severity="error">{galatCair}</Alert>}
               <Box>
                 <CustomFormLabel htmlFor="pcr-keg-nom" sx={{ mt: 0 }}>
@@ -564,7 +566,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
                   Bank Rekening Resmi Sekolah
                 </CustomFormLabel>
                 <CustomSelect id="pcr-keg-bank" value={bankCair} onChange={(e) => setBankCair(e.target.value)} fullWidth>
-                  {BANK_SEKOLAH_OPSI.map((b) => (
+                  {DAFTAR_BANK_OUTBOUND_OPSI.map((b) => (
                     <MenuItem key={b.kode} value={b.kode}>
                       {b.label}
                     </MenuItem>

@@ -453,9 +453,22 @@ export const JENIS_KEGIATAN_OPSI = Object.freeze([
   { kode: 'KEGIATAN_LAINNYA', label: 'Kegiatan Sekolah Lainnya' },
 ]);
 
+export const DAFTAR_BANK_OUTBOUND_OPSI = Object.freeze([
+  { kode: 'BCA', label: 'Bank Central Asia (BCA)' },
+  { kode: 'BNI', label: 'Bank Negara Indonesia (BNI)' },
+  { kode: 'BRI', label: 'Bank Rakyat Indonesia (BRI)' },
+  { kode: 'MANDIRI', label: 'Bank Mandiri' },
+  { kode: 'BSI', label: 'Bank Syariah Indonesia (BSI)' },
+  { kode: 'PERMATA', label: 'Bank Permata' },
+  { kode: 'CIMB', label: 'CIMB Niaga' },
+  { kode: 'BTN', label: 'Bank Tabungan Negara (BTN)' },
+]);
+
+const KODE_BANK_OUTBOUND_SAH = new Set(DAFTAR_BANK_OUTBOUND_OPSI.map((b) => b.kode));
 const JENIS_KEGIATAN_SAH = new Set(JENIS_KEGIATAN_OPSI.map((j) => j.kode));
 export const MIN_NOMINAL_KEGIATAN = 1000;
 export const MAKS_NOMINAL_KEGIATAN = 50_000_000;
+export const MAKS_NOMINAL_PENCAIRAN_KEGIATAN = 500_000_000;
 
 export const labelJenisKegiatan = (kode) => {
   const atas = String(kode || '').trim().toUpperCase();
@@ -465,7 +478,19 @@ export const labelJenisKegiatan = (kode) => {
 export const sasaranBayarKegiatan = ({ siswaId = '', kegiatanId, sumberSakuId = null }) =>
   `kegiatan:${String(siswaId || '')}:${Number(kegiatanId) || 0}:saku:${Number(sumberSakuId) || 0}`;
 
-export const validasiBuatKegiatan = ({ nama_kegiatan, jenis_kegiatan = 'KEGIATAN_LAINNYA', nominal_tagihan, catatan = '' }) => {
+export const sasaranPencairanKegiatan = ({ kegiatanId, nominal, nomorRekening }) =>
+  `pcr-keg:${Number(kegiatanId) || 0}:${Math.trunc(Number(nominal) || 0)}:${String(nomorRekening || '').replace(/\D/g, '')}`;
+
+export const sasaranCairTabunganSemester = ({ siswaId = '', sakuId, kodeBank, nomorRekening }) =>
+  `cair-tabungan:${String(siswaId || '')}:${Number(sakuId) || 0}:${String(kodeBank || '').toUpperCase()}:${String(nomorRekening || '').replace(/\D/g, '')}`;
+
+export const validasiBuatKegiatan = ({
+  nama_kegiatan,
+  jenis_kegiatan = 'KEGIATAN_LAINNYA',
+  nominal_tagihan,
+  batas_bayar = '',
+  catatan = '',
+}) => {
   const nama = String(nama_kegiatan ?? '').trim();
   if (nama.length < 3 || nama.length > 120) {
     return 'Nama kegiatan wajib terdiri dari 3 sampai 120 karakter.';
@@ -481,6 +506,12 @@ export const validasiBuatKegiatan = ({ nama_kegiatan, jenis_kegiatan = 'KEGIATAN
   const angka = Number(teksNom);
   if (!Number.isSafeInteger(angka) || angka < MIN_NOMINAL_KEGIATAN || angka > MAKS_NOMINAL_KEGIATAN) {
     return `Nominal tagihan kegiatan harus di antara ${formatRupiah(MIN_NOMINAL_KEGIATAN)} dan ${formatRupiah(MAKS_NOMINAL_KEGIATAN)}.`;
+  }
+  if (batas_bayar) {
+    const tBatas = new Date(batas_bayar).getTime();
+    if (Number.isNaN(tBatas)) {
+      return 'Format batas waktu pembayaran kegiatan tidak valid.';
+    }
   }
   if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
     return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
@@ -550,13 +581,14 @@ export const validasiAjukanPencairanKegiatan = ({
     return 'Nominal pencairan harus berupa angka bulat rupiah.';
   }
   const angka = Number(teksNom);
-  if (!Number.isSafeInteger(angka) || angka < 1000) {
-    return 'Nominal pencairan kegiatan minimal Rp 1.000.';
+  if (!Number.isSafeInteger(angka) || angka < 1000 || angka > MAKS_NOMINAL_PENCAIRAN_KEGIATAN) {
+    return `Nominal pencairan kegiatan harus di antara Rp 1.000 dan ${formatRupiah(MAKS_NOMINAL_PENCAIRAN_KEGIATAN)}.`;
   }
   if (!kirimUlang && angka > Number(kegiatan.saldo_terkumpul || 0)) {
     return `Nominal pencairan melebihi saldo terkumpul kegiatan (${formatRupiah(kegiatan.saldo_terkumpul)}).`;
   }
-  if (!String(kode_bank ?? '').trim()) return 'Pilih bank tujuan rekening resmi sekolah.';
+  const bankAtas = String(kode_bank ?? '').trim().toUpperCase();
+  if (!KODE_BANK_OUTBOUND_SAH.has(bankAtas)) return 'Pilih bank tujuan rekening resmi sekolah yang didukung.';
   const rekDigit = String(nomor_rekening ?? '').replace(/\D/g, '');
   if (rekDigit.length < 6 || rekDigit.length > 25) {
     return 'Nomor rekening resmi sekolah harus terdiri dari 6 sampai 25 digit angka.';
@@ -614,6 +646,7 @@ export const validasiCairkanTabunganSemester = ({
   nama_pemilik_rekening,
   biayaTransfer = 2500,
   catatan = '',
+  kirimUlang = false,
 }) => {
   if (!jendela?.terbuka_sekarang) {
     return 'Jendela pencairan tabungan akhir semester belum dibuka oleh sekolah.';
@@ -625,10 +658,11 @@ export const validasiCairkanTabunganSemester = ({
     return 'Hanya saku berkategori Tabungan yang dapat dicairkan melalui jendela akhir semester.';
   }
   const saldo = Number(saku.saldo || 0);
-  if (saldo <= Number(biayaTransfer)) {
+  if (!kirimUlang && saldo <= Number(biayaTransfer)) {
     return `Saldo Saku Tabungan (${formatRupiah(saldo)}) harus lebih besar dari biaya transfer bank (${formatRupiah(biayaTransfer)}).`;
   }
-  if (!String(kode_bank ?? '').trim()) return 'Pilih bank tujuan rekening wali.';
+  const bankAtas = String(kode_bank ?? '').trim().toUpperCase();
+  if (!KODE_BANK_OUTBOUND_SAH.has(bankAtas)) return 'Pilih bank tujuan rekening wali yang didukung.';
   const rekDigit = String(nomor_rekening ?? '').replace(/\D/g, '');
   if (rekDigit.length < 6 || rekDigit.length > 25) {
     return 'Nomor rekening wali harus terdiri dari 6 sampai 25 digit angka.';
