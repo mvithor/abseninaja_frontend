@@ -49,7 +49,18 @@ export const KUNCI_KANTIN_SEKOLAH = Object.freeze({
   pencairan: 'admin-sekolah-kantin-pencairan',
   pengaturan: 'admin-sekolah-kantin-pengaturan',
   rekonsiliasi: 'admin-sekolah-kantin-rekonsiliasi',
+  kegiatan: 'admin-sekolah-kantin-kegiatan',
 });
+
+export const JENIS_UNIT_KANTIN_OPSI = Object.freeze([
+  { kode: 'KANTIN', label: 'Kantin (Makan & Minum)' },
+  { kode: 'KOPERASI', label: 'Koperasi Sekolah / ATK' },
+]);
+
+const JENIS_UNIT_SAH = new Set(JENIS_UNIT_KANTIN_OPSI.map((u) => u.kode));
+
+export const labelJenisUnitKantin = (jenis) =>
+  String(jenis || 'KANTIN').trim().toUpperCase() === 'KOPERASI' ? 'Koperasi Sekolah' : 'Kantin';
 
 export const BATAS_KANTIN_SEKOLAH = Object.freeze({
   NAMA_KANTIN_MIN: 3,
@@ -77,7 +88,7 @@ const STATUS_AWAL_SAH = new Set(STATUS_AWAL_PENCAIRAN.map((s) => s.kode));
 
 // ---------------- Validasi & Payload Unit Kantin ----------------
 
-export const validasiUnitKantin = ({ nama_kantin, penanggung_jawab, lokasi }) => {
+export const validasiUnitKantin = ({ nama_kantin, jenis_unit = 'KANTIN', penanggung_jawab, lokasi }) => {
   const nama = String(nama_kantin ?? '').trim();
   if (!nama) return 'Nama kantin wajib diisi.';
   if (nama.length < BATAS_KANTIN_SEKOLAH.NAMA_KANTIN_MIN) {
@@ -85,6 +96,10 @@ export const validasiUnitKantin = ({ nama_kantin, penanggung_jawab, lokasi }) =>
   }
   if (nama.length > BATAS_KANTIN_SEKOLAH.NAMA_KANTIN_MAX) {
     return `Nama kantin maksimal ${BATAS_KANTIN_SEKOLAH.NAMA_KANTIN_MAX} karakter.`;
+  }
+  const jenisAtas = String(jenis_unit ?? 'KANTIN').trim().toUpperCase();
+  if (!JENIS_UNIT_SAH.has(jenisAtas)) {
+    return 'Jenis unit harus Kantin atau Koperasi Sekolah.';
   }
   const pj = String(penanggung_jawab ?? '').trim();
   if (pj.length > BATAS_KANTIN_SEKOLAH.PJ_MAX) {
@@ -101,6 +116,7 @@ export const bangunPayloadUnitKantin = ({ mode = 'buat', form }) => {
   const adminId = form?.admin_kantin_id ? Number(form.admin_kantin_id) : null;
   const payload = {
     nama_kantin: String(form?.nama_kantin ?? '').trim(),
+    jenis_unit: String(form?.jenis_unit || 'KANTIN').trim().toUpperCase(),
     admin_kantin_id: Number.isInteger(adminId) && adminId > 0 ? adminId : null,
     penanggung_jawab: String(form?.penanggung_jawab ?? '').trim() || null,
     lokasi: String(form?.lokasi ?? '').trim() || null,

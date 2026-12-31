@@ -15,6 +15,14 @@ export const TIRUAN_KANTIN = Object.freeze({
     };
   `,
   'useDebouncedValue$': 'export default (v) => v;',
+  '^socket\\.io-client$': `
+    export const io = () => ({
+      on: () => {},
+      emit: () => {},
+      removeAllListeners: () => {},
+      disconnect: () => {},
+    });
+  `,
   'TablePaginationActions$': 'export default function TablePaginationActions() { return null; }',
   'IsianTanggalString$': 'export default function IsianTanggalString() { return null; }',
 });

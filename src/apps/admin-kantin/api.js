@@ -8,6 +8,9 @@ import { KANTIN_API } from './kantin';
 export const ambilProfilKantin = async () =>
   (await axiosInstance.get(`${KANTIN_API}/profil`)).data.data;
 
+export const ambilQrKantin = async () =>
+  (await axiosInstance.get(`${KANTIN_API}/qr-kantin`)).data.data;
+
 export const ambilDaftarMenu = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/menu`, { params })).data.data;
 
@@ -41,6 +44,9 @@ export const cariSiswaDompet = async (params = {}) =>
 
 export const ambilDetailDompet = async (params = {}) =>
   (await axiosInstance.get(`${KANTIN_API}/dompet`, { params })).data.data;
+
+export const intipQrBayarDompet = async (tokenQrBayar) =>
+  (await axiosInstance.post(`${KANTIN_API}/dompet/intip-qr`, { token_qr_bayar: tokenQrBayar })).data.data;
 
 export const simpanPinDompet = async ({ siswaId, payload }) =>
   (await axiosInstance.put(`${KANTIN_API}/dompet/${siswaId}/pin`, payload)).data;

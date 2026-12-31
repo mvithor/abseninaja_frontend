@@ -4,6 +4,7 @@ import {
   BATAS_KANTIN,
   KATEGORI_MENU,
   KUNCI_KANTIN,
+  apakahTokenQrBayar,
   bacaStatusGerbangKantin,
   bandingkanKirimanMenu,
   bangunFormDataMenu,
@@ -15,6 +16,7 @@ import {
   bangunPayloadTopup,
   bisaPratinjauFotoMenu,
   buatKunciIdempotensi,
+  formatJamDetik,
   formatRupiah,
   formatWaktu,
   hitungRingkasanKeranjang,
@@ -328,5 +330,117 @@ test('labelStatusMurid, labelTahapPg, dan labelSumberUnitTransaksi memetakan sta
   assert.equal(
     labelSumberUnitTransaksi({ jenis_transaksi: 'REFUND', kantin: null }),
     'Pengembalian Saldo',
+  );
+});
+
+test('apakahTokenQrBayar, validasiCheckout, dan bangunPayloadCheckout mendukung QR bayar dinamis tanpa PIN', () => {
+  const sekarang = new Date('2026-12-30T08:00:00.000Z');
+  const siswa = { id: '550e8400-e29b-41d4-a716-446655440001', status: 'aktif' };
+  const dompet = { is_aktif: true, punya_pin: true, saldo: 50000, limit_harian: 30000, terkunci_sampai: null };
+  const keranjang = [{ menu_id: 1, nama_menu: 'Nasi Goreng', harga: 15000, jumlah: 1 }];
+  const tokenValid = 'EDPQR1.AbCdEfGhIjKlMnOpQrStUvWxYz012345';
+
+  assert.equal(apakahTokenQrBayar(tokenValid), true);
+  assert.equal(apakahTokenQrBayar('QR-KARTU-001'), false);
+  assert.equal(apakahTokenQrBayar('EDPQR1.pendek'), false);
+  assert.match(formatJamDetik('2026-12-30T08:01:05.000Z', 'Asia/Jakarta'), /15[.:]01[.:]05/);
+
+  assert.equal(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: tokenValid,
+      unitAktif: true,
+      now: sekarang,
+    }),
+    '',
+  );
+
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: 'EDPQR1.pendek',
+      unitAktif: true,
+      now: sekarang,
+    }),
+    /Kode QR bayar tidak valid/,
+  );
+
+  // Token QR HP kedaluwarsa ditolak pada percobaan baru, namun tetap lolos pada kirimUlang (replay timeout)
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: tokenValid,
+      tokenQrKedaluwarsaPada: '2026-12-30T07:59:59.000Z',
+      unitAktif: true,
+      now: sekarang,
+    }),
+    /sudah kedaluwarsa/,
+  );
+  assert.equal(
+    validasiCheckout({
+      siswa,
+      dompet,
+      pemakaianHariIni: 0,
+      keranjang,
+      pin: '',
+      tokenQrBayar: tokenValid,
+      tokenQrKedaluwarsaPada: '2026-12-30T07:59:59.000Z',
+      unitAktif: true,
+      now: sekarang,
+      kirimUlang: true,
+    }),
+    '',
+  );
+
+  // Batas jumlah per item (>1000) dan catatan (>500) selaras dengan skema backend
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet: { ...dompet, saldo: 99999999, limit_harian: null },
+      keranjang: [{ menu_id: 1, nama_menu: 'Air', harga: 1000, jumlah: 1001 }],
+      pin: '123456',
+      now: sekarang,
+    }),
+    /1 sampai 1000/,
+  );
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet,
+      keranjang,
+      pin: '123456',
+      catatan: 'x'.repeat(501),
+      now: sekarang,
+    }),
+    /maksimal 500/,
+  );
+
+  assert.deepEqual(
+    bangunPayloadCheckout({
+      siswaId: siswa.id,
+      tokenQrBayar: tokenValid,
+      keranjang,
+      idempotencyKey: 'kasir-qr-1',
+      catatan: ' Tanpa sambal ',
+    }),
+    {
+      siswa_id: siswa.id,
+      token_qr_bayar: tokenValid,
+      items: [{ menu_id: 1, jumlah: 1 }],
+      idempotency_key: 'kasir-qr-1',
+      catatan: 'Tanpa sambal',
+    },
   );
 });

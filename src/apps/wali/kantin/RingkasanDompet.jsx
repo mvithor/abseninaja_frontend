@@ -78,8 +78,13 @@ const RingkasanDompet = ({ data, onUbah, onTopup }) => {
       )}
       <section className="kt kndompet" aria-label="Dompet kantin">
         <div className="knsaldo">
-          <span className="mt-l">Saldo</span>
+          <span className="mt-l">Saldo Saku Utama</span>
           <b className="big3">{formatRupiah(dompet.saldo)}</b>
+          {Number(data.total_saldo_saku || 0) > 0 && (
+            <span className="mt-s">
+              {`Total di saku: ${formatRupiah(data.total_saldo_saku)} · Total dana: ${formatRupiah(data.total_saldo_keseluruhan ?? Number(dompet.saldo) + Number(data.total_saldo_saku))}`}
+            </span>
+          )}
           {identitas && <span className="mt-s">{identitas}</span>}
         </div>
         <div className="knhari">

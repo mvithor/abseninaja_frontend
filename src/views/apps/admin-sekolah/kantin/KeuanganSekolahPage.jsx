@@ -65,6 +65,8 @@ import {
   BuatPencairanDialog,
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
+import ProgramKegiatanSekolahSection from 'src/apps/admin-sekolah/kantin/keuangan/ProgramKegiatanSekolahSection';
+import { validasiPengaturanJendelaTabungan } from 'src/apps/murid-edupay/aturanEdupayMurid';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
@@ -285,11 +287,25 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   });
 
   const topupTunaiDitutup = pengaturanQuery.data?.topup_tunai_ditutup === true;
+  const jendelaTabunganAktif = pengaturanQuery.data?.jendela_cair_tabungan_aktif === true;
+  const [catatanJendela, setCatatanJendela] = useState('');
   // Selagi isi saldo daring belum dirilis, bagian ini hanya untuk membuka lagi isi saldo tunai yang terlanjur ditutup.
   const tampilPengaturanTunai = isiSaldoDaring || topupTunaiDitutup || pengaturanQuery.isError;
   const ubahTopupTunai = (ditutup) => {
     if (ditutup && !isiSaldoDaring) return;
     pengaturanMutation.mutate({ topup_tunai_ditutup: ditutup });
+  };
+  const ubahJendelaTabungan = (aktif) => {
+    const galat = validasiPengaturanJendelaTabungan({ catatan: catatanJendela });
+    if (galat) {
+      setError(galat);
+      return;
+    }
+    const teksCatatan = String(catatanJendela || pengaturanQuery.data?.jendela_cair_tabungan_catatan || '').trim();
+    pengaturanMutation.mutate({
+      jendela_cair_tabungan_aktif: aktif,
+      ...(teksCatatan ? { jendela_cair_tabungan_catatan: teksCatatan } : {}),
+    });
   };
 
   const unitList = unitQuery.data?.items || [];
@@ -373,6 +389,69 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
             </section>
           )}
 
+          {/* Pengaturan Jendela Pencairan Tabungan Akhir Semester (Tahap 4) */}
+          <section className="ktn-kartu">
+            <div className="ktn-kartu-judul">
+              <div>
+                <h2>Jendela pencairan tabungan akhir semester</h2>
+                <p>
+                  Opsional per sekolah. Jika dibuka, wali utama murid aktif dapat mengajukan pencairan Saku Tabungan akhir semester ke rekening wali (tetap diverifikasi Super Admin).
+                </p>
+              </div>
+              {!pengaturanQuery.isError && (
+                <FormControlLabel
+                  control={(
+                    <Switch
+                      checked={jendelaTabunganAktif}
+                      disabled={pengaturanQuery.isLoading || !pengaturanQuery.isSuccess || pengaturanMutation.isPending}
+                      onChange={(e) => ubahJendelaTabungan(e.target.checked)}
+                    />
+                  )}
+                  label={
+                    pengaturanQuery.isLoading
+                      ? 'Memuat status...'
+                      : jendelaTabunganAktif
+                        ? 'Jendela Dibuka'
+                        : 'Jendela Ditutup'
+                  }
+                />
+              )}
+            </div>
+            {!pengaturanQuery.isError && (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mt: 1 }}>
+                <TextField
+                  size="small"
+                  label="Catatan jendela pencairan (opsional)"
+                  placeholder={pengaturanQuery.data?.jendela_cair_tabungan_catatan || 'Misal: Dibuka hingga akhir semester genap'}
+                  value={catatanJendela}
+                  onChange={(e) => setCatatanJendela(e.target.value)}
+                  inputProps={{ maxLength: 300 }}
+                  sx={{ flex: 1 }}
+                />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={pengaturanMutation.isPending || !catatanJendela.trim()}
+                  onClick={() => ubahJendelaTabungan(jendelaTabunganAktif)}
+                >
+                  Simpan catatan
+                </Button>
+              </Stack>
+            )}
+          </section>
+
+          {/* Program & Tagihan Kegiatan Resmi Sekolah (Tahap 3) */}
+          <ProgramKegiatanSekolahSection
+            userId={userId}
+            timeZone={timeZone}
+            onSukses={(pesan) => {
+              setError('');
+              setSuccess(pesan);
+            }}
+            onGalat={(pesan) => setError(pesan)}
+            onSegarkanRekon={segarkanKeuangan}
+          />
+
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <section className="ktn-kartu">
             <div className="ktn-kartu-judul">
@@ -449,6 +528,13 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
                     angka={formatRupiah(rekon?.total_pemulihan_refund ?? 0)}
                     keterangan="Saldo pulih dari pengembalian ditolak / gagal"
                   />
+                  {((rekon?.kegiatan_saldo_tercatat ?? 0) > 0 || (rekon?.total_bayar_kegiatan ?? 0) > 0) && (
+                    <KartuAngka
+                      label="Dana kegiatan sekolah"
+                      angka={formatRupiah(rekon?.kegiatan_saldo_tercatat ?? 0)}
+                      keterangan={`Masuk: ${formatRupiah(rekon?.total_bayar_kegiatan ?? 0)} · Dicairkan: ${formatRupiah(rekon?.total_pencairan_kegiatan_aktif ?? 0)}`}
+                    />
+                  )}
                 </div>
 
                 {rekon?.ada_dana_dalam_proses_pg && (

@@ -44,6 +44,7 @@ import {
 import {
   KUNCI_KANTIN_SEKOLAH,
   formatRupiah,
+  labelJenisUnitKantin,
   metaStatusUnit,
   pesanGalatKantin,
   petakanOpsiAdminKantin,
@@ -285,9 +286,17 @@ const UnitKantinPage = () => {
                       <TableRow key={unit.id} hover>
                         <TableCell>{baseIndex + idx + 1}</TableCell>
                         <TableCell>
-                          <Typography variant="subtitle2" fontWeight={600}>
-                            {unit.nama_kantin}
-                          </Typography>
+                          <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                            <Typography variant="subtitle2" fontWeight={600}>
+                              {unit.nama_kantin}
+                            </Typography>
+                            <Chip
+                              size="small"
+                              label={labelJenisUnitKantin(unit.jenis_unit)}
+                              color={unit.jenis_unit === 'KOPERASI' ? 'info' : 'default'}
+                              variant="outlined"
+                            />
+                          </Stack>
                           <Typography variant="caption" color="text.secondary">
                             {unit.lokasi || 'Lokasi belum diisi'}
                           </Typography>

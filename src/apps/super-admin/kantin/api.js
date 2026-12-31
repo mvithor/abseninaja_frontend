@@ -31,3 +31,9 @@ export const ambilSaldoKecilSuperAdmin = async (params = {}) =>
 
 export const catatPenutupanTunaiSuperAdmin = async (payload) =>
   (await axiosInstance.post(`${SUPER_ADMIN_KANTIN_API}/pengembalian-saldo/tunai-kecil`, payload)).data;
+
+export const ambilPencairanKegiatanSuperAdmin = async (params = {}) =>
+  (await axiosInstance.get(`${SUPER_ADMIN_KANTIN_API}/kegiatan/pencairan`, { params })).data.data;
+
+export const putuskanPencairanKegiatanSuperAdmin = async ({ id, payload }) =>
+  (await axiosInstance.post(`${SUPER_ADMIN_KANTIN_API}/kegiatan/pencairan/${id}/keputusan`, payload)).data;
