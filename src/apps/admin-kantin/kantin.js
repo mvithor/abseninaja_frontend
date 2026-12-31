@@ -548,6 +548,8 @@ export const validasiCheckout = ({
   siswa,
   dompet,
   pemakaianHariIni = 0,
+  jenisUnit = 'KANTIN',
+  sumberSaku = null,
   keranjang,
   pin,
   tokenQrBayar = '',
@@ -566,6 +568,13 @@ export const validasiCheckout = ({
   if (dompet.terkunci_sampai && new Date(dompet.terkunci_sampai).getTime() > now.getTime()) {
     return 'Dompet terkunci sementara akibat batas percobaan PIN salah.';
   }
+  const adalahKoperasi = String(jenisUnit || 'KANTIN').trim().toUpperCase() === 'KOPERASI';
+  if (sumberSaku) {
+    if (!adalahKoperasi) return 'Saku Koperasi hanya dapat digunakan pada unit Koperasi Sekolah.';
+    if (String(sumberSaku.kategori || '').toUpperCase() !== 'KOPERASI') {
+      return 'Hanya saku berkategori Koperasi yang dapat dipakai sebagai sumber pembayaran Koperasi.';
+    }
+  }
   const { jumlahItem, totalNominal } = hitungRingkasanKeranjang(keranjang);
   if (jumlahItem === 0) return 'Keranjang belanja masih kosong.';
   if (jumlahItem > BATAS_KANTIN.ITEM_BELANJA_MAX) {
@@ -578,10 +587,16 @@ export const validasiCheckout = ({
   if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
     return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
   }
-  if (!kirimUlang && Number(dompet.saldo) < totalNominal) {
-    return `Saldo murid (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
+  if (!kirimUlang) {
+    if (sumberSaku) {
+      if (Number(sumberSaku.saldo || 0) < totalNominal) {
+        return `Saldo Saku Koperasi (${formatRupiah(sumberSaku.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
+      }
+    } else if (Number(dompet.saldo) < totalNominal) {
+      return `Saldo murid (${formatRupiah(dompet.saldo)}) tidak mencukupi total belanja (${formatRupiah(totalNominal)}).`;
+    }
   }
-  const sisa = kirimUlang ? null : sisaLimitHarian(dompet, pemakaianHariIni);
+  const sisa = kirimUlang || adalahKoperasi ? null : sisaLimitHarian(dompet, pemakaianHariIni);
   if (sisa !== null && totalNominal > sisa) {
     return `Total belanja melebihi sisa limit harian murid (${formatRupiah(sisa)}).`;
   }
@@ -601,12 +616,21 @@ export const validasiCheckout = ({
   return '';
 };
 
-export const bangunPayloadCheckout = ({ siswaId, pin, tokenQrBayar = '', keranjang, idempotencyKey, catatan }) => {
+export const bangunPayloadCheckout = ({
+  siswaId,
+  pin,
+  tokenQrBayar = '',
+  sumberSakuId = null,
+  keranjang,
+  idempotencyKey,
+  catatan,
+}) => {
   const teks = String(catatan ?? '').trim();
   const tokenTrim = String(tokenQrBayar ?? '').trim();
   return {
     siswa_id: siswaId,
     ...(tokenTrim ? { token_qr_bayar: tokenTrim } : { pin: String(pin) }),
+    ...(sumberSakuId ? { sumber_saku_id: Number(sumberSakuId) } : {}),
     items: (keranjang || []).map((it) => ({
       menu_id: Number(it.menu_id),
       jumlah: Math.trunc(Number(it.jumlah)),

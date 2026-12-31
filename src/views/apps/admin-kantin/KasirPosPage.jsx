@@ -100,6 +100,7 @@ const KasirPosPage = () => {
 
   const [targetLookup, setTargetLookup] = useState(null); // { siswa_id } | { kode_qr }
   const [tokenQrAktif, setTokenQrAktif] = useState(null);
+  const [sumberSakuId, setSumberSakuId] = useState('');
   const [keranjang, setKeranjang] = useState([]);
   const [catatan, setCatatan] = useState('');
 
@@ -253,6 +254,14 @@ const KasirPosPage = () => {
   const siswaTerpilih = detailDompet?.siswa || null;
   const dompet = detailDompet?.dompet || null;
   const pemakaianHariIni = detailDompet?.pemakaian_hari_ini ?? 0;
+  const jenisUnitKasir = String(profil?.kantin?.jenis_unit || 'KANTIN').toUpperCase();
+  const adalahUnitKoperasi = jenisUnitKasir === 'KOPERASI';
+  const daftarSakuKoperasi = adalahUnitKoperasi && Array.isArray(detailDompet?.saku_koperasi)
+    ? detailDompet.saku_koperasi
+    : [];
+  const sakuKoperasiTerpilih = adalahUnitKoperasi
+    ? daftarSakuKoperasi.find((s) => String(s.id) === String(sumberSakuId)) || null
+    : null;
   const statusDompet = metaStatusDompet(dompet);
   const sisaLimit = sisaLimitHarian(dompet, pemakaianHariIni);
   // Pesanan yang hasilnya belum pasti: boleh dikirim ulang walau saldo tampak sudah terpotong.
@@ -280,6 +289,7 @@ const KasirPosPage = () => {
       return;
     }
     setTokenQrAktif(null);
+    setSumberSakuId('');
     // Kartu yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
     if (targetLookup?.kode_qr === qr) dompetQuery.refetch();
     else setTargetLookup({ kode_qr: qr });
@@ -291,6 +301,8 @@ const KasirPosPage = () => {
         siswa: siswaTerpilih,
         dompet,
         pemakaianHariIni,
+        jenisUnit: jenisUnitKasir,
+        sumberSaku: sakuKoperasiTerpilih,
         keranjang,
         tokenQrBayar: tokenQrAktif,
         tokenQrKedaluwarsaPada: detailDompet?.token_qr_kedaluwarsa_pada,
@@ -313,6 +325,7 @@ const KasirPosPage = () => {
         bangunPayloadCheckout({
           siswaId: siswaTerpilih.id,
           tokenQrBayar: tokenQrAktif,
+          sumberSakuId: sakuKoperasiTerpilih?.id || null,
           keranjang,
           idempotencyKey: kunciBaru,
           catatan,
@@ -326,6 +339,8 @@ const KasirPosPage = () => {
       siswa: siswaTerpilih,
       dompet,
       pemakaianHariIni,
+      jenisUnit: jenisUnitKasir,
+      sumberSaku: sakuKoperasiTerpilih,
       keranjang,
       pin: '000000',
       catatan,
@@ -349,6 +364,8 @@ const KasirPosPage = () => {
       siswa: siswaTerpilih,
       dompet,
       pemakaianHariIni,
+      jenisUnit: jenisUnitKasir,
+      sumberSaku: sakuKoperasiTerpilih,
       keranjang,
       pin: pinInput,
       catatan,
@@ -364,6 +381,7 @@ const KasirPosPage = () => {
       bangunPayloadCheckout({
         siswaId: siswaTerpilih.id,
         pin: pinInput,
+        sumberSakuId: sakuKoperasiTerpilih?.id || null,
         keranjang,
         idempotencyKey: kunciIdem,
         catatan,
@@ -665,9 +683,49 @@ const KasirPosPage = () => {
 
                       <Box sx={{ mt: 1.25 }}>
                         <Typography variant="body2">
-                          Saldo Dompet: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
+                          Saldo Saku Utama: <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
                         </Typography>
-                        {dompet?.limit_harian !== null && dompet?.limit_harian !== undefined ? (
+                        {adalahUnitKoperasi ? (
+                          <Box sx={{ mt: 1 }}>
+                            <Chip
+                              size="small"
+                              color="info"
+                              variant="outlined"
+                              label="Unit Koperasi Sekolah (Bebas limit makan siang)"
+                              sx={{ mb: 1 }}
+                            />
+                            {daftarSakuKoperasi.length > 0 && (
+                              <Stack spacing={0.75}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Sumber Dana Pembayaran Koperasi:
+                                </Typography>
+                                <Button
+                                  type="button"
+                                  size="small"
+                                  variant={!sumberSakuId ? 'contained' : 'outlined'}
+                                  onClick={() => setSumberSakuId('')}
+                                  sx={{ justifyContent: 'space-between' }}
+                                >
+                                  <span>Saku Utama</span>
+                                  <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
+                                </Button>
+                                {daftarSakuKoperasi.map((sk) => (
+                                  <Button
+                                    key={sk.id}
+                                    type="button"
+                                    size="small"
+                                    variant={String(sumberSakuId) === String(sk.id) ? 'contained' : 'outlined'}
+                                    onClick={() => setSumberSakuId(String(sk.id))}
+                                    sx={{ justifyContent: 'space-between' }}
+                                  >
+                                    <span>{`${sk.nama_saku} (Saku Koperasi)`}</span>
+                                    <strong>{formatRupiah(sk.saldo)}</strong>
+                                  </Button>
+                                ))}
+                              </Stack>
+                            )}
+                          </Box>
+                        ) : dompet?.limit_harian !== null && dompet?.limit_harian !== undefined ? (
                           <Box sx={{ mt: 1 }}>
                             <Typography variant="caption" color="text.secondary">
                               Terpakai hari ini: {formatRupiah(pemakaianHariIni)} / {formatRupiah(dompet.limit_harian)} (Sisa:{' '}

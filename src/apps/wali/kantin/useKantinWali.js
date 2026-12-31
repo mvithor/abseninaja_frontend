@@ -375,6 +375,16 @@ export const useKegiatanAnak = (siswaId, { aktif = true } = {}) => {
   });
 };
 
+export const useRingkasanBulananAnak = (siswaId, bulan = '', { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'ringkasan-bulanan', siswaId, bulan || 'ini', userId],
+    queryFn: () => ambil(siswaId, '/ringkasan-bulanan', bulan ? { bulan } : undefined),
+    enabled: wali && Boolean(siswaId) && aktif,
+  });
+};
+
 export const useBayarKegiatanAnak = (siswaId, { onBerhasil, onGagal }) => {
   const klien = useQueryClient();
   const segarkan = () => {

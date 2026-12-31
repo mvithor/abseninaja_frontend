@@ -443,4 +443,42 @@ test('apakahTokenQrBayar, validasiCheckout, dan bangunPayloadCheckout mendukung 
       catatan: 'Tanpa sambal',
     },
   );
+
+  // Unit Koperasi POS: Saku Koperasi ditolak di KANTIN, lolos di KOPERASI melebihi limit makan siang, payload bawa sumber_saku_id
+  const sakuKop = { id: 9, nama_saku: 'Saku ATK', kategori: 'KOPERASI', saldo: 30000 };
+  const keranjangKop = [{ menu_id: 2, nama_menu: 'Buku Paket', harga: 25000, jumlah: 1 }];
+  assert.match(
+    validasiCheckout({
+      siswa,
+      dompet: { ...dompet, limit_harian: 10000 },
+      jenisUnit: 'KANTIN',
+      sumberSaku: sakuKop,
+      keranjang: keranjangKop,
+      pin: '123456',
+      now: sekarang,
+    }),
+    /unit Koperasi Sekolah/,
+  );
+  assert.equal(
+    validasiCheckout({
+      siswa,
+      dompet: { ...dompet, saldo: 5000, limit_harian: 10000 },
+      jenisUnit: 'KOPERASI',
+      sumberSaku: sakuKop,
+      keranjang: keranjangKop,
+      pin: '123456',
+      now: sekarang,
+    }),
+    '',
+  );
+  assert.equal(
+    bangunPayloadCheckout({
+      siswaId: siswa.id,
+      pin: '123456',
+      sumberSakuId: 9,
+      keranjang: keranjangKop,
+      idempotencyKey: 'kasir-kop-1',
+    }).sumber_saku_id,
+    9,
+  );
 });

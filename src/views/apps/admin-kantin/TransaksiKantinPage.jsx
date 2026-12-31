@@ -19,7 +19,8 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
+import { IconDownload, IconReceipt, IconRotateClockwise } from '@tabler/icons-react';
+import { unduhCsvKantin } from 'src/apps/admin-kantin/eksporCsvKantin';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
@@ -145,7 +146,31 @@ const TransaksiKantinPage = () => {
               ...(transaksiQuery.data !== undefined && !transaksiQuery.isError ? [`${total} transaksi`] : []),
               `Pembatalan kasir berlaku dalam ${BATAS_REVERSAL_KASIR_JAM} jam sejak transaksi.`,
             ]}
-          />
+          >
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconDownload size={16} />}
+              disabled={items.length === 0}
+              onClick={() =>
+                unduhCsvKantin({
+                  namaBerkas: 'transaksi-unit-kantin.csv',
+                  kolom: [
+                    { label: 'Waktu', ambil: (r) => formatWaktu(r.dibuat_pada, timeZone) },
+                    { label: 'Kode Transaksi', ambil: (r) => r.kode_transaksi },
+                    { label: 'Jenis', ambil: (r) => metaJenisTransaksi(r.jenis_transaksi, r.tipe_mutasi).label },
+                    { label: 'Murid', ambil: (r) => r.siswa?.nama || '-' },
+                    { label: 'NISN', ambil: (r) => r.siswa?.nis || '-' },
+                    { label: 'Nominal', ambil: (r) => r.nominal },
+                    { label: 'Catatan', ambil: (r) => r.catatan || '' },
+                  ],
+                  baris: items,
+                })
+              }
+            >
+              Unduh CSV
+            </Button>
+          </KepalaHalaman>
 
           <Alerts key={kunciPesan} error={error} success={success} />
           <PeringatanTercatat pesan={tercatat} onTutup={() => setTercatat('')} />

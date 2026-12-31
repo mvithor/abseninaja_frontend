@@ -7,6 +7,7 @@ import {
   bacaSesiMurid,
   bangunPayloadBayarQr,
   bangunPayloadSimpanSaku,
+  formatLabelBulan,
   hapusSesiMurid,
   hitungSisaDetik,
   labelJenisKegiatan,
@@ -18,11 +19,13 @@ import {
   sasaranPindahDanaSaku,
   simpanSesiMurid,
   validasiAjukanPencairanKegiatan,
+  validasiAmbangSaldoMenipis,
   validasiAturPinMurid,
   validasiBayarKegiatan,
   validasiBayarQrKantin,
   validasiBuatKegiatan,
   validasiBuatQrCpm,
+  validasiBulanRingkasan,
   validasiCairkanTabunganSemester,
   validasiMasukMurid,
   validasiPengaturanJendelaTabungan,
@@ -480,4 +483,16 @@ test('Tahap 2-4: validasi Koperasi (bebas limit jajan), Kegiatan Sekolah, dan Ta
     }),
     '',
   );
+
+  // Operasional Polish: kelas_id kegiatan, ambang saldo menipis, dan bulan ringkasan (1:1 backend)
+  assert.match(validasiBuatKegiatan({ nama_kegiatan: 'Kas Kelas', nominal_tagihan: '25000', kelas_id: -3 }), /Kelas sasaran/);
+  assert.equal(validasiBuatKegiatan({ nama_kegiatan: 'Kas Kelas', nominal_tagihan: '25000', kelas_id: '7' }), '');
+  assert.match(validasiAmbangSaldoMenipis(''), /Masukkan nominal/);
+  assert.match(validasiAmbangSaldoMenipis('1000001'), /1\.000\.000/);
+  assert.equal(validasiAmbangSaldoMenipis('0'), '');
+  assert.equal(validasiAmbangSaldoMenipis('15000'), '');
+  assert.match(validasiBulanRingkasan('2026-13'), /YYYY-MM/);
+  assert.match(validasiBulanRingkasan('2026-1'), /YYYY-MM/);
+  assert.equal(validasiBulanRingkasan('2026-12'), '');
+  assert.equal(formatLabelBulan('2026-12'), 'Desember 2026');
 });

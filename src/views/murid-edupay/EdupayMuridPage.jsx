@@ -74,12 +74,15 @@ import {
   PRESET_NOMINAL_BAYAR,
   bacaSesiMurid,
   bangunPayloadBayarQr,
+  bulanSaatIni,
+  formatLabelBulan,
   hitungSisaDetik,
   labelJenisUnit,
   sasaranBayarQrMurid,
   validasiAturPinMurid,
   validasiBayarQrKantin,
   validasiBuatQrCpm,
+  validasiBulanRingkasan,
   validasiMasukMurid,
 } from 'src/apps/murid-edupay/aturanEdupayMurid';
 import {
@@ -87,6 +90,7 @@ import {
   ambilDetailTransaksiMurid,
   ambilDompetMurid,
   ambilMenuKantinMurid,
+  ambilRingkasanBulananMurid,
   ambilRiwayatMurid,
   bayarQrKantinMurid,
   cekQrKantinMurid,
@@ -151,8 +155,9 @@ const EdupayMuridPage = () => {
   // Tab 2: Katalog Menu
   const [kantinMenuId, setKantinMenuId] = useState(null);
 
-  // Tab 3: Riwayat & Struk
+  // Tab 5: Riwayat & Struk + Ringkasan Bulanan
   const [filterJenis, setFilterJenis] = useState('');
+  const [bulanRingkasan, setBulanRingkasan] = useState(() => bulanSaatIni());
   const [trxDipilihId, setTrxDipilihId] = useState(null);
 
   // Tab 4: Keamanan PIN
@@ -221,6 +226,13 @@ const EdupayMuridPage = () => {
   const riwayatQuery = useQuery({
     queryKey: [KUNCI_MURID.riwayat, sesi?.email, filterJenis],
     queryFn: () => ambilRiwayatMurid({ page: 1, limit: 30, ...(filterJenis ? { jenis_transaksi: filterJenis } : {}) }),
+    enabled: Boolean(sesi?.accessToken) && tabAktif === 5,
+  });
+
+  const bulanRingkasanSah = validasiBulanRingkasan(bulanRingkasan) === '' ? bulanRingkasan : '';
+  const ringkasanBulananQuery = useQuery({
+    queryKey: ['edupay-murid-ringkasan-bulanan', sesi?.email, bulanRingkasanSah || 'ini'],
+    queryFn: () => ambilRingkasanBulananMurid(bulanRingkasanSah ? { bulan: bulanRingkasanSah } : {}),
     enabled: Boolean(sesi?.accessToken) && tabAktif === 5,
   });
 
@@ -1129,7 +1141,73 @@ const EdupayMuridPage = () => {
 
               {/* TAB 5: RIWAYAT TRANSAKSI & STRUK */}
               {tabAktif === 5 && (
-                <section className="ktn-kartu">
+                <Stack spacing={2}>
+                  <section className="ktn-kartu">
+                    <div className="ktn-kartu-judul">
+                      <div>
+                        <h2>{`Ringkasan Pengeluaran · ${formatLabelBulan(ringkasanBulananQuery.data?.bulan || bulanRingkasanSah)}`}</h2>
+                        <p>
+                          {`Total pengeluaran: ${formatRupiah(ringkasanBulananQuery.data?.total_pengeluaran ?? 0)} (${ringkasanBulananQuery.data?.jumlah_transaksi ?? 0} transaksi)`}
+                        </p>
+                      </div>
+                      <CustomOutlinedInput
+                        size="small"
+                        type="month"
+                        value={bulanRingkasan}
+                        onChange={(e) => setBulanRingkasan(e.target.value)}
+                        inputProps={{ 'aria-label': 'Pilih bulan ringkasan' }}
+                      />
+                    </div>
+                    {ringkasanBulananQuery.isError ? (
+                      <Alert
+                        severity="error"
+                        action={(
+                          <Button color="inherit" size="small" onClick={() => ringkasanBulananQuery.refetch()}>
+                            Coba lagi
+                          </Button>
+                        )}
+                      >
+                        {pesanGalatKantin(ringkasanBulananQuery.error, 'Gagal memuat ringkasan pengeluaran bulanan.')}
+                      </Alert>
+                    ) : (
+                      <Grid container spacing={1.5}>
+                        <Grid size={{ xs: 6, sm: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            <Typography variant="caption" color="text.secondary">Jajan Kantin</Typography>
+                            <Typography variant="h6" fontWeight={700}>
+                              {formatRupiah(ringkasanBulananQuery.data?.total_kantin ?? 0)}
+                            </Typography>
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            <Typography variant="caption" color="text.secondary">Koperasi / ATK</Typography>
+                            <Typography variant="h6" fontWeight={700}>
+                              {formatRupiah(ringkasanBulananQuery.data?.total_koperasi ?? 0)}
+                            </Typography>
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            <Typography variant="caption" color="text.secondary">Kegiatan Sekolah</Typography>
+                            <Typography variant="h6" fontWeight={700}>
+                              {formatRupiah(ringkasanBulananQuery.data?.total_kegiatan ?? 0)}
+                            </Typography>
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 6, sm: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            <Typography variant="caption" color="text.secondary">Total Isi Saldo</Typography>
+                            <Typography variant="h6" fontWeight={700} color="primary.main">
+                              {formatRupiah(ringkasanBulananQuery.data?.total_topup ?? 0)}
+                            </Typography>
+                          </Paper>
+                        </Grid>
+                      </Grid>
+                    )}
+                  </section>
+
+                  <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>
                       <h2>Riwayat Transaksi Dompet</h2>
@@ -1217,7 +1295,8 @@ const EdupayMuridPage = () => {
                       </Table>
                     </TableContainer>
                   )}
-                </section>
+                  </section>
+                </Stack>
               )}
 
               {/* TAB 6: KEAMANAN PIN */}
