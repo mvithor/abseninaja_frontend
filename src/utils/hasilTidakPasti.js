@@ -48,6 +48,8 @@ export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
 
 /** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
 export const KODE_5XX_PASTI_TANPA_TULIS = Object.freeze({
+  // Rute lama fitur yang dihapus tetap menjawab 503 ini tanpa menulis apa pun.
+  WHATSAPP_NONAKTIF: 503,
   // operasional.MD bagian 37.1: kunci kalender tidak didapat dalam lima detik, penulisan belum dimulai.
   KALENDER_SIBUK: 503,
 });
