@@ -3,7 +3,7 @@
 // `**teks**` = huruf tebal. Id bagian adalah jangkar tautan: jangan diganti walau judul atau nomornya berubah.
 
 /** Tanggal mulai berlaku. Ganti di sini saja saat naik produksi. */
-export const BERLAKU = '25 Desember 2026';
+export const BERLAKU = '31 Desember 2026';
 
 export const JUDUL = 'Kebijakan Privasi Abseninaja';
 export const PERUSAHAAN = '**PT Wiyata Kompetensia Teknologi**';
@@ -304,6 +304,7 @@ export const BAGIAN = [
         },
       },
       { p: 'Izin dapat diatur atau dicabut di pengaturan perangkat. Fitur yang memerlukan izin tersebut mungkin tidak dapat digunakan setelah izin dicabut.' },
+      { p: 'Untuk memindai kode QR, aplikasi Android memakai Google ML Kit. Gambar kamera diproses di ponsel dan tidak dikirim. Pustaka ini mengirim data diagnostik dan pemakaian ke Google, yaitu model perangkat, versi sistem operasi, nama dan versi aplikasi, ID per pemasangan, metrik kinerja, konfigurasi pemindaian, jenis kejadian, dan kode galat.' },
     ],
   },
   {
@@ -319,6 +320,7 @@ export const BAGIAN = [
             ['Penyedia server dan basis data', 'Data layanan', 'Hosting dan pencadangan', 'Indonesia (Jakarta)'],
             ['Cloudinary', 'Foto dan berkas yang diunggah', 'Penyimpanan berkas', 'Luar Indonesia'],
             ['Google (Firebase Cloud Messaging)', 'Token perangkat dan isi notifikasi, yang dapat memuat nama siswa dan keterangan singkat', 'Mengirim notifikasi', 'Luar Indonesia'],
+            ['Google (ML Kit)', 'Data diagnostik dan pemakaian pemindai QR, sebagaimana diuraikan pada bagian 10', 'Diagnostik dan analisis pemakaian pustaka pemindai', 'Luar Indonesia'],
             ['Sentry', 'Data galat dan kinerja yang sudah disaring', 'Keandalan aplikasi', 'Amerika Serikat'],
             ['Netlify', 'Alamat IP dan data permintaan saat membuka situs atau portal', 'Hosting web', 'Luar Indonesia'],
             ['Google Fonts', 'Alamat IP peramban', 'Menampilkan huruf pada web', 'Luar Indonesia'],
