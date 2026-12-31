@@ -23,7 +23,6 @@ before(async () => {
   }, {
     tiruan: {
       '(^|/)axiosInstance$': 'export default { get: async () => ({ data: { data: [] } }), post: async (...args) => globalThis.__uji.post(...args), delete: async () => ({ data: {} }) };',
-      'useStatusWhatsapp$': 'export default () => ({ fiturAktif: false, fiturNonaktif: true, fiturStatus: "nonaktif" });',
       'useDialogHapus$': 'export default () => ({ open: false, target: null, galat: null, daftarPeringatan: [], buka: () => {}, tutup: () => {}, bersihkanGalat: () => {}, bersihkanPeringatan: () => {}, perbaruiSasaran: () => {}, catatBerhasil: () => ({ pesan: "" }), catatGalat: () => {} });',
     },
   });
@@ -83,7 +82,6 @@ test('E1 tabel: tombol Terbitkan Ulang Tautan Aktivasi hanya tampil bagi wali pu
     handleEdit: () => {},
     handleDelete: () => {},
     handleTerbitkanTautan: (row) => diklik.push(row),
-    tampilkanResend: false,
     isLoading: false,
     isError: false,
   });

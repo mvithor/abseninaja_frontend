@@ -1,6 +1,5 @@
 // Satu batas generasi untuk SEMUA jalur penghentian sesi, dan efek yang dijaganya (SES-W putaran 2, butir 5 dan 6):
-// kunci hasil belum pasti ikut naik, unduhan (ZIP/PNG kartu, ekspor profil BK) tidak dibuka sesudah sesi berakhir, DELETE WhatsApp
-// yang lambat tidak memperbarui cache, dan impor soket yang selesai sesudah sesi berakhir tidak menyambung.
+// kunci hasil belum pasti ikut naik dan unduhan tidak dibuka sesudah sesi berakhir.
 import { Buffer } from 'node:buffer';
 import { afterEach, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,13 +22,10 @@ before(async () => {
     rtk: '@reduxjs/toolkit',
     qr: 'src/views/apps/admin-sekolah/qr-code/QrCodeGenerateList.jsx',
     ekspor: 'src/components/pemetaan-siswa/profilBkExportApi.js',
-    wa: 'src/views/apps/admin-sekolah/whatsApp/WhatsAppList.jsx',
-    statusWa: 'src/apps/admin-sekolah/whatsApp/statusWhatsapp.js',
   }, {
     tiruan: {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__http.get(...a), delete: (...a) => globalThis.__http.delete(...a) };',
       '(^|/)unduhBerkas$': 'export const picuUnduhBlob = (...a) => globalThis.__uji.unduhan.push(a); export const ekstrakGalatUnduh = async () => ({ status: 500, kode: null, dibatalkan: false });',
-      'utils/socket$': 'export const pakaiSoket = (p) => { globalThis.__soket.dipakai.push(p); return () => { globalThis.__soket.dilepas += 1; }; };',
     },
   });
 });
@@ -265,65 +261,5 @@ describe('unduhan dan ekspor sesudah sesi berakhir', () => {
     } finally {
       bersihDokumen();
     }
-  });
-});
-
-describe('WhatsAppList', () => {
-  let qc;
-  beforeEach(() => {
-    qc = new QueryClient();
-    globalThis.__soket = { dipakai: [], dilepas: 0 };
-    qc.setQueryData(m.statusWa.QUERY_KEY_WHATSAPP_STATUS, { aktif: true, data: [{ sekolah_id: 1, status: 'connected' }] });
-    globalThis.__uji = {
-      queryClient: qc,
-      useQuery: () => ({ data: { aktif: true, data: [{ sekolah_id: 1, status: 'connected' }] }, isPending: false, fetchStatus: 'idle', isError: false }),
-    };
-  });
-  afterEach(() => qc.clear());
-
-  it('DELETE lama yang selesai sesudah sesi berakhir tidak memperbarui cache status yang sudah diisi ulang dan tidak menampilkan pesan', async () => {
-    let selesai;
-    globalThis.__http = { delete: () => new Promise((r) => { selesai = () => r({ data: {} }); }), get: async () => ({ data: {} }) };
-    const layar = renderDangkal(m.wa.default, {});
-    await jeda(15);
-    const sesi = cariSemua(layar.render(), (_el, n) => n === 'WhatsAppSession')[0];
-    const proses = sesi.props.handleLogout(1);
-    // Sesi berakhir, akun lain masuk, dan cache status diisi ulang untuk akun itu (status connected untuk sekolah 1).
-    m.cache.naikkanGenerasiSesi();
-    qc.setQueryData(m.statusWa.QUERY_KEY_WHATSAPP_STATUS, { aktif: true, data: [{ sekolah_id: 1, status: 'connected' }] });
-    selesai();
-    await proses;
-    assert.equal(qc.getQueryData(m.statusWa.QUERY_KEY_WHATSAPP_STATUS).data[0].status, 'connected');
-    assert.doesNotMatch(JSON.stringify(layar.render()), /Berhasil keluar dari sesi WhatsApp/);
-    layar.bongkar();
-  });
-
-  it('DELETE pada sesi yang sama (kontrol) memperbarui cache dan menampilkan pesan', async () => {
-    globalThis.__http = { delete: async () => ({ data: {} }), get: async () => ({ data: {} }) };
-    const layar = renderDangkal(m.wa.default, {});
-    await jeda(15);
-    const sesi = cariSemua(layar.render(), (_el, n) => n === 'WhatsAppSession')[0];
-    await sesi.props.handleLogout(1);
-    assert.equal(qc.getQueryData(m.statusWa.QUERY_KEY_WHATSAPP_STATUS).data[0].status, 'disconnected');
-    assert.match(JSON.stringify(layar.render()), /Berhasil keluar dari sesi WhatsApp/);
-    layar.bongkar();
-  });
-
-  it('sesi berakhir sebelum impor soket selesai sementara komponen masih terpasang: tidak ada konsumen dan tidak ada sambungan', async () => {
-    const layar = renderDangkal(m.wa.default, {});
-    // Efek sudah berjalan dan impor dijadwalkan; sesi berakhir SEBELUM callback impor jalan.
-    m.cache.naikkanGenerasiSesi();
-    await jeda(20);
-    assert.equal(globalThis.__soket.dipakai.length, 0, 'pakaiSoket tidak dipanggil');
-    layar.bongkar();
-    assert.equal(globalThis.__soket.dilepas, 0);
-  });
-
-  it('kontrol: sesi tidak berakhir, impor soket memasang konsumen', async () => {
-    const layar = renderDangkal(m.wa.default, {});
-    await jeda(20);
-    assert.equal(globalThis.__soket.dipakai.length, 1);
-    layar.bongkar();
-    assert.equal(globalThis.__soket.dilepas, 1);
   });
 });

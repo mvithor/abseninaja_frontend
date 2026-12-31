@@ -49,8 +49,7 @@ import {
   validasiNamaWali,
 } from '../waliSiswaHelper';
 import PanelTautanAktivasiWali from '../PanelTautanAktivasiWali';
-import { bacaHasilTambahWali } from '../../whatsApp/statusWhatsapp';
-import useStatusWhatsapp from '../../whatsApp/useStatusWhatsapp';
+import { bacaHasilTambahWali } from '../hasilWali';
 
 const DAFTAR_KOSONG = [];
 const KUNCI_PERIKSA_WALI = Object.freeze([AWALAN_KUERI_PERIKSA_WALI]);
@@ -112,7 +111,6 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   const [galatSimpan, setGalatSimpan] = useState(null);
   const [pernahTidakPasti, setPernahTidakPasti] = useState(false);
   const kunciTambah = useKunciHasilTidakPasti(KUNCI_TAMBAH_WALI, { daftarKunciKueri: KUNCI_PERIKSA_WALI });
-  const { fiturAktif: whatsappAktif } = useStatusWhatsapp();
   // Tautan aktivasi bersifat rahasia: disimpan di state lokal komponen ini; entri cache mutasi TanStack dibuang
   // saat form dilepas (`gcTime: 0`). Tidak pernah dicatat ke konsol, URL, atau penyimpanan peramban.
   const [hasilTambah, setHasilTambah] = useState(null);
@@ -275,7 +273,7 @@ const WaliSiswaForm = ({ setSuccess, setError }) => {
   }
 
   const terkunci = Boolean(mutation.isPending || sudahBerhasil || kunciTambah.terkunci);
-  const langkahPemulihan = langkahPemulihanTambahWali({ whatsappAktif });
+  const langkahPemulihan = langkahPemulihanTambahWali();
 
   return (
     <Box component="form" onSubmit={handleSubmit} sx={{ mt: -4 }}>

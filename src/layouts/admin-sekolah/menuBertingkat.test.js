@@ -5,7 +5,6 @@ import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
 import { susunMenuPortal } from '../full/vertical/sidebar/menuSekolah.js';
-import { HREF_MENU_WHATSAPP } from '../full/vertical/sidebar/menuWhatsapp.js';
 import { kelompokkanMenu } from './kelompokMenu.js';
 import { alihBuka, jejakMenu, jejakSimpul, jumlahSimpul } from './jejakMenu.js';
 import { menuDatar } from './pencarian.js';
@@ -17,7 +16,7 @@ const ALAMAT = [
   'pengaturan-jam', 'status-kehadiran', 'perizinan-pegawai', 'perizinan-siswa', 'pegawai/guru', 'pegawai/staf', 'pegawai/nonaktif',
   'pegawai/perlu-pengganti', 'kategori-pegawai', 'presensi-pegawai', 'prestasi-institusi', 'prestasi-siswa', 'ekskul',
   'anggota-ekskul', 'ekskul/rekap', 'kelas', 'wali-kelas', 'tingkat', 'jurusan', 'mata-pelajaran', 'guru-mapel', 'jadwal-mapel',
-  'jadwal-ekskul', 'hari', 'waktu', 'kategori-waktu', 'whatsapp', 'wa-template', 'kategori-template', 'notifikasi-template',
+  'jadwal-ekskul', 'hari', 'waktu', 'kategori-waktu', 'notifikasi-template',
   'kantin', 'kantin/dompet', 'kantin/transaksi', 'kantin/pencairan', 'user-admin', 'user-guru', 'user-staf', 'user-siswa',
   'user-wali-siswa', 'persona-penugasan', 'admin-kantin', 'download/data-siswa-kelas', 'download/data-wali-siswa', 'rekap-absensi',
   'agenda-akademik', 'laporan-kalender', 'tahun-ajaran', 'semester-ajaran', 'ppdb-overview', 'ppdb-period', 'ppdb-gelombang',
@@ -27,7 +26,7 @@ const ALAMAT = [
   'guru-piket', 'guru-pengganti', 'beban-mengajar', 'salin-sas',
 ].map((ekor) => (ekor ? `${AKAR}/${ekor}` : AKAR));
 
-const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai', 'lad', 'kantin'] };
+const SEMUA_NYALA = { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai', 'lad', 'kantin'] };
 
 let asli;
 let mod;
@@ -48,11 +47,9 @@ const cari = (menu, nama) => rata(menu).find((i) => i.title === nama);
 const kedalaman = (menu) => Math.max(0, ...menu.filter((i) => !i.subheader).map((i) => 1 + (i.children ? kedalaman(i.children) : 0)));
 
 describe('susunan yang disetujui', () => {
-  it('79 halaman masing-masing tampil tepat sekali dengan alamat lama; tiga halaman WhatsApp tanpa menu', () => {
-    assert.equal(ALAMAT.length, 82);
-    const tanpaWa = ALAMAT.filter((href) => !HREF_MENU_WHATSAPP.has(href));
-    assert.equal(tanpaWa.length, 79);
-    assert.deepEqual(alamat(tampil()).toSorted(), tanpaWa.toSorted());
+  it('79 halaman masing-masing tampil tepat sekali', () => {
+    assert.equal(ALAMAT.length, 79);
+    assert.deepEqual(alamat(tampil()).toSorted(), ALAMAT.toSorted());
   });
 
   it('setiap alamat menu punya rute admin', () => {
@@ -98,25 +95,25 @@ describe('susunan yang disetujui', () => {
     for (const nama of ['Saldo Murid', 'Top-Up Saldo', 'Limit Harian', 'Transaksi Belanja', 'Broadcast Manual', 'Broadcast Terjadwal']) {
       assert.ok(!judul(asli).some((j) => j.toLowerCase() === nama.toLowerCase()), nama);
     }
-    assert.equal(halaman(asli).length, ALAMAT.length + 29, '35 tanpa halaman dikurangi 6');
+    assert.equal(halaman(asli).length, ALAMAT.length + 26, '35 tanpa halaman dikurangi 6');
   });
 
-  it('tanpa fitur jurusan induk bernama "Kelas"; WhatsApp mengikuti sakelarnya, pengaturan presensi tetap ada', () => {
+  it('tanpa fitur jurusan induk bernama "Kelas"; pengaturan presensi tetap ada', () => {
     // Kantin tetap menyala: gerbangnya diuji di apps/kantin-gerbang.
-    const tanpa = tampil({ fiturEnabledMap: {}, whatsappNonaktif: true, fiturAktif: ['kantin'] });
+    const tanpa = tampil({ fiturEnabledMap: {}, fiturAktif: ['kantin'] });
     assert.ok(judul(tanpa).includes('Kelas'));
     assert.ok(!judul(tanpa).includes('Kelas dan jurusan'));
     assert.ok(!judul(tanpa).includes('Jurusan'));
     assert.ok(judul(tanpa).includes('Presensi pegawai'));
     assert.deepEqual(cari(tanpa, 'Notifikasi').children.map((i) => i.title), ['Template aplikasi']);
-    // Tiga karena WhatsApp, satu karena jurusan, satu karena fitur LAD (Salin nilai SAS).
+    // Satu karena jurusan, satu karena fitur LAD (Salin nilai SAS).
     assert.ok(!judul(tanpa).includes('Salin nilai SAS'));
-    assert.equal(alamat(tanpa).length, ALAMAT.length - 5);
+    assert.equal(alamat(tanpa).length, ALAMAT.length - 2);
     assert.ok(judul(tampil()).includes('Kelas dan jurusan'));
   });
 
   it('pencarian menu menemukan semua halaman', () => {
-    assert.deepEqual(menuDatar(tampil()).map((i) => i.href).toSorted(), ALAMAT.filter((href) => !HREF_MENU_WHATSAPP.has(href)).toSorted());
+    assert.deepEqual(menuDatar(tampil()).map((i) => i.href).toSorted(), ALAMAT.toSorted());
   });
 });
 

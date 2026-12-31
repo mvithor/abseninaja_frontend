@@ -33,7 +33,6 @@ before(async () => {
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: (...a) => globalThis.__klienUji.get(...a) };',
       '(^|/)store/Store$': 'export const persistor = { purge: async () => {} };',
       'hooks/useLogout$': 'export default () => () => { globalThis.__keluarUji(); };',
-      'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
     },
   });
 });

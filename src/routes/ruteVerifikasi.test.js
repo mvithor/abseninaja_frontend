@@ -64,6 +64,11 @@ test('tabel rute produksi: /verifikasi membuka isian nomor tanpa penjaga, /verif
     assert.equal(await namaHalaman(rantai.at(-1).route.element), halaman, jalur);
   }
   assert.equal(cocok('/verifikasi/a/b').route.path, '*');
+  for (const jalur of ['/dashboard/admin-sekolah/whatsapp', '/dashboard/admin-sekolah/wa-template', '/dashboard/admin-sekolah/wa-template/edit/1', '/dashboard/admin-sekolah/kategori-template', '/dashboard/admin-sekolah/kategori-template/tambah-template']) {
+    const rute = cocok(jalur).route;
+    assert.equal(rute.path, '*', jalur);
+    assert.equal(rute.element.props.to, '/404', jalur);
+  }
 });
 
 test('Router.jsx: rute verifikasi di grup BlankLayout, sebelum wildcard, tanpa ProtectedRoute atau gerbang', () => {

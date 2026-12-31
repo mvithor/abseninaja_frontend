@@ -29,7 +29,6 @@ before(async () => {
       '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
       '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
       'useAksesLad$': 'export default () => ({ boleh: false });',
-      'useStatusWhatsapp$': 'export default (opsi) => { globalThis.__uji.opsiWa?.push(opsi); return { fiturNonaktif: globalThis.__uji.waMati }; };',
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
     },
   });
@@ -79,10 +78,8 @@ const judulSemua = (menu) => menu.flatMap((i) => [i.title, ...judulSemua(i.child
 describe('useMenuAdmin: kueri gerbang dan keadaan yang belum pasti', () => {
   const pakai = ({ exp = 4_000_000_000, user = {}, jurusan } = {}) => {
     const kueri = [];
-    const opsiWa = [];
     globalThis.__uji = {
       state: { user: { role: 'admin sekolah', accessToken: token(exp), ...user } },
-      opsiWa,
       useQuery: (o) => {
         kueri.push(o);
         return { data: jurusan };
@@ -90,15 +87,14 @@ describe('useMenuAdmin: kueri gerbang dan keadaan yang belum pasti', () => {
     };
     let menu;
     renderDangkal(() => { menu = mod.baru.default(); return null; });
-    return { judul: judulSemua(menu), kueri: kueri.map((o) => [o.queryKey[0], o.enabled]), opsiWa };
+    return { judul: judulSemua(menu), kueri: kueri.map((o) => [o.queryKey[0], o.enabled]) };
   };
 
-  it('sesi sah: kueri jurusan dan WhatsApp aktif; token kedaluwarsa: keduanya tidak jalan', () => {
+  it('sesi sah: kueri jurusan aktif; token kedaluwarsa: kueri tidak jalan', () => {
     for (const [exp, aktif] of [[4_000_000_000, true], [1, false]]) {
-      const { kueri, opsiWa } = pakai({ exp });
+      const { kueri } = pakai({ exp });
       // Daftar unit kantin hanya diminta saat sakelar kantin dinyatakan mati.
       assert.deepEqual(kueri, [['jurusan-fitur-status', aktif], ['admin-sekolah-kantin-unit', false]]);
-      assert.deepEqual(opsiWa, [{ enabled: aktif }]);
     }
   });
 
@@ -147,7 +143,7 @@ describe('pencarian header lama (halaman akun)', () => {
     for (const ekor of ['pengaturan-jam', 'ppdb-period', 'user-admin', 'notifikasi-template', 'jurusan']) {
       assert.ok(semua.includes(`/dashboard/admin-sekolah/${ekor}`), ekor);
     }
-    // Sakelar menu WhatsApp mati (29 Des): tidak ditemukan walau layanannya aktif.
+    // Halaman WhatsApp lama tidak ada di menu.
     assert.ok(!semua.includes('/dashboard/admin-sekolah/whatsapp'));
     assert.ok(semua.every((href) => href.startsWith('/dashboard/admin-sekolah') && !href.includes('#')));
     assert.equal(new Set(semua).size, semua.length);
@@ -155,7 +151,7 @@ describe('pencarian header lama (halaman akun)', () => {
     assert.deepEqual(hasil(), ['/dashboard/admin-sekolah/pengaturan-jam']);
   });
 
-  it('gerbang mengikuti status yang sudah diambil: jurusan belum diketahui dan WhatsApp mati tersembunyi', () => {
+  it('gerbang mengikuti status yang sudah diambil: jurusan belum diketahui dan menu lama tersembunyi', () => {
     const semua = buka({ wa: { status: 'success', data: { aktif: false, data: [] } } }).hasil();
     assert.ok(!semua.includes('/dashboard/admin-sekolah/jurusan'));
     assert.ok(!semua.includes('/dashboard/admin-sekolah/whatsapp'));

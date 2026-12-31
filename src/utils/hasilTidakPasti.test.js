@@ -36,10 +36,6 @@ test('klasifikasiHasilTidakPasti: SEMUA 5xx belum pasti apa pun badannya', () =>
   assert.equal(adalahHasilTidakPasti(galatHttp(524, '')), true);
 });
 
-test('klasifikasiHasilTidakPasti: 503 WHATSAPP_NONAKTIF pasti tanpa tulis; kode sama dengan status lain tetap belum pasti', () => {
-  assert.equal(adalahHasilTidakPasti(galatHttp(503, { msg: 'x', kode: 'WHATSAPP_NONAKTIF' })), false);
-  assert.equal(adalahHasilTidakPasti(galatHttp(500, { msg: 'x', kode: 'WHATSAPP_NONAKTIF' })), true);
-});
 
 test('klasifikasiHasilTidakPasti: 503 KALENDER_SIBUK pasti tanpa tulis (bagian 37.1); kode itu pada status lain dan 503 tanpa kode tetap belum pasti', () => {
   assert.equal(adalahHasilTidakPasti(galatHttp(503, { message: 'x', msg: 'Kalender sedang sibuk. Coba lagi.', kode: 'KALENDER_SIBUK' })), false);

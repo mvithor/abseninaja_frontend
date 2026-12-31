@@ -75,18 +75,14 @@ test('logError yang disuntikkan tetap dipanggil dengan teks dan pesan semula', a
   assert.deepEqual(dipanggil, [['Response Error:', 'Network Error']]);
 });
 
-test('sambungan statis: axiosInterceptors, axiosInstance, dan socket tidak memanggil console langsung', () => {
+test('sambungan statis: axiosInterceptors dan axiosInstance tidak memanggil console langsung', () => {
   const interceptor = baca('./axiosInterceptors.js');
   const instans = baca('./axiosInstance.js');
-  const soket = baca('./socket.js');
-  for (const [nama, isi] of [['axiosInterceptors', interceptor], ['axiosInstance', instans], ['socket', soket]]) {
+  for (const [nama, isi] of [['axiosInterceptors', interceptor], ['axiosInstance', instans]]) {
     assert.doesNotMatch(isi.replace(/\/\/.*$/gm, ''), /console\./, nama);
     assert.match(isi, /import \{ logDev \} from '\.\/konsolDev\.js'/, nama);
   }
   assert.match(interceptor, /logError = logDev\.error,/);
   assert.match(instans, /logDev\.error\('Request Error:', error\.message\)/);
-  assert.match(soket, /logDev\.info\('\[socket\] connected'/);
-  assert.match(soket, /logDev\.error\('\[socket\] connect_error'/);
-  assert.match(soket, /logDev\.warn\('\[socket\] reconnect_attempt'/);
   assert.match(baca('./konsolDev.js'), /buatLogDev\(import\.meta\.env\?\.DEV\)/);
 });

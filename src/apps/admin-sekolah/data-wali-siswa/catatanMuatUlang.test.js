@@ -18,7 +18,6 @@ before(async () => {
   }, {
     tiruan: {
       '(^|/)axiosInstance$': 'export default { get: async () => ({ data: {} }) };',
-      'useStatusWhatsapp$': 'export default () => ({ fiturAktif: false });',
     },
   });
 });

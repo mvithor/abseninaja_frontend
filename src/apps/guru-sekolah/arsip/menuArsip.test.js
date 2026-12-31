@@ -20,7 +20,6 @@ before(async () => {
       '^\\./NavItem$': 'export default function NavItem() { return null; }',
       '^\\./(NavCollapse|NavGroup/NavGroup)$': 'export default function Tiruan() { return null; }',
       'useAksesLad$': 'export default () => ({ boleh: false });',
-      'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
     },
   });
 });

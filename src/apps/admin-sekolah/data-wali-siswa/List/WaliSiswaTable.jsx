@@ -3,12 +3,11 @@ import {
   Typography, TableHead, Table, TableBody, Tooltip, TableCell, TablePagination,
   TableRow, TableFooter, IconButton, TableContainer, Box, Paper, CircularProgress
 } from '@mui/material';
-import { IconEdit, IconTrash, IconRefresh, IconCheck, IconKey } from '@tabler/icons-react';
+import { IconEdit, IconTrash, IconKey } from '@tabler/icons-react';
 import TablePaginationActions from 'src/components/table-pagination-actions/TablePaginationActions';
 import { bolehTerbitkanUlangTautanWali } from '../tautanAktivasiWali';
 
 const DAFTAR_KOSONG = [];
-const SET_KOSONG = new Set();
 
 const WaliSiswaTable = ({
   waliSiswa = DAFTAR_KOSONG,
@@ -19,11 +18,7 @@ const WaliSiswaTable = ({
   handleChangeRowsPerPage,
   handleEdit,
   handleDelete,
-  handleResend,
   handleTerbitkanTautan,
-  tampilkanResend = true,
-  resendLoadingIds = SET_KOSONG,
-  resendSentIds = SET_KOSONG,
   isLoading,
   isError,
   errorMessage,
@@ -76,8 +71,6 @@ const WaliSiswaTable = ({
               </TableRow>
             ) : (
               waliSiswa.map((row, index) => {
-                const isResending = resendLoadingIds.has(row.id);
-                const isSent = resendSentIds.has(row.id);
                 const bisaTerbitkanTautan = Boolean(handleTerbitkanTautan && bolehTerbitkanUlangTautanWali(row));
                 const namaWaliLabel = row.nama_wali && row.nama_wali !== '-' ? row.nama_wali : 'wali';
                 return (
@@ -102,24 +95,6 @@ const WaliSiswaTable = ({
                               <IconKey width={18} />
                             </IconButton>
                           </Tooltip>
-                        )}
-                        {tampilkanResend && (
-                          <>
-                            <Tooltip title="Resend Info Akun" placement="bottom">
-                              <span>
-                                <IconButton onClick={() => handleResend?.(row.id)} disabled={isResending}>
-                                  {isResending ? <CircularProgress size={18} /> : <IconRefresh width={18} />}
-                                </IconButton>
-                              </span>
-                            </Tooltip>
-                            {isSent && (
-                              <Tooltip title="Terkirim" placement="bottom">
-                                <Box sx={{ color:'success.main', display:'flex', alignItems:'center' }}>
-                                  <IconCheck width={18} />
-                                </Box>
-                              </Tooltip>
-                            )}
-                          </>
                         )}
                         <Tooltip title="Edit" placement="bottom">
                           <IconButton onClick={() => handleEdit(row.id)}><IconEdit width={18} /></IconButton>
@@ -164,11 +139,7 @@ WaliSiswaTable.propTypes = {
   handleChangeRowsPerPage: PropTypes.func.isRequired,
   handleEdit: PropTypes.func.isRequired,
   handleDelete: PropTypes.func.isRequired,
-  handleResend: PropTypes.func,
   handleTerbitkanTautan: PropTypes.func,
-  tampilkanResend: PropTypes.bool,
-  resendLoadingIds: PropTypes.object,
-  resendSentIds: PropTypes.object,
   isLoading: PropTypes.bool.isRequired,
   isError: PropTypes.bool.isRequired,
   errorMessage: PropTypes.string,
