@@ -162,7 +162,7 @@ describe('halaman /privacy-policy', () => {
   it('tiga tabel; tiap sel membawa label kolomnya untuk tampilan ponsel', () => {
     const tabel = dgnTag(pohon, 'table');
     // [kolom, baris isi] bagian 2, 10, dan 11; isi selnya ikut dibandingkan pada uji teks di atas.
-    assert.deepEqual(tabel.map((t) => [dgnTag(t, 'th').length, dgnTag(t, 'tr').length - 1]), [[2, 6], [3, 5], [4, 10]]);
+    assert.deepEqual(tabel.map((t) => [dgnTag(t, 'th').length, dgnTag(t, 'tr').length - 1]), [[2, 6], [3, 5], [4, 11]]);
     for (const t of tabel) {
       const kepala = dgnTag(t, 'th').map(sebaris);
       for (const tr of dgnTag(t, 'tbody').flatMap((b) => dgnTag(b, 'tr'))) {

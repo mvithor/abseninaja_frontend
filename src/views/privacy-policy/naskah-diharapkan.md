@@ -239,6 +239,8 @@ Banyak pengguna Abseninaja belum berusia 18 tahun. Pemrosesan data anak mengutam
 
 Izin dapat diatur atau dicabut di pengaturan perangkat. Fitur yang memerlukan izin tersebut mungkin tidak dapat digunakan setelah izin dicabut.
 
+Untuk memindai kode QR, aplikasi Android memakai Google ML Kit. Gambar kamera diproses di ponsel dan tidak dikirim. Pustaka ini mengirim data diagnostik dan pemakaian ke Google, yaitu model perangkat, versi sistem operasi, nama dan versi aplikasi, ID per pemasangan, metrik kinerja, konfigurasi pemindaian, jenis kejadian, dan kode galat.
+
 ## 11. Pengungkapan kepada pihak lain
 
 Abseninaja tidak menjual Data Pribadi. Data dibagikan secara terbatas, sepanjang diperlukan dan memiliki dasar yang sah, kepada:
@@ -249,6 +251,7 @@ Abseninaja tidak menjual Data Pribadi. Data dibagikan secara terbatas, sepanjang
 | Penyedia server dan basis data | Data layanan | Hosting dan pencadangan | Indonesia (Jakarta) |
 | Cloudinary | Foto dan berkas yang diunggah | Penyimpanan berkas | Luar Indonesia |
 | Google (Firebase Cloud Messaging) | Token perangkat dan isi notifikasi, yang dapat memuat nama siswa dan keterangan singkat | Mengirim notifikasi | Luar Indonesia |
+| Google (ML Kit) | Data diagnostik dan pemakaian pemindai QR, sebagaimana diuraikan pada bagian 10 | Diagnostik dan analisis pemakaian pustaka pemindai | Luar Indonesia |
 | Sentry | Data galat dan kinerja yang sudah disaring | Keandalan aplikasi | Amerika Serikat |
 | Netlify | Alamat IP dan data permintaan saat membuka situs atau portal | Hosting web | Luar Indonesia |
 | Google Fonts | Alamat IP peramban | Menampilkan huruf pada web | Luar Indonesia |
