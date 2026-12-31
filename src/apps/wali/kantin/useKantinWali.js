@@ -12,7 +12,7 @@ import {
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
 import { hasilAjukanRefund, hasilBuatTagihan, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
-import { sasaranPindahDanaSaku } from 'src/apps/murid-edupay/aturanEdupayMurid';
+import { sasaranBayarKegiatan, sasaranPindahDanaSaku } from 'src/apps/murid-edupay/aturanEdupayMurid';
 
 const AKAR = 'wali-kantin';
 
@@ -361,4 +361,74 @@ export const useTutupSakuAnak = (siswaId) => {
       if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
     },
   }));
+};
+
+// ---------------- Tahap 3 & 4: Kegiatan Resmi Sekolah & Tabungan Akhir Semester ----------------
+
+export const useKegiatanAnak = (siswaId, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'kegiatan', siswaId, userId],
+    queryFn: () => ambil(siswaId, '/kegiatan'),
+    enabled: wali && Boolean(siswaId) && aktif,
+  });
+};
+
+export const useBayarKegiatanAnak = (siswaId, { onBerhasil, onGagal }) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'kegiatan', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'riwayat', siswaId] });
+  };
+  return useMutasiUang({
+    jenis: 'bayarKegiatanWali',
+    kunciMutasi: [AKAR, 'bayar-kegiatan', siswaId],
+    kirim: async ({ kegiatanId, payload }, konfigurasi) => {
+      const headers = { 'Idempotency-Key': payload.idempotency_key };
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/kegiatan/${kegiatanId}/bayar`, payload, { ...konfigurasi, headers })).data;
+    },
+    sasaranDari: ({ kegiatanId, payload }) =>
+      sasaranBayarKegiatan({ siswaId, kegiatanId, sumberSakuId: payload?.sumber_saku_id || null }),
+    onBerhasil: (res, info) => {
+      segarkan();
+      onBerhasil?.(res, info);
+    },
+    onGagal: (galat, info) => {
+      segarkan();
+      if (anakTidakDitemukan(galat)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+      onGagal?.(galat, info);
+    },
+  });
+};
+
+export const useCairkanTabunganSemesterAnak = (siswaId, { onBerhasil, onGagal }) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku-mutasi', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'riwayat', siswaId] });
+  };
+  return useMutasiUang({
+    jenis: 'cairTabunganWali',
+    kunciMutasi: [AKAR, 'cair-tabungan', siswaId],
+    kirim: async ({ sakuId, payload }, konfigurasi) => {
+      const headers = { 'Idempotency-Key': payload.idempotency_key };
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/saku/${sakuId}/cairkan-semester`, payload, { ...konfigurasi, headers })).data;
+    },
+    sasaranDari: ({ sakuId, payload }) =>
+      `cair-tabungan:${String(siswaId)}:${Number(sakuId)}:${String(payload?.kode_bank || '')}:${String(payload?.nomor_rekening || '')}`,
+    onBerhasil: (res, info) => {
+      segarkan();
+      onBerhasil?.(res, info);
+    },
+    onGagal: (galat, info) => {
+      segarkan();
+      if (anakTidakDitemukan(galat)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+      onGagal?.(galat, info);
+    },
+  });
 };

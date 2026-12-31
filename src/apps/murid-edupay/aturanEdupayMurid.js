@@ -54,16 +54,24 @@ export const validasiMasukMurid = ({ email, password }) => {
   return '';
 };
 
-export const sasaranBayarQrMurid = ({ siswa_id: siswaId = '', kode_qr_kantin: kodeQr, nominal, items, total_disetujui: totalDisetujui }) => {
+export const sasaranBayarQrMurid = ({
+  siswa_id: siswaId = '',
+  kode_qr_kantin: kodeQr,
+  nominal,
+  items,
+  total_disetujui: totalDisetujui,
+  sumber_saku_id: sumberSakuId = null,
+}) => {
   const prefiks = `murid:${String(siswaId || '')}:bayar-qr:${String(kodeQr || '')}`;
+  const sufSaku = sumberSakuId ? `:saku:${Number(sumberSakuId)}` : '';
   if (Array.isArray(items) && items.length > 0) {
     const barang = items
       .map((it) => `${Number(it.menu_id)}x${Math.trunc(Number(it.jumlah))}`)
       .sort()
       .join(',');
-    return `${prefiks}:items:${barang}:tot:${Math.trunc(Number(totalDisetujui) || 0)}`;
+    return `${prefiks}:items:${barang}:tot:${Math.trunc(Number(totalDisetujui) || 0)}${sufSaku}`;
   }
-  return `${prefiks}:nom:${Math.trunc(Number(nominal) || 0)}`;
+  return `${prefiks}:nom:${Math.trunc(Number(nominal) || 0)}${sufSaku}`;
 };
 
 export const hitungSisaDetik = (kedaluwarsaPada, now = new Date()) => {
@@ -89,6 +97,8 @@ export const validasiBuatQrCpm = ({ dompet, pin, now = new Date() }) => {
 export const validasiBayarQrKantin = ({
   kodeQrKantin,
   kantinAktif = true,
+  jenisUnit = 'KANTIN',
+  sumberSaku = null,
   mode = 'nominal',
   nominal,
   keranjang = [],
@@ -109,6 +119,16 @@ export const validasiBayarQrKantin = ({
   if (!dompet.punya_pin) return 'PIN dompet belum diatur. Atur PIN terlebih dahulu pada tab Keamanan PIN.';
   if (dompet.terkunci_sampai && new Date(dompet.terkunci_sampai).getTime() > now.getTime()) {
     return 'Dompet terkunci sementara akibat batas percobaan PIN salah.';
+  }
+
+  const adalahKoperasi = String(jenisUnit || 'KANTIN').trim().toUpperCase() === 'KOPERASI';
+  if (sumberSaku) {
+    if (!adalahKoperasi) {
+      return 'Pembayaran memakai Saku Koperasi hanya dapat digunakan pada unit Koperasi Sekolah.';
+    }
+    if (String(sumberSaku.kategori || '').toUpperCase() !== 'KOPERASI') {
+      return 'Hanya saku berkategori Koperasi yang dapat digunakan sebagai sumber pembayaran unit Koperasi.';
+    }
   }
 
   let total = 0;
@@ -139,10 +159,16 @@ export const validasiBayarQrKantin = ({
     total = angka;
   }
 
-  if (!kirimUlang && Number(dompet.saldo) < total) {
-    return `Saldo dompet (${formatRupiah(dompet.saldo)}) tidak mencukupi pembayaran (${formatRupiah(total)}).`;
+  if (!kirimUlang) {
+    if (sumberSaku) {
+      if (Number(sumberSaku.saldo || 0) < total) {
+        return `Saldo Saku Koperasi (${formatRupiah(sumberSaku.saldo)}) tidak mencukupi pembayaran (${formatRupiah(total)}).`;
+      }
+    } else if (Number(dompet.saldo) < total) {
+      return `Saldo dompet (${formatRupiah(dompet.saldo)}) tidak mencukupi pembayaran (${formatRupiah(total)}).`;
+    }
   }
-  if (!kirimUlang && sisaLimit !== null && total > sisaLimit) {
+  if (!kirimUlang && !adalahKoperasi && sisaLimit !== null && total > sisaLimit) {
     return `Pembayaran melebihi sisa limit harian (${formatRupiah(sisaLimit)}).`;
   }
   if (!POLA_PIN.test(String(pin ?? ''))) {
@@ -159,6 +185,7 @@ export const bangunPayloadBayarQr = ({
   mode = 'nominal',
   nominal,
   keranjang = [],
+  sumberSakuId = null,
   pin,
   idempotencyKey,
   catatan = '',
@@ -180,6 +207,7 @@ export const bangunPayloadBayarQr = ({
           total_disetujui: totalMenu,
         }
       : { nominal: Math.trunc(Number(nominal)) }),
+    ...(sumberSakuId ? { sumber_saku_id: Number(sumberSakuId) } : {}),
     idempotency_key: idempotencyKey,
     ...(teks ? { catatan: teks } : {}),
   };
@@ -407,6 +435,207 @@ export const validasiTutupSaku = ({
     if (!POLA_PIN.test(String(pin ?? ''))) {
       return 'PIN transaksi 6 digit wajib diisi untuk menutup saku yang masih memiliki saldo.';
     }
+  }
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
+  return '';
+};
+
+// ---------------- Tahap 2-4: Koperasi Sekolah, Kegiatan Resmi Sekolah, Tabungan Akhir Semester ----------------
+
+export const labelJenisUnit = (jenis) =>
+  String(jenis || 'KANTIN').trim().toUpperCase() === 'KOPERASI' ? 'Koperasi Sekolah' : 'Kantin';
+
+export const JENIS_KEGIATAN_OPSI = Object.freeze([
+  { kode: 'STUDY_TOUR', label: 'Study Tour / Kunjungan' },
+  { kode: 'KAS_KELAS', label: 'Kas Kelas Resmi' },
+  { kode: 'KEGIATAN_LAINNYA', label: 'Kegiatan Sekolah Lainnya' },
+]);
+
+const JENIS_KEGIATAN_SAH = new Set(JENIS_KEGIATAN_OPSI.map((j) => j.kode));
+export const MIN_NOMINAL_KEGIATAN = 1000;
+export const MAKS_NOMINAL_KEGIATAN = 50_000_000;
+
+export const labelJenisKegiatan = (kode) => {
+  const atas = String(kode || '').trim().toUpperCase();
+  return JENIS_KEGIATAN_OPSI.find((j) => j.kode === atas)?.label || 'Kegiatan Sekolah Lainnya';
+};
+
+export const sasaranBayarKegiatan = ({ siswaId = '', kegiatanId, sumberSakuId = null }) =>
+  `kegiatan:${String(siswaId || '')}:${Number(kegiatanId) || 0}:saku:${Number(sumberSakuId) || 0}`;
+
+export const validasiBuatKegiatan = ({ nama_kegiatan, jenis_kegiatan = 'KEGIATAN_LAINNYA', nominal_tagihan, catatan = '' }) => {
+  const nama = String(nama_kegiatan ?? '').trim();
+  if (nama.length < 3 || nama.length > 120) {
+    return 'Nama kegiatan wajib terdiri dari 3 sampai 120 karakter.';
+  }
+  const jenis = String(jenis_kegiatan ?? '').trim().toUpperCase();
+  if (!JENIS_KEGIATAN_SAH.has(jenis)) {
+    return 'Pilih jenis kegiatan yang valid.';
+  }
+  const teksNom = String(nominal_tagihan ?? '').trim();
+  if (!teksNom || !/^\d+$/.test(teksNom)) {
+    return 'Nominal tagihan kegiatan harus berupa angka bulat rupiah.';
+  }
+  const angka = Number(teksNom);
+  if (!Number.isSafeInteger(angka) || angka < MIN_NOMINAL_KEGIATAN || angka > MAKS_NOMINAL_KEGIATAN) {
+    return `Nominal tagihan kegiatan harus di antara ${formatRupiah(MIN_NOMINAL_KEGIATAN)} dan ${formatRupiah(MAKS_NOMINAL_KEGIATAN)}.`;
+  }
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
+  return '';
+};
+
+export const validasiBayarKegiatan = ({
+  kegiatan,
+  dompet,
+  sumberSaku = null,
+  peran = 'siswa',
+  pin = '',
+  catatan = '',
+  kirimUlang = false,
+  now = new Date(),
+}) => {
+  if (!kegiatan) return 'Program kegiatan tidak ditemukan.';
+  if (kegiatan.status !== 'AKTIF') return 'Program kegiatan sudah ditutup dan tidak menerima pembayaran lagi.';
+  if (kegiatan.sudah_bayar) return 'Tagihan kegiatan ini sudah lunas dibayar.';
+  if (kegiatan.batas_bayar && new Date(kegiatan.batas_bayar).getTime() < now.getTime()) {
+    return 'Batas waktu pembayaran kegiatan telah berakhir.';
+  }
+  if (!dompet) return 'Dompet kantin belum aktif.';
+  if (dompet.is_aktif === false) return 'Dompet kantin sedang dinonaktifkan.';
+  if (sumberSaku && String(sumberSaku.kategori || '').toUpperCase() !== 'KEGIATAN') {
+    return 'Hanya saku berkategori Kegiatan / Study Tour yang dapat dipakai membayar tagihan kegiatan sekolah.';
+  }
+  const nominal = Number(kegiatan.nominal_tagihan || 0);
+  if (!kirimUlang) {
+    if (sumberSaku) {
+      if (Number(sumberSaku.saldo || 0) < nominal) {
+        return `Saldo Saku Kegiatan (${formatRupiah(sumberSaku.saldo)}) tidak mencukupi tagihan (${formatRupiah(nominal)}).`;
+      }
+    } else if (Number(dompet.saldo || 0) < nominal) {
+      return `Saldo Saku Utama (${formatRupiah(dompet.saldo)}) tidak mencukupi tagihan (${formatRupiah(nominal)}).`;
+    }
+  }
+  const adalahSiswa = peran !== 'wali_utama';
+  if (adalahSiswa) {
+    if (!dompet.punya_pin) return 'PIN transaksi dompet belum diatur. Atur PIN terlebih dahulu pada tab Keamanan PIN.';
+    if (dompet.terkunci_sampai && new Date(dompet.terkunci_sampai).getTime() > now.getTime()) {
+      return 'Dompet terkunci sementara akibat batas percobaan PIN salah.';
+    }
+    if (!POLA_PIN.test(String(pin ?? ''))) {
+      return 'PIN transaksi wajib berupa 6 digit angka.';
+    }
+  }
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
+  return '';
+};
+
+export const validasiAjukanPencairanKegiatan = ({
+  kegiatan,
+  nominal,
+  kode_bank,
+  nomor_rekening,
+  nama_pemilik_rekening,
+  catatan = '',
+  kirimUlang = false,
+}) => {
+  if (!kegiatan) return 'Program kegiatan tidak ditemukan.';
+  const teksNom = String(nominal ?? '').trim();
+  if (!teksNom || !/^\d+$/.test(teksNom)) {
+    return 'Nominal pencairan harus berupa angka bulat rupiah.';
+  }
+  const angka = Number(teksNom);
+  if (!Number.isSafeInteger(angka) || angka < 1000) {
+    return 'Nominal pencairan kegiatan minimal Rp 1.000.';
+  }
+  if (!kirimUlang && angka > Number(kegiatan.saldo_terkumpul || 0)) {
+    return `Nominal pencairan melebihi saldo terkumpul kegiatan (${formatRupiah(kegiatan.saldo_terkumpul)}).`;
+  }
+  if (!String(kode_bank ?? '').trim()) return 'Pilih bank tujuan rekening resmi sekolah.';
+  const rekDigit = String(nomor_rekening ?? '').replace(/\D/g, '');
+  if (rekDigit.length < 6 || rekDigit.length > 25) {
+    return 'Nomor rekening resmi sekolah harus terdiri dari 6 sampai 25 digit angka.';
+  }
+  const nama = String(nama_pemilik_rekening ?? '').trim();
+  if (nama.length < 3 || nama.length > 150) {
+    return 'Nama pemilik rekening sekolah wajib diisi (3 sampai 150 karakter).';
+  }
+  if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
+    return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
+  }
+  return '';
+};
+
+export const validasiPutuskanPencairanKegiatan = ({ keputusan, bukti_transfer = '', alasan_tolak = '' }) => {
+  const kep = String(keputusan ?? '').trim().toUpperCase();
+  if (kep !== 'SETUJUI' && kep !== 'TOLAK') return 'Pilih keputusan SETUJUI atau TOLAK.';
+  if (kep === 'SETUJUI') {
+    const bukti = String(bukti_transfer ?? '').trim();
+    if (bukti.length < 3 || bukti.length > 150) {
+      return 'Nomor bukti transfer ke rekening sekolah wajib diisi (3 sampai 150 karakter).';
+    }
+  } else {
+    const alasan = String(alasan_tolak ?? '').trim();
+    if (alasan.length < 5 || alasan.length > 500) {
+      return 'Alasan penolakan minimal 5 karakter.';
+    }
+  }
+  return '';
+};
+
+export const validasiPengaturanJendelaTabungan = ({ mulai = '', selesai = '', catatan = '' }) => {
+  if (mulai && selesai) {
+    const tMulai = new Date(mulai).getTime();
+    const tSelesai = new Date(selesai).getTime();
+    if (Number.isNaN(tMulai) || Number.isNaN(tSelesai)) {
+      return 'Format tanggal jendela pencairan tabungan tidak valid.';
+    }
+    if (tSelesai <= tMulai) {
+      return 'Waktu selesai jendela pencairan tabungan harus lebih lambat daripada waktu mulai.';
+    }
+  }
+  if (String(catatan ?? '').trim().length > 300) {
+    return 'Catatan jendela pencairan maksimal 300 karakter.';
+  }
+  return '';
+};
+
+export const validasiCairkanTabunganSemester = ({
+  jendela,
+  saku,
+  dompet,
+  kode_bank,
+  nomor_rekening,
+  nama_pemilik_rekening,
+  biayaTransfer = 2500,
+  catatan = '',
+}) => {
+  if (!jendela?.terbuka_sekarang) {
+    return 'Jendela pencairan tabungan akhir semester belum dibuka oleh sekolah.';
+  }
+  if (dompet && dompet.is_aktif === false) {
+    return 'Dompet kantin sedang dinonaktifkan.';
+  }
+  if (!saku || String(saku.kategori || '').toUpperCase() !== 'TABUNGAN') {
+    return 'Hanya saku berkategori Tabungan yang dapat dicairkan melalui jendela akhir semester.';
+  }
+  const saldo = Number(saku.saldo || 0);
+  if (saldo <= Number(biayaTransfer)) {
+    return `Saldo Saku Tabungan (${formatRupiah(saldo)}) harus lebih besar dari biaya transfer bank (${formatRupiah(biayaTransfer)}).`;
+  }
+  if (!String(kode_bank ?? '').trim()) return 'Pilih bank tujuan rekening wali.';
+  const rekDigit = String(nomor_rekening ?? '').replace(/\D/g, '');
+  if (rekDigit.length < 6 || rekDigit.length > 25) {
+    return 'Nomor rekening wali harus terdiri dari 6 sampai 25 digit angka.';
+  }
+  const nama = String(nama_pemilik_rekening ?? '').trim();
+  if (nama.length < 3 || nama.length > 150) {
+    return 'Nama pemilik rekening wali wajib diisi (3 sampai 150 karakter).';
   }
   if (String(catatan ?? '').trim().length > BATAS_KANTIN.CATATAN_MAX) {
     return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;

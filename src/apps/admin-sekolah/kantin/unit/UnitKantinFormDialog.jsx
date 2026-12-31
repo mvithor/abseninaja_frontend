@@ -19,12 +19,14 @@ import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutli
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
 import {
   BATAS_KANTIN_SEKOLAH,
+  JENIS_UNIT_KANTIN_OPSI,
   bangunPayloadUnitKantin,
   validasiUnitKantin,
 } from '../kantinSekolah';
 
 const STATE_KOSONG = {
   nama_kantin: '',
+  jenis_unit: 'KANTIN',
   admin_kantin_id: '',
   penanggung_jawab: '',
   lokasi: '',
@@ -50,6 +52,7 @@ const UnitKantinFormDialog = ({
     if (mode === 'ubah' && awal) {
       setFormState({
         nama_kantin: awal.nama_kantin || '',
+        jenis_unit: awal.jenis_unit || 'KANTIN',
         admin_kantin_id: awal.admin_kantin_id ? String(awal.admin_kantin_id) : '',
         penanggung_jawab: awal.penanggung_jawab || '',
         lokasi: awal.lokasi || '',
@@ -93,18 +96,37 @@ const UnitKantinFormDialog = ({
           <Grid container spacing={2}>
             <Grid size={{ xs: 12 }}>
               <CustomFormLabel htmlFor="nama_kantin" sx={{ mt: 0 }}>
-                Nama Unit Kantin
+                Nama Unit Kantin / Koperasi
               </CustomFormLabel>
               <CustomOutlinedInput
                 id="nama_kantin"
                 name="nama_kantin"
                 value={formState.nama_kantin}
                 onChange={handleChange}
-                placeholder="Contoh: Kantin Sehat Gedung A"
+                placeholder="Contoh: Kantin Sehat Gedung A atau Koperasi ATK"
                 inputProps={{ maxLength: BATAS_KANTIN_SEKOLAH.NAMA_KANTIN_MAX }}
                 fullWidth
                 required
               />
+            </Grid>
+
+            <Grid size={{ xs: 12 }}>
+              <CustomFormLabel htmlFor="jenis_unit" sx={{ mt: 0 }}>
+                Jenis Unit
+              </CustomFormLabel>
+              <CustomSelect
+                id="jenis_unit"
+                name="jenis_unit"
+                value={formState.jenis_unit || 'KANTIN'}
+                onChange={handleChange}
+                fullWidth
+              >
+                {JENIS_UNIT_KANTIN_OPSI.map((opsi) => (
+                  <MenuItem key={opsi.kode} value={opsi.kode}>
+                    {opsi.label}
+                  </MenuItem>
+                ))}
+              </CustomSelect>
             </Grid>
 
             <Grid size={{ xs: 12 }}>

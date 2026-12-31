@@ -8,16 +8,25 @@ import {
   bangunPayloadSimpanSaku,
   hapusSesiMurid,
   hitungSisaDetik,
+  labelJenisKegiatan,
   labelJenisMutasiSaku,
+  labelJenisUnit,
   labelKategoriSaku,
+  sasaranBayarKegiatan,
   sasaranBayarQrMurid,
   sasaranPindahDanaSaku,
   simpanSesiMurid,
+  validasiAjukanPencairanKegiatan,
   validasiAturPinMurid,
+  validasiBayarKegiatan,
   validasiBayarQrKantin,
+  validasiBuatKegiatan,
   validasiBuatQrCpm,
+  validasiCairkanTabunganSemester,
   validasiMasukMurid,
+  validasiPengaturanJendelaTabungan,
   validasiPindahDanaSaku,
+  validasiPutuskanPencairanKegiatan,
   validasiSimpanSaku,
   validasiTutupSaku,
 } from './aturanEdupayMurid.js';
@@ -237,5 +246,174 @@ test('paritas validasi EduPay Pockets (Saku): batas nama, kategori, target, maks
   assert.notEqual(
     sasaranPindahDanaSaku({ siswaId: 'a', sakuId: 1, arah: 'ISI_SAKU', nominal: 10000 }),
     sasaranPindahDanaSaku({ siswaId: 'a', sakuId: 1, arah: 'TARIK_SAKU', nominal: 10000 }),
+  );
+});
+
+test('Tahap 2-4: validasi Koperasi (bebas limit jajan), Kegiatan Sekolah, dan Tabungan Semester sinkron 1:1 dengan backend', () => {
+  const now = new Date('2027-01-10T08:00:00Z');
+  const dompetAktif = { is_aktif: true, punya_pin: true, saldo: 50000, terkunci_sampai: null };
+  const sakuKop = { id: 11, nama_saku: 'Saku ATK', kategori: 'KOPERASI', saldo: 30000, dikunci_wali: true };
+  const sakuTab = { id: 12, nama_saku: 'Tabungan Semester', kategori: 'TABUNGAN', saldo: 40000 };
+  const sakuKeg = { id: 13, nama_saku: 'Saku Study Tour', kategori: 'KEGIATAN', saldo: 100000, dikunci_wali: true };
+
+  // Tahap 2: Saku Koperasi ditolak di unit KANTIN, lolos di KOPERASI melebihi sisa limit makan siang
+  assert.match(
+    validasiBayarQrKantin({
+      kodeQrKantin: KODE_KANTIN_VALID,
+      jenisUnit: 'KANTIN',
+      sumberSaku: sakuKop,
+      nominal: 15000,
+      pin: '123456',
+      dompet: dompetAktif,
+      sisaLimit: 10000,
+      now,
+    }),
+    /hanya dapat digunakan pada unit Koperasi Sekolah/,
+  );
+  assert.match(
+    validasiBayarQrKantin({
+      kodeQrKantin: KODE_KANTIN_VALID,
+      jenisUnit: 'KOPERASI',
+      sumberSaku: sakuTab,
+      nominal: 15000,
+      pin: '123456',
+      dompet: dompetAktif,
+      sisaLimit: 10000,
+      now,
+    }),
+    /berkategori Koperasi/,
+  );
+  assert.equal(
+    validasiBayarQrKantin({
+      kodeQrKantin: KODE_KANTIN_VALID,
+      jenisUnit: 'KOPERASI',
+      sumberSaku: sakuKop,
+      nominal: 25000,
+      pin: '123456',
+      dompet: dompetAktif,
+      sisaLimit: 10000,
+      now,
+    }),
+    '',
+  );
+  assert.equal(labelJenisUnit('KOPERASI'), 'Koperasi Sekolah');
+  assert.equal(labelJenisUnit('KANTIN'), 'Kantin');
+  const payloadKop = bangunPayloadBayarQr({
+    kodeQrKantin: KODE_KANTIN_VALID,
+    nominal: 25000,
+    sumberSakuId: 11,
+    pin: '123456',
+    idempotencyKey: 'kop-1',
+  });
+  assert.equal(payloadKop.sumber_saku_id, 11);
+
+  // Tahap 3: Kegiatan sekolah (buat, bayar murid/wali, pencairan sekolah, putusan Super Admin)
+  assert.match(validasiBuatKegiatan({ nama_kegiatan: 'AB', nominal_tagihan: '50000' }), /3 sampai 120/);
+  assert.match(validasiBuatKegiatan({ nama_kegiatan: 'Study Tour', nominal_tagihan: '500' }), /Rp/);
+  assert.equal(validasiBuatKegiatan({ nama_kegiatan: 'Study Tour Bali', jenis_kegiatan: 'STUDY_TOUR', nominal_tagihan: '100000' }), '');
+  assert.equal(labelJenisKegiatan('KAS_KELAS'), 'Kas Kelas Resmi');
+
+  const kegAktif = { id: 5, status: 'AKTIF', nominal_tagihan: 75000, sudah_bayar: false, saldo_terkumpul: 150000 };
+  assert.match(
+    validasiBayarKegiatan({ kegiatan: kegAktif, dompet: dompetAktif, sumberSaku: sakuTab, peran: 'siswa', pin: '123456', now }),
+    /berkategori Kegiatan/,
+  );
+  assert.match(
+    validasiBayarKegiatan({ kegiatan: kegAktif, dompet: dompetAktif, sumberSaku: sakuKeg, peran: 'siswa', pin: '', now }),
+    /6 digit/,
+  );
+  assert.equal(
+    validasiBayarKegiatan({ kegiatan: kegAktif, dompet: dompetAktif, sumberSaku: sakuKeg, peran: 'siswa', pin: '123456', now }),
+    '',
+  );
+  assert.equal(
+    validasiBayarKegiatan({ kegiatan: kegAktif, dompet: dompetAktif, sumberSaku: sakuKeg, peran: 'wali_utama', now }),
+    '',
+  );
+  assert.match(
+    validasiBayarKegiatan({ kegiatan: { ...kegAktif, sudah_bayar: true }, dompet: dompetAktif, peran: 'wali_utama', now }),
+    /sudah lunas/,
+  );
+  assert.notEqual(
+    sasaranBayarKegiatan({ siswaId: 'a', kegiatanId: 5, sumberSakuId: 13 }),
+    sasaranBayarKegiatan({ siswaId: 'a', kegiatanId: 5, sumberSakuId: null }),
+  );
+
+  assert.match(
+    validasiAjukanPencairanKegiatan({
+      kegiatan: kegAktif,
+      nominal: '200000',
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'SMA Negeri 1',
+    }),
+    /melebihi saldo terkumpul/,
+  );
+  assert.equal(
+    validasiAjukanPencairanKegiatan({
+      kegiatan: kegAktif,
+      nominal: '150000',
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Rekening Resmi SMA Negeri 1',
+    }),
+    '',
+  );
+  assert.match(validasiPutuskanPencairanKegiatan({ keputusan: 'SETUJUI', bukti_transfer: 'AB' }), /3 sampai 150/);
+  assert.match(validasiPutuskanPencairanKegiatan({ keputusan: 'TOLAK', alasan_tolak: 'abc' }), /minimal 5/);
+  assert.equal(validasiPutuskanPencairanKegiatan({ keputusan: 'SETUJUI', bukti_transfer: 'TRF-2027-001' }), '');
+
+  // Tahap 4: Jendela pencairan tabungan akhir semester
+  assert.match(
+    validasiPengaturanJendelaTabungan({ mulai: '2027-06-30T00:00:00Z', selesai: '2027-06-01T00:00:00Z' }),
+    /lebih lambat/,
+  );
+  assert.equal(
+    validasiPengaturanJendelaTabungan({ mulai: '2027-06-01T00:00:00Z', selesai: '2027-06-30T00:00:00Z', catatan: 'Akhir semester' }),
+    '',
+  );
+  assert.match(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: false },
+      saku: sakuTab,
+      dompet: dompetAktif,
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+    }),
+    /belum dibuka/,
+  );
+  assert.match(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: true },
+      saku: sakuKop,
+      dompet: dompetAktif,
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+    }),
+    /berkategori Tabungan/,
+  );
+  assert.match(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: true },
+      saku: { ...sakuTab, saldo: 2500 },
+      dompet: dompetAktif,
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+    }),
+    /biaya transfer/,
+  );
+  assert.equal(
+    validasiCairkanTabunganSemester({
+      jendela: { terbuka_sekarang: true },
+      saku: sakuTab,
+      dompet: dompetAktif,
+      kode_bank: 'bca',
+      nomor_rekening: '1234567890',
+      nama_pemilik_rekening: 'Budi Santoso',
+    }),
+    '',
   );
 });

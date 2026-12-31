@@ -30,6 +30,7 @@ import {
 import Grid from '@mui/material/Grid';
 import {
   IconArrowLeft,
+  IconCalendarEvent,
   IconCamera,
   IconCheck,
   IconKey,
@@ -74,6 +75,7 @@ import {
   bacaSesiMurid,
   bangunPayloadBayarQr,
   hitungSisaDetik,
+  labelJenisUnit,
   sasaranBayarQrMurid,
   validasiAturPinMurid,
   validasiBayarQrKantin,
@@ -81,6 +83,7 @@ import {
   validasiMasukMurid,
 } from 'src/apps/murid-edupay/aturanEdupayMurid';
 import {
+  ambilDaftarSakuMurid,
   ambilDetailTransaksiMurid,
   ambilDompetMurid,
   ambilMenuKantinMurid,
@@ -93,6 +96,7 @@ import {
   terbitkanQrBayarMurid,
 } from 'src/apps/murid-edupay/apiEdupayMurid';
 import TabSakuMurid from 'src/apps/murid-edupay/TabSakuMurid';
+import TabKegiatanMurid from 'src/apps/murid-edupay/TabKegiatanMurid';
 
 const KUNCI_MURID = Object.freeze({
   dompet: 'edupay-murid-dompet',
@@ -104,6 +108,7 @@ const KUNCI_MURID = Object.freeze({
 const FILTER_JENIS = Object.freeze([
   { kode: '', label: 'Semua' },
   { kode: 'BELANJA', label: 'Belanja' },
+  { kode: 'BAYAR_KEGIATAN', label: 'Kegiatan' },
   { kode: 'TOPUP', label: 'Isi Saldo' },
   { kode: 'REVERSAL', label: 'Pembatalan' },
   { kode: 'REFUND', label: 'Pengembalian' },
@@ -129,6 +134,7 @@ const EdupayMuridPage = () => {
   const [galatCekQr, setGalatCekQr] = useState('');
   const [sedangCekQr, setSedangCekQr] = useState(false);
   const [modeBayar, setModeBayar] = useState('nominal'); // 'nominal' | 'menu'
+  const [sumberSakuMpmId, setSumberSakuMpmId] = useState('');
   const [nominalInput, setNominalInput] = useState('');
   const [keranjangMpm, setKeranjangMpm] = useState([]);
   const [catatanMpm, setCatatanMpm] = useState('');
@@ -215,7 +221,7 @@ const EdupayMuridPage = () => {
   const riwayatQuery = useQuery({
     queryKey: [KUNCI_MURID.riwayat, sesi?.email, filterJenis],
     queryFn: () => ambilRiwayatMurid({ page: 1, limit: 30, ...(filterJenis ? { jenis_transaksi: filterJenis } : {}) }),
-    enabled: Boolean(sesi?.accessToken) && tabAktif === 4,
+    enabled: Boolean(sesi?.accessToken) && tabAktif === 5,
   });
 
   const detailTrxQuery = useQuery({
@@ -227,13 +233,28 @@ const EdupayMuridPage = () => {
   const menuKantinQuery = useQuery({
     queryKey: [KUNCI_MURID.menu, sesi?.email, kantinMenuId],
     queryFn: () => ambilMenuKantinMurid(kantinMenuId, { is_tersedia: true, page: 1, limit: 50 }),
-    enabled: Boolean(sesi?.accessToken) && Boolean(kantinMenuId) && tabAktif === 3,
+    enabled: Boolean(sesi?.accessToken) && Boolean(kantinMenuId) && tabAktif === 4,
   });
+
+  const adalahUnitKoperasiMpm = String(infoQrKantin?.kantin?.jenis_unit || 'KANTIN').toUpperCase() === 'KOPERASI';
+  const sakuKoperasiQuery = useQuery({
+    queryKey: ['edupay-murid-saku', sesi?.email],
+    queryFn: ambilDaftarSakuMurid,
+    enabled: Boolean(sesi?.accessToken) && adalahUnitKoperasiMpm,
+    retry: false,
+  });
+  const daftarSakuKoperasi = (sakuKoperasiQuery.data?.items || []).filter(
+    (s) => String(s.kategori || '').toUpperCase() === 'KOPERASI',
+  );
+  const sakuKoperasiTerpilih = adalahUnitKoperasiMpm
+    ? daftarSakuKoperasi.find((s) => String(s.id) === String(sumberSakuMpmId)) || null
+    : null;
 
   const sasaranMpmAktif = infoQrKantin?.kode_qr_kantin
     ? sasaranBayarQrMurid({
         siswa_id: murid?.id || sesi?.email || '',
         kode_qr_kantin: infoQrKantin.kode_qr_kantin,
+        sumber_saku_id: sakuKoperasiTerpilih?.id || null,
         nominal: modeBayar === 'nominal' ? Number(nominalInput || 0) : undefined,
         items: modeBayar === 'menu' ? keranjangMpm : undefined,
         total_disetujui:
@@ -247,6 +268,7 @@ const EdupayMuridPage = () => {
   const segarkanDompetDanRiwayat = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_MURID.dompet] });
     queryClient.invalidateQueries({ queryKey: [KUNCI_MURID.riwayat] });
+    queryClient.invalidateQueries({ queryKey: ['edupay-murid-saku'] });
   };
 
   const bayarMpmMutation = useMutasiUang({
@@ -396,6 +418,7 @@ const EdupayMuridPage = () => {
       setKodeQrInput(kode);
       setKameraBuka(false);
       setKeranjangMpm([]);
+      setSumberSakuMpmId('');
     } catch (err) {
       setInfoQrKantin(null);
       setGalatCekQr(pesanGalatKantin(err, 'Kode QR kantin tidak dikenali.'));
@@ -410,6 +433,8 @@ const EdupayMuridPage = () => {
     const galat = validasiBayarQrKantin({
       kodeQrKantin: infoQrKantin?.kode_qr_kantin,
       kantinAktif: infoQrKantin?.kantin?.is_aktif !== false,
+      jenisUnit: infoQrKantin?.kantin?.jenis_unit || 'KANTIN',
+      sumberSaku: sakuKoperasiTerpilih,
       mode: modeBayar,
       nominal: nominalAngka,
       keranjang: keranjangMpm,
@@ -427,6 +452,7 @@ const EdupayMuridPage = () => {
     bayarMpmMutation.ajukan(
       bangunPayloadBayarQr({
         kodeQrKantin: infoQrKantin.kode_qr_kantin,
+        sumberSakuId: sakuKoperasiTerpilih?.id || null,
         mode: modeBayar,
         nominal: nominalAngka,
         keranjang: keranjangMpm,
@@ -657,6 +683,7 @@ const EdupayMuridPage = () => {
                   <Tab icon={<IconScan size={18} />} iconPosition="start" label="Scan QR Kantin" />
                   <Tab icon={<IconQrcode size={18} />} iconPosition="start" label="QR Bayar ke Kasir" />
                   <Tab icon={<IconPigMoney size={18} />} iconPosition="start" label="Saku (Pockets)" />
+                  <Tab icon={<IconCalendarEvent size={18} />} iconPosition="start" label="Kegiatan Sekolah" />
                   <Tab icon={<IconToolsKitchen2 size={18} />} iconPosition="start" label="Katalog Menu" />
                   <Tab icon={<IconReceipt size={18} />} iconPosition="start" label="Riwayat & Struk" />
                   <Tab icon={<IconKey size={18} />} iconPosition="start" label="Keamanan PIN" />
@@ -725,18 +752,62 @@ const EdupayMuridPage = () => {
                   {infoQrKantin && (
                     <Box component="form" onSubmit={handleSubmitBayarMpm} noValidate>
                       <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-                        <Typography variant="caption" color="text.secondary">
-                          Tujuan Pembayaran
-                        </Typography>
+                        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 0.5 }}>
+                          <Typography variant="caption" color="text.secondary">
+                            Tujuan Pembayaran
+                          </Typography>
+                          <Chip
+                            size="small"
+                            label={labelJenisUnit(infoQrKantin.kantin?.jenis_unit)}
+                            color={adalahUnitKoperasiMpm ? 'info' : 'default'}
+                            variant="outlined"
+                          />
+                        </Stack>
                         <Typography variant="h6" fontWeight={700}>
                           {infoQrKantin.kantin?.nama_kantin}
                         </Typography>
                         {infoQrKantin.kantin?.lokasi && (
-                          <Typography variant="caption" color="text.secondary">
+                          <Typography variant="caption" color="text.secondary" display="block">
                             Lokasi: {infoQrKantin.kantin.lokasi}
                           </Typography>
                         )}
+                        {adalahUnitKoperasiMpm && (
+                          <Typography variant="caption" color="info.main" display="block" sx={{ mt: 0.5 }}>
+                            Belanja Koperasi Sekolah tidak memotong limit jajan makan siang dan dapat memakai Saku Koperasi.
+                          </Typography>
+                        )}
                       </Paper>
+
+                      {adalahUnitKoperasiMpm && (
+                        <Box sx={{ mb: 2 }}>
+                          <CustomFormLabel sx={{ mt: 0 }}>Sumber Dana Pembayaran Koperasi</CustomFormLabel>
+                          <Stack spacing={0.75}>
+                            <Button
+                              type="button"
+                              size="small"
+                              variant={!sumberSakuMpmId ? 'contained' : 'outlined'}
+                              onClick={() => setSumberSakuMpmId('')}
+                              sx={{ justifyContent: 'space-between' }}
+                            >
+                              <span>Saku Utama</span>
+                              <strong>{formatRupiah(dompet?.saldo ?? 0)}</strong>
+                            </Button>
+                            {daftarSakuKoperasi.map((s) => (
+                              <Button
+                                key={s.id}
+                                type="button"
+                                size="small"
+                                variant={String(sumberSakuMpmId) === String(s.id) ? 'contained' : 'outlined'}
+                                onClick={() => setSumberSakuMpmId(String(s.id))}
+                                sx={{ justifyContent: 'space-between' }}
+                              >
+                                <span>{`${s.nama_saku} (Saku Koperasi)`}</span>
+                                <strong>{formatRupiah(s.saldo)}</strong>
+                              </Button>
+                            ))}
+                          </Stack>
+                        </Box>
+                      )}
 
                       {kunciBayarMpm.entri && (
                         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -980,8 +1051,20 @@ const EdupayMuridPage = () => {
                 />
               )}
 
-              {/* TAB 3: KATALOG MENU KANTIN */}
+              {/* TAB 3: PROGRAM & TAGIHAN KEGIATAN SEKOLAH */}
               {tabAktif === 3 && (
+                <TabKegiatanMurid
+                  sesiEmail={sesi?.email}
+                  muridId={murid?.id}
+                  dompet={dompet}
+                  timeZone={timeZone}
+                  onSesiHabis={akhiriSesiKarena401}
+                  onSegarkanDompet={segarkanDompetDanRiwayat}
+                />
+              )}
+
+              {/* TAB 4: KATALOG MENU KANTIN */}
+              {tabAktif === 4 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>
@@ -1044,8 +1127,8 @@ const EdupayMuridPage = () => {
                 </section>
               )}
 
-              {/* TAB 4: RIWAYAT TRANSAKSI & STRUK */}
-              {tabAktif === 4 && (
+              {/* TAB 5: RIWAYAT TRANSAKSI & STRUK */}
+              {tabAktif === 5 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>
@@ -1137,8 +1220,8 @@ const EdupayMuridPage = () => {
                 </section>
               )}
 
-              {/* TAB 5: KEAMANAN PIN */}
-              {tabAktif === 5 && (
+              {/* TAB 6: KEAMANAN PIN */}
+              {tabAktif === 6 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>

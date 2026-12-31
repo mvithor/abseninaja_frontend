@@ -100,3 +100,11 @@ export const tutupSakuMurid = async ({ sakuId, payload }) =>
   (await klienMurid.post(`${BASIS_MURID_KANTIN}/saku/${sakuId}/tutup`, payload, {
     headers: payload?.idempotency_key ? { 'Idempotency-Key': payload.idempotency_key } : undefined,
   })).data;
+
+export const ambilDaftarKegiatanMurid = async () =>
+  (await klienMurid.get(`${BASIS_MURID_KANTIN}/kegiatan`)).data.data;
+
+export const bayarKegiatanMurid = async ({ kegiatanId, payload }) =>
+  (await klienMurid.post(`${BASIS_MURID_KANTIN}/kegiatan/${kegiatanId}/bayar`, payload, {
+    headers: { 'Idempotency-Key': payload.idempotency_key },
+  })).data;

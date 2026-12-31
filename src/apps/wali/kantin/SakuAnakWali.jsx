@@ -16,6 +16,7 @@ import {
   bangunPayloadSimpanSaku,
   labelKategoriSaku,
   sasaranPindahDanaSaku,
+  validasiCairkanTabunganSemester,
   validasiPindahDanaSaku,
   validasiSimpanSaku,
   validasiTutupSaku,
@@ -23,11 +24,21 @@ import {
 import { pesanBaca } from './dataKantin';
 import {
   useBuatSakuAnak,
+  useCairkanTabunganSemesterAnak,
   usePindahDanaSakuAnak,
   useSakuAnak,
   useTutupSakuAnak,
   useUbahSakuAnak,
 } from './useKantinWali';
+
+const DAFTAR_BANK_SEMESTER = Object.freeze([
+  { kode: 'BCA', label: 'BCA' },
+  { kode: 'BNI', label: 'BNI' },
+  { kode: 'BRI', label: 'BRI' },
+  { kode: 'MANDIRI', label: 'Mandiri' },
+  { kode: 'BSI', label: 'BSI' },
+  { kode: 'CIMB', label: 'CIMB' },
+]);
 
 const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) => {
   const q = useSakuAnak(siswaId);
@@ -51,9 +62,35 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
   const [galatTutup, setGalatTutup] = useState('');
   const [galatKunci, setGalatKunci] = useState('');
 
+  // Tahap 4: Pencairan Berkala Tabungan Akhir Semester (wajib verifikasi Super Admin)
+  const [dialogCairSem, setDialogCairSem] = useState(null); // null | saku
+  const [bankSem, setBankSem] = useState('BCA');
+  const [rekSem, setRekSem] = useState('');
+  const [namaRekSem, setNamaRekSem] = useState('');
+  const [catatanSem, setCatatanSem] = useState('');
+  const [galatSem, setGalatSem] = useState('');
+
   const buatMut = useBuatSakuAnak(siswaId);
   const ubahMut = useUbahSakuAnak(siswaId);
   const tutupMut = useTutupSakuAnak(siswaId);
+  const cairSemMut = useCairkanTabunganSemesterAnak(siswaId, {
+    onBerhasil: (res, { sudahTercatat }) => {
+      setGalatSem('');
+      setDialogCairSem(null);
+      onNotifikasi?.(
+        sudahTercatat
+          ? 'Pengajuan pencairan tabungan semester identik sudah tercatat.'
+          : res?.msg || 'Pengajuan pencairan tabungan akhir semester berhasil dikirim untuk verifikasi Super Admin.',
+      );
+    },
+    onGagal: (err, { belumPasti, pesan }) => {
+      if (belumPasti) {
+        setGalatSem(pesan);
+        return;
+      }
+      setGalatSem(pesanGalatKantin(err, 'Gagal mengajukan pencairan tabungan semester.'));
+    },
+  });
   const pindahMut = usePindahDanaSakuAnak(siswaId, {
     onBerhasil: (res, { sudahTercatat }) => {
       setGalatPindah('');
@@ -92,6 +129,8 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
   if (!data) return <Galat pesan={pesanBaca(q.error, 'Data saku anak gagal dimuat.')} onAksi={muatUlang} />;
 
   const daftarSaku = data.items || [];
+  const jendelaTabungan = data.jendela_cair_tabungan || null;
+  const jendelaTerbuka = Boolean(jendelaTabungan?.terbuka_sekarang);
   const saldoUtama = Number(data.saldo_utama ?? dompet?.saldo ?? 0);
   const totalSaku = Number(data.total_saldo_saku ?? 0);
   const maksSaku = Number(data.maks_saku_aktif ?? MAKS_SAKU_AKTIF_PER_DOMPET);
@@ -126,6 +165,45 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
     setCatatanTutup('');
     setGalatTutup('');
     setDialogTutup(saku);
+  };
+
+  const bukaCairSem = (saku) => {
+    setBankSem('BCA');
+    setRekSem('');
+    setNamaRekSem('');
+    setCatatanSem('');
+    setGalatSem('');
+    setDialogCairSem(saku);
+  };
+
+  const handleSubmitCairSem = (e) => {
+    e.preventDefault();
+    if (!dialogCairSem) return;
+    const galat = validasiCairkanTabunganSemester({
+      jendela: jendelaTabungan,
+      saku: dialogCairSem,
+      dompet,
+      kode_bank: bankSem,
+      nomor_rekening: rekSem,
+      nama_pemilik_rekening: namaRekSem,
+      catatan: catatanSem,
+    });
+    if (galat) {
+      setGalatSem(galat);
+      return;
+    }
+    setGalatSem('');
+    const catatanBersih = String(catatanSem || '').trim();
+    cairSemMut.ajukan({
+      sakuId: dialogCairSem.id,
+      payload: {
+        kode_bank: bankSem.toLowerCase(),
+        nomor_rekening: rekSem.replace(/\D/g, ''),
+        nama_pemilik_rekening: namaRekSem.trim(),
+        idempotency_key: buatKunciIdempotensi('wali-cair-sem'),
+        ...(catatanBersih ? { catatan: catatanBersih } : {}),
+      },
+    });
   };
 
   const handleToggleKunci = (saku) => {
@@ -280,6 +358,17 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
         )}
       </div>
 
+      {jendelaTerbuka && (
+        <div className="note" role="status">
+          <span className="ico"><IconInfoCircle size={20} stroke={1.8} aria-hidden="true" /></span>
+          <div className="tx">
+            <span>
+              {`Jendela pencairan tabungan akhir semester sedang dibuka oleh sekolah.${jendelaTabungan?.catatan ? ` (${jendelaTabungan.catatan})` : ''}`}
+            </span>
+          </div>
+        </div>
+      )}
+
       {!isWaliUtama && (
         <div className="note" role="status">
           <span className="ico"><IconInfoCircle size={20} stroke={1.8} aria-hidden="true" /></span>
@@ -354,6 +443,11 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
                   <button type="button" className="btn-s" disabled={!bisaKelola} onClick={() => bukaTutup(saku)}>
                     Tutup
                   </button>
+                  {jendelaTerbuka && String(saku.kategori || '').toUpperCase() === 'TABUNGAN' && Number(saku.saldo || 0) > 2500 && (
+                    <button type="button" className="btn-p" disabled={!bisaKelola} onClick={() => bukaCairSem(saku)}>
+                      Cairkan semester
+                    </button>
+                  )}
                 </div>
               )}
             </article>
@@ -532,6 +626,81 @@ const SakuAnakWali = ({ siswaId, dompet, isWaliUtama, muatAnak, onNotifikasi }) 
             </button>
             <button type="submit" className="btn-p" disabled={tutupMut.isPending}>
               {tutupMut.isPending ? 'Menutup...' : 'Tutup saku'}
+            </button>
+          </DialogActions>
+        </form>
+      </Dialog>
+      {/* Dialog Pencairan Berkala Tabungan Akhir Semester (Tahap 4) */}
+      <Dialog
+        open={Boolean(dialogCairSem)}
+        onClose={() => !cairSemMut.isPending && setDialogCairSem(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <form onSubmit={handleSubmitCairSem} noValidate>
+          <DialogTitle>{`Cairkan Saku Tabungan "${dialogCairSem?.nama_saku || ''}"`}</DialogTitle>
+          <DialogContent dividers className="bw knform" style={{ display: 'flex', flexDirection: 'column' }}>
+            <span className="mt-s">
+              {`Saldo tabungan: ${formatRupiah(dialogCairSem?.saldo ?? 0)} · Biaya transfer bank Rp 2.500 · Diverifikasi Super Admin sebelum transfer.`}
+            </span>
+            {galatSem && <p className="kngalat" role="alert">{galatSem}</p>}
+            <div className="knbank-wrap">
+              <span className="mt-s">Bank tujuan rekening wali</span>
+              <div className="knpreset">
+                {DAFTAR_BANK_SEMESTER.map((b) => (
+                  <button
+                    key={b.kode}
+                    type="button"
+                    className="btn-s"
+                    aria-pressed={bankSem === b.kode}
+                    onClick={() => setBankSem(b.kode)}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="knnominal" htmlFor="wali-sem-rek">
+              Nomor rekening wali (6-25 digit)
+              <input
+                id="wali-sem-rek"
+                type="text"
+                inputMode="numeric"
+                maxLength={25}
+                value={rekSem}
+                onChange={(e) => setRekSem(e.target.value.replace(/\D/g, '').slice(0, 25))}
+                placeholder="Contoh: 1234567890"
+              />
+            </label>
+            <label className="knnominal" htmlFor="wali-sem-nama">
+              Nama pemilik rekening
+              <input
+                id="wali-sem-nama"
+                type="text"
+                maxLength={150}
+                value={namaRekSem}
+                onChange={(e) => setNamaRekSem(e.target.value)}
+                placeholder="Sesuai buku tabungan wali"
+              />
+            </label>
+            <label className="knnominal" htmlFor="wali-sem-catatan">
+              Catatan (opsional)
+              <input
+                id="wali-sem-catatan"
+                type="text"
+                maxLength={BATAS_KANTIN.CATATAN_MAX}
+                value={catatanSem}
+                onChange={(e) => setCatatanSem(e.target.value)}
+                placeholder="Misal: Pencairan tabungan semester genap"
+              />
+            </label>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 2 }}>
+            <button type="button" className="btn-s" disabled={cairSemMut.isPending} onClick={() => setDialogCairSem(null)}>
+              Batal
+            </button>
+            <button type="submit" className="btn-p" disabled={cairSemMut.isPending}>
+              {cairSemMut.isPending ? 'Mengirim...' : 'Ajukan pencairan'}
             </button>
           </DialogActions>
         </form>

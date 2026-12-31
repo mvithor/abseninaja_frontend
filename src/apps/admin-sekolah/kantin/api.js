@@ -72,3 +72,18 @@ export const ambilPengaturanKantinSekolah = async () =>
 
 export const simpanPengaturanKantinSekolah = async (payload) =>
   (await axiosInstance.put(`${KANTIN_SEKOLAH_API}/pengaturan`, payload)).data;
+
+export const ambilDaftarKegiatanSekolah = async (params = {}) =>
+  (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/kegiatan`, { params })).data.data;
+
+export const ambilDetailKegiatanSekolah = async (kegiatanId) =>
+  (await axiosInstance.get(`${KANTIN_SEKOLAH_API}/kegiatan/${kegiatanId}`)).data.data;
+
+export const buatKegiatanSekolah = async (payload) =>
+  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/kegiatan`, payload)).data;
+
+export const ubahStatusKegiatanSekolah = async ({ id, payload }) =>
+  (await axiosInstance.patch(`${KANTIN_SEKOLAH_API}/kegiatan/${id}/status`, payload)).data;
+
+export const ajukanPencairanKegiatanSekolah = async ({ id, payload }, konfigurasi) =>
+  (await axiosInstance.post(`${KANTIN_SEKOLAH_API}/kegiatan/${id}/pencairan`, payload, konfigurasi)).data;

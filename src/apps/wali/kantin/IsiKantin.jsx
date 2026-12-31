@@ -12,6 +12,7 @@ import RincianTransaksi from './RincianTransaksi';
 import RingkasanDompet from './RingkasanDompet';
 import Riwayat from './Riwayat';
 import SakuAnakWali from './SakuAnakWali';
+import KegiatanAnakWali from './KegiatanAnakWali';
 import { pesanBaca } from './dataKantin';
 import { useDompetAnak } from './useKantinWali';
 import './kantin.css';
@@ -56,6 +57,16 @@ const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }
           siswaId={anak.id}
           dompet={data.dompet}
           isWaliUtama={data.is_wali_utama}
+          muatAnak={muatAnak}
+          onNotifikasi={setNotifikasi}
+        />
+      )}
+      {data.dompet && (
+        <KegiatanAnakWali
+          siswaId={anak.id}
+          dompet={data.dompet}
+          isWaliUtama={data.is_wali_utama}
+          zona={zona}
           muatAnak={muatAnak}
           onNotifikasi={setNotifikasi}
         />

@@ -30,12 +30,19 @@ test('validasiUnitKantin dan bangunPayloadUnitKantin menangani buat/ubah dan adm
     '',
   );
 
+  assert.match(validasiUnitKantin({ nama_kantin: 'Kantin Sehat', jenis_unit: 'WARUNG' }), /Kantin atau Koperasi/i);
+  assert.equal(
+    validasiUnitKantin({ nama_kantin: 'Koperasi Siswa', jenis_unit: 'KOPERASI', penanggung_jawab: 'Bu Sari', lokasi: 'Lt. 1' }),
+    '',
+  );
+
   const pBuat = bangunPayloadUnitKantin({
     mode: 'buat',
     form: { nama_kantin: '  Kantin Barat ', admin_kantin_id: '', penanggung_jawab: '  Pak Budi ', lokasi: '  ' },
   });
   assert.deepEqual(pBuat, {
     nama_kantin: 'Kantin Barat',
+    jenis_unit: 'KANTIN',
     admin_kantin_id: null,
     penanggung_jawab: 'Pak Budi',
     lokasi: null,
@@ -44,10 +51,11 @@ test('validasiUnitKantin dan bangunPayloadUnitKantin menangani buat/ubah dan adm
 
   const pUbah = bangunPayloadUnitKantin({
     mode: 'ubah',
-    form: { nama_kantin: 'Kantin Timur', admin_kantin_id: '7', is_aktif: false },
+    form: { nama_kantin: 'Kantin Timur', jenis_unit: 'KOPERASI', admin_kantin_id: '7', is_aktif: false },
   });
   assert.deepEqual(pUbah, {
     nama_kantin: 'Kantin Timur',
+    jenis_unit: 'KOPERASI',
     admin_kantin_id: 7,
     penanggung_jawab: null,
     lokasi: null,

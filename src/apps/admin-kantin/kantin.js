@@ -174,6 +174,7 @@ export const metaJenisTransaksi = (jenis, tipeMutasi = null) => {
     };
   }
   if (jenis === 'REFUND') return { label: 'Pengembalian Saldo', color: 'info', tanda: '-' };
+  if (jenis === 'BAYAR_KEGIATAN') return { label: 'Bayar Kegiatan', color: 'secondary', tanda: '-' };
   return { label: jenis || '-', color: 'default', tanda: '' };
 };
 
@@ -220,6 +221,7 @@ export const labelSumberUnitTransaksi = (trx) => {
     return 'Loket Sekolah';
   }
   if (trx?.jenis_transaksi === 'REFUND') return 'Pengembalian Saldo';
+  if (trx?.jenis_transaksi === 'BAYAR_KEGIATAN') return 'Program Kegiatan Sekolah';
   return '-';
 };
 
