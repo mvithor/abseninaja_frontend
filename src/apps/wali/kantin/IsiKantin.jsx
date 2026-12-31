@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Snackbar } from '@mui/material';
-import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
+import { ISI_SALDO_DARING_DIRILIS, ISI_SALDO_WALI_DEMO } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { Galat, Rangka } from 'src/apps/wali/data-anak/Keadaan';
 import DaftarTagihanTopup from './DaftarTagihanTopup';
 import DialogBatas from './DialogBatas';
@@ -16,7 +16,7 @@ import { useDompetAnak } from './useKantinWali';
 import './kantin.css';
 
 /** `isiSaldoDaring` hanya diisi uji; halaman selalu mengikuti sakelarnya. */
-const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
+const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS || ISI_SALDO_WALI_DEMO }) => {
   const q = useDompetAnak(anak.id);
   const data = q.data;
   const [ubahBatas, setUbahBatas] = useState(false);

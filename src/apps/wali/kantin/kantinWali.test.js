@@ -1051,7 +1051,7 @@ describe('top-up Payment Gateway di portal wali', () => {
     assert.equal(f.kirimBuat[0].badan.idempotency_key, lama.kirimBuat[0].badan.idempotency_key);
   });
 
-  it('sakelar isi saldo daring: mati menutup semua jalan membuat tagihan, tagihan lama tetap terbuka; nyala membukanya', () => {
+  it('demo wali membuka isi saldo secara bawaan; saat dimatikan tagihan lama tetap terbuka', () => {
     const halaman = (prop) => {
       globalThis.__uji = {
         state: AKUN,
@@ -1062,16 +1062,18 @@ describe('top-up Payment Gateway di portal wali', () => {
     };
     const tombolIsi = (f) => tombol(renderDangkal(m.ringkasan.default, f.cari('RingkasanDompet')).render(), /^Isi saldo$/);
 
-    const mati = halaman({}); // tanpa prop: mengikuti konstanta rilis
+    const nyala = halaman({});
+    assert.equal(tombolIsi(nyala).length, 1);
+    nyala.cari('RingkasanDompet').onTopup();
+    const dialog = nyala.cari('DialogTopup');
+    assert.equal(dialog.isiSaldoDaring, true);
+    assert.equal(bukaTopup(dialog).tombolBuat().props.disabled, false);
+
+    const mati = halaman({ isiSaldoDaring: false });
     assert.equal(tombolIsi(mati).length, 0);
     mati.cari('DaftarTagihanTopup').onPilih(TAGIHAN_VA);
     assert.equal(mati.cari('DialogTopup').tagihanAwal.id, TAGIHAN_VA.id);
     assert.equal(mati.cari('DialogTopup').isiSaldoDaring, false);
-
-    const nyala = halaman({ isiSaldoDaring: true });
-    assert.equal(tombolIsi(nyala).length, 1);
-    nyala.cari('RingkasanDompet').onTopup();
-    assert.equal(nyala.cari('DialogTopup').isiSaldoDaring, true);
 
     // Dialognya sendiri pun tidak membuka formulir atau memuat pratinjau selagi mati.
     const f = bukaTopup({ isiSaldoDaring: undefined });

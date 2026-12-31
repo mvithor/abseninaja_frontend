@@ -1,7 +1,8 @@
 /**
- * Sakelar isi saldo daring lewat payment gateway di web (belum dirilis). `false`: wali tidak dapat membuat tagihan isi saldo
- * dan admin sekolah tidak dapat menutup isi saldo tunai, yaitu langkah yang memindahkan sekolah ke payment gateway. Tagihan
- * yang sudah ada tetap dapat dibuka, dan sekolah yang terlanjur tertutup tetap dapat membuka lagi isi saldo tunainya.
- * Kodenya tetap ada; ubah ke `true` untuk merilis. Ini hanya menutup jalan di web, bukan pengaman di server.
+ * Sakelar rilis umum isi saldo daring lewat payment gateway di web. Saat mati, admin sekolah hanya dapat membuka kembali
+ * isi saldo tunai. Wali tetap dapat membuka tagihan lama dan hanya dapat membuat tagihan baru saat sakelar demo menyala.
  */
 export const ISI_SALDO_DARING_DIRILIS = false;
+
+// Sementara untuk demo wali. Kembalikan ke false setelah demo.
+export const ISI_SALDO_WALI_DEMO = true;
