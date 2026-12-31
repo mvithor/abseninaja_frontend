@@ -8,12 +8,14 @@ import {
 import { formatTanggal, labelBulan } from '../agenda-akademik/aturanAgenda.js';
 import { bulanPresensi, tanpaAngkaBulan } from '../guru-sekolah/presensi/aturanPresensiGuru.js';
 import { titikJam } from '../guru-sekolah/dasbor/presensiDasbor.js';
+import { kopMemuatNama, tempelKop } from '../../utils/kopLaporan.js';
 
 export const KOLOM_BERKAS = Object.freeze(['Tanggal', 'Hari', 'Jam masuk', 'Jam pulang', 'Status', 'Keterangan']);
 const LABEL_KELAS = Object.freeze({
   hadir: 'Hadir', terlambat: 'Terlambat', izin: 'Izin', sakit: 'Sakit', belum: 'Belum presensi', libur: 'Libur',
 });
 const PANJANG_NAMA_BERKAS = 40;
+const LABEL_NAMA_SEKOLAH = 'Nama sekolah';
 
 /** `presensi-<nama-ringkas>-<YYYY-MM>.<ekstensi>`; nama tanpa huruf Latin atau angka menjadi "pegawai". */
 export function namaBerkas(namaPegawai, bulan, ekstensi) {
@@ -146,7 +148,7 @@ export function susunBerkas({
   return {
     judul: `Presensi ${labelBulan(bulan)}`,
     kop: [
-      ['Nama sekolah', namaSekolah || '-'],
+      [LABEL_NAMA_SEKOLAH, namaSekolah || '-'],
       ['Nama pegawai', namaPegawai || '-'],
       ['Bulan', labelBulan(bulan)],
       ['Zona waktu', teksZona(zona)],
@@ -171,7 +173,7 @@ export function susunBerkasSemester({
   return {
     judul: `Presensi Semester ${nama}`,
     kop: [
-      ['Nama sekolah', namaSekolah || '-'],
+      [LABEL_NAMA_SEKOLAH, namaSekolah || '-'],
       ['Nama pegawai', namaPegawai || '-'],
       ['Semester', nama],
       ['Zona waktu', teksZona(zona)],
@@ -183,17 +185,27 @@ export function susunBerkasSemester({
 }
 
 const TEPI = 14;
+/** Lebar kop surat pada PDF (mm): lebar A4 dikurangi tepi. */
+export const LEBAR_KOP_PDF = 210 - TEPI * 2;
 
-/** Dokumen jsPDF dari isi yang sama. `jsPDF` dan `autoTable` dari `muatPustakaPdf`. */
-export function susunPdf(jsPDF, autoTable, { judul, kop, catatan, baris, rekap }, warnaKepala) {
+/**
+ * Dokumen jsPDF dari isi yang sama. `jsPDF` dan `autoTable` dari `muatPustakaPdf`. `kopSurat` (dari `gambarKop`) ditaruh di
+ * atas judul halaman pertama; tanpa itu dokumennya tidak berubah. Nama sekolah yang sudah ada di kop tidak diulang.
+ */
+export function susunPdf(jsPDF, autoTable, { judul, kop, catatan, baris, rekap }, warnaKepala, kopSurat = null) {
   const doc = new jsPDF();
   const lebar = doc.internal.pageSize.getWidth() - TEPI * 2;
   let y = 18;
+  if (kopSurat) {
+    tempelKop(doc, kopSurat, TEPI, 10);
+    y += kopSurat.tinggi + 2;
+  }
   doc.setFontSize(15);
   doc.text(judul, TEPI, y);
   y += 8;
   doc.setFontSize(10);
-  [...kop.map(([label, nilai]) => `${label}: ${nilai}`), ...catatan].forEach((teks) => {
+  const identitas = kop.filter(([label, nilai]) => label !== LABEL_NAMA_SEKOLAH || !kopMemuatNama(kopSurat, nilai));
+  [...identitas.map(([label, nilai]) => `${label}: ${nilai}`), ...catatan].forEach((teks) => {
     const potongan = doc.splitTextToSize(teks, lebar);
     doc.text(potongan, TEPI, y);
     y += potongan.length * 5;

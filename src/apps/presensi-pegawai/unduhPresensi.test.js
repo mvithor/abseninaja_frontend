@@ -66,12 +66,18 @@ describe('isi berkas', () => {
     ]);
   });
 
-  it('kop memuat sekolah, pegawai, bulan, zona, dan kalimat pemantauan', () => {
+  it('kop memuat sekolah, pegawai, bulan, zona, dan kalimat pemantauan tanpa PUSAKA', () => {
     assert.deepEqual(isi.kop, [
       ['Nama sekolah', 'SMK Contoh; Dua'], ['Nama pegawai', ARG.namaPegawai], ['Bulan', 'Desember 2026'], ['Zona waktu', 'WIB (Asia/Jakarta)'],
     ]);
-    assert.equal(isi.catatan[0], 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.');
+    assert.equal(isi.catatan[0], 'Presensi sekolah untuk pemantauan.');
     assert.equal(susunBerkas({ ...ARG, presensiMulai: '2026-12-10' }).catatan[1], 'Presensi pegawai baru dicatat mulai 10 Des 2026.');
+    const denganCatatanServer = susunBerkas({
+      ...ARG,
+      catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.',
+    });
+    assert.equal(denganCatatanServer.catatan[0], 'Presensi sekolah untuk pemantauan.');
+    assert.doesNotMatch(JSON.stringify(denganCatatanServer), /pusaka/i);
   });
 
   it('tanpa bidang terlarang: id, lokasi, jarak, akurasi, tanda, koordinat, dan alasan koreksi', () => {
@@ -139,6 +145,8 @@ describe('semester', () => {
     assert.equal(isi.judul, 'Presensi Semester Ganjil 2026/2027');
     assert.deepEqual(isi.kop[2], ['Semester', 'Ganjil 2026/2027']);
     assert.equal(isi.baris[0][0], '30 Nov 2026');
+    assert.equal(isi.catatan[0], 'Presensi sekolah untuk pemantauan.');
+    assert.doesNotMatch(JSON.stringify(isi), /pusaka/i);
     assert.equal(isi.rekap[0][1], '2');
     assert.equal(isi.rekap.at(-1)[1], '3 dari 6 hari sekolah');
     assert.equal(namaBerkas('Sari', '2026-2027-ganjil', 'pdf'), 'presensi-sari-2026-2027-ganjil.pdf');
@@ -146,14 +154,24 @@ describe('semester', () => {
 });
 
 describe('PDF', () => {
-  it('dibuat dengan jsPDF dan autoTable asli, memuat kop, baris, dan rekap tanpa bidang terlarang', async () => {
+  it('dibuat dengan jsPDF dan autoTable asli, memuat kop, baris, dan rekap tanpa bidang terlarang maupun PUSAKA', async () => {
     const { jsPDF, autoTable } = await muatPustakaPdf();
-    const teks = susunPdf(jsPDF, autoTable, susunBerkas(ARG), '#4B48CE').output();
+    const isi = susunBerkas({ ...ARG, catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.' });
+    const teks = susunPdf(jsPDF, autoTable, isi, '#4B48CE').output();
     assert.ok(teks.startsWith('%PDF-'));
-    for (const ada of ['Presensi Desember 2026', 'PUSAKA', 'WIB', '06.36', 'Tanpa keterangan', 'Dikoreksi 11 Des 2026', 'Hadir tepat waktu']) {
+    for (const ada of ['Presensi Desember 2026', 'Presensi sekolah untuk pemantauan.', 'WIB', '06.36', 'Tanpa keterangan', 'Dikoreksi 11 Des 2026', 'Hadir tepat waktu']) {
       assert.ok(teks.includes(ada), ada);
     }
-    for (const terlarang of ['ALASAN-RAHASIA', '4321', '9876', 'radius']) assert.ok(!teks.includes(terlarang), terlarang);
+    assert.doesNotMatch(teks, /pusaka/i);
+    for (const terlarang of ['ALASAN-RAHASIA', '4321', '9876', 'radius', 'PUSAKA']) assert.ok(!teks.includes(terlarang), terlarang);
+    const isiSemester = susunBerkasSemester({
+      ...ARG,
+      nama: 'Ganjil 2026/2027',
+      bulan: [{ bulan: '2026-12', daftar: DAFTAR, presensiMulai: '2026-12-10', catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.' }],
+    });
+    const teksSemester = susunPdf(jsPDF, autoTable, isiSemester, '#4B48CE').output();
+    assert.ok(teksSemester.includes('Presensi sekolah untuk pemantauan.'));
+    assert.doesNotMatch(teksSemester, /pusaka/i);
   });
 });
 

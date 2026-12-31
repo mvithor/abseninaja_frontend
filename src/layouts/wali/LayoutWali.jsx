@@ -6,6 +6,7 @@ import { useSelector } from 'react-redux';
 import KerangkaAdmin from 'src/layouts/admin-sekolah/KerangkaAdmin';
 import { URL_WALI } from 'src/apps/wali/navWali';
 import { rapikanJalur } from 'src/theme/admin/rute';
+import PenyediaKantinWali from 'src/apps/kantin-gerbang/PenyediaKantinWali';
 import BilahAtasWali from './BilahAtasWali.jsx';
 import { jalurMenuWali, useHitunganWali, useMenuWali } from './useMenuWali';
 
@@ -31,6 +32,7 @@ const PORTAL_WALI = Object.freeze({
   jarakDesain: JARAK_WALI,
   tanpaJejak: true,
   Bilah: BilahAtasWali,
+  Penyedia: PenyediaKantinWali,
 });
 
 const LayoutWali = () => {

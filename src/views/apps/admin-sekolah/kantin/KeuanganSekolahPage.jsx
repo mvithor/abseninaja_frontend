@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,14 +66,17 @@ import {
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
-import { PESAN_SUDAH_TERCATAT, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { PESAN_SUDAH_TERCATAT, lingkupPencairan, penandaPencairan, sasaranPencairan } from 'src/apps/admin-kantin/kunciKirim';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
 import { OPSI_MUTASI_TANPA_JEDA, klasifikasiHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import { jagaMutasiSesi } from 'src/utils/cacheSesi';
 
 const KOLOM_PENCAIRAN = 9;
 
-const KeuanganSekolahPage = () => {
+/** `isiSaldoDaring` hanya diisi uji; halaman selalu mengikuti sakelarnya. */
+const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
   const userId = useSelector((state) => state.user.userId);
   const timeZone = useSchoolTimezone();
   const queryClient = useQueryClient();
@@ -174,7 +178,13 @@ const KeuanganSekolahPage = () => {
   const buatMutation = useMutasiUang({
     jenis: 'pencairan',
     kirim: buatPencairanSekolah,
-    sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload.nominal),
+    sasaranDari: ({ kantinId, payload }) => sasaranPencairan(kantinId, payload),
+    lingkupDari: ({ kantinId, payload }) => lingkupPencairan(kantinId, payload),
+    penandaDari: (isi) => ({
+      kunci: penandaPencairan(isi.kantinId), nilai: { lingkup: lingkupPencairan(isi.kantinId, isi.payload), isi },
+    }),
+    buktiDari: ({ payload }) => payload.referensi_eksternal,
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanKeuangan();
       setErrorDialog('');
@@ -184,6 +194,16 @@ const KeuanganSekolahPage = () => {
       if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.pencairan);
       else setSuccess(res?.msg || 'Pencairan dana kantin berhasil dicatat.');
       setDialogBuat({ buka: false, kantinId: null });
+    },
+    onTidakBerjalan: (pesan) => {
+      segarkanKeuangan();
+      setError('');
+      setErrorDialog(pesan);
+    },
+    onDitahan: () => {
+      segarkanKeuangan();
+      setError('');
+      setErrorDialog('');
     },
     onGagal: (err, { belumPasti, pesan }) => {
       if (belumPasti) {
@@ -264,6 +284,14 @@ const KeuanganSekolahPage = () => {
     retry: false,
   });
 
+  const topupTunaiDitutup = pengaturanQuery.data?.topup_tunai_ditutup === true;
+  // Selagi isi saldo daring belum dirilis, bagian ini hanya untuk membuka lagi isi saldo tunai yang terlanjur ditutup.
+  const tampilPengaturanTunai = isiSaldoDaring || topupTunaiDitutup || pengaturanQuery.isError;
+  const ubahTopupTunai = (ditutup) => {
+    if (ditutup && !isiSaldoDaring) return;
+    pengaturanMutation.mutate({ topup_tunai_ditutup: ditutup });
+  };
+
   const unitList = unitQuery.data?.items || [];
   const rekeningItems = rekeningSekolahQuery.data?.items || [];
   const totalRekening = rekeningSekolahQuery.data?.pagination?.total ?? rekeningItems.length;
@@ -300,44 +328,50 @@ const KeuanganSekolahPage = () => {
           )}
 
           {/* Pengaturan Isi Saldo Tunai Per Sekolah */}
-          <section className="ktn-kartu">
-            <div className="ktn-kartu-judul">
-              <div>
-                <h2>Pengaturan jalur isi saldo tunai</h2>
-                <p>Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup sebelum pedagang menarik dana mandiri via Payment Gateway.</p>
-              </div>
-              {!pengaturanQuery.isError && (
-                <FormControlLabel
-                  control={(
-                    <Switch
-                      checked={pengaturanQuery.data?.topup_tunai_ditutup === true}
-                      disabled={pengaturanQuery.isLoading || !pengaturanQuery.isSuccess || pengaturanMutation.isPending}
-                      onChange={(e) => pengaturanMutation.mutate({ topup_tunai_ditutup: e.target.checked })}
-                    />
-                  )}
-                  label={
-                    pengaturanQuery.isLoading
-                      ? 'Memuat status...'
-                      : pengaturanQuery.data?.topup_tunai_ditutup === true
-                        ? 'Tunai Ditutup (PG Aktif)'
-                        : 'Tunai Masih Dibuka'
-                  }
-                />
-              )}
-            </div>
-            {pengaturanQuery.isError && (
-              <Alert
-                severity="error"
-                action={(
-                  <Button color="inherit" size="small" onClick={() => pengaturanQuery.refetch()}>
-                    Coba lagi
-                  </Button>
+          {tampilPengaturanTunai && (
+            <section className="ktn-kartu">
+              <div className="ktn-kartu-judul">
+                <div>
+                  <h2>Pengaturan jalur isi saldo tunai</h2>
+                  <p>
+                    {isiSaldoDaring
+                      ? 'Diatur khusus untuk sekolah ini. Isi saldo tunai wajib ditutup sebelum pedagang menarik dana mandiri via Payment Gateway.'
+                      : 'Diatur khusus untuk sekolah ini. Buka lagi isi saldo tunai yang ditutup supaya saldo murid dapat diisi.'}
+                  </p>
+                </div>
+                {!pengaturanQuery.isError && (
+                  <FormControlLabel
+                    control={(
+                      <Switch
+                        checked={topupTunaiDitutup}
+                        disabled={pengaturanQuery.isLoading || !pengaturanQuery.isSuccess || pengaturanMutation.isPending}
+                        onChange={(e) => ubahTopupTunai(e.target.checked)}
+                      />
+                    )}
+                    label={
+                      pengaturanQuery.isLoading
+                        ? 'Memuat status...'
+                        : topupTunaiDitutup
+                          ? isiSaldoDaring ? 'Tunai Ditutup (PG Aktif)' : 'Tunai Ditutup'
+                          : 'Tunai Masih Dibuka'
+                    }
+                  />
                 )}
-              >
-                {pesanGalatKantin(pengaturanQuery.error, 'Gagal memuat pengaturan jalur isi saldo tunai sekolah.')}
-              </Alert>
-            )}
-          </section>
+              </div>
+              {pengaturanQuery.isError && (
+                <Alert
+                  severity="error"
+                  action={(
+                    <Button color="inherit" size="small" onClick={() => pengaturanQuery.refetch()}>
+                      Coba lagi
+                    </Button>
+                  )}
+                >
+                  {pesanGalatKantin(pengaturanQuery.error, 'Gagal memuat pengaturan jalur isi saldo tunai sekolah.')}
+                </Alert>
+              )}
+            </section>
+          )}
 
           {/* Rekonsiliasi Ledger Dana Penampung Sekolah */}
           <section className="ktn-kartu">
@@ -943,8 +977,14 @@ const KeuanganSekolahPage = () => {
           setWarningDialog('');
         }}
       />
+
+      <DialogSudahBerhasil mutasi={buatMutation} />
     </PageContainer>
   );
+};
+
+KeuanganSekolahPage.propTypes = {
+  isiSaldoDaring: PropTypes.bool,
 };
 
 export default KeuanganSekolahPage;

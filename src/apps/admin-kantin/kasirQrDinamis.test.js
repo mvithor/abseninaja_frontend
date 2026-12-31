@@ -43,7 +43,7 @@ test('KasirPosPage: scan token EDPQR1 menampilkan badge QR Bayar HP, bayar langs
     useQuery: (opsi) => {
       if (opsi.queryKey[0] === 'kantin-dompet' && opsi.enabled) {
         const lookup = opsi.queryKey[3];
-        const modeQr = Boolean(lookup?.kode_qr === TOKEN_QR_HP);
+        const modeQr = Boolean(lookup?.token_qr_bayar === TOKEN_QR_HP);
         return {
           data: {
             siswa: { id: 's-1', nama: 'Budi Santoso', nis: '20260001', kelas: 'X IPA 1', status: 'aktif' },
@@ -140,17 +140,14 @@ test('BannerPembayaranMasuk & DialogQrKantin merender notifikasi pembayaran masu
         transaksi_id: 501,
         kode_transaksi: 'KNT-20261230-XYZ',
         nominal: 18000,
-        siswa_nama: 'Budi Santoso',
-        siswa_nis: '20260001',
-        catatan: 'Es teh manis',
+        metode: 'SCAN_QR_KANTIN_MPM',
         dibuat_pada: '2026-12-30T05:30:00.000Z',
       },
     ],
   }).render();
   const teksBanner = teksPohon(pohonBanner);
   assert.match(teksBanner, /Pembayaran Masuk Rp 18\.000/);
-  assert.match(teksBanner, /Budi Santoso/);
-  assert.match(teksBanner, /NISN 20260001/);
+  assert.match(teksBanner, /Pembayaran QR mandiri/);
   assert.match(teksBanner, /KNT-20261230-XYZ/);
 
   globalThis.__uji = {

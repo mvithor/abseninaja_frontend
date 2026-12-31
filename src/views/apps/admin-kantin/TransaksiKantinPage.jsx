@@ -48,6 +48,7 @@ import {
 } from 'src/apps/admin-kantin/kantin';
 import ReversalDialog from 'src/apps/admin-kantin/transaksi/ReversalDialog';
 import StrukTransaksiDialog from 'src/apps/admin-kantin/transaksi/StrukTransaksiDialog';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranReversal } from 'src/apps/admin-kantin/kunciKirim';
 
@@ -104,6 +105,7 @@ const TransaksiKantinPage = () => {
     jenis: 'reversal',
     kirim: prosesReversalTransaksi,
     sasaranDari: ({ id }) => sasaranReversal(id),
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { sudahTercatat }) => {
       segarkanSesudahReversal();
 
@@ -164,7 +166,7 @@ const TransaksiKantinPage = () => {
                   <MenuItem value="">Semua Jenis Transaksi</MenuItem>
                   <MenuItem value="BELANJA">Belanja Kasir</MenuItem>
                   <MenuItem value="TOPUP">Top-Up Saldo</MenuItem>
-                  <MenuItem value="REVERSAL">Reversal / Refund</MenuItem>
+                  <MenuItem value="REVERSAL">Reversal / Koreksi</MenuItem>
                 </CustomSelect>
 
                 <IsianTanggalString
@@ -362,6 +364,8 @@ const TransaksiKantinPage = () => {
         onKirim={(payload) => reversalMutation.ajukan({ id: targetReversal.id, payload })}
         onTutup={() => setTargetReversal(null)}
       />
+
+      <DialogSudahBerhasil mutasi={reversalMutation} />
     </PageContainer>
   );
 };

@@ -4,12 +4,14 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import {
   Alert,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   MenuItem,
   Stack,
   Tab,
@@ -49,6 +51,7 @@ import {
   selesaikanTagihanPerluRefundSuperAdmin,
 } from 'src/apps/super-admin/kantin/api';
 import {
+  ditolakAuthPg,
   formatRupiah,
   formatWaktu,
   labelStatusMurid,
@@ -56,6 +59,7 @@ import {
   metaStatusPencairan,
   metaStatusPengembalian,
   pesanGalatKantin,
+  pesanPenyediaPg,
 } from 'src/apps/admin-kantin/kantin';
 
 /** Baris galat tabel dengan tombol Coba Lagi agar kegagalan API tidak pernah tampil sebagai "tidak ada antrean" (Web #2). */
@@ -104,6 +108,7 @@ const PersetujuanKantinPage = () => {
   const [referensiManual, setReferensiManual] = useState('');
   const [buktiManual, setBuktiManual] = useState('');
   const [catatanManual, setCatatanManual] = useState('');
+  const [dibayarDiLuar, setDibayarDiLuar] = useState(false);
 
   const [dialogPerluRefund, setDialogPerluRefund] = useState(null);
   const [buktiPerluRefund, setBuktiPerluRefund] = useState('');
@@ -164,13 +169,17 @@ const PersetujuanKantinPage = () => {
   const tanganiGalatAksi = (err, fallback, diDialog) => {
     segarkan();
     if (klasifikasiHasilTidakPasti(err).hasilTidakPasti) {
+      const pesanPg = pesanPenyediaPg(err);
+      const pesanBelumPasti = pesanPg
+        ? `${pesanPg} Daftar antrean sudah disegarkan; periksa status terbaru sebelum mengulangi.`
+        : PESAN_AKSI_BELUM_PASTI;
       if (diDialog) {
         setDialogError('');
-        setDialogTakPasti(PESAN_AKSI_BELUM_PASTI);
+        setDialogTakPasti(pesanBelumPasti);
       } else {
         setErrorMsg('');
       }
-      setPesanTakPasti(PESAN_AKSI_BELUM_PASTI);
+      setPesanTakPasti(pesanBelumPasti);
       return;
     }
     const pesan = pesanGalatKantin(err, fallback);
@@ -282,7 +291,40 @@ const PersetujuanKantinPage = () => {
       setErrorMsg('');
       setSuccessMsg(res?.msg || 'Penutupan tunai saldo kecil berhasil dicatat.');
     },
-    onError: (err) => tanganiGalatAksi(err, 'Penutupan tunai saldo kecil belum dapat dicatat.', true),
+    onError: (err, variabel) => {
+      if (err?.response?.status === 409 && err.response.data?.kode === 'SALDO_BERUBAH') {
+        // Dialog memegang saldo lama, jadi ditutup: saldo baru hanya dapat dikonfirmasi dari daftar yang dimuat ulang.
+        segarkan();
+        setDialogTunaiKecil(null);
+        setDialogError('');
+        setDialogTakPasti('');
+        setPesanTakPasti('');
+        setErrorMsg(
+          `Saldo ${dialogTunaiKecil?.nama_siswa || 'murid'} bukan lagi ${formatRupiah(variabel.saldo_dikonfirmasi)}, jadi penutupan tunai belum dicatat. Daftar dimuat ulang; periksa saldo terbaru lalu catat lagi.`,
+        );
+        return;
+      }
+      if (
+        err?.response?.status === 422
+        && err.response.data?.kode === 'SALDO_KOSONG'
+        && typeof err.response.data?.msg === 'string'
+        && /sudah Rp\s?0\b/i.test(err.response.data.msg)
+      ) {
+        // Hanya untuk saldo yang sudah Rp0 (biasanya kirim ulang atas pencatatan yang jawabannya terputus).
+        // Peringatannya menetap selagi riwayat diperiksa; SALDO_KOSONG lain diteruskan ke tanganiGalatAksi.
+        segarkan();
+        setDialogTunaiKecil(null);
+        setDialogError('');
+        setDialogTakPasti('');
+        setErrorMsg('');
+        setSuccessMsg('');
+        setPesanTakPasti(
+          `Saldo ${dialogTunaiKecil?.nama_siswa || 'murid'} sudah Rp0, jadi penutupan tunai kemungkinan sudah tercatat. Daftar dimuat ulang; periksa riwayatnya di tab Pengembalian Saldo Murid dengan saringan Selesai.`,
+        );
+        return;
+      }
+      tanganiGalatAksi(err, 'Penutupan tunai saldo kecil belum dapat dicatat.', true);
+    },
   }));
 
   const sibuk =
@@ -292,6 +334,29 @@ const PersetujuanKantinPage = () => {
     manualRefundMutation.isPending ||
     selesaikanPerluRefundMutation.isPending ||
     catatTunaiKecilMutation.isPending;
+
+  const bukaManual = (jenis, item, kode) => {
+    setDialogManual({
+      jenis,
+      id: item.id,
+      kode,
+      referensiSaatIni: item.referensi_eksternal || '',
+      ditolakAuth: ditolakAuthPg(item.tahap_pg),
+    });
+    setKeputusanManual('SELESAI');
+    setReferensiManual(item.referensi_eksternal || '');
+    setBuktiManual('');
+    setCatatanManual('');
+    setDibayarDiLuar(false);
+    setDialogError('');
+    setDialogTakPasti('');
+  };
+  // Tanpa referensi, server tidak dapat memeriksa transfer ke penyedia; petugas sendiri yang harus menyatakannya.
+  const wajibPernyataan = Boolean(dialogManual)
+    && keputusanManual === 'SELESAI'
+    && !dialogManual.referensiSaatIni
+    && !dialogManual.ditolakAuth
+    && referensiManual.trim() === '';
 
   const daftarPencairan = pencairanQuery.data?.items || [];
   const totalPencairan = pencairanQuery.data?.pagination?.total ?? daftarPencairan.length;
@@ -374,7 +439,7 @@ const PersetujuanKantinPage = () => {
               <Stack spacing={2}>
                 <div className="ktn-bilah" style={{ marginBottom: 0 }}>
                   <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 360px' }}>
-                    Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi DIPROSES yang macet dapat diselesaikan manual berbukti.
+                    Penarikan pedagang melebihi Rp5.000.000/hari per pedagang memerlukan persetujuan Super Admin. Transaksi yang macet saat diproses bank/PG dapat diselesaikan manual berbukti.
                   </Typography>
                   <CustomSelect
                     size="small"
@@ -477,20 +542,7 @@ const PersetujuanKantinPage = () => {
                                     size="small"
                                     variant="outlined"
                                     disabled={sibuk}
-                                    onClick={() => {
-                                      setDialogManual({
-                                        jenis: 'pencairan',
-                                        id: item.id,
-                                        kode: item.kode_pencairan,
-                                        referensiSaatIni: item.referensi_eksternal || '',
-                                      });
-                                      setKeputusanManual('SELESAI');
-                                      setReferensiManual(item.referensi_eksternal || '');
-                                      setBuktiManual('');
-                                      setCatatanManual('');
-                                      setDialogError('');
-                                      setDialogTakPasti('');
-                                    }}
+                                    onClick={() => bukaManual('pencairan', item, item.kode_pencairan)}
                                   >
                                     Selesaikan Manual
                                   </Button>
@@ -604,6 +656,9 @@ const PersetujuanKantinPage = () => {
                                 <Stack spacing={0.5} alignItems="center">
                                   <Chip size="small" label={st.label} color={st.color} />
                                   {item.ditahan_chargeback && <Chip size="small" label="Ditahan Chargeback" color="error" variant="outlined" />}
+                                  {item.tahap_pg && !(item.ditahan_chargeback && item.tahap_pg === 'DITAHAN_CHARGEBACK') && (
+                                    <Typography variant="caption" color="text.secondary">{labelTahapPg(item.tahap_pg)}</Typography>
+                                  )}
                                 </Stack>
                               </TableCell>
                               <TableCell align="center">
@@ -638,20 +693,7 @@ const PersetujuanKantinPage = () => {
                                     size="small"
                                     variant="outlined"
                                     disabled={sibuk}
-                                    onClick={() => {
-                                      setDialogManual({
-                                        jenis: 'refund',
-                                        id: item.id,
-                                        kode: item.kode_pengembalian,
-                                        referensiSaatIni: item.referensi_eksternal || '',
-                                      });
-                                      setKeputusanManual('SELESAI');
-                                      setReferensiManual(item.referensi_eksternal || '');
-                                      setBuktiManual('');
-                                      setCatatanManual('');
-                                      setDialogError('');
-                                      setDialogTakPasti('');
-                                    }}
+                                    onClick={() => bukaManual('refund', item, item.kode_pengembalian)}
                                   >
                                     Selesaikan Manual
                                   </Button>
@@ -922,9 +964,9 @@ const PersetujuanKantinPage = () => {
           <Stack spacing={2} sx={{ mt: 1 }}>
             {dialogTakPasti && <Alert severity="warning">{dialogTakPasti}</Alert>}
             {dialogError && <Alert severity="error">{dialogError}</Alert>}
-            <CustomSelect size="small" value={keputusanManual} onChange={(e) => setKeputusanManual(e.target.value)}>
-              <MenuItem value="SELESAI">Tandai SELESAI (Dana sudah terkirim di dashboard PG)</MenuItem>
-              <MenuItem value="GAGAL">Tandai GAGAL (Dana tidak terkirim, pulihkan saldo)</MenuItem>
+            <CustomSelect size="small" value={keputusanManual} onChange={(e) => { setKeputusanManual(e.target.value); setDibayarDiLuar(false); }}>
+              <MenuItem value="SELESAI">Tandai selesai (Dana sudah terkirim ke rekening tujuan)</MenuItem>
+              <MenuItem value="GAGAL">Tandai gagal (Dana tidak terkirim, pulihkan saldo)</MenuItem>
             </CustomSelect>
             <TextField
               label="Nomor Referensi Penyedia / IRIS (opsional)"
@@ -937,7 +979,7 @@ const PersetujuanKantinPage = () => {
                 (referensiManual.trim().length < 3 || referensiManual.trim().length > 100)
               }
               value={referensiManual}
-              onChange={(e) => setReferensiManual(e.target.value)}
+              onChange={(e) => { setReferensiManual(e.target.value); setDibayarDiLuar(false); }}
               helperText={
                 dialogManual?.referensiSaatIni
                   ? 'Nomor referensi penyedia sudah tersimpan dan dikunci agar tidak tertimpa.'
@@ -947,15 +989,23 @@ const PersetujuanKantinPage = () => {
             <TextField
               label="Nomor Bukti / Catatan Verifikasi"
               fullWidth
+              inputProps={{ maxLength: 150 }}
               value={buktiManual}
               onChange={(e) => setBuktiManual(e.target.value)}
-              helperText="Wajib diisi (minimal 3 karakter, mis. reference_no IRIS / nomor mutasi bank)."
+              helperText="Wajib diisi (3 sampai 150 karakter, mis. nomor mutasi bank). Terpisah dari nomor referensi penyedia."
             />
+            {wajibPernyataan && (
+              <FormControlLabel
+                control={<Checkbox checked={dibayarDiLuar} onChange={(e) => setDibayarDiLuar(e.target.checked)} />}
+                label="Saya sudah memeriksa dasbor penyedia: transfer ini tidak ada di sana, dan dananya sudah dikirim ke rekening tujuan di luar penyedia. Pernyataan ini dicatat."
+              />
+            )}
             <TextField
               label="Catatan (opsional)"
               fullWidth
               multiline
               rows={2}
+              inputProps={{ maxLength: 500 }}
               value={catatanManual}
               onChange={(e) => setCatatanManual(e.target.value)}
             />
@@ -968,6 +1018,8 @@ const PersetujuanKantinPage = () => {
             disabled={
               sibuk ||
               buktiManual.trim().length < 3 ||
+              buktiManual.trim().length > 150 ||
+              (wajibPernyataan && !dibayarDiLuar) ||
               (!dialogManual?.referensiSaatIni &&
                 referensiManual.trim().length > 0 &&
                 (referensiManual.trim().length < 3 || referensiManual.trim().length > 100))
@@ -981,6 +1033,7 @@ const PersetujuanKantinPage = () => {
                 keputusan: keputusanManual,
                 bukti_manual: buktiManual.trim(),
                 ...(refBaru ? { referensi_eksternal: refBaru } : {}),
+                ...(wajibPernyataan && dibayarDiLuar ? { dibayar_di_luar_penyedia: true } : {}),
                 ...(catatanManual.trim() ? { catatan: catatanManual.trim() } : {}),
               };
               if (dialogManual.jenis === 'pencairan') {
@@ -1070,7 +1123,7 @@ const PersetujuanKantinPage = () => {
               fullWidth
               value={buktiTunaiKecil}
               onChange={(e) => setBuktiTunaiKecil(e.target.value)}
-              helperText="Wajib diisi (minimal 3 karakter). Saldo murid akan ditutup menjadi Rp0."
+              helperText="Wajib diisi (minimal 3 karakter); huruf besar dan kecil dianggap sama. Saldo murid akan ditutup menjadi Rp0."
             />
             <TextField
               label="Catatan (opsional)"
@@ -1092,8 +1145,11 @@ const PersetujuanKantinPage = () => {
               if (!dialogTunaiKecil) return;
               setDialogError('');
               setDialogTakPasti('');
+              setErrorMsg('');
               catatTunaiKecilMutation.mutate({
                 siswa_id: dialogTunaiKecil.siswa_id,
+                // Saldo yang dilihat petugas; server menolak bila saldonya sudah berubah.
+                saldo_dikonfirmasi: Number(dialogTunaiKecil.saldo),
                 bukti_penyerahan: buktiTunaiKecil.trim(),
                 ...(catatanTunaiKecil.trim() ? { catatan: catatanTunaiKecil.trim() } : {}),
               });

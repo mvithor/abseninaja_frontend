@@ -49,6 +49,7 @@ import {
   ambilDaftarMenu,
   ambilDetailDompet,
   cariSiswaDompet,
+  intipQrBayarDompet,
   prosesBelanjaKasir,
 } from 'src/apps/admin-kantin/api';
 import {
@@ -78,6 +79,8 @@ import FotoMenu from 'src/apps/admin-kantin/menu/FotoMenu';
 import DialogQrKantin from 'src/apps/admin-kantin/dashboard/DialogQrKantin';
 import BannerPembayaranMasuk from 'src/apps/admin-kantin/dashboard/BannerPembayaranMasuk';
 import usePembayaranMasukKantin from 'src/apps/admin-kantin/usePembayaranMasukKantin';
+import DialogPilihanUang from 'src/apps/admin-kantin/DialogPilihanUang';
+import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { PESAN_SUDAH_TERCATAT, sasaranBelanja } from 'src/apps/admin-kantin/kunciKirim';
 import { useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -110,6 +113,8 @@ const KasirPosPage = () => {
   const [strukHasil, setStrukHasil] = useState(null);
   const [strukSudahTercatat, setStrukSudahTercatat] = useState(false);
   const [qrKantinBuka, setQrKantinBuka] = useState(false);
+  // Struk pesanan lama yang dijawab server; keranjang dibiarkan sampai kasir memilih.
+  const [pesananLama, setPesananLama] = useState(null);
 
   const pembayaranMasuk = usePembayaranMasukKantin({
     kantinId: profil?.kantin?.id,
@@ -140,7 +145,10 @@ const KasirPosPage = () => {
 
   const dompetQuery = useQuery({
     queryKey: [KUNCI_KANTIN.dompet, userId, 'kasir', targetLookup],
-    queryFn: () => ambilDetailDompet(targetLookup),
+    queryFn: () =>
+      targetLookup?.token_qr_bayar
+        ? intipQrBayarDompet(targetLookup.token_qr_bayar)
+        : ambilDetailDompet(targetLookup),
     enabled: Boolean(targetLookup) && unitAktif,
     retry: false,
   });
@@ -153,10 +161,18 @@ const KasirPosPage = () => {
     queryClient.invalidateQueries({ queryKey: [KUNCI_KANTIN.rekonsiliasi, userId] });
   };
 
+  const selesaikanPesanan = (struk, sudahTercatat) => {
+    setKeranjang([]);
+    setCatatan('');
+    setStrukSudahTercatat(sudahTercatat);
+    setStrukHasil(struk);
+  };
+
   const checkoutMutation = useMutasiUang({
     jenis: 'belanja',
     kirim: prosesBelanjaKasir,
     sasaranDari: sasaranBelanja,
+    onDikirim: () => setTercatat(''),
     onBerhasil: (res, { variabel, sudahTercatat }) => {
       // Token QR bayar bersifat sekali pakai: beralih ke lookup siswa_id sebelum menyegarkan dompet
       // agar muat ulang saldo tidak mengulang scan token yang baru saja hangus.
@@ -172,17 +188,18 @@ const KasirPosPage = () => {
       setDialogPinBuka(false);
       setPinInput('');
       setErrorPin('');
-      setKeranjang([]);
-      setCatatan('');
       setErrorMsg('');
-      if (sudahTercatat) setTercatat(PESAN_SUDAH_TERCATAT.belanja);
-      else setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
-      setStrukSudahTercatat(sudahTercatat);
-      setStrukHasil(
-        transaksi
-          ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
-          : null,
-      );
+      const struk = transaksi
+        ? { ...transaksi, siswa: transaksi.siswa || pembeli, kantin: transaksi.kantin || profil?.kantin }
+        : null;
+      if (sudahTercatat) {
+        // Keranjang bisa jadi milik pembelian berikutnya yang isinya sama, jadi kasir yang memutuskan.
+        setTercatat(PESAN_SUDAH_TERCATAT.belanja);
+        setPesananLama({ struk });
+        return;
+      }
+      setSuccessMsg(res?.msg || 'Pembayaran kasir berhasil diproses.');
+      selesaikanPesanan(struk, false);
     },
     onGagal: (err, { variabel, belumPasti, pesan }) => {
       const pakaiQrDinamis = Boolean(variabel?.token_qr_bayar);
@@ -255,8 +272,15 @@ const KasirPosPage = () => {
     if (!qr) return;
     setErrorMsg('');
     setKodeQrInput('');
-    setTokenQrAktif(apakahTokenQrBayar(qr) ? qr : null);
-    // Kartu atau token yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
+    if (apakahTokenQrBayar(qr)) {
+      // Token QR bayar dinamis (EDPQR1.*) dikirim lewat POST /dompet/intip-qr (tidak pernah di URL query).
+      setTokenQrAktif(qr);
+      if (targetLookup?.token_qr_bayar === qr) dompetQuery.refetch();
+      else setTargetLookup({ token_qr_bayar: qr });
+      return;
+    }
+    setTokenQrAktif(null);
+    // Kartu yang sama tidak mengganti queryKey, jadi pencariannya diulang di sini.
     if (targetLookup?.kode_qr === qr) dompetQuery.refetch();
     else setTargetLookup({ kode_qr: qr });
   };
@@ -675,7 +699,7 @@ const KasirPosPage = () => {
                     )}
                   </div>
 
-                  {kunciBelanja.entri && (
+                  {kunciBelanja.entri?.pesan && (
                     <Alert severity="warning" sx={{ mb: 1.5 }}>
                       {kunciBelanja.entri.pesan}
                     </Alert>
@@ -683,7 +707,7 @@ const KasirPosPage = () => {
 
                   {keranjang.length === 0 ? (
                     <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
-                      Klik menu di sebelah kiri untuk menambahkan pesanan.
+                      Klik menu untuk menambahkan pesanan.
                     </Typography>
                   ) : (
                     <Stack spacing={1.25}>
@@ -783,7 +807,7 @@ const KasirPosPage = () => {
         <Box component="form" onSubmit={handleSubmitCheckout} noValidate>
           <DialogTitle id="judul-checkout-pin">Verifikasi PIN 2FA Murid</DialogTitle>
           <DialogContent dividers>
-            {kunciBelanja.entri && (
+            {kunciBelanja.entri?.pesan && (
               <Alert severity="warning" sx={{ mb: 2 }}>
                 {kunciBelanja.entri.pesan}
               </Alert>
@@ -834,6 +858,21 @@ const KasirPosPage = () => {
       />
 
       <DialogQrKantin buka={qrKantinBuka} onTutup={() => setQrKantinBuka(false)} />
+
+      <DialogPilihanUang
+        buka={Boolean(pesananLama)}
+        judul="Pesanan ini sudah tercatat"
+        pesan={PESAN_SUDAH_TERCATAT.belanja}
+        labelAman="Pertahankan keranjang"
+        onAman={() => setPesananLama(null)}
+        labelLain="Pesanan selesai, buka struknya"
+        onLain={() => {
+          setPesananLama(null);
+          selesaikanPesanan(pesananLama?.struk ?? null, true);
+        }}
+      />
+
+      <DialogSudahBerhasil mutasi={checkoutMutation} />
     </PageContainer>
   );
 };

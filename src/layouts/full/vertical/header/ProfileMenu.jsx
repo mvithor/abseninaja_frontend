@@ -8,6 +8,7 @@ import * as dropdownData from './data';
 import { IconLock, IconLogout, IconMail, IconSwitchHorizontal } from '@tabler/icons-react';
 import { Stack } from '@mui/system';
 import ProfileImg from 'src/assets/images/profile/user-1.jpg'
+import isiAvatarProfil from '../../isiAvatarProfil.js';
 import Scrollbar from 'src/components/custom-scroll/Scrollbar';
 import useLogout from 'src/hooks/useLogout';
 import { getUserPortals, labelPortal } from 'src/portals/registry';
@@ -73,6 +74,8 @@ const ProfileMenu = ({ avatar, keteranganAkun, pilihan }) => {
   // Sesi presensi terbatas menerima 403 pada rute ganti sandi, jadi tautannya disembunyikan.
   const tautanProfil = sesiPresensiSaja(user?.accessToken) ? [] : dropdownData.profileAdmin;
 
+  const fotoProfil = isiAvatarProfil(user, ProfileImg);
+
   const handleClick2 = (event) => {
     setAnchorEl2(event.currentTarget);
   };
@@ -114,11 +117,12 @@ const ProfileMenu = ({ avatar, keteranganAkun, pilihan }) => {
       >
         {avatar ?? (
           <Avatar
-            src={ProfileImg}
+            {...fotoProfil}
             alt={user?.name || 'User'}
             sx={{
               width: 35,
               height: 35,
+              ...fotoProfil.sx,
             }}
           />
         )}
@@ -182,7 +186,7 @@ const ProfileMenu = ({ avatar, keteranganAkun, pilihan }) => {
           <Box p={3}>
             <Typography variant="h5">User Profile</Typography>
             <Stack direction="row" py={3} spacing={2} alignItems="center">
-              <Avatar src={ProfileImg} alt={user?.name || 'User'} sx={{ width: 95, height: 95 }} />
+              <Avatar {...fotoProfil} alt={user?.name || 'User'} sx={{ width: 95, height: 95, ...fotoProfil.sx, fontSize: '2rem' }} />
               <Box>
                 <Typography variant="subtitle2" color="textPrimary" fontWeight={600}>
                 {user?.name || 'Guest'}

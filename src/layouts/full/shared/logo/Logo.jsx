@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../../../store/customizer/tampilanPeran.js';
 import { Link } from 'react-router-dom';
 import { styled } from '@mui/material';
 import LogoAbseninaja from './LogoAbseninaja';
@@ -20,7 +21,7 @@ const LogoWrapper = styled(Link)({
 });
 
 const Logo = ({ ciut = false }) => {
-  const customizer = useSelector((state) => state.customizer);
+  const customizer = useSelector(pilihTampilan);
 
   return (
     <Header>

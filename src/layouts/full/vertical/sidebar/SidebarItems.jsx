@@ -15,6 +15,7 @@ import { gabungMenuLad } from './menuLad';
 import { susunMenuPortal } from './menuSekolah';
 import { fiturAktifUntukMenu, labelJabatanKepala } from 'src/utils/sekolahSesi';
 import DaftarMenuSidebar from './DaftarMenuSidebar';
+import useModeKantin from 'src/apps/kantin-gerbang/useModeKantin';
 
 const SidebarItems = () => {
   const { pathname } = useLocation();
@@ -43,6 +44,8 @@ const SidebarItems = () => {
   // Layar bersama di menu Waka menunggu penanda server.
   const aksesWaka = useAksesWaka();
 
+  const kantin = useModeKantin();
+
   const fiturEnabledMap = {
     jurusan_kompetensi: Boolean(jurusanFiturStatus?.enabled),
   };
@@ -57,6 +60,7 @@ const SidebarItems = () => {
     fiturAktif: fiturAktifUntukMenu(user),
     labelJabatan: labelJabatanKepala(user?.bentukPendidikan),
     aksesWaka,
+    kantin,
   };
   const menuPortal = getUserPortals(user).flatMap((portal) => (
     susunMenuPortal(portal.key, MENU_BY_PORTAL[portal.key] || [], opsiMenu)

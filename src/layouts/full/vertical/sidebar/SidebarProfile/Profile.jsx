@@ -1,6 +1,7 @@
 import { Box, Avatar, Typography, IconButton, Tooltip, useMediaQuery, Container } from '@mui/material';
 import { useSelector } from 'react-redux';
 import img1 from 'src/assets/images/profile/user-1.jpg';
+import isiAvatarProfil from '../../../isiAvatarProfil.js';
 import { IconPower } from '@tabler/icons-react';
 import useLogout from 'src/hooks/useLogout';
 import { getUserPortals, labelPortal } from 'src/portals/registry';
@@ -36,7 +37,7 @@ export const Profile = () => {
       >
         {!hideMenu ? (
           <>
-            <Avatar alt={user?.name || 'User'} src={img1} />
+            <Avatar alt={user?.name || 'User'} {...isiAvatarProfil(user, img1)} />
 
             <Box>
               <Typography variant="h6" color="textPrimary">{user?.name || 'Guest'}</Typography>

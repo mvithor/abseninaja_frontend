@@ -39,8 +39,10 @@ test('M7: menu admin sekolah menyembunyikan WhatsApp saat nonaktif dan tetap men
     { id: 2, title: 'Jurusan', href: '/j', requiredFitur: 'jurusan_kompetensi' },
     { id: 3, title: 'Notifikasi Aplikasi', href: '/dashboard/admin-sekolah/notifikasi-template' },
   ];
-  assert.deepEqual(susunMenuAdminSekolah(menu, { fiturEnabledMap: {}, whatsappNonaktif: true }).map((m) => m.id), [3]);
-  assert.deepEqual(susunMenuAdminSekolah(menu, { fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false }).map((m) => m.id), [1, 2, 3]);
+  // `tampilkanWhatsapp`: jalur status layanan diperiksa dengan sakelar menu nyala (bawaannya mati, 29 Des).
+  const susun = (opsi) => susunMenuAdminSekolah(menu, { tampilkanWhatsapp: true, ...opsi }).map((m) => m.id);
+  assert.deepEqual(susun({ fiturEnabledMap: {}, whatsappNonaktif: true }), [3]);
+  assert.deepEqual(susun({ fiturEnabledMap: { jurusan_kompetensi: true }, whatsappNonaktif: false }), [1, 2, 3]);
 });
 
 test('M7 sambungan: sidebar memakai susunMenuAdminSekolah dengan status WhatsApp', () => {

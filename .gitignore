@@ -28,3 +28,6 @@ dist-ssr
 
 # Claude Code: pengaturan pribadi
 .claude/settings.local.json
+
+# Dokumen internal tidak disimpan di repositori publik
+docunentation/

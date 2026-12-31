@@ -232,7 +232,7 @@ describe('halaman Unduh', () => {
     assert.deepEqual(aktif(), ['["presensi-pegawai",7,"riwayat","2026-11"]']);
   });
 
-  it('menekan tombol tidak meminta ulang: PDF dibuat dari data yang ada', async () => {
+  it('menekan tombol tidak meminta ulang riwayat: hanya satu kop sekolah, PDF dari data yang ada', async () => {
     const doc = { output: () => new Blob(['pdf']) };
     let dipakai = 0;
     const s = isiUnduh({
@@ -246,7 +246,7 @@ describe('halaman Unduh', () => {
     assert.equal(s.tombol('Unduh CSV'), undefined);
     await s.tombol('Unduh PDF').props.onClick();
     await tunggu();
-    assert.equal(s.u.panggilan.length, sebelum);
+    assert.deepEqual(s.u.panggilan.slice(sebelum), ['/api/v1/presensi-pegawai/kop-sekolah']);
     assert.equal(dipakai, 1);
     assert.deepEqual(s.u.berkas.map((b) => b.nama.replace(/\d{4}-\d{2}/, 'B')), ['presensi-sari-anggraini-B.pdf']);
   });
@@ -286,6 +286,21 @@ describe('halaman Unduh', () => {
     assert.doesNotMatch(teksPohon(pohon), /hari sekolah hadir/);
     assert.deepEqual(cariSemua(pohon, (e) => e.type === 'b').map((e) => teksPohon(e)), ['-', '-', '-', '-', '-']);
     assert.match(teksPohon(pohon), /Belum ada catatan presensi pada bulan ini/);
+  });
+
+  it('teks pemantauan tanpa PUSAKA, dan catatan server bertuliskan PUSAKA tidak tampil', () => {
+    const s = halaman({
+      riwayat: {
+        data: {
+          zona: 'Asia/Jakarta',
+          daftar: DAFTAR,
+          catatan: 'Presensi sekolah untuk pemantauan; bukan pengganti presensi PUSAKA.',
+        },
+      },
+    });
+    const teks = teksPohon(s.pohon());
+    assert.match(teks, /Presensi sekolah untuk pemantauan\./);
+    assert.doesNotMatch(teks, /pusaka/i);
   });
 
   it('memuat, luring, dan galat (termasuk 429 dan sakelar mati) memakai keadaan halaman Presensi', () => {

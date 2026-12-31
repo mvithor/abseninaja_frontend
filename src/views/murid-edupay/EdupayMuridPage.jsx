@@ -234,6 +234,10 @@ const EdupayMuridPage = () => {
         kode_qr_kantin: infoQrKantin.kode_qr_kantin,
         nominal: modeBayar === 'nominal' ? Number(nominalInput || 0) : undefined,
         items: modeBayar === 'menu' ? keranjangMpm : undefined,
+        total_disetujui:
+          modeBayar === 'menu'
+            ? keranjangMpm.reduce((acc, it) => acc + Math.trunc(Number(it.harga || 0)) * Math.trunc(Number(it.jumlah || 0)), 0)
+            : undefined,
       })
     : null;
   const kunciBayarMpm = useKunciHasilTidakPasti(sasaranMpmAktif);
@@ -272,6 +276,28 @@ const EdupayMuridPage = () => {
       }
       const status = err?.response?.status;
       const kode = err?.response?.data?.kode;
+      if (status === 409 && kode === 'HARGA_BERUBAH') {
+        const totalTerbaru = err?.response?.data?.data?.total_terbaru;
+        if (infoQrKantin?.kode_qr_kantin) {
+          cekQrKantinMurid(infoQrKantin.kode_qr_kantin)
+            .then((segar) => {
+              setInfoQrKantin(segar);
+              const petaHarga = new Map((segar.menu_tersedia || []).map((m) => [Number(m.id), m]));
+              setKeranjangMpm((prev) =>
+                prev
+                  .filter((it) => petaHarga.has(Number(it.menu_id)))
+                  .map((it) => ({ ...it, harga: Number(petaHarga.get(Number(it.menu_id)).harga) })),
+              );
+            })
+            .catch(() => {});
+        }
+        setGalatBayarMpm(
+          totalTerbaru !== undefined
+            ? `Harga menu baru saja berubah menjadi ${formatRupiah(totalTerbaru)}. Periksa ulang total lalu konfirmasi kembali.`
+            : pesanGalatKantin(err, 'Harga menu baru saja berubah. Periksa ulang pesanan lalu coba lagi.'),
+        );
+        return;
+      }
       if (status === 423 || kode === 'PIN_SALAH' || kode === 'PIN_TERKUNCI') {
         setPinMpm('');
         segarkanDompetDanRiwayat();

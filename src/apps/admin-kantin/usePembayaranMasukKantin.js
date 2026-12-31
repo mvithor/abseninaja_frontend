@@ -31,6 +31,7 @@ const usePembayaranMasukKantin = ({ kantinId, aktif = true } = {}) => {
 
     const baseUrl = axiosInstance.defaults?.baseURL || '';
     const socket = io(baseUrl || undefined, {
+      auth: { token: accessToken },
       transports: ['websocket', 'polling'],
       withCredentials: true,
       reconnectionAttempts: 10,
@@ -38,7 +39,7 @@ const usePembayaranMasukKantin = ({ kantinId, aktif = true } = {}) => {
     });
 
     const gabungRuang = () => {
-      socket.emit('kantin:gabung', { token: accessToken }, (ack) => {
+      socket.emit('kantin:gabung', {}, (ack) => {
         setTerhubung(Boolean(ack?.ok));
       });
     };

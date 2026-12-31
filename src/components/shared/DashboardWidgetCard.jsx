@@ -2,6 +2,7 @@ import React from 'react';
 import { useTheme } from '@mui/material/styles';
 import { Card, CardContent, Typography, Box, Stack } from '@mui/material';
 import { useSelector } from 'react-redux';
+import { pilihTampilan } from '../../store/customizer/tampilanPeran.js';
 import { IconGridDots } from '@tabler/icons-react';
 
 const DashboardWidgetCard = ({
@@ -13,7 +14,7 @@ const DashboardWidgetCard = ({
   dataLabel2,
   dataItem2,
 }) => {
-    const customizer = useSelector((state) => state.customizer);
+    const customizer = useSelector(pilihTampilan);
 
   const theme = useTheme();
   const borderColor = theme.palette.grey[100];

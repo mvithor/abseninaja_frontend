@@ -3,6 +3,7 @@
 // Validasi klien mencerminkan aturan abseninaja_backend/src/kantin/skema.js.
 
 import { keIsoSekolah } from '../admin-sekolah/pengumuman/aturan.js';
+import { teksServerAman } from '../../utils/hasilTidakPasti.js';
 import {
   BATAS_GAMBAR_BYTE,
   deteksiJenisBerkasUnggah,
@@ -167,7 +168,7 @@ export const metaJenisTransaksi = (jenis, tipeMutasi = null) => {
   if (jenis === 'TOPUP') return { label: 'Top-Up Saldo', color: 'success', tanda: '+' };
   if (jenis === 'REVERSAL') {
     return {
-      label: 'Reversal / Refund',
+      label: 'Reversal / Koreksi',
       color: 'warning',
       tanda: tipeMutasi === 'DEBIT' ? '-' : '+',
     };
@@ -184,20 +185,28 @@ export const labelStatusMurid = (status) => {
   return status || '-';
 };
 
-export const labelTahapPg = (tahap) => {
-  if (!tahap) return '';
-  const peta = {
-    BELUM_DIKIRIM: 'Belum dikirim ke PG',
-    SEDANG_KIRIM_PG: 'Sedang mengirim ke PG',
-    MENUNGGU_APPROVE_PG: 'Menunggu persetujuan PG',
-    SEDANG_APPROVE_PG: 'Sedang menyetujui di PG',
-    TERKIRIM_PG: 'Terkirim ke PG',
-    DITAHAN_CHARGEBACK: 'Ditahan karena chargeback',
-    DITOLAK_AUTH_PG_401: 'Kredensial PG ditolak (401)',
-    DITOLAK_AUTH_PG_403: 'Akses PG ditolak (403)',
-  };
-  return peta[tahap] || tahap.replaceAll('_', ' ');
-};
+/** Nilai `tahap_pg` yang ditulis backend (`layanan-keuangan.js`, `layanan-refund.js`, `kontrak-outbound.js`). */
+const LABEL_TAHAP_PG = Object.freeze({
+  SIAP_KIRIM: 'Siap dikirim ke PG',
+  SEDANG_DIKIRIM_PG: 'Sedang dikirim ke PG',
+  MENUNGGU_CEK_PG: 'Menunggu pengecekan di PG',
+  MENUNGGU_APPROVE_PG: 'Menunggu persetujuan PG',
+  SEDANG_APPROVE_PG: 'Sedang disetujui di PG',
+  TERKIRIM: 'Terkirim ke PG',
+  PERLU_VERIFIKASI_MANUAL: 'Perlu verifikasi manual',
+  SELESAI_PG: 'Selesai lewat PG',
+  SELESAI_MANUAL: 'Diselesaikan manual',
+  TUNAI_SEKOLAH: 'Tunai oleh sekolah',
+  DITAHAN_CHARGEBACK: 'Ditahan karena chargeback',
+  DITOLAK_AUTH_PG_401: 'Kredensial PG ditolak (401)',
+  DITOLAK_AUTH_PG_403: 'Akses PG ditolak (403)',
+});
+
+/** Kredensial ditolak sebelum transfer dibuat: satu-satunya baris tanpa referensi yang boleh diputuskan tanpa pernyataan. */
+export const ditolakAuthPg = (tahap) => tahap === 'DITOLAK_AUTH_PG_401' || tahap === 'DITOLAK_AUTH_PG_403';
+
+/** Tahap yang belum dikenal tidak ditampilkan sebagai kode mentah. */
+export const labelTahapPg = (tahap) => (tahap ? LABEL_TAHAP_PG[tahap] || 'Tahap transfer lain' : '');
 
 export const labelSumberUnitTransaksi = (trx) => {
   if (trx?.kantin?.nama_kantin) return trx.kantin.nama_kantin;
@@ -632,10 +641,18 @@ export const bangunPayloadReversal = ({ alasan, idempotencyKey }) => ({
 
 export const pesanGalatKantin = (err, fallback = 'Terjadi kesalahan saat memproses permintaan.') => {
   const data = err?.response?.data;
-  if (Array.isArray(data?.errors) && data.errors.length > 0) return data.errors.join(', ');
-  if (data?.msg) return data.msg;
-  if (data?.message) return data.message;
-  return fallback;
+  const galatIsian = Array.isArray(data?.errors) ? data.errors.map(teksServerAman).filter(Boolean) : [];
+  if (galatIsian.length > 0) return galatIsian.join(', ');
+  return teksServerAman(data?.msg) || teksServerAman(data?.message) || fallback;
+};
+
+/**
+ * Pesan server untuk 503 `PENYEDIA_PG_GALAT`; `null` untuk galat lain. Kode ini dipakai sebelum saldo dipesan maupun sesudah
+ * transfer yang hasilnya belum pasti, jadi hanya pesannya yang menjelaskan keadaan sebenarnya.
+ */
+export const pesanPenyediaPg = (err) => {
+  const { status, data } = err?.response ?? {};
+  return status === 503 && data?.kode === 'PENYEDIA_PG_GALAT' ? teksServerAman(data.msg) : null;
 };
 
 /** Menafsirkan status GET /api/v1/kantin/profil untuk GerbangKonteksKantin. */
@@ -648,7 +665,7 @@ export const bacaStatusGerbangKantin = ({ isError, error, profilData }) => {
         status: 'tautan_belum_ada',
         judul: 'Akun admin kantin belum ditautkan ke unit kantin',
         keterangan:
-          error?.response?.data?.msg ||
+          teksServerAman(error?.response?.data?.msg) ||
           'Hubungi Admin Sekolah untuk menautkan akun ini ke unit kantin terlebih dahulu.',
         unitAktif: false,
       };
@@ -658,7 +675,7 @@ export const bacaStatusGerbangKantin = ({ isError, error, profilData }) => {
         status: 'terlarang',
         judul: 'Akses Portal Admin Kantin ditolak',
         keterangan:
-          error?.response?.data?.msg ||
+          teksServerAman(error?.response?.data?.msg) ||
           'Akun admin kantin sedang dinonaktifkan atau tidak memiliki akses ke portal ini.',
         unitAktif: false,
       };

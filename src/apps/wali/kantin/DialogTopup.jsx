@@ -1,6 +1,6 @@
 // Dialog isi saldo online (VA & QRIS) sekaligus tampilan instruksi pembayaran dan pemeriksaan status tagihan.
-// Kunci idempotensi dipertahankan tetap selama percobaan yang sama agar pengiriman ulang saat jaringan lambat tidak
-// menggandakan tagihan.
+// Kunci idempotensi mengikuti isi tagihan (`useMutasiUang`): isi yang belum pasti memakai kunci lama walau nominal sempat
+// diubah atau dialog ditutup, sehingga pengiriman ulang tidak menggandakan tagihan.
 import { useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { IconAlertTriangle, IconCheck, IconCopy, IconDownload, IconRefresh, IconWallet } from '@tabler/icons-react';
@@ -8,11 +8,13 @@ import DialogWali from 'src/apps/wali/prestasi/DialogWali';
 import PilihanKartu from 'src/apps/wali/masukan/PilihanKartu';
 import useDebouncedValue from 'src/hooks/useDebouncedValue';
 import { formatRupiah, formatWaktu } from 'src/apps/admin-kantin/kantin';
+import { ISI_SALDO_DARING_DIRILIS } from 'src/apps/admin-kantin/isiSaldoDaring';
+import { penandaTopupDaring, percobaanBelumPasti, sasaranTopupDaring } from 'src/apps/admin-kantin/kunciKirim';
+import { penyimpanKunciHasilTidakPasti, teksServerAman, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
 import {
   badanTagihanTopup,
   buatIdempotencyKeyTopup,
   galatIsianTopup,
-  hasilBuatTagihan,
   hasilSinkronTagihan,
   infoStatusTagihan,
   KANAL_VA_PG,
@@ -21,34 +23,61 @@ import {
   PRESET_TOPUP_PG,
   rincianKodeBayar,
 } from './dataKantin';
+import PilihanSudahBerhasil from './PilihanSudahBerhasil';
 import { useBuatTagihanTopup, usePratinjauTopup, useSinkronTagihanTopup } from './useKantinWali';
 import 'src/apps/wali/data-anak/da.css';
 import 'src/apps/wali/prestasi/prestasi.css';
 import './kantin.css';
 
-const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwal = null, onTutup, onLunas }) => {
+/**
+ * Selagi isi saldo daring belum dirilis, dialog ini hanya membuka tagihan yang sudah ada dan tidak pernah membuat yang baru.
+ * `isiSaldoDaring` hanya diisi uji.
+ */
+const DialogTopup = ({
+  siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwal = null, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS, onTutup, onLunas,
+}) => {
   const formId = useId();
-  const buat = useBuatTagihanTopup(siswaId);
   const sinkron = useSinkronTagihanTopup(siswaId);
-  const mengirim = useRef(false);
   const menyinkron = useRef(false);
-  const kunciIdem = useRef(buatIdempotencyKeyTopup());
 
-  const [nominal, setNominal] = useState('50000');
-  const [metode, setMetode] = useState('QRIS');
-  const [kanal, setKanal] = useState('VA_BCA');
+  // Tagihan yang belum pasti dipasang lagi di isian, supaya kirim ulang membawa isi yang sama.
+  const [isiAwal] = useState(
+    () => percobaanBelumPasti(penyimpanKunciHasilTidakPasti.ambil(penandaTopupDaring(siswaId))).at(-1)?.nilai,
+  );
+  const [nominal, setNominal] = useState(String(isiAwal?.nominal ?? 50000));
+  const [metode, setMetode] = useState(isiAwal?.metode ?? 'QRIS');
+  const [kanal, setKanal] = useState(isiAwal?.metode === 'VA' ? isiAwal.kanal : 'VA_BCA');
   const [galatIsian, setGalatIsian] = useState('');
   const [pesan, setPesan] = useState('');
   const [tagihan, setTagihan] = useState(tagihanAwal);
   const [disalin, setDisalin] = useState('');
   const [pesanSinkron, setPesanSinkron] = useState('');
 
+  const buat = useBuatTagihanTopup(siswaId, {
+    onBerhasil: (hasil) => {
+      if (!hasil?.tagihan) return;
+      setTagihan(hasil.tagihan);
+      setPesan('');
+      setPesanSinkron('');
+    },
+    // Kunci lama dijawab dengan tagihan yang gagal dibuat: tidak ada yang dapat dibayar, jadi tetap di formulir.
+    onTidakBerjalan: () => {
+      setPesan('Tagihan pada percobaan sebelumnya gagal dibuat, jadi belum ada yang perlu dibayar. Tekan Buat tagihan untuk mencoba lagi.');
+    },
+    onGagal: (hasil) => {
+      setPesan(hasil.pesan);
+      setGalatIsian(hasil.isian);
+    },
+  });
+
   const nominalPratinjau = useDebouncedValue(nominal, 350);
-  const isianValidUntukPratinjau = !tagihan && !galatIsianTopup({ nominal: nominalPratinjau, metode, kanal });
+  // Ringkasan mengikuti isian yang tampil: angka lama tidak boleh menggantung selama jeda ketik.
+  const isianValid = isiSaldoDaring && !tagihan && !galatIsianTopup({ nominal, metode, kanal });
+  const menyusul = nominal !== nominalPratinjau;
   const pratinjauQuery = usePratinjauTopup(
     siswaId,
     { nominal: nominalPratinjau, metode, kanal },
-    { aktif: isianValidUntukPratinjau },
+    { aktif: isianValid && !menyusul },
   );
   const pratinjau = pratinjauQuery?.data || null;
   const statusPratinjau = pratinjauQuery?.error?.response?.status;
@@ -59,13 +88,19 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
       : '';
   const pesan422Pratinjau =
     pratinjauQuery?.isError && statusPratinjau === 422
-      ? String(
-          dataPratinjauErr?.errors?.[0]?.message ||
-            galatObjekPratinjau ||
-            dataPratinjauErr?.msg ||
-            'Nominal atau metode pembayaran melebihi batas yang diizinkan.',
-        )
+      ? [dataPratinjauErr?.errors?.[0]?.message, galatObjekPratinjau, dataPratinjauErr?.msg].map(teksServerAman).find(Boolean) ||
+        'Nominal atau metode pembayaran melebihi batas yang diizinkan.'
       : '';
+  const menghitung = isianValid && (menyusul || Boolean(pratinjauQuery?.isFetching && !pratinjau));
+  const ringkasanSiap = Boolean(pratinjau) && !menghitung && !pratinjauQuery.isError;
+  // Tagihan baru hanya dibuat untuk angka yang ringkasan biayanya sudah tampil. Isi yang masih belum pasti boleh dikirim ulang
+  // tanpa ringkasan: kuncinya lama, jadi server memulihkan tagihan yang sama.
+  const { terkunci: pemulihan } = useKunciHasilTidakPasti(
+    isianValid ? sasaranTopupDaring(siswaId, { nominal, metode, kanal }) : null,
+  );
+  const { entri: penandaTagihan } = useKunciHasilTidakPasti(penandaTopupDaring(siswaId));
+  const tahanKirim = isianValid && !pemulihan && !ringkasanSiap;
+  const pesanTampil = pesan || penandaTagihan?.pesan;
 
   const sibuk = buat.isPending || sinkron.isPending;
   const tutup = () => { if (!sibuk) onTutup(); };
@@ -74,54 +109,35 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
     setNominal(nilai);
     setGalatIsian('');
     setPesan('');
-    kunciIdem.current = buatIdempotencyKeyTopup();
   };
 
   const ubahMetode = (kode) => {
     setMetode(kode);
     setGalatIsian('');
     setPesan('');
-    kunciIdem.current = buatIdempotencyKeyTopup();
   };
 
   const ubahKanal = (kode) => {
     setKanal(kode);
     setGalatIsian('');
     setPesan('');
-    kunciIdem.current = buatIdempotencyKeyTopup();
   };
 
   const kirim = (e) => {
     e.preventDefault();
-    if (mengirim.current || sibuk) return;
+    if (!isiSaldoDaring || sibuk || tahanKirim) return;
     const salah = galatIsianTopup({ nominal, metode, kanal });
     setGalatIsian(salah);
     setPesan('');
     if (salah) return;
 
-    mengirim.current = true;
-    const badan = badanTagihanTopup({
+    buat.ajukan(badanTagihanTopup({
       nominal,
       metode,
       kanal,
-      idempotencyKey: kunciIdem.current,
-    });
-    buat.mutate(badan, {
-      onSuccess: (res) => {
-        if (res?.tagihan) {
-          setTagihan(res.tagihan);
-          setPesan('');
-          setPesanSinkron('');
-          kunciIdem.current = buatIdempotencyKeyTopup();
-        }
-      },
-      onError: (err) => {
-        const hasil = hasilBuatTagihan(err);
-        setPesan(hasil.pesan);
-        setGalatIsian(hasil.isian);
-      },
-      onSettled: () => { mengirim.current = false; },
-    });
+      // Selalu kunci baru; `useMutasiUang` menggantinya dengan kunci lama selama isi yang sama belum pasti.
+      idempotencyKey: buatIdempotencyKeyTopup(),
+    }));
   };
 
   const periksaStatus = () => {
@@ -292,6 +308,8 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
     );
   }
 
+  if (!isiSaldoDaring) return null;
+
   return (
     <DialogWali
       buka
@@ -302,14 +320,14 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
       kaki={(
         <>
           <button type="button" className="btn-t" onClick={tutup} disabled={sibuk}>Batal</button>
-          <button type="submit" form={formId} className="btn-p" disabled={sibuk}>
+          <button type="submit" form={formId} className="btn-p" disabled={sibuk || tahanKirim}>
             {buat.isPending ? 'Membuat tagihan...' : 'Buat tagihan'}
           </button>
         </>
       )}
     >
       <form id={formId} className="da knform" noValidate onSubmit={kirim}>
-        {pesan && <p className="knpesan" role="alert">{pesan}</p>}
+        {pesanTampil && <p className="knpesan" role="alert">{pesanTampil}</p>}
 
         <div className="knpreset" role="group" aria-label="Pilihan cepat nominal">
           {PRESET_TOPUP_PG.map((nilai) => (
@@ -367,14 +385,14 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
           </div>
         )}
 
-        {isianValidUntukPratinjau && (
+        {isianValid && (
           <div className="knkode" aria-live="polite">
             <span className="mt-l">Ringkasan pembayaran</span>
-            {pratinjauQuery?.isFetching && !pratinjau ? (
+            {menghitung ? (
               <small>Menghitung biaya layanan...</small>
             ) : pesan422Pratinjau ? (
               <p className="kngalat" role="alert" style={{ margin: 0 }}>{pesan422Pratinjau}</p>
-            ) : pratinjauQuery?.isError && statusPratinjau !== 404 ? (
+            ) : !ringkasanSiap ? (
               <div>
                 <small>Rincian biaya layanan belum dapat dimuat.</small>
                 {' '}
@@ -384,11 +402,9 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
               </div>
             ) : (
               <>
-                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau?.nominal ?? nominalPratinjau)}`}</span>
-                {pratinjau && (
-                  <span>{`Biaya layanan: ${formatRupiah(pratinjau.biaya_layanan ?? 0)}`}</span>
-                )}
-                <b>{`Total bayar: ${formatRupiah(pratinjau?.total_bayar ?? nominalPratinjau)}`}</b>
+                <span>{`Nominal saldo masuk: ${formatRupiah(pratinjau.nominal ?? nominal)}`}</span>
+                <span>{`Biaya layanan: ${formatRupiah(pratinjau.biaya_layanan ?? 0)}`}</span>
+                <b>{`Total bayar: ${formatRupiah(pratinjau.total_bayar ?? nominal)}`}</b>
               </>
             )}
           </div>
@@ -396,6 +412,7 @@ const DialogTopup = ({ siswaId, namaAnak = '', zona = 'Asia/Jakarta', tagihanAwa
 
         {galatIsian && <p className="kngalat" role="alert">{galatIsian}</p>}
       </form>
+      <PilihanSudahBerhasil mutasi={buat} />
     </DialogWali>
   );
 };
@@ -405,6 +422,7 @@ DialogTopup.propTypes = {
   namaAnak: PropTypes.string,
   zona: PropTypes.string,
   tagihanAwal: PropTypes.object,
+  isiSaldoDaring: PropTypes.bool,
   onTutup: PropTypes.func.isRequired,
   onLunas: PropTypes.func,
 };

@@ -67,9 +67,15 @@ const BannerPembayaranMasuk = ({
                 Pembayaran Masuk {formatRupiah(item.nominal)}
               </Typography>
               <Typography variant="body2" color="inherit">
-                dari <strong>{item.siswa_nama || 'Murid'}</strong>
-                {item.siswa_nis ? ` (NISN ${item.siswa_nis})` : ''} · {item.kode_transaksi} ·{' '}
-                {formatJamDetik(item.dibuat_pada, timeZone)}
+                {item.siswa_nama ? (
+                  <>
+                    dari <strong>{item.siswa_nama}</strong>
+                    {item.siswa_nis ? ` (NISN ${item.siswa_nis})` : ''} ·{' '}
+                  </>
+                ) : (
+                  'Pembayaran QR mandiri · '
+                )}
+                {item.kode_transaksi} · {formatJamDetik(item.dibuat_pada, timeZone)}
               </Typography>
             </Stack>
             {item.catatan && (

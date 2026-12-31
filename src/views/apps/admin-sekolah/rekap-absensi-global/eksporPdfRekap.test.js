@@ -6,6 +6,7 @@ import { setImmediate as giliranBerikut } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import { cariSemua, muatModulUji, namaElemen, renderDangkal, teksPohon } from '../../../../utils/ujiKomponen.js';
+import { LOGO, kanvasTiruan } from '../../../../utils/ujiKop.js';
 
 let m;
 let u;
@@ -40,17 +41,20 @@ const siapkanPustaka = ({ gagalBuat = false } = {}) => {
   const simpan = [];
   const tabel = [];
   const tulisan = [];
+  const posisi = [];
+  const gambar = [];
   class JsPdf {
     constructor() { this.internal = { pageSize: { height: 297 } }; }
     setFontSize() {}
-    text(teks) { tulisan.push(teks); }
+    text(teks, x, y) { tulisan.push(teks); posisi.push([teks, y]); }
+    addImage(...a) { gambar.push(a); }
     save(nama) { simpan.push(nama); }
   }
   const autoTable = (doc, opsi) => {
     if (gagalBuat) throw new Error('autoTable rusak');
     tabel.push({ doc, opsi });
   };
-  return { simpan, tabel, tulisan, pustaka: { jsPDF: JsPdf, autoTable } };
+  return { simpan, tabel, tulisan, posisi, gambar, pustaka: { jsPDF: JsPdf, autoTable } };
 };
 
 beforeEach(() => {
@@ -374,7 +378,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
     assert.equal(keterangan(h)[0].props.severity, 'info');
     await unduh(h, pustaka);
     assert.ok(tulisan.includes(KALIMAT));
-    assert.equal(tabel[0].opsi.startY, 52, 'tabel turun supaya tidak menimpa keterangan');
+    assert.equal(tabel[0].opsi.startY, 59, 'tabel turun supaya tidak menimpa keterangan');
     assert.deepEqual(tabel[0].opsi.body[0], [1, 'Ani Lama', 3, 0, 0, 0, 0]);
   });
 
@@ -387,7 +391,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
       assert.equal(keterangan(h).length, 0);
       await unduh(h, pustaka);
       assert.equal(tulisan.includes(KALIMAT), false);
-      assert.equal(tabel[0].opsi.startY, 45);
+      assert.equal(tabel[0].opsi.startY, 52);
       h.bongkar();
     }
   });
@@ -400,6 +404,7 @@ describe('rekap: hari ini menunggu jam pulang', () => {
       const h = await bukaDialog();
       cariSemua(h.render(), (el) => typeof el.props.onChange === 'function' && el.props.value === 'pdf')[0].props.onChange({ target: { value: 'print' } });
       tombol(h.render(), 'Unduh Laporan').props.onClick();
+      await tunggu(); // isi jendela ditulis sesudah kop dijawab
       assert.equal(isi.join('').includes(KALIMAT), nilai === true);
       h.bongkar();
     }
@@ -436,5 +441,194 @@ describe('rekap: hari ini menunggu jam pulang', () => {
       assert.deepEqual(sel(h), [['✔', '-', '-'], ['-', '-', '-']]);
       assert.equal(keterangan(h).length, 0);
     }
+  });
+});
+
+// Kop surat: hanya pelengkap. Tanpa kop (atau gagal diambil) hasilnya sama persis seperti sebelum ada kop.
+describe('kop surat pada PDF dan cetak', () => {
+  const HTML_LAMA = '<html><head><title>Laporan Absensi</title></head><body><h2>Laporan Absensi</h2>'
+    + '<p>Kelas: X-1</p><table border="1" cellspacing="0" cellpadding="5">';
+  let jalurKop;
+  let jawabKop;
+  const dokumenAsli = globalThis.document;
+  const gambarAsli = globalThis.Image;
+
+  beforeEach(() => {
+    jalurKop = [];
+    jawabKop = async () => { throw Object.assign(new Error('tidak ada'), { response: { status: 404 } }); };
+    const ambilData = u.ambil;
+    u.ambil = (url, opsi) => {
+      if (!url.endsWith('/kop-sekolah')) return ambilData(url, opsi);
+      jalurKop.push(url);
+      return jawabKop();
+    };
+    globalThis.document = { createElement: () => kanvasTiruan() };
+    globalThis.Image = class { width = 100; height = 100; set src(_nilai) { queueMicrotask(() => this.onload()); } };
+  });
+  afterEach(() => {
+    if (dokumenAsli === undefined) delete globalThis.document; else globalThis.document = dokumenAsli;
+    if (gambarAsli === undefined) delete globalThis.Image; else globalThis.Image = gambarAsli;
+  });
+
+  const denganKop = (data) => { jawabKop = async () => ({ data: { success: true, data } }); };
+  const unduh = async () => {
+    const hasil = siapkanPustaka();
+    const h = await bukaDialog();
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(hasil.pustaka);
+    await tunggu();
+    return hasil;
+  };
+  const letak = ({ posisi }) => posisi.slice(0, 5).map(([, y]) => y);
+
+  for (const [nama, atur] of [
+    ['server belum punya rutenya (404)', () => {}],
+    ['sekolah tanpa kop', () => denganKop({ nama_sekolah: 'SMA Lama', baris: [], logo: null })],
+  ]) {
+    it(`PDF, ${nama}: tetap tersimpan dengan tata letak lama`, async () => {
+      atur();
+      const hasil = await unduh();
+      assert.equal(hasil.simpan.length, 1);
+      assert.deepEqual(hasil.gambar, []);
+      assert.deepEqual(letak(hasil), [15, 25, 32, 39, 46]);
+      assert.equal(hasil.tabel[0].opsi.startY, 52);
+      assert.deepEqual(jalurKop, ['/api/v1/admin-sekolah/kop-sekolah']);
+    });
+  }
+
+  it('PDF dengan kop: satu gambar di atas judul, judul dan tabel turun setinggi kop, satu permintaan', async () => {
+    denganKop({ baris: ['مدرسة'], logo: LOGO });
+    const hasil = await unduh();
+    assert.equal(hasil.simpan.length, 1);
+    assert.equal(hasil.gambar.length, 1);
+    const [, , x, y, lebar, tinggi] = hasil.gambar[0];
+    assert.deepEqual([x, y, lebar], [15, 10, 180]);
+    assert.deepEqual(letak(hasil), [15, 25, 32, 39, 46].map((n) => n + tinggi + 4));
+    assert.equal(hasil.tabel[0].opsi.startY, 52 + tinggi + 4);
+    assert.ok(letak(hasil)[0] > y + tinggi);
+    assert.equal(jalurKop.length, 1);
+  });
+
+  const BARIS_NAMA = 'Nama Sekolah: SMA Lama';
+
+  it('PDF, kop memuat nama sekolah: barisnya tidak diulang dan baris sesudahnya naik tanpa celah', async () => {
+    denganKop({ baris: ['Pemerintah Provinsi', 'sma lama.'], logo: null });
+    const hasil = await unduh();
+    const geser = hasil.gambar[0][5] + 4;
+    assert.equal(hasil.tulisan.includes(BARIS_NAMA), false);
+    assert.deepEqual(hasil.posisi.slice(0, 4).map(([teks, y]) => [teks.split(':')[0], y]), [
+      ['Laporan Absensi', 15 + geser], ['Kelas', 25 + geser], ['Admin', 32 + geser], ['Periode Rekap', 39 + geser],
+    ]);
+    assert.equal(hasil.tabel[0].opsi.startY, 45 + geser);
+  });
+
+  it('PDF, kop memuat nama dan hari ini menunggu: keterangan dan tabel ikut naik', async () => {
+    const ambilLain = u.ambil;
+    u.ambil = (url, opsi) => (url.includes('/rekap/laporan')
+      ? Promise.resolve({ data: { data: SISWA, namaSekolah: 'SMA Lama', hari_ini_menunggu: true } })
+      : ambilLain(url, opsi));
+    denganKop({ baris: ['SMA Lama'], logo: null });
+    const hasil = await unduh();
+    const geser = hasil.gambar[0][5] + 4;
+    assert.ok(hasil.posisi.some(([teks, y]) => teks === 'Hari ini dihitung sesudah jam pulang.' && y === 46 + geser));
+    assert.equal(hasil.tabel[0].opsi.startY, 52 + geser);
+  });
+
+  for (const [nama, atur] of [
+    ['kop tanpa nama sekolah', () => denganKop({ baris: ['Yayasan SMA Lama Sejahtera'], logo: null })],
+    ['kop gagal digambar', () => {
+      denganKop({ baris: ['SMA Lama'], logo: null });
+      globalThis.document = { createElement: () => { throw new Error('tanpa canvas'); } };
+    }],
+  ]) {
+    it(`PDF, ${nama}: nama sekolah tetap dicetak`, async () => {
+      atur();
+      const hasil = await unduh();
+      assert.ok(hasil.tulisan.includes(BARIS_NAMA), hasil.tulisan.join(' | '));
+    });
+  }
+
+  /** Memilih format Print lalu menekan unduh; jendela cetak tiruan mencatat tulisan dan panggilan cetak. */
+  const cetak = async () => {
+    const jendela = {
+      html: '', dicetak: 0, ditutup: 0, closed: false,
+      print() { jendela.dicetak += 1; },
+      close() { jendela.ditutup += 1; },
+    };
+    jendela.document = { write: (t) => { jendela.html += t; }, close() {}, querySelector: () => null };
+    globalThis.window.open = () => jendela;
+    const h = await bukaDialog();
+    cariSemua(h.render(), (el) => typeof el.props.onChange === 'function' && el.props.value === 'pdf')[0].props.onChange({ target: { value: 'print' } });
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    return { jendela, h };
+  };
+
+  it('cetak tanpa kop (gagal diambil): HTML sama seperti sebelumnya dan tetap dicetak', async () => {
+    const { jendela } = await cetak();
+    await tunggu();
+    assert.equal(jendela.dicetak, 1);
+    assert.ok(jendela.html.startsWith(HTML_LAMA), jendela.html.slice(0, 200));
+  });
+
+  it('cetak dengan kop: jendela dibuka saat klik, kop di atas judul dan di-escape', async () => {
+    let selesaikan;
+    jawabKop = () => new Promise((selesai) => { selesaikan = selesai; });
+    const { jendela } = await cetak();
+    assert.equal(jendela.html, '', 'jendela sudah terbuka, menunggu kop');
+    selesaikan({ data: { success: true, data: { baris: ['<b>SMA & "Uji"</b>'], logo: LOGO } } });
+    await tunggu();
+    assert.equal(jendela.dicetak, 1);
+    assert.ok(jendela.html.indexOf('&lt;b&gt;SMA &amp; &quot;Uji&quot;&lt;/b&gt;') > 0);
+    assert.ok(jendela.html.indexOf('<img src="data:image/png;base64,') < jendela.html.indexOf('<h2>'));
+    assert.doesNotMatch(jendela.html, /<b>SMA/);
+  });
+
+  it('cetak: teks dari server di-escape, nama berisi tag tidak menjadi elemen', async () => {
+    const ambilLain = u.ambil;
+    const jahat = { nama_siswa: '<img src=x onerror="a()"> & \'B\'', hadir: '<i>1</i>', terlambat: '<i>2</i>', sakit: '<i>3</i>', izin: '<i>4</i>', tanpa_keterangan: '<i>5</i>' };
+    u.ambil = (url, opsi) => (url.includes('/rekap/laporan')
+      ? Promise.resolve({ data: { data: [jahat], namaSekolah: 'SMA Lama' } })
+      : ambilLain(url, opsi));
+    const { jendela } = await cetak();
+    await tunggu();
+    assert.equal(jendela.dicetak, 1);
+    assert.doesNotMatch(jendela.html, /<img|<i>/);
+    assert.ok(jendela.html.includes('<td>&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; &#39;B&#39;</td>'), jendela.html);
+    for (const n of [1, 2, 3, 4, 5]) assert.ok(jendela.html.includes(`<td>&lt;i&gt;${n}&lt;/i&gt;</td>`), String(n));
+  });
+
+  it('PDF dan cetak menyebut kelas milik data yang termuat, bukan daftar kelas yang berubah sesudahnya, tanpa permintaan tambahan', async () => {
+    const diminta = [];
+    const ambilLain = u.ambil;
+    u.ambil = (url, opsi) => { diminta.push(url); return ambilLain(url, opsi); };
+    const hasil = siapkanPustaka();
+    const { jendela, h } = await cetak();
+    await tunggu();
+    u.useQuery = () => ({ data: [{ kelas_id: 11, nama_kelas: 'XII-9' }], isLoading: false, isError: false });
+    cariSemua(h.render(), (el) => typeof el.props.onChange === 'function' && el.props.value === 'print')[0].props.onChange({ target: { value: 'pdf' } });
+    tombol(h.render(), 'Unduh Laporan').props.onClick();
+    u.antre[0].selesai(hasil.pustaka);
+    await tunggu();
+    assert.ok(hasil.tulisan.includes('Kelas: X-1'), hasil.tulisan.join(' | '));
+    assert.ok(jendela.html.includes('<p>Kelas: X-1</p>'));
+    assert.deepEqual(diminta.map((url) => url.split('/').at(-1)), ['laporan', 'kop-sekolah', 'kop-sekolah']);
+  });
+
+  it('cetak: nama kelas dari server di-escape', async () => {
+    u.useQuery = () => ({ data: [{ kelas_id: 11, nama_kelas: '<img src=x>' }], isLoading: false, isError: false });
+    const { jendela } = await cetak();
+    await tunggu();
+    assert.ok(jendela.html.includes('<p>Kelas: &lt;img src=x&gt;</p>'), jendela.html);
+    assert.doesNotMatch(jendela.html, /<img/);
+  });
+
+  it('cetak: akun berganti selagi menunggu kop, jendela ditutup tanpa data', async () => {
+    let selesaikan;
+    jawabKop = () => new Promise((selesai) => { selesaikan = selesai; });
+    const { jendela } = await cetak();
+    m.sesi.naikkanGenerasiSesi();
+    selesaikan({ data: { data: { baris: ['A'], logo: null } } });
+    await tunggu();
+    assert.deepEqual([jendela.html, jendela.dicetak, jendela.ditutup], ['', 0, 1]);
   });
 });

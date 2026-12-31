@@ -1,8 +1,14 @@
 /**
  * Penyaring murni menu sidebar admin sekolah untuk menyembunyikan cabang WhatsApp
  * (Login WhatsApp, Template Pesan WA, Kategori Template WA, dan sub-menu terkait)
- * ketika layanan WhatsApp tidak resmi dinonaktifkan (`aktif === false`).
+ * ketika layanan WhatsApp tidak resmi dinonaktifkan (`aktif === false`) atau sakelar menu di bawah mati.
  */
+
+/**
+ * Sakelar menu WhatsApp tidak resmi di web (keputusan pemilik, 29 Des). `false`: semua pintu masuk (sidebar, kerangka
+ * admin, pencarian) disembunyikan; rute dan halamannya tetap ada. Ubah ke `true` untuk menampilkannya lagi.
+ */
+export const TAMPILKAN_MENU_WHATSAPP = false;
 
 export const HREF_MENU_WHATSAPP = Object.freeze(new Set([
   '/dashboard/admin-sekolah/whatsapp',
@@ -66,12 +72,15 @@ export function saringMenuTanpaHalaman(menu) {
 
 /**
  * Menu portal admin sekolah (M7): saring menu berfitur (`requiredFitur`), cabang WhatsApp bila
- * nonaktif, lalu menu tanpa halaman.
+ * nonaktif atau sakelar menunya mati, lalu menu tanpa halaman. `tampilkanWhatsapp` hanya diisi uji.
  * `SidebarItems` memanggil fungsi ini, jadi aturan penyaringan diuji di sini.
  */
-export function susunMenuAdminSekolah(menu, { fiturEnabledMap = {}, whatsappNonaktif = false } = {}) {
+export function susunMenuAdminSekolah(menu, {
+  fiturEnabledMap = {}, whatsappNonaktif = false, tampilkanWhatsapp = TAMPILKAN_MENU_WHATSAPP,
+} = {}) {
   if (!Array.isArray(menu)) return [];
+  const sembunyikanWhatsapp = !tampilkanWhatsapp || whatsappNonaktif === true;
   return saringMenuTanpaHalaman(
-    saringMenuWhatsapp(saringMenuFitur(menu, fiturEnabledMap), { sembunyikanWhatsapp: whatsappNonaktif === true }),
+    saringMenuWhatsapp(saringMenuFitur(menu, fiturEnabledMap), { sembunyikanWhatsapp }),
   );
 }

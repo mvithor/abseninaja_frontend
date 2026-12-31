@@ -38,7 +38,7 @@ before(async () => {
 
 describe('grup sidebar dan gerbang fitur', () => {
   it('Dashboard tanpa label, lalu Harian, Data sekolah, Akademik, Layanan', () => {
-    const menu = susunMenuPortal('admin-sekolah', menuAsli, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai'] });
+    const menu = susunMenuPortal('admin-sekolah', menuAsli, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai', 'kantin'] });
     const grup = kelompokkanMenu(menu);
     assert.deepEqual(grup.map((g) => [g.label, g.items.map((i) => i.title)]), [
       [null, ['Dashboard']],
@@ -96,7 +96,8 @@ describe('useMenuAdmin: kueri gerbang dan keadaan yang belum pasti', () => {
   it('sesi sah: kueri jurusan dan WhatsApp aktif; token kedaluwarsa: keduanya tidak jalan', () => {
     for (const [exp, aktif] of [[4_000_000_000, true], [1, false]]) {
       const { kueri, opsiWa } = pakai({ exp });
-      assert.deepEqual(kueri, [['jurusan-fitur-status', aktif]]);
+      // Daftar unit kantin hanya diminta saat sakelar kantin dinyatakan mati.
+      assert.deepEqual(kueri, [['jurusan-fitur-status', aktif], ['admin-sekolah-kantin-unit', false]]);
       assert.deepEqual(opsiWa, [{ enabled: aktif }]);
     }
   });
@@ -143,9 +144,11 @@ describe('pencarian header lama (halaman akun)', () => {
   it('memuat halaman tingkat ketiga, tanpa induk, menu tak berhalaman, atau tautan ganda', () => {
     const { hasil, ketik } = buka({ jurusan: { enabled: true }, wa: { status: 'success', data: { aktif: true, data: [] } } });
     const semua = hasil();
-    for (const ekor of ['pengaturan-jam', 'ppdb-period', 'user-admin', 'notifikasi-template', 'jurusan', 'whatsapp']) {
+    for (const ekor of ['pengaturan-jam', 'ppdb-period', 'user-admin', 'notifikasi-template', 'jurusan']) {
       assert.ok(semua.includes(`/dashboard/admin-sekolah/${ekor}`), ekor);
     }
+    // Sakelar menu WhatsApp mati (29 Des): tidak ditemukan walau layanannya aktif.
+    assert.ok(!semua.includes('/dashboard/admin-sekolah/whatsapp'));
     assert.ok(semua.every((href) => href.startsWith('/dashboard/admin-sekolah') && !href.includes('#')));
     assert.equal(new Set(semua).size, semua.length);
     ketik('jam sekolah');
@@ -206,7 +209,7 @@ describe('sidebar merender tautan (MUI asli)', () => {
   });
 
   // Menu seperti yang diterima sidebar: tanpa halaman sudah tersaring.
-  const menu = () => susunMenuPortal('admin-sekolah', m.menu, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai'] });
+  const menu = () => susunMenuPortal('admin-sekolah', m.menu, { fiturEnabledMap: { jurusan_kompetensi: true }, fiturAktif: ['presensi_pegawai', 'kantin'] });
   const tautan = (html, href) => html.match(new RegExp(`<a [^>]*href="${href}"[^>]*>`))?.[0] ?? '';
 
   it('setiap halaman menjadi tautan aktif dengan semua induknya terbuka', () => {

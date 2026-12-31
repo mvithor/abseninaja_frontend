@@ -2,7 +2,7 @@
 // src/kantin/layanan-wali.js (`/api/v1/wali/kantin`). Pemformat rupiah, waktu, dan batas tanggal dipakai bersama portal
 // Admin Kantin.
 import { formatRupiah, rentangTanggalQuery } from '../../admin-kantin/kantin.js';
-import { adalahHasilTidakPasti } from '../../../utils/hasilTidakPasti.js';
+import { adalahHasilTidakPasti, teksServerAman } from '../../../utils/hasilTidakPasti.js';
 
 export const KANTIN_WALI_API = '/api/v1/wali/kantin';
 export const BATAS_HALAMAN = 20;
@@ -336,12 +336,18 @@ export const hasilBuatTagihan = (err) => {
       data?.errors && !Array.isArray(data.errors) && typeof data.errors === 'object'
         ? Object.values(data.errors)[0]
         : '';
-    const pesan = data?.errors?.[0]?.message || galatObjek || data?.msg || 'Nominal atau metode pembayaran tidak diterima.';
-    return pasti('Tagihan belum dibuat. Periksa isian.', String(pesan));
+    const pesan = [data?.errors?.[0]?.message, galatObjek, data?.msg].map(teksServerAman).find(Boolean)
+      || 'Nominal atau metode pembayaran tidak diterima.';
+    return pasti('Tagihan belum dibuat. Periksa isian.', pesan);
   }
   if (status === 429) return pasti('Terlalu banyak percobaan membuat tagihan. Tunggu sebentar lalu coba lagi.');
+  // Kode ini dipakai server untuk penolakan pasti maupun koneksi yang putus sesudah tagihan mungkin terbuat.
   if (status === 503 && data?.kode === 'PENYEDIA_PG_GALAT') {
-    return pasti('Penyedia pembayaran sedang bermasalah. Silakan coba beberapa saat lagi.');
+    return {
+      pesan: 'Penyedia pembayaran sedang bermasalah dan tagihan mungkin sudah terbuat. Periksa daftar tagihan, lalu coba lagi.',
+      isian: '',
+      takPasti: true,
+    };
   }
   if (status === 503 && (data?.kode === 'LAYANAN_SEMENTARA' || data?.msg === 'Layanan sibuk, coba lagi')) {
     return pasti('Layanan sibuk, tagihan belum dibuat. Coba lagi sebentar.');
@@ -414,7 +420,7 @@ export const hasilAjukanRefund = (err) => {
     return pasti('Pengembalian saldo baru dapat diajukan setelah sekolah menandai murid lulus atau pindah.');
   }
   if (status === 422 && data?.kode === 'SALDO_KOSONG') {
-    return pasti(data?.msg || 'Saldo murid tidak mencukupi untuk dikembalikan.');
+    return pasti(teksServerAman(data?.msg) || 'Saldo murid tidak mencukupi untuk dikembalikan.');
   }
   if (status === 409 && data?.kode === 'PENGEMBALIAN_SUDAH_DIAJUKAN') {
     return pasti('Pengajuan pengembalian saldo untuk murid ini sedang diproses.');
@@ -430,5 +436,5 @@ export const hasilAjukanRefund = (err) => {
       takPasti: true,
     };
   }
-  return pasti(data?.msg || 'Pengajuan pengembalian saldo belum dapat dikirim.');
+  return pasti(teksServerAman(data?.msg) || 'Pengajuan pengembalian saldo belum dapat dikirim.');
 };

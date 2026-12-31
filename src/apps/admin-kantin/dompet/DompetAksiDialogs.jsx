@@ -80,7 +80,7 @@ export const TopupDompetDialog = ({ buka, siswa, dompet, sibuk = false, errorSer
       <Box component="form" onSubmit={handleSubmit} noValidate>
         <DialogTitle id="judul-topup-dompet">Top-Up Saldo Murid</DialogTitle>
         <DialogContent dividers>
-          {kunciTopup.entri && (
+          {kunciTopup.entri?.pesan && (
             <Alert severity="warning" sx={{ mb: 2 }}>
               {kunciTopup.entri.pesan}
             </Alert>

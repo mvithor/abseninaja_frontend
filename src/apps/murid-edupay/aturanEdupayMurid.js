@@ -54,14 +54,14 @@ export const validasiMasukMurid = ({ email, password }) => {
   return '';
 };
 
-export const sasaranBayarQrMurid = ({ siswa_id: siswaId = '', kode_qr_kantin: kodeQr, nominal, items }) => {
+export const sasaranBayarQrMurid = ({ siswa_id: siswaId = '', kode_qr_kantin: kodeQr, nominal, items, total_disetujui: totalDisetujui }) => {
   const prefiks = `murid:${String(siswaId || '')}:bayar-qr:${String(kodeQr || '')}`;
   if (Array.isArray(items) && items.length > 0) {
     const barang = items
       .map((it) => `${Number(it.menu_id)}x${Math.trunc(Number(it.jumlah))}`)
       .sort()
       .join(',');
-    return `${prefiks}:items:${barang}`;
+    return `${prefiks}:items:${barang}:tot:${Math.trunc(Number(totalDisetujui) || 0)}`;
   }
   return `${prefiks}:nom:${Math.trunc(Number(nominal) || 0)}`;
 };
@@ -164,6 +164,10 @@ export const bangunPayloadBayarQr = ({
   catatan = '',
 }) => {
   const teks = String(catatan ?? '').trim();
+  const totalMenu = (keranjang || []).reduce(
+    (acc, it) => acc + Math.trunc(Number(it.harga || 0)) * Math.trunc(Number(it.jumlah || 0)),
+    0,
+  );
   return {
     kode_qr_kantin: String(kodeQrKantin).trim(),
     pin: String(pin),
@@ -173,6 +177,7 @@ export const bangunPayloadBayarQr = ({
             menu_id: Number(it.menu_id),
             jumlah: Math.trunc(Number(it.jumlah)),
           })),
+          total_disetujui: totalMenu,
         }
       : { nominal: Math.trunc(Number(nominal)) }),
     idempotency_key: idempotencyKey,

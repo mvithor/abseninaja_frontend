@@ -8,7 +8,7 @@ export const TIRUAN_KANTIN = Object.freeze({
   `,
   // Semua permintaan diteruskan ke `__uji.http` supaya metode, alamat, dan muatannya dapat diperiksa.
   '(^|/)axiosInstance$': `
-    const kirim = (metode) => (url, data) => globalThis.__uji.http({ metode, url, data });
+    const kirim = (metode) => (url, data, opsi) => globalThis.__uji.http({ metode, url, data, ...opsi });
     export default {
       get: (url, opsi) => globalThis.__uji.http({ metode: 'get', url, params: opsi?.params }),
       post: kirim('post'), put: kirim('put'), patch: kirim('patch'), delete: kirim('delete'),
@@ -31,9 +31,9 @@ export const TIRUAN_KANTIN = Object.freeze({
 export const mutasiTiruan = (opsi) => ({
   isPending: false,
   mutate: (variabel) => {
-    const konteks = opsi.onMutate?.(variabel);
-    Promise.resolve()
-      .then(() => opsi.mutationFn(variabel))
+    let konteks;
+    Promise.resolve(opsi.onMutate?.(variabel))
+      .then((isi) => { konteks = isi; return opsi.mutationFn(variabel); })
       .then(
         (hasil) => opsi.onSuccess?.(hasil, variabel, konteks),
         (galat) => opsi.onError?.(galat, variabel, konteks),

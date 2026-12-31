@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
@@ -14,9 +14,13 @@ import axiosInstance from "src/utils/axiosInstance";
 import PageContainer from "src/components/container/PageContainer";
 import ParentCard from "src/components/shared/ParentCard";
 import Alerts from "src/components/alerts/Alerts";
+import { jagaMutasiSesi, rekamSesi } from "src/utils/cacheSesi";
 import FiturSekolahEditForm from "src/apps/super-admin/fitur-tambahan-sekolah/edit/FiturSekolahEditForm";
+import PengembalianSaldoTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/PengembalianSaldoTunai";
+import RiwayatPengembalianTunai from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/RiwayatPengembalianTunai";
+import { bacaSaklarKantin } from "src/apps/super-admin/fitur-tambahan-sekolah/saldo-tunai/saldoTunai";
 import {
-  daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer,
+  KALIMAT_DOMPET_DIBEKUKAN, KUNCI_FITUR_KANTIN, daftarNamaFitur, isiKonfirmasiNonaktif, kunciFiturDikenal, pesanFiturServer, pesanSekolahMandiri, rincianDampakKantin,
 } from "src/apps/super-admin/fitur-tambahan-sekolah/teksFitur";
 
 const fetchFiturSekolah = async (sekolahId) => {
@@ -66,6 +70,33 @@ const FiturTambahanEdit = () => {
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }, [id]);
 
+  // Alamat dapat berpindah ke sekolah lain tanpa komponen dipasang ulang: dialog, sakelar berputar, dan pesan milik sekolah
+  // sebelumnya dibuang pada render itu juga.
+  const [sekolahTampil, setSekolahTampil] = useState(safeId);
+  if (sekolahTampil !== safeId) {
+    setSekolahTampil(safeId);
+    setConfirmDialog(null);
+    setTogglingKey(null);
+    setSuccess("");
+    setError("");
+  }
+  // Ref: callback mutasi yang tertinggal di render lama tetap membaca sekolah yang sedang dibuka.
+  const sekolahKini = useRef(safeId);
+  // Layout effect: berlaku sebelum jawaban apa pun sempat diproses sesudah render sekolah yang baru.
+  useLayoutEffect(() => {
+    sekolahKini.current = safeId;
+  }, [safeId]);
+  // Permintaan yang masih terbang per `sekolah:fitur`. Ref, bukan state: klik kedua dapat tiba sebelum render ulang.
+  const terkirim = useRef(new Set());
+  const lepasKunci = (variables) => (
+    terkirim.current.delete(`${variables?.sekolahId ?? sekolahKini.current}:${variables?.fiturKey}`)
+  );
+  // Jawaban untuk sekolah atau sesi yang sudah ditinggalkan tidak boleh mengubah layar.
+  const jawabanBasi = (variables) => (
+    (variables?.sekolahId !== undefined && variables.sekolahId !== sekolahKini.current)
+    || variables?.masihSah?.() === false
+  );
+
   // Fallback dari data yang sudah ada di tangan waktu user klik "Kelola" di
   // list — dipakai kalau response getFiturSekolah kebetulan tidak membawa
   // meta (cabang eligibleKeys.length === 0 di backend tidak menyertakannya).
@@ -93,23 +124,43 @@ const FiturTambahanEdit = () => {
 
   const fiturList = data?.data || [];
   const meta = data?.meta || fallbackMeta;
+  const kantin = fiturList.find((f) => f.fitur_key === KUNCI_FITUR_KANTIN);
 
   const toggleMutation = useMutation({
-    mutationFn: async ({ fiturKey, enabled, confirm }) => {
-      const response = await axiosInstance.put(
-        `/api/v1/super-admin/fitur-tambahan/${safeId}/fitur/${fiturKey}`,
-        { enabled, confirm },
-      );
-      return response.data;
-    },
+    // Penjaga mutasi bersama: tanpa antrean saat luring (PUT tidak terkirim sendiri ketika koneksi pulih), tanpa ulang
+    // otomatis, dan tidak dikirim bila sesi berganti sebelum kirim. `onSuccess`/`onError` sengaja di luar penjaga: keduanya
+    // selalu berjalan supaya kunci dilepas, lalu `jawabanBasi` menyaring sekolah dan sesi.
+    ...jagaMutasiSesi({
+      mutationFn: async ({ sekolahId, fiturKey, enabled, confirm, masihSah }) => {
+        const response = await axiosInstance.put(
+          `/api/v1/super-admin/fitur-tambahan/${sekolahId}/fitur/${fiturKey}`,
+          { enabled, confirm },
+          { sesiMasihSama: masihSah },
+        );
+        return response.data;
+      },
+    }),
     onSuccess: (response, variables) => {
+      lepasKunci(variables);
+      if (jawabanBasi(variables)) {
+        // Perubahan di sekolah sebelumnya sudah tersimpan: hanya datanya yang ditandai usang. Jawaban sesi lama tidak
+        // boleh menyentuh cache sama sekali.
+        if (!response.peringatan && variables.masihSah?.() !== false) {
+          queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", variables.sekolahId] });
+        }
+        return;
+      }
+
       // Deaktivasi tahap pertama — belum benar-benar dieksekusi backend,
       // cuma preview dampak. Buka dialog, jangan invalidate query (belum
       // ada yang berubah).
       if (response.peringatan) {
         setTogglingKey(null);
         setConfirmDialog({
+          sekolahId: variables.sekolahId ?? safeId,
+          masihSah: variables.masihSah,
           fiturKey: variables.fiturKey,
+          rincianKantin: variables.fiturKey === KUNCI_FITUR_KANTIN ? rincianDampakKantin(response) : null,
           ...isiKonfirmasiNonaktif(variables.fiturKey, response.pesan, kunciFiturDikenal(fiturList)),
           jumlahJurusanAktif: response.jumlah_jurusan_aktif,
           jumlahKepalaJurusanAktif: response.jumlah_kepala_jurusan_aktif,
@@ -124,10 +175,19 @@ const FiturTambahanEdit = () => {
         pesanFiturServer(response.msg, "Fitur berhasil diperbarui", kunciFiturDikenal(fiturList, variables.fiturKey)),
         response.kurang?.length > 0,
       );
-      queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", safeId] });
+      queryClient.invalidateQueries({ queryKey: ["fitur-sekolah", variables.sekolahId ?? safeId] });
     },
     onError: (err, variables) => {
+      lepasKunci(variables);
+      if (jawabanBasi(variables)) return;
       setTogglingKey(null);
+      const mandiri = pesanSekolahMandiri(err);
+      if (mandiri) {
+        // Tidak ada yang dapat dikonfirmasi lagi, dan pesannya tidak boleh tertutup dialog.
+        setConfirmDialog(null);
+        tampilkanGalat(mandiri);
+        return;
+      }
       const data = err?.response?.data;
       const dikenal = kunciFiturDikenal(fiturList, variables?.fiturKey, data?.missing_dependencies, data?.blocking_dependents);
       const parts = [
@@ -151,24 +211,44 @@ const FiturTambahanEdit = () => {
     tampilkanGalat("");
   };
 
-  const handleToggle = (fiturKey, nextEnabled) => {
+  const kirim = (variables) => {
+    // Callback dari render sekolah sebelumnya tidak mengirim apa pun.
+    if (variables.sekolahId !== sekolahKini.current) return;
+    const kunci = `${variables.sekolahId}:${variables.fiturKey}`;
+    if (terkirim.current.has(kunci)) return;
+    terkirim.current.add(kunci);
     bersihkanPesan();
-    setTogglingKey(fiturKey);
-    toggleMutation.mutate({ fiturKey, enabled: nextEnabled, confirm: false });
+    setTogglingKey(variables.fiturKey);
+    toggleMutation.mutate(variables);
   };
 
+  const handleToggle = (fiturKey, nextEnabled) => {
+    kirim({ sekolahId: safeId, fiturKey, enabled: nextEnabled, confirm: false, masihSah: rekamSesi() });
+  };
+
+  // Dialog hanya berlaku untuk sekolah yang pratinjaunya ia tampilkan.
+  const dialog = confirmDialog?.sekolahId === safeId ? confirmDialog : null;
+
   const handleConfirmDeactivate = () => {
-    if (!confirmDialog) return;
-    bersihkanPesan();
-    setTogglingKey(confirmDialog.fiturKey);
-    toggleMutation.mutate({
-      fiturKey: confirmDialog.fiturKey,
+    if (!dialog) return;
+    if (dialog.masihSah?.() === false) {
+      setConfirmDialog(null);
+      return;
+    }
+    kirim({
+      sekolahId: dialog.sekolahId,
+      fiturKey: dialog.fiturKey,
       enabled: false,
       confirm: true,
+      masihSah: dialog.masihSah,
     });
   };
 
-  const handleCancelDialog = () => setConfirmDialog(null);
+  // Escape dan klik latar mengikuti tombol "Batal": dialog tidak ditutup selagi menyimpan.
+  const handleCancelDialog = () => {
+    if (toggleMutation.isPending) return;
+    setConfirmDialog(null);
+  };
 
   const handleCancel = () => navigate("/dashboard/super-admin/fitur-tambahan");
 
@@ -178,11 +258,13 @@ const FiturTambahanEdit = () => {
     return null;
   }
 
+  const saklarKantin = bacaSaklarKantin(data?.data, Boolean(pesanSekolahMandiri(queryError)));
+
   return (
     <PageContainer title="Kelola Fitur Sekolah" description="Kelola Fitur Tambahan Sekolah">
       <ParentCard title="Kelola Fitur Tambahan">
         <Alerts
-          error={error || (isError && queryError?.message)}
+          error={error || (isError && (pesanSekolahMandiri(queryError) || queryError?.message))}
           success={success}
           durasiSukses={suksesMenetap ? 0 : undefined}
           onTutupSukses={suksesMenetap ? () => tampilkanSukses("") : undefined}
@@ -197,21 +279,46 @@ const FiturTambahanEdit = () => {
         />
       </ParentCard>
 
-      <Dialog open={Boolean(confirmDialog)} onClose={handleCancelDialog} fullWidth maxWidth="sm">
+      <PengembalianSaldoTunai
+        key={safeId}
+        sekolahId={safeId}
+        saklar={saklarKantin}
+        versiSaklar={kantin?.updated_at}
+      />
+      {saklarKantin && <RiwayatPengembalianTunai key={`riwayat-${safeId}`} sekolahId={safeId} />}
+
+      <Dialog open={Boolean(dialog)} onClose={handleCancelDialog} fullWidth maxWidth="sm">
         <DialogTitle>Konfirmasi Nonaktifkan Fitur</DialogTitle>
         <DialogContent>
           <DialogContentText sx={{ mb: 2 }}>
-            {confirmDialog?.pesan}
+            {dialog?.pesan}
           </DialogContentText>
-          {confirmDialog?.tampilkanJurusan !== false && (
+          {dialog && dialog.tampilkanJurusan !== false && (
             <>
               <DialogContentText>
-                Jurusan aktif terdampak: <strong>{confirmDialog?.jumlahJurusanAktif ?? 0}</strong>
+                Jurusan aktif terdampak: <strong>{dialog.jumlahJurusanAktif ?? 0}</strong>
               </DialogContentText>
               <DialogContentText>
-                Kepala Jurusan ter-assign: <strong>{confirmDialog?.jumlahKepalaJurusanAktif ?? 0}</strong>
+                Kepala Jurusan ter-assign: <strong>{dialog.jumlahKepalaJurusanAktif ?? 0}</strong>
               </DialogContentText>
             </>
+          )}
+          {dialog?.rincianKantin && (
+            <>
+              {dialog.rincianKantin.map(({ kunci, label, nilai }) => (
+                <DialogContentText key={kunci}>
+                  {label}: <strong>{nilai}</strong>
+                </DialogContentText>
+              ))}
+              <DialogContentText variant="body2" sx={{ mt: 1 }}>
+                {KALIMAT_DOMPET_DIBEKUKAN}
+              </DialogContentText>
+            </>
+          )}
+          {dialog?.catatan && (
+            <DialogContentText sx={{ mt: 2 }}>
+              {dialog.catatan}
+            </DialogContentText>
           )}
         </DialogContent>
         <DialogActions>

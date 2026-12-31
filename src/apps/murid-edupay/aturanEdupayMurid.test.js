@@ -93,6 +93,7 @@ test('validasiBayarQrKantin & bangunPayloadBayarQr: mode nominal langsung dan mo
       kode_qr_kantin: KODE_KANTIN_VALID,
       pin: '123456',
       items: [{ menu_id: 2, jumlah: 2 }],
+      total_disetujui: 24000,
       idempotency_key: 'mpm-2',
     },
   );

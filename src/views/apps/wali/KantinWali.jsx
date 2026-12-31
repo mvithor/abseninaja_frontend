@@ -11,6 +11,8 @@ import { JudulHalaman, KartuWali, Kosong } from 'src/apps/wali/pantau/komponen';
 import BilahPilihAnak from 'src/apps/wali/pantau/BilahPilihAnak';
 import IsiKantin from 'src/apps/wali/kantin/IsiKantin';
 import PengembalianSaldoWali from 'src/apps/wali/kantin/PengembalianSaldoWali';
+import PengembalianSaatMati from 'src/apps/kantin-gerbang/PengembalianSaatMati';
+import { PESAN_KANTIN_MATI, semuaAnakMati } from 'src/apps/kantin-gerbang/aturanKantin';
 import 'src/apps/wali/dasbor/beranda.css';
 import 'src/apps/wali/kehadiran/kehadiran.css';
 import 'src/apps/wali/kantin/kantin.css';
@@ -21,17 +23,25 @@ const KantinWali = () => {
   const modeTerbatasRefund =
     terbatasDariSesi ||
     (error?.response?.status === 403 && error?.response?.data?.kode === 'AKSES_TERBATAS_REFUND');
+  // Hanya `false` dari server yang menutup: tanpa dompet, isi saldo, atau batas harian untuk sekolah itu.
+  const semuaMati = list?.length > 0 && list.every((a) => a.kantinAktif === false);
+  const kantinTertutup = semuaMati || anak?.kantinAktif === false;
+  let sub = 'Saldo jajan, riwayat belanja, dan batas harian anak.';
+  if (modeTerbatasRefund) sub = 'Mode akses terbatas khusus pengembalian saldo murid lulus atau pindah.';
+  else if (kantinTertutup) sub = 'Layanan kantin belum tersedia. Pengembalian saldo, bila ada, tetap dapat diurus di halaman ini.';
+  // Panel pengembalian disaring hanya bila daftar anak sudah diketahui tanpa satu pun sekolah berkantin (termasuk tanpa
+  // anak berjalan). Selagi daftar itu dimuat panel ditahan, supaya tidak tampil lalu hilang.
+  const tanpaKantin = !modeTerbatasRefund && !(isError && !anak) && semuaAnakMati({ data: list });
+  let pengembalian = <PengembalianSaldoWali />;
+  if (!modeTerbatasRefund && isLoading) pengembalian = null;
+  else if (tanpaKantin) pengembalian = <PengembalianSaatMati />;
 
   return (
     <PageContainer title="Kantin · Orang Tua / Wali" description="Dompet kantin anak">
       <div className="bw hal" style={VARIABEL}>
         <JudulHalaman
           judul={modeTerbatasRefund ? 'Pengembalian Saldo Kantin' : 'Kantin'}
-          sub={
-            modeTerbatasRefund
-              ? 'Mode akses terbatas khusus pengembalian saldo murid lulus atau pindah.'
-              : 'Saldo jajan, riwayat belanja, dan batas harian anak.'
-          }
+          sub={sub}
         />
         {modeTerbatasRefund ? (
           <KartuWali>
@@ -47,6 +57,10 @@ const KantinWali = () => {
           <KartuWali>
             <Kosong ikon={IconToolsKitchen2}>Belum ada anak yang terhubung dengan akun ini. Silakan hubungi pihak sekolah.</Kosong>
           </KartuWali>
+        ) : semuaMati ? (
+          <KartuWali>
+            <Kosong ikon={IconToolsKitchen2}>{PESAN_KANTIN_MATI}</Kosong>
+          </KartuWali>
         ) : (
           <>
             <BilahPilihAnak
@@ -55,10 +69,16 @@ const KantinWali = () => {
               onPilih={setAnakId}
               kelas={anak.kelas?.nama}
             />
-            <IsiKantin key={anak.id} anak={anak} muatAnak={refetch} />
+            {anak.kantinAktif === false ? (
+              <KartuWali>
+                <Kosong ikon={IconToolsKitchen2}>Kantin belum diaktifkan untuk sekolah anak ini.</Kosong>
+              </KartuWali>
+            ) : (
+              <IsiKantin key={anak.id} anak={anak} muatAnak={refetch} />
+            )}
           </>
         )}
-        <PengembalianSaldoWali />
+        {pengembalian}
       </div>
     </PageContainer>
   );
