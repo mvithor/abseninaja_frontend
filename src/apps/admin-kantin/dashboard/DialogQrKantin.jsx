@@ -54,14 +54,19 @@ const DialogQrKantin = ({ buka, onTutup }) => {
       'img{width:280px;height:280px;display:block;margin:16px auto;}' +
       'h1{font-size:22px;margin:0 0 6px;}p{margin:4px 0;font-size:14px;}.kode{font-family:monospace;font-size:11px;word-break:break-all;margin-top:12px;}';
     doc.head.appendChild(style);
+    const adalahKoperasi = String(data.jenis_unit || 'KANTIN').toUpperCase() === 'KOPERASI';
     const kartu = doc.createElement('div');
     kartu.className = 'kartu';
     const sub = doc.createElement('p');
-    sub.textContent = 'EDUPAY KANTIN CASHLESS';
+    sub.textContent = adalahKoperasi ? 'EDUPAY KOPERASI SEKOLAH' : 'EDUPAY KANTIN CASHLESS';
     const judul = doc.createElement('h1');
     judul.textContent = data.nama_kantin || 'Unit Kantin';
     const lokasi = doc.createElement('p');
-    lokasi.textContent = data.lokasi ? `Lokasi: ${data.lokasi}` : 'Scan QR ini dari E-Wallet Murid untuk membayar';
+    lokasi.textContent = data.lokasi
+      ? `Lokasi: ${data.lokasi}`
+      : adalahKoperasi
+        ? 'Belanja Koperasi tidak memotong limit makan siang (mendukung Saku Koperasi)'
+        : 'Scan QR ini dari E-Wallet Murid untuk membayar';
     const img = doc.createElement('img');
     img.src = data.qr_image_url;
     img.alt = `QR Pembayaran ${data.nama_kantin || 'Kantin'}`;

@@ -487,6 +487,7 @@ export const sasaranCairTabunganSemester = ({ siswaId = '', sakuId, kodeBank, no
 export const validasiBuatKegiatan = ({
   nama_kegiatan,
   jenis_kegiatan = 'KEGIATAN_LAINNYA',
+  kelas_id = '',
   nominal_tagihan,
   batas_bayar = '',
   catatan = '',
@@ -498,6 +499,12 @@ export const validasiBuatKegiatan = ({
   const jenis = String(jenis_kegiatan ?? '').trim().toUpperCase();
   if (!JENIS_KEGIATAN_SAH.has(jenis)) {
     return 'Pilih jenis kegiatan yang valid.';
+  }
+  if (kelas_id !== '' && kelas_id !== null && kelas_id !== undefined) {
+    const kId = Number(kelas_id);
+    if (!Number.isInteger(kId) || kId <= 0) {
+      return 'Kelas sasaran tidak valid.';
+    }
   }
   const teksNom = String(nominal_tagihan ?? '').trim();
   if (!teksNom || !/^\d+$/.test(teksNom)) {
@@ -675,4 +682,44 @@ export const validasiCairkanTabunganSemester = ({
     return `Catatan maksimal ${BATAS_KANTIN.CATATAN_MAX} karakter.`;
   }
   return '';
+};
+
+// ---------------- Operasional Polish: Ambang Saldo Menipis & Ringkasan Bulanan ----------------
+
+export const MAKS_AMBANG_SALDO_MENIPIS = 1_000_000;
+
+export const validasiAmbangSaldoMenipis = (nilai) => {
+  const teks = String(nilai ?? '').trim();
+  if (teks === '') return 'Masukkan nominal ambang peringatan (0 untuk menonaktifkan).';
+  if (!/^\d+$/.test(teks)) return 'Ambang peringatan saldo menipis harus berupa angka bulat rupiah.';
+  const angka = Number(teks);
+  if (!Number.isSafeInteger(angka) || angka < 0 || angka > MAKS_AMBANG_SALDO_MENIPIS) {
+    return `Ambang peringatan saldo menipis harus antara Rp 0 dan ${formatRupiah(MAKS_AMBANG_SALDO_MENIPIS)}.`;
+  }
+  return '';
+};
+
+export const validasiBulanRingkasan = (bulan) => {
+  if (bulan === null || bulan === undefined || String(bulan).trim() === '') return '';
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(bulan).trim())) {
+    return 'Format bulan harus YYYY-MM (contoh: 2026-12).';
+  }
+  return '';
+};
+
+const NAMA_BULAN_ID = Object.freeze([
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+]);
+
+export const formatLabelBulan = (bulan) => {
+  const cocok = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(bulan || '').trim());
+  if (!cocok) return String(bulan || '-');
+  return `${NAMA_BULAN_ID[Number(cocok[2]) - 1]} ${cocok[1]}`;
+};
+
+export const bulanSaatIni = (now = new Date()) => {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
 };

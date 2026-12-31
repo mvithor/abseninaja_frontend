@@ -27,7 +27,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { IconAlertTriangle, IconCheck, IconEdit } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCheck, IconDownload, IconEdit } from '@tabler/icons-react';
+import { unduhCsvKantin } from 'src/apps/admin-kantin/eksporCsvKantin';
 import Alerts from 'src/components/alerts/Alerts';
 import PageContainer from 'src/components/container/PageContainer';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
@@ -66,7 +67,7 @@ import {
   UbahStatusPencairanDialog,
 } from 'src/apps/admin-sekolah/kantin/keuangan/PencairanDialogs';
 import ProgramKegiatanSekolahSection from 'src/apps/admin-sekolah/kantin/keuangan/ProgramKegiatanSekolahSection';
-import { validasiPengaturanJendelaTabungan } from 'src/apps/murid-edupay/aturanEdupayMurid';
+import { validasiAmbangSaldoMenipis, validasiPengaturanJendelaTabungan } from 'src/apps/murid-edupay/aturanEdupayMurid';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import DialogSudahBerhasil from 'src/apps/admin-kantin/DialogSudahBerhasil';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
@@ -288,7 +289,9 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
 
   const topupTunaiDitutup = pengaturanQuery.data?.topup_tunai_ditutup === true;
   const jendelaTabunganAktif = pengaturanQuery.data?.jendela_cair_tabungan_aktif === true;
+  const ambangSaldoServer = pengaturanQuery.data?.ambang_saldo_menipis ?? 10000;
   const [catatanJendela, setCatatanJendela] = useState('');
+  const [ambangInput, setAmbangInput] = useState('');
   // Selagi isi saldo daring belum dirilis, bagian ini hanya untuk membuka lagi isi saldo tunai yang terlanjur ditutup.
   const tampilPengaturanTunai = isiSaldoDaring || topupTunaiDitutup || pengaturanQuery.isError;
   const ubahTopupTunai = (ditutup) => {
@@ -306,6 +309,15 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
       jendela_cair_tabungan_aktif: aktif,
       ...(teksCatatan ? { jendela_cair_tabungan_catatan: teksCatatan } : {}),
     });
+  };
+  const simpanAmbangSaldo = () => {
+    const nilai = ambangInput.trim();
+    const galat = validasiAmbangSaldoMenipis(nilai);
+    if (galat) {
+      setError(galat);
+      return;
+    }
+    pengaturanMutation.mutate({ ambang_saldo_menipis: Math.trunc(Number(nilai)) });
   };
 
   const unitList = unitQuery.data?.items || [];
@@ -438,6 +450,27 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
                 </Button>
               </Stack>
             )}
+            {!pengaturanQuery.isError && (
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }} sx={{ mt: 2 }}>
+                <TextField
+                  size="small"
+                  label="Ambang pengingat saldo menipis ke wali (Rp, 0 = nonaktif)"
+                  placeholder={`Saat ini: ${formatRupiah(ambangSaldoServer)}`}
+                  value={ambangInput}
+                  onChange={(e) => setAmbangInput(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                  inputProps={{ inputMode: 'numeric' }}
+                  sx={{ flex: 1 }}
+                />
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={pengaturanMutation.isPending || ambangInput.trim() === ''}
+                  onClick={simpanAmbangSaldo}
+                >
+                  Simpan ambang
+                </Button>
+              </Stack>
+            )}
           </section>
 
           {/* Program & Tagihan Kegiatan Resmi Sekolah (Tahap 3) */}
@@ -545,6 +578,29 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
 
                 {/* Rincian Saldo Mengendap per Unit Kantin */}
                 {rincianKantin.length > 0 && (
+                  <>
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<IconDownload size={15} />}
+                      onClick={() =>
+                        unduhCsvKantin({
+                          namaBerkas: 'rekap-omzet-unit-kantin.csv',
+                          kolom: [
+                            { label: 'Unit Kantin', ambil: (r) => r.nama_kantin },
+                            { label: 'Belanja Netto', ambil: (r) => (r.total_belanja ?? 0) - (r.total_reversal ?? 0) },
+                            { label: 'Total Dicairkan', ambil: (r) => r.total_pencairan_aktif ?? 0 },
+                            { label: 'Saldo Mengendap', ambil: (r) => r.saldo_mengendap_tercatat ?? 0 },
+                            { label: 'Selisih', ambil: (r) => r.selisih ?? 0 },
+                          ],
+                          baris: rincianKantin,
+                        })
+                      }
+                    >
+                      Unduh CSV Omzet Unit
+                    </Button>
+                  </Box>
                   <TableContainer>
                     <Table>
                       <TableHead>
@@ -600,6 +656,7 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
                       </TableBody>
                     </Table>
                   </TableContainer>
+                  </>
                 )}
               </Stack>
             )}
@@ -612,6 +669,30 @@ const KeuanganSekolahPage = ({ isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }) => {
                 <h2>Riwayat pencairan dana kantin</h2>
                 <p>Pencairan manual oleh sekolah maupun penarikan mandiri pedagang melalui Payment Gateway.</p>
               </div>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<IconDownload size={15} />}
+                disabled={items.length === 0}
+                onClick={() =>
+                  unduhCsvKantin({
+                    namaBerkas: 'riwayat-pencairan-kantin.csv',
+                    kolom: [
+                      { label: 'Waktu', ambil: (r) => formatWaktu(r.dibuat_pada, timeZone) },
+                      { label: 'Kode Pencairan', ambil: (r) => r.kode_pencairan },
+                      { label: 'Unit Kantin', ambil: (r) => r.kantin?.nama_kantin || '-' },
+                      { label: 'Metode', ambil: (r) => r.metode_pencairan },
+                      { label: 'Nominal', ambil: (r) => r.nominal },
+                      { label: 'Status', ambil: (r) => metaStatusPencairan(r.status).label },
+                      { label: 'Referensi', ambil: (r) => r.referensi_eksternal || '' },
+                      { label: 'Catatan', ambil: (r) => r.catatan || '' },
+                    ],
+                    baris: items,
+                  })
+                }
+              >
+                Unduh CSV Pencairan
+              </Button>
             </div>
             <div className="ktn-bilah">
               <div className="ktn-bilah-kiri">

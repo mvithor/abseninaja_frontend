@@ -24,10 +24,12 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { IconBuildingBank, IconCalendarEvent, IconEye, IconPlus } from '@tabler/icons-react';
+import { IconBuildingBank, IconCalendarEvent, IconDownload, IconEye, IconPlus } from '@tabler/icons-react';
 import CustomFormLabel from 'src/components/forms/theme-elements/CustomFormLabel';
 import CustomOutlinedInput from 'src/components/forms/theme-elements/CustomOutlinedInput';
 import CustomSelect from 'src/components/forms/theme-elements/CustomSelect';
+import { opsiKelas } from 'src/apps/admin-sekolah/data-sekolah/kueri';
+import { unduhCsvKantin } from 'src/apps/admin-kantin/eksporCsvKantin';
 import useKirimSekali from 'src/apps/admin-kantin/useKirimSekali';
 import useMutasiUang from 'src/apps/admin-kantin/useMutasiUang';
 import { OPSI_MUTASI_TANPA_JEDA, useKunciHasilTidakPasti } from 'src/utils/hasilTidakPasti';
@@ -63,10 +65,14 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
   const [bukaBuat, setBukaBuat] = useState(false);
   const [namaKegiatan, setNamaKegiatan] = useState('');
   const [jenisKegiatan, setJenisKegiatan] = useState('STUDY_TOUR');
+  const [kelasIdBuat, setKelasIdBuat] = useState('');
   const [nominalTagihan, setNominalTagihan] = useState('');
   const [batasBayar, setBatasBayar] = useState('');
   const [catatanBuat, setCatatanBuat] = useState('');
   const [galatBuat, setGalatBuat] = useState('');
+
+  const kelasQuery = useQuery({ ...opsiKelas, enabled: bukaBuat });
+  const daftarKelas = kelasQuery.data || [];
 
   // Dialog detail pembayar & riwayat pencairan
   const [detailId, setDetailId] = useState(null);
@@ -157,6 +163,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
     const err = validasiBuatKegiatan({
       nama_kegiatan: namaKegiatan,
       jenis_kegiatan: jenisKegiatan,
+      kelas_id: kelasIdBuat,
       nominal_tagihan: nominalTagihan,
       batas_bayar: batasBayar,
       catatan: catatanBuat,
@@ -170,6 +177,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
     buatMut.mutate({
       nama_kegiatan: namaKegiatan.trim(),
       jenis_kegiatan: jenisKegiatan,
+      ...(kelasIdBuat ? { kelas_id: Number(kelasIdBuat) } : {}),
       nominal_tagihan: Math.trunc(Number(nominalTagihan)),
       ...(batasBayar ? { batas_bayar: new Date(batasBayar).toISOString() } : {}),
       ...(catatanBersih ? { catatan: catatanBersih } : {}),
@@ -225,6 +233,7 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
           onClick={() => {
             setNamaKegiatan('');
             setJenisKegiatan('STUDY_TOUR');
+            setKelasIdBuat('');
             setNominalTagihan('');
             setBatasBayar('');
             setCatatanBuat('');
@@ -390,6 +399,25 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
                 </CustomSelect>
               </Box>
               <Box>
+                <CustomFormLabel htmlFor="keg-kelas" sx={{ mt: 0 }}>
+                  Kelas Sasaran (Opsional)
+                </CustomFormLabel>
+                <CustomSelect
+                  id="keg-kelas"
+                  displayEmpty
+                  value={kelasIdBuat}
+                  onChange={(e) => setKelasIdBuat(e.target.value)}
+                  fullWidth
+                >
+                  <MenuItem value="">Seluruh Murid Sekolah</MenuItem>
+                  {daftarKelas.map((k) => (
+                    <MenuItem key={k.id} value={String(k.id)}>
+                      {k.nama_kelas}
+                    </MenuItem>
+                  ))}
+                </CustomSelect>
+              </Box>
+              <Box>
                 <CustomFormLabel htmlFor="keg-nominal" sx={{ mt: 0 }}>
                   Nominal Tagihan per Murid (Rp)
                 </CustomFormLabel>
@@ -533,7 +561,31 @@ const ProgramKegiatanSekolahSection = ({ userId, timeZone, onSukses, onGalat, on
             </Stack>
           )}
         </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
+        <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
+          {(detailQuery.data?.pembayaran || []).length > 0 && (
+            <Button
+              variant="outlined"
+              startIcon={<IconDownload size={16} />}
+              onClick={() =>
+                unduhCsvKantin({
+                  namaBerkas: `pembayar-${detailQuery.data?.kegiatan?.kode_kegiatan || 'kegiatan'}.csv`,
+                  kolom: [
+                    { label: 'No', ambil: (_, i) => i + 1 },
+                    { label: 'Waktu Bayar', ambil: (b) => formatWaktu(b.dibuat_pada, timeZone) },
+                    { label: 'Kode Bayar', ambil: (b) => b.kode_bayar || '-' },
+                    { label: 'Nama Murid', ambil: (b) => b.siswa?.nama || '-' },
+                    { label: 'NISN', ambil: (b) => b.siswa?.nis || '-' },
+                    { label: 'Kelas', ambil: (b) => b.siswa?.kelas || '-' },
+                    { label: 'Pembayar', ambil: (b) => (b.peran_pembayar === 'WALI_UTAMA' ? 'Wali Utama' : 'Murid') },
+                    { label: 'Nominal', ambil: (b) => b.nominal },
+                  ],
+                  baris: detailQuery.data.pembayaran,
+                })
+              }
+            >
+              Unduh CSV Pembayar
+            </Button>
+          )}
           <Button onClick={() => setDetailId(null)}>Tutup</Button>
         </DialogActions>
       </Dialog>

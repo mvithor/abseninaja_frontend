@@ -20,6 +20,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
+import { IconPrinter } from '@tabler/icons-react';
 import { formatRupiah, formatWaktu, metaJenisTransaksi } from '../kantin';
 
 const BarisInfo = ({ label, nilai }) => (
@@ -63,6 +64,71 @@ const StrukTransaksiDialog = ({
 }) => {
   const jenis = metaJenisTransaksi(transaksi?.jenis_transaksi, transaksi?.tipe_mutasi);
   const items = Array.isArray(transaksi?.items) ? transaksi.items : [];
+
+  const handleCetakStruk = () => {
+    if (!transaksi) return;
+    const jendela = window.open('', '_blank', 'width=360,height=640');
+    if (!jendela) return;
+    const doc = jendela.document;
+    doc.title = `Struk ${transaksi.kode_transaksi || 'EduPay'}`;
+    const style = doc.createElement('style');
+    style.textContent =
+      '@page{size:80mm auto;margin:4mm;}' +
+      'body{font-family:Consolas,"Courier New",monospace;font-size:12px;margin:0;padding:8px;max-width:300px;}' +
+      'h1{font-size:14px;text-align:center;margin:0 0 4px;}' +
+      '.tengah{text-align:center;margin:2px 0;}' +
+      '.garis{border-top:1px dashed currentColor;margin:8px 0;}' +
+      '.baris{display:flex;justify-content:space-between;gap:8px;margin:3px 0;}' +
+      '.tebal{font-weight:700;}';
+    doc.head.appendChild(style);
+    const tambahBaris = (parent, kiri, kanan, tebal = false) => {
+      const div = doc.createElement('div');
+      div.className = tebal ? 'baris tebal' : 'baris';
+      const s1 = doc.createElement('span');
+      s1.textContent = kiri;
+      const s2 = doc.createElement('span');
+      s2.textContent = kanan;
+      div.append(s1, s2);
+      parent.appendChild(div);
+    };
+    const tambahGaris = (parent) => {
+      const hr = doc.createElement('div');
+      hr.className = 'garis';
+      parent.appendChild(hr);
+    };
+    const h1 = doc.createElement('h1');
+    h1.textContent = transaksi.kantin?.nama_kantin || 'EDUPAY KANTIN SEKOLAH';
+    const sub1 = doc.createElement('div');
+    sub1.className = 'tengah';
+    sub1.textContent = transaksi.kode_transaksi || '-';
+    const sub2 = doc.createElement('div');
+    sub2.className = 'tengah';
+    sub2.textContent = formatWaktu(transaksi.dibuat_pada, timeZone);
+    doc.body.append(h1, sub1, sub2);
+    tambahGaris(doc.body);
+    if (transaksi.siswa) {
+      tambahBaris(doc.body, 'Murid', transaksi.siswa.nama || '-');
+      if (transaksi.siswa.nis) tambahBaris(doc.body, 'NISN', String(transaksi.siswa.nis));
+    }
+    tambahBaris(doc.body, 'Jenis', jenis.label);
+    if (items.length > 0) {
+      tambahGaris(doc.body);
+      for (const it of items) {
+        tambahBaris(doc.body, `${it.nama_menu_snapshot} x${it.jumlah}`, formatRupiah(it.subtotal));
+      }
+    }
+    tambahGaris(doc.body);
+    tambahBaris(doc.body, 'Total', `${jenis.tanda}${formatRupiah(transaksi.nominal)}`, true);
+    tambahBaris(doc.body, 'Saldo Akhir', formatRupiah(transaksi.saldo_sesudah));
+    if (transaksi.catatan) tambahBaris(doc.body, 'Catatan', transaksi.catatan);
+    tambahGaris(doc.body);
+    const tutup = doc.createElement('div');
+    tutup.className = 'tengah';
+    tutup.textContent = 'Terima kasih - EduPay Cashless';
+    doc.body.appendChild(tutup);
+    jendela.focus();
+    jendela.print();
+  };
 
   return (
     <Dialog open={buka} onClose={onTutup} maxWidth="sm" fullWidth aria-labelledby="judul-struk-kantin">
@@ -157,8 +223,13 @@ const StrukTransaksiDialog = ({
           </Stack>
         )}
       </DialogContent>
-      <DialogActions sx={{ gap: 1 }}>
+      <DialogActions sx={{ gap: 1, flexWrap: 'wrap' }}>
         {aksiTambahan}
+        {transaksi && !isLoading && (
+          <Button onClick={handleCetakStruk} variant="outlined" startIcon={<IconPrinter size={16} />}>
+            Cetak Struk
+          </Button>
+        )}
         <Button onClick={onTutup} variant="contained">
           Tutup
         </Button>

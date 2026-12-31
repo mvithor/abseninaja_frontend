@@ -108,3 +108,6 @@ export const bayarKegiatanMurid = async ({ kegiatanId, payload }) =>
   (await klienMurid.post(`${BASIS_MURID_KANTIN}/kegiatan/${kegiatanId}/bayar`, payload, {
     headers: { 'Idempotency-Key': payload.idempotency_key },
   })).data;
+
+export const ambilRingkasanBulananMurid = async (params = {}) =>
+  (await klienMurid.get(`${BASIS_MURID_KANTIN}/ringkasan-bulanan`, { params })).data.data;

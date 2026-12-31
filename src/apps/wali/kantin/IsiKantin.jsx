@@ -13,6 +13,7 @@ import RingkasanDompet from './RingkasanDompet';
 import Riwayat from './Riwayat';
 import SakuAnakWali from './SakuAnakWali';
 import KegiatanAnakWali from './KegiatanAnakWali';
+import RingkasanBulananWali from './RingkasanBulananWali';
 import { pesanBaca } from './dataKantin';
 import { useDompetAnak } from './useKantinWali';
 import './kantin.css';
@@ -70,6 +71,9 @@ const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }
           muatAnak={muatAnak}
           onNotifikasi={setNotifikasi}
         />
+      )}
+      {data.dompet && (
+        <RingkasanBulananWali siswaId={anak.id} muatAnak={muatAnak} />
       )}
       {data.dompet && (
         <Riwayat siswaId={anak.id} zona={zona} daftarKantin={data.daftar_kantin} muatAnak={muatAnak} onPilih={setTransaksi} />
