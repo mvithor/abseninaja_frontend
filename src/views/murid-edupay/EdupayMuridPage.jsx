@@ -35,6 +35,7 @@ import {
   IconKey,
   IconLogout,
   IconMinus,
+  IconPigMoney,
   IconPlus,
   IconQrcode,
   IconReceipt,
@@ -91,6 +92,7 @@ import {
   simpanPinMurid,
   terbitkanQrBayarMurid,
 } from 'src/apps/murid-edupay/apiEdupayMurid';
+import TabSakuMurid from 'src/apps/murid-edupay/TabSakuMurid';
 
 const KUNCI_MURID = Object.freeze({
   dompet: 'edupay-murid-dompet',
@@ -213,7 +215,7 @@ const EdupayMuridPage = () => {
   const riwayatQuery = useQuery({
     queryKey: [KUNCI_MURID.riwayat, sesi?.email, filterJenis],
     queryFn: () => ambilRiwayatMurid({ page: 1, limit: 30, ...(filterJenis ? { jenis_transaksi: filterJenis } : {}) }),
-    enabled: Boolean(sesi?.accessToken) && tabAktif === 3,
+    enabled: Boolean(sesi?.accessToken) && tabAktif === 4,
   });
 
   const detailTrxQuery = useQuery({
@@ -225,7 +227,7 @@ const EdupayMuridPage = () => {
   const menuKantinQuery = useQuery({
     queryKey: [KUNCI_MURID.menu, sesi?.email, kantinMenuId],
     queryFn: () => ambilMenuKantinMurid(kantinMenuId, { is_tersedia: true, page: 1, limit: 50 }),
-    enabled: Boolean(sesi?.accessToken) && Boolean(kantinMenuId) && tabAktif === 2,
+    enabled: Boolean(sesi?.accessToken) && Boolean(kantinMenuId) && tabAktif === 3,
   });
 
   const sasaranMpmAktif = infoQrKantin?.kode_qr_kantin
@@ -603,10 +605,14 @@ const EdupayMuridPage = () => {
                 <Grid container spacing={2} alignItems="center">
                   <Grid size={{ xs: 12, sm: 6 }}>
                     <Typography variant="caption" color="text.secondary">
-                      Saldo Dompet EduPay
+                      Saku Utama (Jajan Kantin)
                     </Typography>
                     <Typography variant="h3" fontWeight={700} color="primary.main">
                       {formatRupiah(dompet?.saldo ?? 0)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                      Total di Saku: <strong>{formatRupiah(dataDompet?.total_saldo_saku ?? 0)}</strong>
+                      {' · '}Total Dana: <strong>{formatRupiah(dataDompet?.total_saldo_keseluruhan ?? dompet?.saldo ?? 0)}</strong>
                     </Typography>
                     <Stack direction="row" spacing={0.75} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
                       <Chip size="small" label={statusDompet.label} color={statusDompet.color} />
@@ -650,6 +656,7 @@ const EdupayMuridPage = () => {
                 >
                   <Tab icon={<IconScan size={18} />} iconPosition="start" label="Scan QR Kantin" />
                   <Tab icon={<IconQrcode size={18} />} iconPosition="start" label="QR Bayar ke Kasir" />
+                  <Tab icon={<IconPigMoney size={18} />} iconPosition="start" label="Saku (Pockets)" />
                   <Tab icon={<IconToolsKitchen2 size={18} />} iconPosition="start" label="Katalog Menu" />
                   <Tab icon={<IconReceipt size={18} />} iconPosition="start" label="Riwayat & Struk" />
                   <Tab icon={<IconKey size={18} />} iconPosition="start" label="Keamanan PIN" />
@@ -961,8 +968,20 @@ const EdupayMuridPage = () => {
                 </section>
               )}
 
-              {/* TAB 2: KATALOG MENU KANTIN */}
+              {/* TAB 2: SAKU PENYISIHAN (POCKETS) */}
               {tabAktif === 2 && (
+                <TabSakuMurid
+                  sesi={sesi}
+                  murid={murid}
+                  dompet={dompet}
+                  timeZone={timeZone}
+                  onSegarkanDompet={segarkanDompetDanRiwayat}
+                  onSesiHabis401={akhiriSesiKarena401}
+                />
+              )}
+
+              {/* TAB 3: KATALOG MENU KANTIN */}
+              {tabAktif === 3 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>
@@ -1025,8 +1044,8 @@ const EdupayMuridPage = () => {
                 </section>
               )}
 
-              {/* TAB 3: RIWAYAT TRANSAKSI & STRUK */}
-              {tabAktif === 3 && (
+              {/* TAB 4: RIWAYAT TRANSAKSI & STRUK */}
+              {tabAktif === 4 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>
@@ -1118,8 +1137,8 @@ const EdupayMuridPage = () => {
                 </section>
               )}
 
-              {/* TAB 4: KEAMANAN PIN */}
-              {tabAktif === 4 && (
+              {/* TAB 5: KEAMANAN PIN */}
+              {tabAktif === 5 && (
                 <section className="ktn-kartu">
                   <div className="ktn-kartu-judul">
                     <div>

@@ -78,3 +78,25 @@ export const cekQrKantinMurid = async (kodeQr) =>
 
 export const bayarQrKantinMurid = async (payload) =>
   (await klienMurid.post(`${BASIS_MURID_KANTIN}/bayar-qr`, payload)).data;
+
+export const ambilDaftarSakuMurid = async () =>
+  (await klienMurid.get(`${BASIS_MURID_KANTIN}/saku`)).data.data;
+
+export const ambilMutasiSakuMurid = async (params = {}) =>
+  (await klienMurid.get(`${BASIS_MURID_KANTIN}/saku/mutasi`, { params })).data.data;
+
+export const buatSakuMurid = async (payload) =>
+  (await klienMurid.post(`${BASIS_MURID_KANTIN}/saku`, payload)).data;
+
+export const ubahSakuMurid = async ({ sakuId, payload }) =>
+  (await klienMurid.put(`${BASIS_MURID_KANTIN}/saku/${sakuId}`, payload)).data;
+
+export const pindahDanaSakuMurid = async ({ sakuId, payload }) =>
+  (await klienMurid.post(`${BASIS_MURID_KANTIN}/saku/${sakuId}/pindah`, payload, {
+    headers: { 'Idempotency-Key': payload.idempotency_key },
+  })).data;
+
+export const tutupSakuMurid = async ({ sakuId, payload }) =>
+  (await klienMurid.post(`${BASIS_MURID_KANTIN}/saku/${sakuId}/tutup`, payload, {
+    headers: payload?.idempotency_key ? { 'Idempotency-Key': payload.idempotency_key } : undefined,
+  })).data;

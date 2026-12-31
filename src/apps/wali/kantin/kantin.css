@@ -56,7 +56,22 @@
 .bw .row.knrfd-row .knjml.knrfd-aksi{max-width:280px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .bw .row.knrfd-row .knjml.knrfd-aksi small{white-space:normal}
 
+/* EduPay Pockets / Saku Penyisihan Anak */
+.bw .knsaku{display:flex;flex-direction:column;gap:14px}
+.bw .knsaku h3{margin:0;font-size:17px}
+.bw .knsaku-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.bw .knsaku-card{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--gr);border-radius:var(--r-btn);background:var(--kp)}
+.bw .knsaku-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.bw .knsaku-nama{font-size:15px;color:var(--t9);overflow-wrap:anywhere}
+.bw .knsaku-saldo{font-size:20px;font-variant-numeric:tabular-nums;color:var(--m600,var(--m500))}
+.bw .knsaku-target{display:flex;flex-direction:column;gap:4px}
+.bw .knsaku-target .pg{height:6px;border-radius:4px}
+.bw .knsaku-aksi{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.bw .knsaku-aksi .btn-s{min-height:36px;padding:0 12px;font-size:13px}
+.bw .knnominal input[type='text']{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--t4);border-radius:var(--r-btn);background:var(--kp);color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif;box-sizing:border-box}
+
 @media (max-width:720px){
+.bw .knsaku-grid{grid-template-columns:minmax(0,1fr)}
 .bw .kndompet{grid-template-columns:minmax(0,1fr);gap:20px}
 .bw .knhari{padding:20px 0 0;border-left:0;border-top:1px solid var(--gr)}
 .bw .knkaki .btn-s,.bw .knkaki .btn-p{width:100%}

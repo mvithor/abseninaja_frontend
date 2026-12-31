@@ -2,16 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   KUNCI_SESI_MURID,
+  MAKS_SAKU_AKTIF_PER_DOMPET,
   bacaSesiMurid,
   bangunPayloadBayarQr,
+  bangunPayloadSimpanSaku,
   hapusSesiMurid,
   hitungSisaDetik,
+  labelJenisMutasiSaku,
+  labelKategoriSaku,
   sasaranBayarQrMurid,
+  sasaranPindahDanaSaku,
   simpanSesiMurid,
   validasiAturPinMurid,
   validasiBayarQrKantin,
   validasiBuatQrCpm,
   validasiMasukMurid,
+  validasiPindahDanaSaku,
+  validasiSimpanSaku,
+  validasiTutupSaku,
 } from './aturanEdupayMurid.js';
 
 const KODE_KANTIN_VALID = 'EDPKNT1.10.5.AbCdEfGhIjKlMnOpQrStUv';
@@ -151,5 +159,83 @@ test('paritas keamanan klien: validasiMasukMurid, validasiBuatQrCpm, batas item 
   assert.notEqual(
     sasaranBayarQrMurid({ siswa_id: 'murid-a', kode_qr_kantin: KODE_KANTIN_VALID, nominal: 10000 }),
     sasaranBayarQrMurid({ siswa_id: 'murid-b', kode_qr_kantin: KODE_KANTIN_VALID, nominal: 10000 }),
+  );
+});
+
+test('paritas validasi EduPay Pockets (Saku): batas nama, kategori, target, maks 6, duplikat, kunci wali, dan PIN', () => {
+  const now = new Date('2027-01-05T02:00:00.000Z');
+  const dompetAktif = { is_aktif: true, punya_pin: true, saldo: 50000, terkunci_sampai: null };
+  const sakuBebas = { id: 1, nama_saku: 'Tabungan LKS', kategori: 'KOPERASI', saldo: 20000, dikunci_wali: false };
+  const sakuTerkunci = { id: 2, nama_saku: 'Study Tour', kategori: 'KEGIATAN', saldo: 30000, dikunci_wali: true };
+
+  // Validasi buat / ubah saku (1:1 dengan skema.js & layanan-saku.js)
+  assert.match(validasiSimpanSaku({ namaSaku: 'A', kategori: 'TABUNGAN' }), /2 sampai 60/);
+  assert.match(validasiSimpanSaku({ namaSaku: 'Tabungan', kategori: 'CRYPTO' }), /kategori saku/);
+  assert.match(validasiSimpanSaku({ namaSaku: 'Tabungan', kategori: 'TABUNGAN', targetNominal: '500' }), /Target nominal/);
+  assert.match(validasiSimpanSaku({ namaSaku: 'Tabungan', kategori: 'TABUNGAN', dikunciWali: true, peran: 'siswa' }), /Hanya wali utama/);
+  assert.equal(validasiSimpanSaku({ namaSaku: 'Tabungan', kategori: 'TABUNGAN', dikunciWali: true, peran: 'wali_utama' }), '');
+
+  const enamSaku = Array.from({ length: MAKS_SAKU_AKTIF_PER_DOMPET }, (_, i) => ({ id: i + 1, nama_saku: `Saku ${i + 1}` }));
+  assert.match(validasiSimpanSaku({ namaSaku: 'Saku Tujuh', kategori: 'TABUNGAN', daftarSakuAktif: enamSaku }), /Maksimal 6/);
+  assert.match(
+    validasiSimpanSaku({ namaSaku: '  tabungan   lks ', kategori: 'KOPERASI', daftarSakuAktif: [sakuBebas] }),
+    /sudah ada/,
+  );
+  // Ubah saku sendiri dengan nama sama diperbolehkan
+  assert.equal(
+    validasiSimpanSaku({ namaSaku: 'Tabungan LKS', kategori: 'KOPERASI', daftarSakuAktif: [sakuBebas], sakuIdDiedit: 1 }),
+    '',
+  );
+
+  // Payload tidak menyertakan dikunci_wali untuk murid
+  assert.deepEqual(
+    bangunPayloadSimpanSaku({ namaSaku: '  Kas   Kelas ', kategori: 'kegiatan', targetNominal: '100000', dikunciWali: true, peran: 'siswa' }),
+    { nama_saku: 'Kas Kelas', kategori: 'KEGIATAN', target_nominal: 100000 },
+  );
+  assert.deepEqual(
+    bangunPayloadSimpanSaku({ namaSaku: 'Study Tour', kategori: 'KEGIATAN', targetNominal: '', dikunciWali: true, peran: 'wali_utama' }),
+    { nama_saku: 'Study Tour', kategori: 'KEGIATAN', target_nominal: null, dikunci_wali: true },
+  );
+
+  // Validasi pindah dana saku: murid boleh ISI_SAKU ke saku terkunci, dilarang TARIK_SAKU dari saku terkunci
+  assert.equal(
+    validasiPindahDanaSaku({ arah: 'ISI_SAKU', nominal: '15000', saku: sakuTerkunci, saldoUtama: 50000, dompet: dompetAktif, peran: 'siswa', now }),
+    '',
+  );
+  assert.match(
+    validasiPindahDanaSaku({ arah: 'TARIK_SAKU', nominal: '5000', saku: sakuTerkunci, saldoUtama: 50000, pin: '123456', dompet: dompetAktif, peran: 'siswa', now }),
+    /dikunci oleh wali utama/,
+  );
+  // Wali utama boleh TARIK_SAKU dari saku terkunci tanpa PIN murid
+  assert.equal(
+    validasiPindahDanaSaku({ arah: 'TARIK_SAKU', nominal: '5000', saku: sakuTerkunci, saldoUtama: 50000, dompet: dompetAktif, peran: 'wali_utama', now }),
+    '',
+  );
+  // Murid TARIK_SAKU dari saku bebas wajib PIN 6 digit & cek saldo saku
+  assert.match(
+    validasiPindahDanaSaku({ arah: 'TARIK_SAKU', nominal: '5000', saku: sakuBebas, saldoUtama: 50000, pin: '', dompet: dompetAktif, peran: 'siswa', now }),
+    /6 digit/,
+  );
+  assert.match(
+    validasiPindahDanaSaku({ arah: 'TARIK_SAKU', nominal: '25000', saku: sakuBebas, saldoUtama: 50000, pin: '123456', dompet: dompetAktif, peran: 'siswa', now }),
+    /Saldo saku/,
+  );
+  assert.equal(
+    validasiPindahDanaSaku({ arah: 'TARIK_SAKU', nominal: '25000', saku: sakuBebas, saldoUtama: 0, pin: '123456', dompet: dompetAktif, peran: 'siswa', kirimUlang: true, now }),
+    '',
+  );
+
+  // Validasi tutup saku: murid dilarang menutup saku terkunci, wajib PIN bila bersaldo > 0, tanpa PIN bila saldo 0
+  assert.match(validasiTutupSaku({ saku: sakuTerkunci, pin: '123456', dompet: dompetAktif, peran: 'siswa', now }), /dikunci wali utama/);
+  assert.match(validasiTutupSaku({ saku: sakuBebas, pin: '', dompet: dompetAktif, peran: 'siswa', now }), /6 digit/);
+  assert.equal(validasiTutupSaku({ saku: { ...sakuBebas, saldo: 0 }, pin: '', dompet: dompetAktif, peran: 'siswa', now }), '');
+  assert.equal(validasiTutupSaku({ saku: sakuTerkunci, dompet: dompetAktif, peran: 'wali_utama', now }), '');
+
+  // Label bersih tanpa kode mentah & sasaran idempotensi unik
+  assert.equal(labelKategoriSaku('KOPERASI'), 'Koperasi / ATK');
+  assert.equal(labelJenisMutasiSaku('AUTO_SWEEP_REFUND'), 'Gabung Otomatis (Pengembalian)');
+  assert.notEqual(
+    sasaranPindahDanaSaku({ siswaId: 'a', sakuId: 1, arah: 'ISI_SAKU', nominal: 10000 }),
+    sasaranPindahDanaSaku({ siswaId: 'a', sakuId: 1, arah: 'TARIK_SAKU', nominal: 10000 }),
   );
 });

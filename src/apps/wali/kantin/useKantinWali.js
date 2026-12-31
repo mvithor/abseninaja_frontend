@@ -12,6 +12,7 @@ import {
 import { KUNCI_ANAK } from 'src/components/wali-data/useAnakWali';
 import { anakTidakDitemukan, bolehUlang, jedaUlang, ROLE_WALI } from 'src/components/wali-data/waliConfig';
 import { hasilAjukanRefund, hasilBuatTagihan, KANTIN_WALI_API, milikAnak, milikTagihanAnak } from './dataKantin';
+import { sasaranPindahDanaSaku } from 'src/apps/murid-edupay/aturanEdupayMurid';
 
 const AKAR = 'wali-kantin';
 
@@ -254,4 +255,110 @@ export const useAjukanRefund = ({ onBerhasil, onTidakBerjalan, onGagal }) => {
       onGagal(hasilAjukanRefund(galat));
     },
   });
+};
+
+// ---------------- EduPay Pockets / Pembagian Saku Anak ----------------
+
+export const useSakuAnak = (siswaId, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'saku', siswaId, userId],
+    queryFn: () => ambil(siswaId, '/saku'),
+    enabled: wali && Boolean(siswaId) && aktif,
+  });
+};
+
+export const useMutasiSakuAnak = (siswaId, params = {}, { aktif = true } = {}) => {
+  const { userId, wali } = useAkun();
+  return useQuery({
+    ...DASAR,
+    queryKey: [AKAR, 'saku-mutasi', siswaId, params, userId],
+    queryFn: () => ambil(siswaId, '/saku/mutasi', params),
+    enabled: wali && Boolean(siswaId) && aktif,
+  });
+};
+
+export const useBuatSakuAnak = (siswaId) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'buat-saku', siswaId],
+    mutationFn: async (badan) => (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/saku`, badan)).data,
+    onSuccess: segarkan,
+    onError: (err) => {
+      segarkan();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    },
+  }));
+};
+
+export const useUbahSakuAnak = (siswaId) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'ubah-saku', siswaId],
+    mutationFn: async ({ sakuId, payload }) =>
+      (await axiosInstance.put(`${KANTIN_WALI_API}/anak/${siswaId}/saku/${sakuId}`, payload)).data,
+    onSuccess: segarkan,
+    onError: (err) => {
+      segarkan();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    },
+  }));
+};
+
+export const usePindahDanaSakuAnak = (siswaId, { onBerhasil, onGagal }) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku-mutasi', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  };
+  return useMutasiUang({
+    jenis: 'pindahSakuWali',
+    kunciMutasi: [AKAR, 'pindah-saku', siswaId],
+    kirim: async ({ sakuId, payload }, konfigurasi) => {
+      const headers = { 'Idempotency-Key': payload.idempotency_key };
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/saku/${sakuId}/pindah`, payload, { ...konfigurasi, headers })).data;
+    },
+    sasaranDari: ({ sakuId, payload }) =>
+      sasaranPindahDanaSaku({ siswaId, sakuId, arah: payload.arah, nominal: payload.nominal }),
+    onBerhasil: (res, info) => {
+      segarkan();
+      onBerhasil?.(res, info);
+    },
+    onGagal: (galat, info) => {
+      segarkan();
+      if (anakTidakDitemukan(galat)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+      onGagal?.(galat, info);
+    },
+  });
+};
+
+export const useTutupSakuAnak = (siswaId) => {
+  const klien = useQueryClient();
+  const segarkan = () => {
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'saku-mutasi', siswaId] });
+    klien.invalidateQueries({ queryKey: [AKAR, 'dompet', siswaId] });
+  };
+  return useMutation(jagaMutasiSesi({
+    mutationKey: [AKAR, 'tutup-saku', siswaId],
+    mutationFn: async ({ sakuId, payload }) => {
+      const headers = payload?.idempotency_key ? { 'Idempotency-Key': payload.idempotency_key } : undefined;
+      return (await axiosInstance.post(`${KANTIN_WALI_API}/anak/${siswaId}/saku/${sakuId}/tutup`, payload, { headers })).data;
+    },
+    onSuccess: segarkan,
+    onError: (err) => {
+      segarkan();
+      if (anakTidakDitemukan(err)) klien.invalidateQueries({ queryKey: KUNCI_ANAK });
+    },
+  }));
 };

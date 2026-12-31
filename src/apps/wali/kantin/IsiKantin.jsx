@@ -11,6 +11,7 @@ import DialogTopup from './DialogTopup';
 import RincianTransaksi from './RincianTransaksi';
 import RingkasanDompet from './RingkasanDompet';
 import Riwayat from './Riwayat';
+import SakuAnakWali from './SakuAnakWali';
 import { pesanBaca } from './dataKantin';
 import { useDompetAnak } from './useKantinWali';
 import './kantin.css';
@@ -50,6 +51,15 @@ const IsiKantin = ({ anak, muatAnak, isiSaldoDaring = ISI_SALDO_DARING_DIRILIS }
         muatAnak={muatAnak}
         onPilih={(tagihan) => setTopup({ mode: 'detail', tagihan })}
       />
+      {data.dompet && (
+        <SakuAnakWali
+          siswaId={anak.id}
+          dompet={data.dompet}
+          isWaliUtama={data.is_wali_utama}
+          muatAnak={muatAnak}
+          onNotifikasi={setNotifikasi}
+        />
+      )}
       {data.dompet && (
         <Riwayat siswaId={anak.id} zona={zona} daftarKantin={data.daftar_kantin} muatAnak={muatAnak} onPilih={setTransaksi} />
       )}
