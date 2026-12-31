@@ -3,6 +3,7 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../utils/ujiKomponen.js';
+import { ISI_SALDO_DARING_DIRILIS, ISI_SALDO_WALI_DEMO } from './isiSaldoDaring.js';
 import { TIRUAN_KANTIN, mutasiTiruan } from './ujiKantin.js';
 
 let m;
@@ -348,6 +349,28 @@ test('sakelar isi saldo daring: pemberitahuan tunai ditutup hanya mengarahkan ke
     assert.doesNotMatch(info({}), /Payment Gateway|Aplikasi Wali/);
     assert.match(info({ isiSaldoDaring: true }), /Aplikasi Wali/);
   }
+});
+
+test('demo isi saldo wali tidak membuka rilis umum atau mengubah pesan pencairan admin kantin', () => {
+  assert.equal(ISI_SALDO_WALI_DEMO, true);
+  assert.equal(ISI_SALDO_DARING_DIRILIS, false);
+
+  globalThis.__uji = {
+    state: { user: { userId: 1 } },
+    outlet: { unitAktif: true },
+    queryClient: new m.rq.QueryClient(),
+    useMutation: mutasiTiruan,
+    useQuery: (opsi) => ({
+      data: opsi.queryKey[0] === 'kantin-pencairan-ringkasan' ? { topup_tunai_ditutup: false } : { items: [] },
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+    }),
+  };
+  const isi = (prop) => teksPohon(renderDangkal(m.pencairanKantin.default, prop).render());
+  assert.match(isi({}), /Tarik dana mandiri belum dibuka untuk sekolah ini/);
+  assert.doesNotMatch(isi({}), /baru aktif setelah Admin Sekolah menutup isi saldo tunai/);
+  assert.match(isi({ isiSaldoDaring: true }), /baru aktif setelah Admin Sekolah menutup isi saldo tunai/);
 });
 
 test('dialog status pencairan menulis status dengan label baca, bukan kode', () => {
