@@ -12,14 +12,14 @@
 .kp .sk-lh span{font-size:15px;color:var(--t5)}
 .kp .sk-l{list-style:none;margin:0;padding:0}
 .kp .sk-l li+li .sk-r{border-top:1px solid var(--gr)}
-.kp .sk-r{display:grid;grid-template-columns:92px minmax(0,1fr) 150px minmax(0,2fr) 20px;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 8px 8px 12px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif;cursor:pointer}
+.kp .sk-r{display:grid;grid-template-columns:92px minmax(0,1fr) 150px auto 20px;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 8px 8px 12px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--t9);font:400 14px/1.4 'Open Sans',sans-serif;cursor:pointer}
 .kp .sk-r:hover{background:var(--kb)}
 .kp .sk-r .kl{font-weight:600}
 .kp .sk-r .mg{display:flex;flex-direction:column;min-width:0}
 .kp .sk-r .mp,.kp .sk-r .gu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kp .sk-r .gu{font-size:15px;color:var(--t5)}
 .kp .sk-r .jm{font-size:15px;color:var(--t7);white-space:nowrap}
-.kp .sk-r .st{min-width:0}
+.kp .sk-r .st{min-width:0;max-width:260px}
 .kp .sk-r .st small{display:block;overflow-wrap:anywhere;color:var(--t5)}
 .kp .sk-r .ch{color:var(--t5)}
 .kp .sk-em{display:flex;align-items:center;gap:12px;padding:16px;border-radius:var(--r-btn);background:var(--kb);color:var(--t7);font-size:15px;line-height:1.5}
@@ -27,9 +27,9 @@
 .kp .sk-more{margin:10px 0 0;font-size:15px;color:var(--t5)}
 .kp .sk-sk{padding:4px 0 8px}
 @media (max-width:720px){
-  .kp .sk-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'kl st' 'mg mg' 'jm jm';gap:4px 10px;padding:12px 4px 12px 8px}
+  .kp .sk-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'kl st' 'mg mg' 'jm jm';gap:4px 10px;padding:12px 4px 12px 8px}
   .kp .sk-r .kl{grid-area:kl}
-  .kp .sk-r .st{grid-area:st}
+  .kp .sk-r .st{grid-area:st;max-width:210px}
   .kp .sk-r .mg{grid-area:mg}
   .kp .sk-r .jm{grid-area:jm}
   .kp .sk-r .ch{display:none}
