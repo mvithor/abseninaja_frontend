@@ -269,8 +269,8 @@ describe('penunjukan pengganti pada sesi', () => {
   });
 
   it('teks pengganti menyebut semua nama dan jam yang belum berpengganti', () => {
-    assert.equal(teksPengganti(petakanSesi(baris(tunjuk(true, 'Budi')))), 'Pengganti: Budi');
-    assert.equal(teksPengganti(petakanSesi(baris(tunjuk(false, 'Budi', 'Sari')))), 'Pengganti: Budi, Sari (sebagian jam belum berpengganti)');
+    assert.equal(teksPengganti(petakanSesi(izin('a', tunjuk(true, 'Budi')))), 'Pengganti: Budi');
+    assert.equal(teksPengganti(petakanSesi(izin('a', tunjuk(false, 'Budi', 'Sari')))), 'Pengganti: Budi, Sari (sebagian jam belum berpengganti)');
     assert.equal(teksPengganti(petakanSesi(baris())), '');
   });
 
@@ -283,6 +283,19 @@ describe('penunjukan pengganti pada sesi', () => {
     assert.deepEqual(ringkasPengganti(sesi), { jumlah: 2, nonaktif: { sesi: 0, guru: 0 }, berhalangan: { sesi: 2, guru: 1 } });
     // Status sesi sendiri tidak berubah.
     assert.equal(sesi.filter((s) => cocokStatus(s, 'guru_berhalangan')).length, 3);
+  });
+
+  it('server baru menandai jam sebagian dan server lama tetap memakai status asal', () => {
+    const baru = petakanSesi(baris({ sesi_id: 'baru', status: 'belum_diisi', wajib_isi: true, menunggu_pengganti: true, ...tunjuk(false, 'Budi', 'Sari') }));
+    const lama = petakanSesi(izin('lama', { guru: { ...SRI, alasan: 'izin' }, ...tunjuk(false, 'Budi') }));
+    const selesai = petakanSesi(baris({ menunggu_pengganti: false, status: 'guru_berhalangan' }));
+    assert.equal(labelSesi(baru.status, baru.guru.alasan, baru.penggantian), 'Belum diisi (pengganti: Budi, Sari)');
+    assert.equal(labelSesi(lama.status, lama.guru.alasan, lama.penggantian), 'Guru izin');
+    assert.equal(labelSesi('berlangsung', null, baru.penggantian), 'Berlangsung');
+    assert.equal(teksPengganti(baru), 'Sebagian jam belum berpengganti');
+    assert.deepEqual([baru, lama, selesai].filter((s) => cocokStatus(s, 'menunggu_pengganti')).map((s) => s.sesiId), ['baru', 'lama']);
+    assert.equal(ringkasPengganti([baru, lama, selesai]).jumlah, 2);
+    assert.equal(ringkasPengganti([baru]).sebabTidakDiketahui, true);
   });
 
   it('meta.menunggu_pengganti dipakai sebagai jumlah; tanpa kunci itu dihitung sendiri', () => {

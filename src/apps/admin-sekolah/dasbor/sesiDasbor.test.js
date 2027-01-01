@@ -194,6 +194,15 @@ describe('tabel sesi', () => {
     assert.equal(label('guru_berhalangan', 'sakit'), 'Guru sakit');
   });
 
+  it('status dan aksesibilitas menyebut pengganti dan jam yang belum berpengganti', () => {
+    konteks();
+    const penggantian = { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi' }, { pegawai_id: 42, nama: 'Sari' }] };
+    const baris = susun([mentah('ganti', { penggantian, menunggu_pengganti: true, bisa_diingatkan: false })]);
+    const pohon = pasang(m.tabel.default, { baris, label: 'Sesi' });
+    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Belum diisi (pengganti: Budi, Sari), Matematika X RPL 1').length, 1);
+    assert.match(teksPohon(pasang(m.tabel.StatusSesi, { status: baris[0].status, penggantian: baris[0].penggantian })), /Belum diisi \(pengganti: Budi, Sari\)Sebagian jam belum berpengganti/);
+  });
+
   it('hanya baris belum diisi yang bisa diklik; guru kosong tampil "-"', () => {
     konteks();
     const baris = susun([mentah('a'), mentah('b', { status: 'guru_berhalangan', guru: null, kelas: { id: 2, nama: 'XI AKL' } })]);

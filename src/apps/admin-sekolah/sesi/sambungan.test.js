@@ -404,6 +404,9 @@ describe('PenandaStatus dan toast halaman', () => {
   it('label bawaan atau teks pengganti', () => {
     pasang();
     const gambar = (props) => teksPohon(renderDangkal(m.penanda.default, props).render());
+    const penggantian = { lengkap: false, pengganti: [{ nama: 'Budi' }, { nama: 'Sari' }] };
+    assert.equal(gambar({ status: 'belum_diisi', penggantian }), 'Belum diisi (pengganti: Budi, Sari)');
+    assert.equal(gambar({ status: 'guru_berhalangan', alasan: 'izin', penggantian }), 'Guru izin');
     assert.equal(gambar({ status: 'guru_berhalangan' }), 'Guru izin atau sakit');
     assert.equal(gambar({ status: 'guru_berhalangan', alasan: 'izin' }), 'Guru izin');
     assert.equal(gambar({ status: 'guru_berhalangan', alasan: 'sakit' }), 'Guru sakit');

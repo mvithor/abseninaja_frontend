@@ -90,7 +90,7 @@ export function gayaTabel(t) {
       '& .sx-t tr.sx-g th, & .sx-t tbody + tbody tr.sx-g th, & .sx-t tbody.sx-bk + tbody tr.sx-g th': { p: '24px 14px 12px' },
       '& .sx-br .sx-tt': { display: 'none' },
       '& .sx-t tr.sx-r': {
-        gridTemplateColumns: 'minmax(0, 1fr) auto', gridTemplateAreas: '"kl st" "mp mp" "gr gr" "hd ak"', gap: '6px 12px',
+        gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gridTemplateAreas: '"kl st" "mp mp" "gr gr" "hd ak"', gap: '6px 12px',
         p: '16px 14px 16px 17px', borderTop: garis, containIntrinsicSize: 'auto 160px',
       },
       '& .sx-t tr.sx-r td': { minHeight: 0, p: 0, borderTop: 0 },

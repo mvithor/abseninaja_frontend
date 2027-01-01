@@ -29,7 +29,7 @@ const BarisSesi = ({ sesi, meta, onBuka }) => {
         ) : '-'}
       </td>
       <td className="sx-st" role="cell">
-        <PenandaStatus status={status} alasan={sesi.guru?.alasan} />
+        <PenandaStatus status={status} alasan={sesi.guru?.alasan} penggantian={sesi.penggantian} />
         {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} kecil />}
       </td>
       <td className={adaHadir ? 'sx-hd' : 'sx-hd sx-kosong'} role="cell">

@@ -36,7 +36,7 @@ const KETERANGAN = Object.freeze({
     // "sudah ... lalu" hanya untuk hari ini, menurut jam server.
     const lewat = lewatMenit(sesi, meta);
     return ['penanda', 'awas', [
-      'Guru belum mengisi absensi. Sesi berakhir pukul ', tebal(jamTitik(sesi.jamSelesai)),
+      sesi.penggantian ? 'Absensi belum diisi. Sesi berakhir pukul ' : 'Guru belum mengisi absensi. Sesi berakhir pukul ', tebal(jamTitik(sesi.jamSelesai)),
       lewat === null ? '.' : `, sudah ${teksLama(lewat)} lalu.`,
     ]];
   },

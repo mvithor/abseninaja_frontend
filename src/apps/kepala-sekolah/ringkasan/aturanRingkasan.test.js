@@ -22,6 +22,16 @@ describe('angka utama', () => {
 describe('sesi hari ini', () => {
   const s = (sesiId, status, jamMulai, ubah = {}) => ({ sesiId, status, jamMulai, jamSelesai: '23:00', kelas: { nama: sesiId }, guru: { pegawaiId: sesiId, nama: 'G' }, ...ubah });
 
+  it('menghitung sesi pengganti yang belum diisi dan jam yang masih menunggu', () => {
+    const baru = s('baru', 'belum_diisi', '07:00', { wajibIsi: true, menungguPengganti: true, penggantian: { lengkap: false, pengganti: [{ nama: 'Budi' }] } });
+    const lama = s('lama', 'guru_berhalangan', '08:00', { penggantian: { lengkap: true, pengganti: [{ nama: 'Sari' }] } });
+    const r = ringkasSesiHariIni([baru, lama]);
+    assert.equal(r.hitung.belum_diisi, 1);
+    assert.deepEqual(r.belum.map((x) => x.sesiId), ['baru']);
+    assert.equal(r.tanpaGuru.jumlah, 1);
+    assert.match(r.tanpaGuru.teks, /Sebagian jam/);
+  });
+
   it('hitungan, sesi tanpa guru, dan lima sesi belum diisi terawal', () => {
     const daftar = [
       s('c', 'belum_diisi', '10:00'), s('a', 'belum_diisi', '07:00'), s('n', 'guru_nonaktif', '07:00'), s('z', 'guru_berhalangan', '08:00'),

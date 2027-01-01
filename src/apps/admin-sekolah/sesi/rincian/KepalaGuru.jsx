@@ -24,9 +24,9 @@ const KepalaGuru = ({ sesi }) => (
       <Box sx={(t) => ({ fontSize: '15px', color: t.admin.warna.tinta500 })}>
         {`${sesi.mapel.nama} · ${sesi.jamMulai} sampai ${sesi.jamSelesai}`}
       </Box>
-      {sesi.penggantian && <Box sx={{ mt: '4px', fontSize: '15px' }}>{teksPengganti(sesi)}</Box>}
+      {teksPengganti(sesi) && <Box sx={{ mt: '4px', fontSize: '15px' }}>{teksPengganti(sesi)}</Box>}
       <Box sx={{ mt: '12px', display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-        <PenandaStatus status={sesi.status} alasan={sesi.guru?.alasan} />
+        <PenandaStatus status={sesi.status} alasan={sesi.guru?.alasan} penggantian={sesi.penggantian} />
         {jurnalBelum(sesi) && <PenandaStatus status="belum_mulai" teks="Jurnal belum" ikon={IconNotebook} />}
       </Box>
     </Box>

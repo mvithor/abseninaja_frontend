@@ -1,5 +1,6 @@
 // "Sesi mengajar hari ini" (.sk-card), hanya dilihat. Data dan rincian memakai rute Sesi kepala sekolah.
 import PropTypes from 'prop-types';
+import { labelSesi } from '../../admin-sekolah/sesi/status.js';
 import PenandaStatus from '../../admin-sekolah/sesi/PenandaStatus.jsx';
 import Ikon from '../desain/Ikon.jsx';
 import Kartu from '../desain/Kartu.jsx';
@@ -42,7 +43,7 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
       {tanpaGuru.jumlah > 0 && (
         <div className="sk-tg" role="note">
           <span className="ic"><Ikon nama="off" s={20} w={1.8} /></span>
-          <div className="tx"><b>{`${tanpaGuru.jumlah} sesi tanpa guru`}</b><span>{tanpaGuru.teks}</span></div>
+          <div className="tx"><b>{`${tanpaGuru.jumlah} sesi menunggu pengganti`}</b><span>{tanpaGuru.teks}</span></div>
           <button type="button" className="kx-lk" onClick={onSemua}>Lihat sesi <Ikon nama="arr" /></button>
         </div>
       )}
@@ -60,13 +61,13 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
                 type="button"
                 className="sk-r"
                 aria-haspopup="dialog"
-                aria-label={`Rincian sesi ${s.mapel.nama}, ${s.kelas.nama}, belum diisi`}
+                aria-label={`Rincian sesi ${s.mapel.nama}, ${s.kelas.nama}, ${labelSesi(s.status, s.guru?.alasan, s.penggantian)}`}
                 onClick={() => onBuka(s.sesiId)}
               >
                 <span className="kl">{s.kelas.nama}</span>
                 <span className="mg"><span className="mp">{s.mapel.nama}</span><span className="gu">{s.guru?.nama ?? '-'}</span></span>
                 <span className="jm">{`${s.jamMulai} sampai ${s.jamSelesai}`}</span>
-                <span className="st"><PenandaStatus status={s.status} /></span>
+                <span className="st"><PenandaStatus status={s.status} penggantian={s.penggantian} />{s.penggantian?.lengkap === false && <small>Sebagian jam belum berpengganti</small>}</span>
                 <Ikon nama="right" w={1.8} className="ch" />
               </button>
             </li>

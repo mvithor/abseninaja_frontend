@@ -24,6 +24,7 @@ const petakanPenunjukan = (p) => {
 export function petakanSesi(b) {
   return {
     ...petakanPenunjukan(b.penggantian),
+    ...(typeof b.menunggu_pengganti === 'boolean' && { menungguPengganti: b.menunggu_pengganti }),
     sesiId: String(b.sesi_id),
     jadwalIds: larik(b.jadwal_ids),
     jamMulai: b.jam_mulai ?? '',
@@ -111,12 +112,13 @@ export function hitungStatus(daftar) {
 /** Status yang menunggu guru pengganti, sekaligus saringan "Menunggu pengganti". */
 const MENUNGGU_PENGGANTI = new Set(['guru_nonaktif', 'guru_berhalangan']);
 
-/** Aturan yang sama dengan server: status tidak berubah oleh penunjukan, jadi yang lengkap disisihkan di sini. */
-const menungguPengganti = (s) => MENUNGGU_PENGGANTI.has(s.status) && s.penggantian?.lengkap !== true;
+/** Server lama belum mengirim penanda per sesi. */
+const menungguPengganti = (s) => s.menungguPengganti ?? (MENUNGGU_PENGGANTI.has(s.status) && s.penggantian?.lengkap !== true);
 
 /** '' bila tidak ada penunjukan. */
-export function teksPengganti({ penggantian }) {
+export function teksPengganti({ penggantian, status }) {
   if (!penggantian) return '';
+  if (status === 'belum_diisi') return penggantian.lengkap ? '' : 'Sebagian jam belum berpengganti';
   const nama = penggantian.pengganti.map((p) => p.nama).join(', ');
   return `Pengganti: ${nama}${penggantian.lengkap ? '' : ' (sebagian jam belum berpengganti)'}`;
 }
@@ -133,7 +135,8 @@ export function ringkasPengganti(daftar, jumlahServer) {
   };
   const nonaktif = ringkas('guru_nonaktif');
   const berhalangan = ringkas('guru_berhalangan');
-  return { jumlah: jumlahServer ?? nonaktif.sesi + berhalangan.sesi, nonaktif, berhalangan };
+  const jumlah = jumlahServer ?? daftar.filter(menungguPengganti).length;
+  return { jumlah, nonaktif, berhalangan, ...(jumlah > nonaktif.sesi + berhalangan.sesi && { sebabTidakDiketahui: true }) };
 }
 
 /** "Semua sesi sudah diisi" (kontrak): ada sesi, tanpa yang belum diisi atau berlangsung. */

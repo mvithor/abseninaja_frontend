@@ -32,7 +32,7 @@ export function kalimatPengganti(ringkas) {
     .join(', ');
   return {
     judul: `${formatAngka(ringkas.jumlah)} sesi menunggu pengganti.`,
-    teks: `${sebab.charAt(0).toUpperCase()}${sebab.slice(1)}. Pengingat tidak dikirim.`,
+    teks: ringkas.sebabTidakDiketahui ? 'Sebagian jam masih menunggu pengganti.' : `${sebab.charAt(0).toUpperCase()}${sebab.slice(1)}. Pengingat tidak dikirim.`,
   };
 }
 

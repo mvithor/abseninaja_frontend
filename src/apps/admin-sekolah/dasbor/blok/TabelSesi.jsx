@@ -24,24 +24,24 @@ const SEMPIT = '@container (max-width: 480px)';
 // Jeda dari 429 per sesi (ms), supaya tombol tetap mati saat popover dibuka lagi. Hanya di memori, per sesi masuk.
 const tahanan = new Map();
 
-export const StatusSesi = ({ status, alasan }) => {
+export const StatusSesi = ({ status, alasan, penggantian }) => {
   const { jenis } = rupaStatus(status);
   const Ikon = IKON[jenis];
   return (
     <Box
       component="span"
       sx={(t) => ({
-        display: 'inline-flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap', fontSize: '0.875rem',
+        display: 'inline-flex', alignItems: 'center', gap: 0.75, minWidth: 0, maxWidth: '100%', whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: '0.875rem',
         fontWeight: jenis === 'lewat' || jenis === 'berlangsung' ? 700 : 400,
         color: { lewat: t.admin.warna.tinta900, berlangsung: t.admin.warna.tautan }[jenis] ?? t.admin.warna.tinta700,
       })}
     >
-      <Ikon size={16} stroke={1.8} aria-hidden />
-      {labelSesi(status, alasan)}
+      <Ikon size={16} stroke={1.8} aria-hidden style={{ flexShrink: 0 }} />
+      <span>{labelSesi(status, alasan, penggantian)}{penggantian?.lengkap === false && <small style={{ display: 'block' }}>Sebagian jam belum berpengganti</small>}</span>
     </Box>
   );
 };
-StatusSesi.propTypes = { status: PropTypes.string.isRequired, alasan: PropTypes.string };
+StatusSesi.propTypes = { status: PropTypes.string.isRequired, alasan: PropTypes.string, penggantian: PropTypes.object };
 
 const namaGuru = (sesi) => sesi.guru?.nama ?? '-';
 
@@ -88,7 +88,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
   const adaTombol = bisaDitindak(sesi) && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
-    ['Status', labelSesi(sesi.status, sesi.guru?.alasan)],
+    ['Status', labelSesi(sesi.status, sesi.guru?.alasan, sesi.penggantian)],
     ...(sesi.lewatMenit === null ? [] : [['Terlambat', teksDurasi(sesi.lewatMenit)]]),
     ...(diingatkan ? [['Diingatkan', diingatkan]] : []),
   ];
@@ -111,7 +111,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
         {fakta.map(([label, nilai]) => (
           <Box key={label} sx={(t) => ({ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', p: '8px 0', borderTop: `1px solid ${t.admin.warna.garis}`, borderRadius: 0, fontSize: '15px' })}>
             <dt>{label}</dt>
-            <Box component="dd" sx={{ m: 0, fontWeight: 700 }}>{nilai}</Box>
+            <Box component="dd" sx={{ m: 0, minWidth: 0, overflowWrap: 'anywhere', fontWeight: 700 }}>{nilai}</Box>
           </Box>
         ))}
       </Box>
@@ -192,11 +192,11 @@ const TabelSesi = ({ baris, meta, label }) => {
                 <TableCell align="center" sx={(t) => ({ color: t.admin.warna.tinta700 })}>{namaGuru(s)}</TableCell>
                 <TableCell align="center">
                   {bisaDiklik(s) ? (
-                    <ButtonBase aria-haspopup="dialog" aria-label={`${labelSesi(s.status)}, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
-                      <StatusSesi status={s.status} alasan={s.guru?.alasan} />
+                    <ButtonBase aria-haspopup="dialog" aria-label={`${labelSesi(s.status, s.guru?.alasan, s.penggantian)}, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
+                      <StatusSesi status={s.status} alasan={s.guru?.alasan} penggantian={s.penggantian} />
                     </ButtonBase>
                   ) : (
-                    <Tooltip title={rentangJam(s)} describeChild><span tabIndex={0}><StatusSesi status={s.status} alasan={s.guru?.alasan} /></span></Tooltip>
+                    <Tooltip title={rentangJam(s)} describeChild><span tabIndex={0}><StatusSesi status={s.status} alasan={s.guru?.alasan} penggantian={s.penggantian} /></span></Tooltip>
                   )}
                 </TableCell>
               </TableRow>
@@ -222,7 +222,7 @@ const TabelSesi = ({ baris, meta, label }) => {
                 <Typography variant="subtitle2" component="span" sx={{ display: 'block' }}>{`${s.kelas.nama} · ${s.mapel.nama}`}</Typography>
                 <Typography variant="body2" component="span" color="text.secondary" sx={{ display: 'block' }}>{namaGuru(s)}</Typography>
               </Box>
-              <StatusSesi status={s.status} alasan={s.guru?.alasan} />
+              <StatusSesi status={s.status} alasan={s.guru?.alasan} penggantian={s.penggantian} />
             </Box>
           </Box>
         ))}

@@ -22,7 +22,9 @@ export const rupaStatus = (status) => (Object.hasOwn(RUPA, status) ? RUPA[status
  * Label satu sesi. Guru berhalangan disebut menurut `guru.alasan` ('izin' atau 'sakit'). Tanpa alasan (Waka tidak menerimanya)
  * jenisnya tidak ditebak: dipakai label gabungan.
  */
-export const labelSesi = (status, alasan) => {
+export const labelSesi = (status, alasan, penggantian) => {
+  const nama = penggantian?.pengganti?.map((p) => p.nama).filter(Boolean).join(', ');
+  if (status === 'belum_diisi' && nama) return `Belum diisi (pengganti: ${nama})`;
   if (status !== 'guru_berhalangan' || !alasan) return rupaStatus(status).label;
   return String(alasan).toLowerCase() === 'sakit' ? 'Guru sakit' : 'Guru izin';
 };

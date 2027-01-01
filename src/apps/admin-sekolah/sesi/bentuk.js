@@ -11,6 +11,7 @@ export const bentukSesi = PropTypes.shape({
   mapel: PropTypes.shape({ id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), nama: PropTypes.string }).isRequired,
   guru: PropTypes.shape({ pegawaiId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), nama: PropTypes.string, alasan: PropTypes.string }),
   status: PropTypes.string.isRequired,
+  menungguPengganti: PropTypes.bool,
   hadir: PropTypes.number,
   total: PropTypes.number,
   jurnalTerisi: PropTypes.bool,

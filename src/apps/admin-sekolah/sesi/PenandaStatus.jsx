@@ -23,7 +23,7 @@ const warnaJenis = (t, jenis) => {
   }[jenis];
 };
 
-const PenandaStatus = ({ status, alasan, teks, ikon, kecil = false }) => {
+const PenandaStatus = ({ status, alasan, penggantian, teks, ikon, kecil = false }) => {
   const { statusTanpaIkon = false } = usePortalSesi();
   const { jenis } = rupaStatus(status);
   // "Guru izin" dan "Guru sakit" (guru_berhalangan) sewarna dengan "Guru nonaktif", tetapi berikon sendiri.
@@ -34,20 +34,20 @@ const PenandaStatus = ({ status, alasan, teks, ikon, kecil = false }) => {
       sx={(t) => {
         const [latar, warnaTeks, warnaIkon] = warnaJenis(t, jenis);
         return {
-          display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap',
+          display: 'inline-flex', alignItems: 'center', gap: '5px', maxWidth: '100%', minWidth: 0, whiteSpace: 'normal', overflowWrap: 'anywhere',
           minHeight: kecil ? 22 : 26, p: kecil ? '0 7px' : '0 9px', borderRadius: '6px', background: latar, color: warnaTeks,
-          fontFamily: HURUF_ISI, fontWeight: 600, fontSize: '12px', lineHeight: 1, '& svg': { flex: 'none', color: warnaIkon },
+          fontFamily: HURUF_ISI, fontWeight: 600, fontSize: '12px', lineHeight: 1.3, '& svg': { flex: 'none', color: warnaIkon },
         };
       }}
     >
       {!statusTanpaIkon && <Ikon size={kecil ? 12 : 14} stroke={kecil ? 2 : 1.9} />}
-      {teks ?? labelSesi(status, alasan)}
+      {teks ?? labelSesi(status, alasan, penggantian)}
     </Box>
   );
 };
 
 PenandaStatus.propTypes = {
-  status: PropTypes.string.isRequired, alasan: PropTypes.string, teks: PropTypes.string, ikon: PropTypes.elementType, kecil: PropTypes.bool,
+  status: PropTypes.string.isRequired, alasan: PropTypes.string, penggantian: PropTypes.object, teks: PropTypes.string, ikon: PropTypes.elementType, kecil: PropTypes.bool,
 };
 
 export default PenandaStatus;
