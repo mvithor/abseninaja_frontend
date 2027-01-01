@@ -406,6 +406,28 @@ describe('ganti dan batalkan', () => {
 });
 
 describe('jadwal piket', () => {
+  for (const portal of ['admin-sekolah', 'waka-kurikulum']) {
+    it(`menandai guru nonaktif pada jadwal mingguan dan tanggal khusus di ${portal}`, async () => {
+      piket = [
+        { id: 'p1', pegawai_id: 7, nama: 'Rahma', hari_iso: 1, tanggal: null, pegawai_nonaktif: true },
+        { id: 'p2', pegawai_id: 8, nama: 'Sari', tanggal: LUSA, pegawai_nonaktif: true },
+        { id: 'p3', pegawai_id: 9, nama: 'Tono', hari_iso: 2, tanggal: null, pegawai_nonaktif: false },
+        { id: 'p4', pegawai_id: 10, nama: 'Lama', tanggal: LUSA },
+      ];
+      await pasang(m.HalamanJadwalPiket, portal);
+      const senin = badan().querySelector('[aria-label="Senin"]');
+      const selasa = badan().querySelector('[aria-label="Selasa"]');
+      const baris = badan().querySelectorAll('tr');
+      assert.match(senin.textContent, /RahmaNonaktif/);
+      assert.doesNotMatch(selasa.textContent, /Nonaktif/);
+      assert.match(baris.find((b) => b.textContent.includes('Sari')).textContent, /SariNonaktif/);
+      assert.doesNotMatch(baris.find((b) => b.textContent.includes('Lama')).textContent, /Nonaktif/);
+      await tekan(cabut().find((el) => el.getAttribute('aria-label').includes('Rahma')));
+      await tekan(tombol('Ya, cabut')[0]);
+      assert.equal(ke('delete', `${ADMIN}/guru-piket/p1`).length, 1);
+    });
+  }
+
   it('cabut lewat konfirmasi lalu daftar dimuat ulang', async () => {
     await pasang(m.HalamanJadwalPiket);
     const senin = badan().querySelector('[aria-label="Senin"]');
