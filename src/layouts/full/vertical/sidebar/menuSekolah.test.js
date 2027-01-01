@@ -144,7 +144,6 @@ describe('SidebarItems ASLI (render dangkal): penanda tidak diketahui + larik no
         '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
         '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
         'useAksesLad$': 'export default () => ({ boleh: false });',
-        'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
         '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
       },
     });
@@ -288,15 +287,14 @@ describe('saringMenuFiturAktif: tiga tingkat dan rujukan', () => {
 });
 
 describe('susunMenuPortal: hasil akhir untuk sidebar', () => {
-  const WA = { id: 'wa', title: 'Login WhatsApp', href: '/dashboard/admin-sekolah/whatsapp' };
   const JURUSAN = { id: 'j', title: 'Jurusan', href: '/dashboard/admin-sekolah/jurusan', requiredFitur: 'jurusan_kompetensi' };
   const PRES = { id: 'p', title: 'Pengaturan Presensi Pegawai', href: '/x', requiredFiturAktif: 'presensi_pegawai' };
   const BIASA = { id: 'b', title: 'Beranda', href: '/b' };
-  const menu = [BIASA, WA, JURUSAN, { id: 'g', title: 'Pegawai', children: [BIASA, PRES] }];
-  const opsi = (lebih = {}) => ({ fiturEnabledMap: {}, whatsappNonaktif: false, fiturAktif: ['presensi_pegawai'], labelJabatan: 'Kepala Sekolah', ...lebih });
+  const menu = [BIASA, JURUSAN, { id: 'g', title: 'Pegawai', children: [BIASA, PRES] }];
+  const opsi = (lebih = {}) => ({ fiturEnabledMap: {}, fiturAktif: ['presensi_pegawai'], labelJabatan: 'Kepala Sekolah', ...lebih });
 
-  it('admin sekolah: penyaringan WhatsApp, fitur jurusan, dan presensi benar-benar diteruskan', () => {
-    assert.deepEqual(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true, fiturAktif: [] }))), ['Beranda', 'Pegawai', 'Beranda']);
+  it('admin sekolah: penyaringan fitur jurusan, dan presensi benar-benar diteruskan', () => {
+    assert.deepEqual(judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturAktif: [] }))), ['Beranda', 'Pegawai', 'Beranda']);
     assert.deepEqual(
       judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturEnabledMap: { jurusan_kompetensi: true } }))),
       ['Beranda', 'Jurusan', 'Pegawai', 'Beranda', 'Pengaturan Presensi Pegawai'],
@@ -304,16 +302,12 @@ describe('susunMenuPortal: hasil akhir untuk sidebar', () => {
   });
 
   it('admin sekolah: tiap penyaring berdiri sendiri (kontrol silang)', () => {
-    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: true }))).includes('Login WhatsApp'));
-    // Sakelar menu WhatsApp mati (29 Des): tersembunyi juga saat layanannya aktif. Jalur sakelar nyala di menuWhatsapp.test.js.
-    assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ whatsappNonaktif: false }))).includes('Login WhatsApp'));
     assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi({ fiturAktif: [] }))).includes('Pengaturan Presensi Pegawai'));
     assert.ok(!judulSemua(susunMenuPortal('admin-sekolah', menu, opsi())).includes('Jurusan'), 'fitur jurusan mati');
   });
 
-  it('portal lain: tidak memakai penyaring admin (WhatsApp tetap), tetapi tetap menurut fitur aktif', () => {
-    const hasil = judulSemua(susunMenuPortal('guru', menu, opsi({ whatsappNonaktif: true, fiturAktif: [] })));
-    assert.ok(hasil.includes('Login WhatsApp'));
+  it('portal lain: tidak memakai penyaring admin, tetapi tetap menurut fitur aktif', () => {
+    const hasil = judulSemua(susunMenuPortal('guru', menu, opsi({ fiturAktif: [] })));
     assert.ok(hasil.includes('Jurusan'));
     assert.ok(!hasil.includes('Pengaturan Presensi Pegawai'));
   });
@@ -337,11 +331,11 @@ describe('sambungan ke SidebarItems', () => {
     assert.match(sumber, /labelJabatan: labelJabatanKepala\(user\?\.bentukPendidikan\)/);
     assert.match(sumber, /getUserPortals\(user\)\.flatMap\(\(portal\) => \(\s*susunMenuPortal\(portal\.key, MENU_BY_PORTAL\[portal\.key\] \|\| \[\], opsiMenu\)\s*\)\);/);
     assert.equal(sumber.match(/susunMenuPortal\(/g).length, 1);
-    assert.match(sumber, /fiturEnabledMap,\s*whatsappNonaktif,/);
+    assert.match(sumber, /fiturEnabledMap,/);
   });
 
   it('cabang admin di susunMenuPortal mengembalikan hasil penyaringan (return), tidak membuangnya', () => {
-    assert.match(sumberMenu, /return susunMenuSekolah\(susunMenuAdminSekolah\(menu, \{ fiturEnabledMap, whatsappNonaktif \}\), dataSekolah\);/);
+    assert.match(sumberMenu, /return susunMenuSekolah\(susunMenuAdminSekolah\(menu, \{ fiturEnabledMap \}\), dataSekolah\);/);
     assert.match(sumberMenu, /return susunMenuSekolah\(menu, dataSekolah\);/);
   });
 

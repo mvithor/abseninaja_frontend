@@ -13,7 +13,6 @@ import {
 
 export const KODE_GALAT_WALI = Object.freeze({
   SISWA_TIDAK_AKTIF: 'SISWA_TIDAK_AKTIF',
-  WHATSAPP_NONAKTIF: 'WHATSAPP_NONAKTIF',
   EMAIL_SUDAH_DIGUNAKAN: 'EMAIL_SUDAH_DIGUNAKAN',
 });
 
@@ -98,17 +97,13 @@ export function bacaDaftarPeriksaWali(respons) {
  * - tautan aktivasi baru dapat diterbitkan ulang dari daftar wali lewat `POST /wali-siswa/:id/tautan-aktivasi`
  *   selama akun wali belum diaktivasi (menggugurkan tautan lama).
  */
-export function langkahPemulihanTambahWali({ whatsappAktif = null } = {}) {
+export function langkahPemulihanTambahWali() {
   const langkah = [
     'Muat ulang data lalu periksa apakah nama wali sudah muncul. Kirim ulang tidak membuat akun ganda: server menolak email yang sudah dipakai.',
     'Bila wali ternyata sudah tersimpan, akunnya memakai email dan sandi yang diisi di form ini, dan wali dapat masuk ke aplikasi seluler dengan email dan sandi tersebut.',
     'Bila perlu tautan aktivasi baru dan akun wali belum diaktivasi, terbitkan ulang lewat tombol "Terbitkan Ulang Tautan Aktivasi" di daftar wali (tautan sebelumnya otomatis tidak berlaku lagi).',
   ];
-  if (whatsappAktif === true) {
-    langkah.push('Info akun (email, tanpa tautan aktivasi) juga dapat dikirim ulang ke nomor wali lewat tombol kirim ulang info akun di daftar wali.');
-  } else {
-    langkah.push('Saat layanan WhatsApp nonaktif, sampaikan email dan tautan aktivasi (atau sandi) kepada wali secara langsung.');
-  }
+  langkah.push('Sampaikan email dan tautan aktivasi atau sandi kepada wali secara langsung.');
   return langkah;
 }
 

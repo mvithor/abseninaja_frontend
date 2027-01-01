@@ -1,5 +1,5 @@
 // R-M3: sambungan layar kunci hasil belum pasti, diuji lewat perilaku komponen (mutan N1-N5; N6 ada pada
-// ubahWaliSesudahMuatUlang.test.js dan N7 di bawah).
+// ubahWaliSesudahMuatUlang.test.js).
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
@@ -19,11 +19,9 @@ before(async () => {
     tambahWali: 'src/apps/admin-sekolah/data-wali-siswa/Add/WaliSiswaForm.jsx',
     tambahMurid: 'src/apps/admin-sekolah/data-siswa/Add/SiswaForm.jsx',
     admin: 'src/views/apps/admin-sekolah/user-admin/UserAdminList.jsx',
-    gerbang: 'src/apps/admin-sekolah/whatsApp/GerbangWhatsapp.jsx',
   }, {
     tiruan: {
       '(^|/)axiosInstance$': 'export default { get: async () => ({ data: {} }) };',
-      'useStatusWhatsapp$': 'export default () => globalThis.__uji.whatsapp;',
       'useDebouncedValue$': 'export default (v) => v;',
       'useSchoolTimezone$': "export const useSchoolTimezone = () => 'Asia/Jakarta';",
       'useDialogHapus$': 'export default () => ({ daftarPeringatan: [] });',
@@ -38,7 +36,6 @@ beforeEach(() => {
     queryClient: new m.rq.QueryClient(),
     useQuery: () => ({ data: undefined, status: 'pending', fetchStatus: 'idle' }),
     useMutation: () => ({ mutate: () => {}, isPending: false }),
-    whatsapp: { fiturStatus: 'aktif', fiturAktif: true },
   };
 });
 
@@ -133,11 +130,4 @@ test('daftar admin meneruskan kunci akun sasaran ke panel dan mematikan konfirma
   assert.equal(satu(r, 'PanelHasilTidakPasti').props.entri, entri);
   const konfirmasi = cariSemua(r.render(), (el, n) => n === 'Button' && el.props.variant === 'contained')[0];
   assert.equal(konfirmasi.props.disabled, true);
-});
-
-test('N7: gerbang rute tidak memasang halaman saat WhatsApp nonaktif', () => {
-  globalThis.__uji.whatsapp = { fiturStatus: 'nonaktif', pesanNonaktif: 'Layanan dinonaktifkan.' };
-  const pohon = renderDangkal(m.gerbang.default, { children: 'HALAMAN TEMPLAT' }).render();
-  assert.doesNotMatch(teksPohon(pohon), /HALAMAN TEMPLAT/);
-  assert.match(teksPohon(pohon), /Halaman templat WhatsApp tidak tersedia/);
 });

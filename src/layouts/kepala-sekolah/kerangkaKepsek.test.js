@@ -196,7 +196,6 @@ describe('susunan menu', () => {
         '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
         '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
         'useAksesLad$': 'export default (opsi) => { globalThis.__uji.opsiLad?.push(opsi); return { boleh: Boolean(globalThis.__uji.lad) }; };',
-        'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
         '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
       },
     });

@@ -72,7 +72,7 @@ test('kueri pemeriksa memakai awalan daftar dan nama yang dikirim', () => {
 });
 
 test('E2: langkah pemulihan mengarahkan ke tombol terbitkan ulang tautan aktivasi di daftar wali', () => {
-  const nonaktif = langkahPemulihanTambahWali({ whatsappAktif: false }).join(' ');
+  const nonaktif = langkahPemulihanTambahWali().join(' ');
   assert.doesNotMatch(nonaktif, /tidak memiliki jalan untuk memperoleh tautan aktivasi/i);
   assert.doesNotMatch(nonaktif, /tidak dapat ditampilkan ulang/i);
   assert.match(nonaktif, /Terbitkan Ulang Tautan Aktivasi/);
@@ -80,10 +80,7 @@ test('E2: langkah pemulihan mengarahkan ke tombol terbitkan ulang tautan aktivas
   assert.match(nonaktif, /aplikasi seluler/);
   assert.match(nonaktif, /menolak email yang sudah dipakai/);
   assert.doesNotMatch(nonaktif, /\banda\b/i);
-  const aktif = langkahPemulihanTambahWali({ whatsappAktif: true }).join(' ');
-  assert.match(aktif, /Terbitkan Ulang Tautan Aktivasi/);
-  assert.match(aktif, /tanpa tautan aktivasi/);
-  assert.doesNotMatch(aktif, /tidak memiliki jalan/i);
+  assert.match(nonaktif, /Sampaikan email dan tautan aktivasi atau sandi kepada wali secara langsung/);
   assert.equal(adalahEmailSudahDigunakan({ status: 400, pesan: 'Email sudah digunakan. Silakan gunakan email lain' }), true);
   assert.equal(adalahEmailSudahDigunakan({ status: 409, pesan: 'Email sudah digunakan' }), false);
 });

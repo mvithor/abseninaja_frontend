@@ -39,12 +39,6 @@ import {
   kunciTerbitkanTautanWali,
   sasaranTerbitkanTautanWali,
 } from "src/apps/admin-sekolah/data-wali-siswa/tautanAktivasiWali";
-import useStatusWhatsapp from "src/apps/admin-sekolah/whatsApp/useStatusWhatsapp";
-import {
-  QUERY_KEY_WHATSAPP_STATUS,
-  adalahGalatWhatsappNonaktif,
-  bacaPesanGalatWhatsapp,
-} from "src/apps/admin-sekolah/whatsApp/statusWhatsapp";
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import axiosInstance from "src/utils/axiosInstance";
 import {
@@ -124,8 +118,6 @@ const WaliSiswaList = () => {
   const permintaanAktifRef = useRef({ id: 0, targetId: null, terbuka: false });
   const nomorPermintaanRef = useRef(0);
   const kunciKirimTautanRef = useRef(false);
-  const [resendLoadingIds, setResendLoadingIds] = useState(new Set());
-  const [resendSentIds, setResendSentIds] = useState(new Set());
   const [filterOpen, setFilterOpen] = useState(false);
   const [filters, setFilters] = useState({
     q: "",               
@@ -141,7 +133,6 @@ const WaliSiswaList = () => {
   const [kelasOptions, setKelasOptions] = useState([]);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { fiturAktif: whatsappAktif } = useStatusWhatsapp();
   const sesiKunci = useSyncExternalStore(
     penyimpanKunciHasilTidakPasti.langgan,
     penyimpanKunciHasilTidakPasti.sesi,
@@ -371,39 +362,6 @@ const WaliSiswaList = () => {
     terbitkanTautanMutation.mutate({ id: sasaranTautan.id, idPermintaan });
   };
 
-  // Resend
-  const resendMutation = useMutation({
-    mutationFn: async (id) => {
-      const res = await axiosInstance.post(`/api/v1/admin-sekolah/wali-siswa/${id}/resend`);
-      return res.data;
-    },
-    onSuccess: (res, id) => {
-      setResendSentIds((prev) => new Set(prev).add(id));
-      setSuccess(res?.msg || "Info akun berhasil dikirim ulang");
-      setTimeout(() => setSuccess(""), 3000);
-    },
-    onError: (err) => {
-      const msg = bacaPesanGalatWhatsapp(err, "Gagal mengirim ulang info akun");
-      setError(msg);
-      if (adalahGalatWhatsappNonaktif(err)) {
-        queryClient.invalidateQueries({ queryKey: QUERY_KEY_WHATSAPP_STATUS });
-      }
-      setTimeout(() => setError(""), 4000);
-    },
-    onSettled: (_d, _e, id) => {
-      setResendLoadingIds((prev) => {
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    },
-  });
-
-  const handleResend = (id) => {
-    setResendLoadingIds((prev) => new Set(prev).add(id));
-    resendMutation.mutate(id);
-  };
-
   const handleSearchChange = (e) => {
     const val = e.target.value;
     setFilters((prev) => ({ ...prev, q: val }));
@@ -500,11 +458,7 @@ const WaliSiswaList = () => {
           handleChangeRowsPerPage={handleRowsPerPageChange}
           handleEdit={handleEdit}
           handleDelete={handleOpenConfirmDialog}
-          handleResend={handleResend}
           handleTerbitkanTautan={handleBukaDialogTautan}
-          tampilkanResend={whatsappAktif === true}
-          resendLoadingIds={resendLoadingIds}
-          resendSentIds={resendSentIds}
           isLoading={isLoading}
           isError={isError}
           errorMessage={queryError?.message || "Terjadi kesalahan saat memuat data"}

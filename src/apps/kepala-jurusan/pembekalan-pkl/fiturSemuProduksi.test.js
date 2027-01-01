@@ -15,7 +15,6 @@ const TIRUAN_RUTE = {
   '^\\.\\./(views|layouts)/': 'export default function Halaman() { return null; }',
   '(^|/)axiosInstance(\\.js)?$': 'export default { get: () => new Promise(() => {}) };',
   '(^|/)store/Store$': 'export const persistor = { purge: async () => {} };',
-  'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
 };
 const JALUR_PEMBEKALAN = '/dashboard/kepala-jurusan/pembekalan-pkl';
 const SEMUA_HREF = (menu) => menu.flatMap((i) => [i.href, ...(i.children ? SEMUA_HREF(i.children) : [])]).filter(Boolean);

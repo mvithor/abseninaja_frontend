@@ -21,7 +21,6 @@ before(async () => {
   }, {
     tiruan: {
       '(^|/)axiosInstance$': 'export default { get: async () => ({ data: { data: [] } }), post: async () => ({ data: {} }), delete: async () => ({ data: {} }) };',
-      'useStatusWhatsapp$': 'export default () => ({ fiturAktif: false, fiturNonaktif: true, fiturStatus: "nonaktif" });',
       'useDebouncedValue$': 'export default (v) => v;',
       'useDialogHapus$': 'export default () => ({ open: false, target: null, galat: null, daftarPeringatan: [], buka: () => {}, tutup: () => {}, bersihkanGalat: () => {}, bersihkanPeringatan: () => {}, perbaruiSasaran: () => {}, catatBerhasil: () => ({ pesan: "" }), catatGalat: () => {} });',
       'TablePaginationActions$': 'export default function TablePaginationActions() { return null; }',

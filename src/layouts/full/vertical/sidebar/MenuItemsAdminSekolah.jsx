@@ -1,5 +1,5 @@
 // Menu admin sekolah menurut pekerjaan (Usulan Susunan Menu Admin Sekolah, disetujui 14 Des 2026), paling banyak tiga
-// tingkat. Item ber-href '#' belum punya halaman: tidak ditampilkan (menuWhatsapp.js) dan muncul sendiri begitu diberi
+// tingkat. Item ber-href '#' belum punya halaman: tidak ditampilkan (menuAdmin.js) dan muncul sendiri begitu diberi
 // rute. `navlabel` memulai grup; Dashboard berada sebelum grup pertama, tanpa label.
 import {
   IconBook2, IconBriefcase, IconBuilding, IconCalendarCheck, IconCalendarEvent, IconClipboardText, IconCoin,
@@ -303,13 +303,7 @@ const MenuitemsAdminSekolah = [
         icon: IconPoint,
         href: '',
         children: [
-          { id: uniqueId(), title: 'Koneksi WhatsApp', icon: IconPoint, href: '/dashboard/admin-sekolah/whatsapp' },
-          { id: uniqueId(), title: 'Template WhatsApp', icon: IconPoint, href: '/dashboard/admin-sekolah/wa-template' },
-          { id: uniqueId(), title: 'Kategori template', icon: IconPoint, href: '/dashboard/admin-sekolah/kategori-template' },
           { id: uniqueId(), title: 'Template aplikasi', icon: IconPoint, href: '/dashboard/admin-sekolah/notifikasi-template' },
-          { id: uniqueId(), title: 'Broadcast manual WhatsApp', icon: IconPoint, href: '#', fiturWhatsapp: true },
-          { id: uniqueId(), title: 'Broadcast terjadwal WhatsApp', icon: IconPoint, href: '#', fiturWhatsapp: true },
-          { id: uniqueId(), title: 'Riwayat pesan', icon: IconPoint, href: '#', fiturWhatsapp: true },
           { id: uniqueId(), title: 'Target penerima', icon: IconPoint, href: '#' },
           { id: uniqueId(), title: 'User preferensi', icon: IconPoint, href: '#' },
           { id: uniqueId(), title: 'Log pengiriman', icon: IconPoint, href: '#' },

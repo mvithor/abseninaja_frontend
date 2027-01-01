@@ -39,7 +39,7 @@ import { ekstrakInfoGalatUnggah } from 'src/utils/galatUnggah';
 import { kirimUnggah } from 'src/utils/unggah';
 import { kosongkanBilaDitolak } from 'src/utils/pilihanBerkas';
 import { validasiBerkasImporExcel } from '../../data-siswa/Add/imporExcelHelper';
-import { bacaHasilImporWali } from '../../whatsApp/statusWhatsapp';
+import { bacaHasilImporWali } from '../hasilWali';
 
 const DAFTAR_KOSONG = [];
 const HUBUNGAN_OPTIONS = ['Ayah', 'Ibu', 'Kakak', 'Paman', 'Bibi', 'wali_lainnya'];
@@ -441,7 +441,7 @@ const WaliSiswaImportForm = ({ setSuccess, setError }) => {
             </Typography>
             {importResult.berhasil > 0 && (
               <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-                Akun yang berhasil dibuat berstatus belum aktif dan perlu diaktifkan sebelum digunakan.
+                Akun yang berhasil dibuat berstatus belum aktif. Terbitkan ulang tautan aktivasi dari daftar wali, lalu sampaikan kepada wali secara langsung.
               </Typography>
             )}
           </Box>

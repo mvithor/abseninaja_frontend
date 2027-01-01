@@ -31,7 +31,6 @@ before(async () => {
       '^react-router$': 'export const useLocation = () => globalThis.__uji.location; export const NavLink = () => null;',
       '^\\./NavItem$': 'export default function NavItem() { return null; }',
       '^\\./(NavCollapse|NavGroup/NavGroup)$': 'export default function Tiruan() { return null; }',
-      'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
     },
   });
 });

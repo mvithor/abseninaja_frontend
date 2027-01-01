@@ -1,6 +1,4 @@
-// Pendaftaran pemutus soket per sesi. Modul kecil tanpa dependensi supaya `cacheSesi.js` (dimuat di entri) dapat memutus soket
-// saat sesi berakhir tanpa ikut memuat `socket.io-client`: `utils/socket.js` hanya dimuat malas oleh layar yang memakainya dan
-// mendaftarkan pemutusnya di sini begitu dibuat.
+// Pendaftaran pemutus sambungan yang dibersihkan saat sesi berakhir atau berganti.
 
 const pemutus = new Set();
 

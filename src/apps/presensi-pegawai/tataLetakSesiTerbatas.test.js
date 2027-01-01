@@ -34,7 +34,7 @@ describe('pemanggil otomatis di tata letak', () => {
     'src/layouts/admin-sekolah/useHitunganIzin.js': 'hanya kerangka admin sekolah',
     'src/layouts/admin-sekolah/useMenuAdmin.js': 'hanya kerangka admin sekolah',
     'src/layouts/admin-sekolah/useSumberPencarian.js': 'hanya kerangka admin sekolah',
-    'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan dan WhatsApp hanya admin sekolah; probe LAD dimatikan',
+    'src/layouts/full/vertical/sidebar/SidebarItems.jsx': 'jurusan hanya admin sekolah; probe LAD dimatikan',
     'src/layouts/waka-kurikulum/useHitunganWaka.js': 'lencana Buka Kunci: hanya persona Waka, mati untuk sesi SAJA',
     // Dua berkas kerangka BK: hanya di portal BK, dan mati untuk sesi SAJA lewat useKonteksKerangkaBk (diperiksa di bawah).
     'src/layouts/guru-bk/useHitunganBk.js': 'hanya kerangka BK',
@@ -117,7 +117,7 @@ describe('pemanggil otomatis di tata letak', () => {
     assert.match(sidebar, /useAksesLad\(\{ aktif: !hanyaArsip && !sesiTerbatas \}\)/);
     assert.match(sidebar, /bolehLad = boleh && !hanyaArsip && !sesiTerbatas/);
     const kueriAdmin = sidebar.match(/enabled: role === 'admin sekolah'/g) ?? [];
-    assert.equal(kueriAdmin.length, 2, 'jurusan-fitur-status dan status WhatsApp hanya untuk admin sekolah');
+    assert.equal(kueriAdmin.length, 1, 'jurusan-fitur-status hanya untuk admin sekolah');
   });
 
   it('tautan Ganti Password disembunyikan pada sesi SAJA', () => {

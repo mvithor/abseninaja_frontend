@@ -14,7 +14,6 @@ import { buatRuteAktivasi } from "./ruteAktivasi";
 import { JALUR_CARI_VERIFIKASI, JALUR_VERIFIKASI } from "../apps/verifikasi-dokumen/aturanVerifikasi";
 import { pasangPenangkapKode } from "../apps/verifikasi-dokumen/penangkapKode";
 import { bersihkanSisaPembekalan } from "../apps/kepala-jurusan/pembekalan-pkl/sisaPembekalan";
-import GerbangWhatsapp from "src/apps/admin-sekolah/whatsApp/GerbangWhatsapp";
 import GerbangFiturPresensi from "src/apps/presensi-pegawai/GerbangFiturPresensi";
 import GerbangGantiSandiAkun from "src/apps/auth/GerbangGantiSandiAkun";
 import { ruteLayarWaka } from "./ruteLayarWaka";
@@ -185,16 +184,6 @@ const TingkatEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/ting
 const WaliKelasList = Loadable(lazy(() => import('../views/apps/admin-sekolah/wali-kelas/WaliKelasList')));
 const WaliKelasAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/wali-kelas/WaliKelasAdd')));
 const WaliKelasEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/wali-kelas/WaliKelasEdit')));
-// WhatsApp
-const WhatsAppList = Loadable(lazy(() => import('../views/apps/admin-sekolah/whatsApp/WhatsAppList')));
-// Template WhatsApp
-const WaTemplateList = Loadable(lazy(() => import('../views/apps/admin-sekolah/wa-template/WaTemplateList')));
-const WaTemplateAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/wa-template/WaTemplateAdd')));
-const WaTemplateEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/wa-template/WaTemplateEdit')));
-// Kategori Template
-const KategoriTemplateList = Loadable(lazy(() => import('../views/apps/admin-sekolah/kategori-template/KategoriTemplateList')));
-const KategoriTemplateAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/kategori-template/KategoriTemplateAdd')));
-const KategoriTemplateEdit = Loadable(lazy(() => import('../views/apps/admin-sekolah/kategori-template/KategoriTemplateEdit')));
 // Notifikasi Template Mobile
 const NotifikasiTemplateList = Loadable(lazy(() => import('../views/apps/admin-sekolah/notifikasi-template/NotifikasiTemplateList')));
 const NotifikasiTemplateAdd = Loadable(lazy(() => import('../views/apps/admin-sekolah/notifikasi-template/NotifikasiTemplateAdd')));
@@ -615,16 +604,6 @@ const Router = [
                     // Perizinan Siswa
                     { path: 'perizinan-siswa', element: <PerizinanSiswaList /> }, 
                     { path: 'perizinan-siswa/edit/:id', element: <PerizinanSiswaEdit /> }, 
-                    // WhatsApp
-                    { path: 'whatsapp', element: <WhatsAppList/> },
-                    // Template WhatsApp
-                    { path: 'wa-template', element: <GerbangWhatsapp><WaTemplateList/></GerbangWhatsapp> },
-                    { path: 'wa-template/tambah-wa-template', element: <GerbangWhatsapp><WaTemplateAdd/></GerbangWhatsapp> },
-                    { path: 'wa-template/edit/:id', element: <GerbangWhatsapp><WaTemplateEdit/></GerbangWhatsapp> },
-                    //Kategori Template
-                    { path: 'kategori-template', element: <GerbangWhatsapp><KategoriTemplateList/></GerbangWhatsapp> },
-                    { path: 'kategori-template/tambah-template', element: <GerbangWhatsapp><KategoriTemplateAdd/></GerbangWhatsapp> },
-                    { path: 'kategori-template/edit/:id', element: <GerbangWhatsapp><KategoriTemplateEdit/></GerbangWhatsapp> },
                     // Notifikasi Template Mobile
                     { path: 'notifikasi-template', element: <NotifikasiTemplateList/> },
                     { path: 'notifikasi-template/tambah', element: <NotifikasiTemplateAdd/> },

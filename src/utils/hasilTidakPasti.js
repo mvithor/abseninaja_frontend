@@ -10,11 +10,7 @@
  *   belum pasti. Di backend (komit d756b29) 500 juga dikirim bila galat terjadi sesudah commit atau
  *   saat commit (koneksi putus), dan 502/504 berasal dari gerbang yang tidak tahu nasib permintaan.
  * - Kecuali kode 5xx yang secara kode PASTI tidak menulis apa pun (`KODE_5XX_PASTI_TANPA_TULIS`).
- *   Saat ini hanya 503 `WHATSAPP_NONAKTIF`: di `wali-siswa-controller.js` (resendAccountInfo,
- *   resendActivationLink), `wa-session-controller.js`, dan `wa-send-notification-controller.js`
- *   jawaban itu dikirim pada baris pertama handler, sebelum transaksi atau kueri apa pun
- *   (`utils/saklar-whatsapp.js`).
- *   Dan 503 `KALENDER_SIBUK` (operasional.MD bagian 37.1): API tulis agenda dan libur nasional menunggu kunci
+ *   503 `KALENDER_SIBUK` (operasional.MD bagian 37.1): API tulis agenda dan libur nasional menunggu kunci
  *   advisori kalender paling lama lima detik SEBELUM menulis; bila habis, server menjawab 503 tanpa menulis apa pun.
  *   Pengguna boleh langsung mencoba lagi, jadi layar tidak dikunci.
  * - Galat lokal yang ditandai `tanpaKirim: true` (permintaan tidak pernah dikirim) bukan belum pasti.
@@ -52,6 +48,7 @@ export const OPSI_MUTASI_TANPA_JEDA = Object.freeze({
 
 /** Kode 5xx yang pasti dijawab sebelum ada penulisan apa pun (lihat komentar berkas). */
 export const KODE_5XX_PASTI_TANPA_TULIS = Object.freeze({
+  // Rute lama fitur yang dihapus tetap menjawab 503 ini tanpa menulis apa pun.
   WHATSAPP_NONAKTIF: 503,
   // operasional.MD bagian 37.1: kunci kalender tidak didapat dalam lima detik, penulisan belum dimulai.
   KALENDER_SIBUK: 503,

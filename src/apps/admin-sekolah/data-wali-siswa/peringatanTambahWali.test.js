@@ -3,7 +3,7 @@
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { cariNama, cariSemua, muatModulUji, renderDangkal, teksPohon } from '../../../utils/ujiKomponen.js';
-import { bacaHasilTambahWali } from '../whatsApp/statusWhatsapp.js';
+import { bacaHasilTambahWali } from './hasilWali.js';
 
 const RESPONS_WA_NONAKTIF_BACKEND = {
   msg: 'Wali berhasil dibuat dan ditautkan ke 1 anak. Informasi akun tidak dikirim otomatis melalui WhatsApp; mohon sampaikan informasi akun secara manual kepada wali.',
@@ -26,7 +26,6 @@ before(async () => {
   }, {
     tiruan: {
       '(^|/)axiosInstance$': 'export default { get: async () => ({ data: { data: [] } }), post: async () => ({ data: {} }) };',
-      'useStatusWhatsapp$': 'export default () => ({ fiturAktif: false, fiturNonaktif: true, fiturStatus: "nonaktif" });',
     },
   });
 });

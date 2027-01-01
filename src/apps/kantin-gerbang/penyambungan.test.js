@@ -26,7 +26,6 @@ before(async () => {
       '^react-router$': 'export const useLocation = () => globalThis.__uji.location;',
       '(^|/)DaftarMenuSidebar$': 'export default function DaftarMenuSidebar() { return null; }',
       'useAksesLad$': 'export default () => ({ boleh: false });',
-      'useStatusWhatsapp$': 'export default () => ({ fiturNonaktif: false });',
       '(^|/)axiosInstance(\\.js)?$': 'export default { get: async () => ({ data: {} }) };',
       // Tema admin butuh tema MUI utuh; yang diuji di sini hanya bungkus halamannya.
       'theme/admin/susunTemaAdmin(\\.js)?$': 'export const susunTemaAdmin = () => ({ admin: { warna: {} } });',

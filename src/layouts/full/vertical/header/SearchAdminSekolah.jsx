@@ -22,7 +22,6 @@ import CustomTextField from 'src/components/forms/theme-elements/CustomTextField
 import MenuitemsAdminSekolah from '../sidebar/MenuItemsAdminSekolah';
 import { susunMenuPortal } from '../sidebar/menuSekolah';
 import { menuDatar } from 'src/layouts/admin-sekolah/pencarian';
-import { QUERY_KEY_WHATSAPP_STATUS, evaluasiStatusWhatsapp } from 'src/apps/admin-sekolah/whatsApp/statusWhatsapp';
 import { fiturAktifUntukMenu } from 'src/utils/sekolahSesi';
 import { adaUnitKantin, modeKantin } from 'src/apps/kantin-gerbang/aturanKantin';
 import { kunciUnitKantin } from 'src/apps/kantin-gerbang/useModeKantin';
@@ -41,12 +40,8 @@ const SearchAdminSekolah = () => {
   // meminta apa pun: status gerbang dibaca dari cache yang diisi sidebar di halaman yang sama.
   const user = useSelector((state) => state.user);
   const klien = useQueryClient();
-  const wa = klien.getQueryState(QUERY_KEY_WHATSAPP_STATUS);
   const menuTampil = susunMenuPortal('admin-sekolah', MenuitemsAdminSekolah, {
     fiturEnabledMap: { jurusan_kompetensi: Boolean(klien.getQueryData(['jurusan-fitur-status'])?.enabled) },
-    whatsappNonaktif: evaluasiStatusWhatsapp({
-      data: wa?.data, isPending: false, isError: wa?.status === 'error', error: wa?.error,
-    }).fiturNonaktif,
     fiturAktif: fiturAktifUntukMenu(user),
     kantin: modeKantin(user, adaUnitKantin(klien.getQueryData(kunciUnitKantin(user?.userId)))),
   });

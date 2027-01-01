@@ -1,7 +1,7 @@
 // Penyusun murni menu sidebar menurut data sekolah di sesi (nama jabatan kepala dan fitur aktif).
 // Dipakai SidebarItems untuk setiap portal, jadi aturannya diuji di sini tanpa merender sidebar.
 import { LABEL_KEPALA_SEKOLAH, adaFiturAktif } from '../../../../utils/sekolahSesi.js';
-import { susunMenuAdminSekolah } from './menuWhatsapp.js';
+import { susunMenuAdminSekolah } from './menuAdmin.js';
 import { LAYAR_WAKA_SIAP } from '../../../../portals/aksesLayar.js';
 
 /**
@@ -83,19 +83,19 @@ export function saringMenuKantin(menu, mode) {
 }
 
 /**
- * Menu satu portal untuk sidebar. Portal admin sekolah lebih dulu disaring status fitur jurusan dan WhatsApp
+ * Menu satu portal untuk sidebar. Portal admin sekolah lebih dulu disaring status fitur jurusan
  * (`susunMenuAdminSekolah`); semua portal lalu disusun menurut data sekolah di sesi (`susunMenuSekolah`).
  * `SidebarItems` memakai fungsi ini untuk setiap portal, jadi hasil akhir yang diteruskan ke sidebar diuji di sini.
  */
 export function susunMenuPortal(kunciPortal, menuPortal, {
-  fiturEnabledMap = {}, whatsappNonaktif = false, fiturAktif, labelJabatan, aksesWaka,
+  fiturEnabledMap = {}, fiturAktif, labelJabatan, aksesWaka,
   kantin = adaFiturAktif(fiturAktif, 'kantin') ? 'aktif' : 'mati',
 } = {}) {
   const dataSekolah = { fiturAktif, labelJabatan };
   // Hanya butir bertanda `kantin` (admin sekolah dan admin kantin) yang terpengaruh.
   const menu = saringMenuKantin(menuPortal, kantin);
   if (kunciPortal === 'admin-sekolah') {
-    return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap, whatsappNonaktif }), dataSekolah);
+    return susunMenuSekolah(susunMenuAdminSekolah(menu, { fiturEnabledMap }), dataSekolah);
   }
   if (kunciPortal === 'waka-kurikulum') return susunMenuSekolah(saringMenuWaka(menu, aksesWaka), dataSekolah);
   return susunMenuSekolah(menu, dataSekolah);
