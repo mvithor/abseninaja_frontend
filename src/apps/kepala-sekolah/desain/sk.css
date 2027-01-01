@@ -26,6 +26,11 @@
 .kp .sk-em svg{flex:0 0 18px;color:var(--m600)}
 .kp .sk-more{margin:10px 0 0;font-size:15px;color:var(--t5)}
 .kp .sk-sk{padding:4px 0 8px}
+@media (min-width:721px) and (max-width:1023px){
+  .kp .sk-r-pengganti{grid-template-columns:92px minmax(0,1fr) 150px 20px}
+  .kp .sk-r-pengganti .st{grid-column:2 / 4;grid-row:2;max-width:none}
+  .kp .sk-r-pengganti .ch{grid-column:4;grid-row:1}
+}
 @media (max-width:720px){
   .kp .sk-r{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'kl st' 'mg mg' 'jm jm';gap:4px 10px;padding:12px 4px 12px 8px}
   .kp .sk-r .kl{grid-area:kl}

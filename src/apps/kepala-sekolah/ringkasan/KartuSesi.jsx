@@ -59,7 +59,7 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
             <li key={s.sesiId}>
               <button
                 type="button"
-                className="sk-r"
+                className={`sk-r${s.penggantian ? ' sk-r-pengganti' : ''}`}
                 aria-haspopup="dialog"
                 aria-label={`Rincian sesi ${s.mapel.nama}, ${s.kelas.nama}, ${labelSesi(s.status, s.guru?.alasan, s.penggantian)}`}
                 onClick={() => onBuka(s.sesiId)}
