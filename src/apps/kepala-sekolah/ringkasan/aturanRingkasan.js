@@ -139,7 +139,7 @@ export function csvRingkasan({ sekolah, tanggal, murid, pegawai, izin, bk, sesi,
     baris.push(
       barisCsv('Sesi mengajar', sesi.total), barisCsv('Sesi berlangsung', sesi.hitung.berlangsung),
       barisCsv('Sesi belum diisi', sesi.hitung.belum_diisi), barisCsv('Sesi sudah diisi', sesi.hitung.sudah_diisi),
-      barisCsv('Sesi belum mulai', sesi.hitung.belum_mulai), barisCsv('Sesi menunggu pengganti', sesi.tanpaGuru.jumlah),
+      barisCsv('Sesi belum mulai', sesi.hitung.belum_mulai), barisCsv('Sesi tanpa guru', sesi.tanpaGuru.jumlah),
     );
   }
   if (pmb?.aktif) {

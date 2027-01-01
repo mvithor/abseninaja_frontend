@@ -43,7 +43,7 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
       {tanpaGuru.jumlah > 0 && (
         <div className="sk-tg" role="note">
           <span className="ic"><Ikon nama="off" s={20} w={1.8} /></span>
-          <div className="tx"><b>{`${tanpaGuru.jumlah} sesi menunggu pengganti`}</b><span>{tanpaGuru.teks}</span></div>
+          <div className="tx"><b>{`${tanpaGuru.jumlah} sesi tanpa guru`}</b><span>{tanpaGuru.teks}</span></div>
           <button type="button" className="kx-lk" onClick={onSemua}>Lihat sesi <Ikon nama="arr" /></button>
         </div>
       )}
