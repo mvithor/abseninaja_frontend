@@ -287,6 +287,15 @@ describe('papan minggu guru piket', () => {
     assert.equal(berhalanganHariIni([p(8, { hari_iso: 4 })], KAMIS), null);
   });
 
+  it('guru nonaktif tidak dihitung dan piket tambahannya tidak menutup peringatan', () => {
+    const izin = p(1, { hari_iso: 4, berhalangan_hari_ini: 'Sakit' });
+    const nonaktif = p(2, { hari_iso: 4, pegawai_nonaktif: true });
+    const tambahan = p(3, { tanggal: KAMIS, pegawai_nonaktif: true });
+    assert.deepEqual(berhalanganHariIni([izin, nonaktif, tambahan], KAMIS), { nama: ['Guru 1'], sisa: 0 });
+    assert.equal(berhalanganHariIni([{ ...izin, pegawai_nonaktif: true }], KAMIS), null);
+    assert.deepEqual(berhalanganHariIni([izin, { ...nonaktif, pegawai_nonaktif: undefined }], KAMIS), { nama: ['Guru 1'], sisa: 1 });
+  });
+
   it('guru yang sudah ada di jadwal yang sama tidak bisa dipilih', () => {
     assert.equal(sudahDiJadwal(daftar, { jenis: 'mingguan', hari: '4', tanggal: '' }, '1'), true);
     assert.equal(sudahDiJadwal(daftar, { jenis: 'mingguan', hari: '5', tanggal: '' }, '1'), false);

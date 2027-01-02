@@ -341,7 +341,7 @@ export function papanMinggu(daftar, sekolah, hariIni) {
  * Hilang begitu ada piket tambahan hari ini dari guru yang tidak berhalangan.
  */
 export function berhalanganHariIni(daftar, hariIni) {
-  const bertugas = piketPada(daftar, hariIni);
+  const bertugas = piketPada(daftar, hariIni).filter((p) => p.pegawai_nonaktif !== true);
   const izin = bertugas.filter((p) => p.berhalangan_hari_ini);
   if (!izin.length || bertugas.some((p) => p.tanggal === hariIni && !p.berhalangan_hari_ini)) return null;
   const nama = [...new Set(izin.map((p) => p.nama || '-'))];

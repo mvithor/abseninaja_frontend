@@ -21,6 +21,7 @@ const Orang = ({ piket, berhalangan, onCabut }) => (
     <Inisial nama={piket.nama || '-'} />
     <span className="gp-tx">
       <b><NamaGelar nama={piket.nama || '-'} /></b>
+      {piket.pegawai_nonaktif === true && <span className="wtg">Nonaktif</span>}
       {piket.catatan && <small>{piket.catatan}</small>}
       {piket.tanggal && <span className="gp-tag">Hanya {formatTanggal(piket.tanggal)}</span>}
       {berhalangan && <span className="gp-izin">Berhalangan</span>}
@@ -79,7 +80,7 @@ const PapanPiket = ({ daftar, sekolah, hariIni, onTambah, onCabut }) => {
               {khusus.map((p) => (
                 <tr key={p.id}>
                   <td data-l="Tanggal">{formatTanggal(p.tanggal)}{p.tanggal < hariIni && <small>Sudah lewat</small>}</td>
-                  <td data-l="Guru"><span className="ds-orang"><Inisial nama={p.nama || '-'} /><b><NamaGelar nama={p.nama || '-'} /></b></span></td>
+                  <td data-l="Guru"><span className="ds-orang"><Inisial nama={p.nama || '-'} /><span><b><NamaGelar nama={p.nama || '-'} /></b>{p.pegawai_nonaktif === true && <span className="wtg">Nonaktif</span>}</span></span></td>
                   <td data-l="Catatan">{p.catatan || '-'}</td>
                   <td data-l="Aksi"><TombolCabut piket={p} kelas="gp-hps" onCabut={onCabut} /></td>
                 </tr>

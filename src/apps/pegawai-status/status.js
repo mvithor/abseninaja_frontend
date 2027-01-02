@@ -44,6 +44,7 @@ export const bangunPayloadNonaktif = ({ alasanKode, catatan }) => {
 const BARIS_TANGGUNG_JAWAB = [
   ['guru_mapel', (n) => `Guru mata pelajaran di ${n} kelas`],
   ['jadwal', (n) => `${n} slot jadwal pelajaran`],
+  ['piket', (n) => `${n} jadwal piket`],
   ['wali_kelas', (n) => `Wali kelas di ${n} kelas`],
   ['ekskul', (n) => `Pembina ${n} ekstrakurikuler`],
   ['kepala_jurusan', (n) => `Kepala jurusan di ${n} jurusan`],
@@ -62,7 +63,7 @@ export const peringatanTanggungJawab = (tj) => {
 
 /** Tanggung jawab yang perlu pengganti (jadwal, wali kelas, dst.); penugasan peran dan kelas LAD tidak dihitung. */
 export const adaYangPerluPengganti = (tj) =>
-  ['guru_mapel', 'jadwal', 'wali_kelas', 'ekskul', 'kepala_jurusan'].some((k) => Number(tj?.[k]) > 0);
+  ['guru_mapel', 'jadwal', 'piket', 'wali_kelas', 'ekskul', 'kepala_jurusan'].some((k) => Number(tj?.[k]) > 0);
 
 /**
  * Respons nonaktifkan membawa efek samping yang gagal (sesi/FCM/cache). Itu bukan kegagalan operasi, tetapi pengelola
@@ -85,6 +86,7 @@ export const pesanHasilNonaktif = (respons) => {
 const TUJUAN_PENGGANTI = [
   ['guru_mapel', 'Guru mata pelajaran', '/dashboard/admin-sekolah/guru-mapel'],
   ['jadwal', 'Jadwal pelajaran', '/dashboard/admin-sekolah/jadwal-mapel'],
+  ['piket', 'Jadwal piket', '/dashboard/admin-sekolah/guru-piket'],
   ['wali_kelas', 'Wali kelas', '/dashboard/admin-sekolah/wali-kelas'],
   ['ekskul', 'Ekstrakurikuler', '/dashboard/admin-sekolah/ekskul'],
   ['kepala_jurusan', 'Kepala jurusan', '/dashboard/admin-sekolah/jurusan'],
