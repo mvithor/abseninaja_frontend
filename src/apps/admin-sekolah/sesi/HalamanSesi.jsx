@@ -70,6 +70,7 @@ const HalamanSesi = () => {
         </KepalaSesi>
         <DaftarSesi
           data={data}
+          statusAwal={sp.get('status') === 'menunggu_pengganti' ? 'menunggu_pengganti' : undefined}
           memuat={!data && !galat}
           galat={galat}
           onUlang={() => kueri.refetch()}

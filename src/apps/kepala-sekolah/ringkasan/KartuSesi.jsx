@@ -44,7 +44,7 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
         <div className="sk-tg" role="note">
           <span className="ic"><Ikon nama="off" s={20} w={1.8} /></span>
           <div className="tx"><b>{`${tanpaGuru.jumlah} sesi tanpa guru`}</b><span>{tanpaGuru.teks}</span></div>
-          <button type="button" className="kx-lk" onClick={onSemua}>Lihat sesi <Ikon nama="arr" /></button>
+          <button type="button" className="kx-lk" onClick={() => onSemua('menunggu_pengganti')}>Lihat sesi <Ikon nama="arr" /></button>
         </div>
       )}
       <div className="sk-lh"><h3>Sesi belum diisi</h3><span>{`${belum.length} sesi`}</span></div>
@@ -61,7 +61,7 @@ const Berisi = ({ ringkas, onBuka, onSemua }) => {
                 type="button"
                 className={`sk-r${s.penggantian ? ' sk-r-pengganti' : ''}`}
                 aria-haspopup="dialog"
-                aria-label={`Rincian sesi ${s.mapel.nama}, ${s.kelas.nama}, ${labelSesi(s.status, s.guru?.alasan, s.penggantian)}`}
+                aria-label={`Rincian sesi ${s.mapel.nama}, ${s.kelas.nama}, ${labelSesi(s.status, s.guru?.alasan, s.penggantian)}${s.penggantian?.lengkap === false ? ', Sebagian jam belum berpengganti' : ''}`}
                 onClick={() => onBuka(s.sesiId)}
               >
                 <span className="kl">{s.kelas.nama}</span>

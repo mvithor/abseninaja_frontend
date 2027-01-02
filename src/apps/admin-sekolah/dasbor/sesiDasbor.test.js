@@ -199,7 +199,7 @@ describe('tabel sesi', () => {
     const penggantian = { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi' }, { pegawai_id: 42, nama: 'Sari' }] };
     const baris = susun([mentah('ganti', { penggantian, menunggu_pengganti: true, bisa_diingatkan: false })]);
     const pohon = pasang(m.tabel.default, { baris, label: 'Sesi' });
-    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Belum diisi (pengganti: Budi, Sari), Matematika X RPL 1').length, 1);
+    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Belum diisi (pengganti: Budi, Sari), Sebagian jam belum berpengganti, Matematika X RPL 1').length, 1);
     assert.match(teksPohon(pasang(m.tabel.StatusSesi, { status: baris[0].status, penggantian: baris[0].penggantian })), /Belum diisi \(pengganti: Budi, Sari\)Sebagian jam belum berpengganti/);
   });
 
@@ -222,7 +222,7 @@ describe('tabel sesi', () => {
     ]);
     const pohon = pasang(m.tabel.default, { baris, label: 'Sesi' });
     assert.equal(cariSemua(pohon, (el, n) => n === 'TableRow' && el.props.onClick).length, 1);
-    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Sudah diisi, Matematika X RPL 1').length, 1);
+    assert.equal(cariSemua(pohon, (el) => el.props['aria-label'] === 'Sudah diisi, Sebagian jam belum berpengganti, Matematika X RPL 1').length, 1);
   });
 });
 
@@ -252,6 +252,12 @@ const tunggu = () => new Promise((selesai) => { setTimeout(selesai, 20); });
 
 describe('popover pengingat', () => {
   const satu = (lebih) => susun([mentah('sesi-1', lebih)])[0];
+
+  it('rincian menyebut jam yang belum berpengganti', () => {
+    const p = popover(satu({ penggantian: { lengkap: false, pengganti: [{ pegawai_id: 41, nama: 'Budi' }] } }), () => ({}));
+    assert.match(teksPohon(p.layar.render()), /Sebagian jam belum berpengganti/);
+    assert.doesNotMatch(teksPohon(popover(satu(), () => ({})).layar.render()), /Sebagian jam belum berpengganti/);
+  });
 
   it('mengirim sesi_id lalu memberi tahu dan menutup', async () => {
     m.cache.naikkanGenerasiSesi();
@@ -322,6 +328,13 @@ describe('tautan sesi di blok lain', () => {
     assert.equal(baris.length, 1);
     // Hanya id sesi di URL, tanpa nama.
     assert.equal(cariNama(pasang(baris[0].type, baris[0].props), 'Button').props.to, `${RUTE}?sesi=a`);
+  });
+
+  it('antrean menyebut pengganti dengan label sesi', () => {
+    const penggantian = { lengkap: true, pengganti: [{ pegawai_id: 41, nama: 'Budi' }] };
+    konteks(hariIni([mentah('a', { penggantian })]));
+    const baris = cariNama(pasang(m.antrean.default, {}), 'BarisSesi');
+    assert.match(cariNama(pasang(baris.type, baris.props), 'Baris').props.keterangan, /Belum diisi \(pengganti: Budi\)/);
   });
 
   it('ringkasan: sel "Sesi belum diisi" menuju halaman Sesi', () => {

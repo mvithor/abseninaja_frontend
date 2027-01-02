@@ -272,6 +272,7 @@ describe('penunjukan pengganti pada sesi', () => {
     assert.equal(teksPengganti(petakanSesi(izin('a', tunjuk(true, 'Budi')))), 'Pengganti: Budi');
     assert.equal(teksPengganti(petakanSesi(izin('a', tunjuk(false, 'Budi', 'Sari')))), 'Pengganti: Budi, Sari (sebagian jam belum berpengganti)');
     assert.equal(teksPengganti(petakanSesi(baris())), '');
+    assert.equal(teksPengganti(petakanSesi(baris({ status: 'belum_diisi', ...tunjuk(true, 'Budi') }))), '');
   });
 
   it('"Menunggu pengganti" tidak memuat sesi yang penunjukannya lengkap', () => {

@@ -15,7 +15,7 @@ it('kartu mengirim nama pengganti ke penanda dan label aksesibilitas', () => {
   const kartu = renderDangkal(modul.kartu.default, { ringkas: ringkasSesiHariIni([sesi]), onBuka() {}, onSemua() {} }).render();
   const berisi = cariNama(kartu, 'Berisi');
   const pohon = renderDangkal(berisi.type, berisi.props).render();
-  const baris = cariSemua(pohon, (el) => el.props['aria-label'] === 'Rincian sesi Matematika, X, Belum diisi (pengganti: Budi, Sari)');
+  const baris = cariSemua(pohon, (el) => el.props['aria-label'] === 'Rincian sesi Matematika, X, Belum diisi (pengganti: Budi, Sari), Sebagian jam belum berpengganti');
   assert.equal(baris.length, 1);
   assert.equal(baris[0].props.className, 'sk-r sk-r-pengganti');
   assert.deepEqual(cariNama(pohon, 'PenandaStatus').props.penggantian, penggantian);
@@ -31,4 +31,15 @@ it('kartu tidak menambahkan kelas pengganti pada sesi biasa', () => {
   const baris = cariSemua(pohon, (el) => el.props['aria-label']?.startsWith('Rincian sesi'));
   assert.equal(baris.length, 1);
   assert.equal(baris[0].props.className, 'sk-r');
+});
+
+it('tombol kotak tanpa guru membuka saringan pengganti, tombol semua tetap sama', () => {
+  const sesi = { sesiId: 's1', status: 'belum_mulai', kelas: { nama: 'X' }, mapel: { nama: 'M' }, menungguPengganti: true };
+  const panggilan = [];
+  const kartu = renderDangkal(modul.kartu.default, { ringkas: ringkasSesiHariIni([sesi]), onBuka() {}, onSemua: (...args) => panggilan.push(args) }).render();
+  const berisi = cariNama(kartu, 'Berisi');
+  const pohon = renderDangkal(berisi.type, berisi.props).render();
+  cariSemua(pohon, (el) => el.type === 'button' && teksPohon(el).startsWith('Lihat sesi'))[0].props.onClick();
+  cariSemua(kartu, (el) => el.type === 'button' && teksPohon(el).startsWith('Lihat semua sesi'))[0].props.onClick();
+  assert.deepEqual(panggilan, [['menunggu_pengganti'], []]);
 });

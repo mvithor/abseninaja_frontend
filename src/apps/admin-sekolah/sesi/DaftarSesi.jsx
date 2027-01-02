@@ -20,8 +20,8 @@ const SUSUNAN = {
 const GAYA = [SUSUNAN, gayaDasar, gayaRingkasan, gayaTabel, gayaKosong, gayaKerangka, gayaLangkah];
 const TERTUTUP = new Set();
 
-const DaftarSesi = ({ data, memuat, galat = null, onUlang, tanggal, hariIni, onUbahTanggal, onBuka }) => {
-  const [pilihan, setPilihan] = useState(PILIHAN_AWAL);
+const DaftarSesi = ({ data, memuat, galat = null, onUlang, tanggal, hariIni, onUbahTanggal, onBuka, statusAwal }) => {
+  const [pilihan, setPilihan] = useState(() => ({ ...PILIHAN_AWAL, status: statusAwal ?? PILIHAN_AWAL.status }));
   const [dibuka, setDibuka] = useState({ tanggal, kunci: TERTUTUP });
   if (dibuka.tanggal !== tanggal) setDibuka({ tanggal, kunci: TERTUTUP });
   // Induk memberi `onBuka` baru tiap menit; baris menerima fungsi yang tetap supaya tidak ikut digambar ulang.
@@ -72,6 +72,7 @@ const DaftarSesi = ({ data, memuat, galat = null, onUlang, tanggal, hariIni, onU
 DaftarSesi.propTypes = {
   data: PropTypes.shape({ daftar: PropTypes.arrayOf(bentukSesi).isRequired, meta: bentukMeta.isRequired }),
   memuat: PropTypes.bool.isRequired,
+  statusAwal: PropTypes.string,
   galat: bentukGalat,
   onUlang: PropTypes.func.isRequired,
   tanggal: PropTypes.string.isRequired,

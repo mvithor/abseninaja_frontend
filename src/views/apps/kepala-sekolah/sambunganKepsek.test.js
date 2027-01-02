@@ -352,6 +352,15 @@ describe('Ringkasan', () => {
     layar.bongkar();
   });
 
+  it('tautan kotak sesi menuju saringan pengganti dan tautan semua tetap sama', async () => {
+    const { layar } = siapkan();
+    await tunggu(layar.klien);
+    prop(layar, 'KartuSesi').onSemua('menunggu_pengganti');
+    prop(layar, 'KartuSesi').onSemua();
+    assert.deepEqual(layar.navigasi.map((x) => x[0]), ['/dashboard/kepala-sekolah/sesi?status=menunggu_pengganti', '/dashboard/kepala-sekolah/sesi']);
+    layar.bongkar();
+  });
+
   it('sesi: penyegaran gagal terlihat; 403 dan 404 membuang rincian dan menutup panel', async () => {
     let status = null;
     const { layar } = siapkan({ '/api/v1/kepala-sekolah/sesi': () => (status ? galat(status, { msg: 'x' }) : sesiContoh) });

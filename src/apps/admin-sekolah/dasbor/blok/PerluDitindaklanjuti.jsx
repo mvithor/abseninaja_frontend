@@ -10,6 +10,7 @@ import SemesterKosong from 'src/components/semester-kosong/SemesterKosong';
 import { useSchoolTimezone } from 'src/hooks/useSchoolTimezone';
 import { adalahTanpaSemesterAktif } from 'src/utils/semesterKosong';
 import AvatarOrang from '../../../../layouts/admin-sekolah/AvatarOrang.jsx';
+import { labelSesi } from '../../sesi/status.js';
 import { tujuanSesi } from '../../../../theme/admin/rute.js';
 import { jamTampil, teksDurasi } from '../aturan/waktu.js';
 import { adalahBelumTersedia } from '../sumber/muat.js';
@@ -102,7 +103,7 @@ const BarisSesi = ({ sesi }) => (
       </Avatar>
     )}
     judul={<Typography variant="subtitle2">{`${sesi.mapel.nama}, ${sesi.kelas.nama}`}</Typography>}
-    keterangan={[jamTampil(sesi.jamMulai), sesi.guru?.nama, sesi.lewatMenit !== null && `lewat ${teksDurasi(sesi.lewatMenit)}`].filter(Boolean).join(' · ')}
+    keterangan={[jamTampil(sesi.jamMulai), sesi.guru?.nama, sesi.penggantian && labelSesi(sesi.status, sesi.guru?.alasan, sesi.penggantian), sesi.lewatMenit !== null && `lewat ${teksDurasi(sesi.lewatMenit)}`].filter(Boolean).join(' · ')}
   >
     <Button
       size="small"

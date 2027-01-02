@@ -187,7 +187,7 @@ export const RingkasanKepalaSekolah = () => {
           onUlang={galatSesi?.bisaUlang ? () => sesi.refetch() : undefined}
           diperbarui={teksDiperbarui({ diperbarui_pada: dataSesi?.meta.diperbaruiPada, zona: dataSesi?.meta.zona })}
           onBuka={(sesiId) => setSesiDibuka(sesiId)}
-          onSemua={() => navigate(`${URL_KEPSEK.ringkasan}/sesi`)}
+          onSemua={(status) => navigate(`${URL_KEPSEK.ringkasan}/sesi${status === 'menunggu_pengganti' ? '?status=menunggu_pengganti' : ''}`)}
         />
 
         <div className="kx-g">

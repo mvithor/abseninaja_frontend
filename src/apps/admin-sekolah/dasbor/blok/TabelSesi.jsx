@@ -88,7 +88,7 @@ const IsiPopover = ({ sesi, meta, onTutup }) => {
   const adaTombol = bisaDitindak(sesi) && (keadaan.jenis !== 'tanpa' || tungguSampai !== null);
   const diingatkan = jamBerzona(zona, sesi.diingatkanPada);
   const fakta = [
-    ['Status', labelSesi(sesi.status, sesi.guru?.alasan, sesi.penggantian)],
+    ['Status', [labelSesi(sesi.status, sesi.guru?.alasan, sesi.penggantian), sesi.penggantian?.lengkap === false && 'Sebagian jam belum berpengganti'].filter(Boolean).join(', ')],
     ...(sesi.lewatMenit === null ? [] : [['Terlambat', teksDurasi(sesi.lewatMenit)]]),
     ...(diingatkan ? [['Diingatkan', diingatkan]] : []),
   ];
@@ -192,7 +192,7 @@ const TabelSesi = ({ baris, meta, label }) => {
                 <TableCell align="center" sx={(t) => ({ color: t.admin.warna.tinta700 })}>{namaGuru(s)}</TableCell>
                 <TableCell align="center">
                   {bisaDiklik(s) ? (
-                    <ButtonBase aria-haspopup="dialog" aria-label={`${labelSesi(s.status, s.guru?.alasan, s.penggantian)}, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
+                    <ButtonBase aria-haspopup="dialog" aria-label={`${labelSesi(s.status, s.guru?.alasan, s.penggantian)}${s.penggantian?.lengkap === false ? ', Sebagian jam belum berpengganti' : ''}, ${s.mapel.nama} ${s.kelas.nama}`} sx={{ borderRadius: '6px', minHeight: 34 }}>
                       <StatusSesi status={s.status} alasan={s.guru?.alasan} penggantian={s.penggantian} />
                     </ButtonBase>
                   ) : (

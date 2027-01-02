@@ -47,6 +47,11 @@ describe('DaftarSesi: keadaan', () => {
   const pasang = (ubah) => renderDangkal(m.daftar.default, props(ubah));
   const galat = { pesan: 'Koneksi terputus.', status: null, bisaUlang: true, belumTersedia: false, tanpaSemester: false };
 
+  it('status awal pengganti memilih saringan yang sesuai', () => {
+    assert.equal(cariNama(pasang({ statusAwal: 'menunggu_pengganti' }).render(), 'IsiSesi').props.pilihan.status, 'menunggu_pengganti');
+    assert.equal(cariNama(pasang().render(), 'IsiSesi').props.pilihan.status, 'butuh');
+  });
+
   it('memuat, gagal tanpa data, dan penyegaran gagal di atas data lama', () => {
     const muat = pasang({ data: undefined, memuat: true }).render();
     assert.ok(cariNama(muat, 'KerangkaMuat'));

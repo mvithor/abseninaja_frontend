@@ -189,6 +189,13 @@ describe('halaman', () => {
     assert.match(teksPohon(renderDangkal(m.catatan.default).render()), /memantau/);
   });
 
+  it('parameter saringan pengganti diteruskan ke daftar, nilai lain diabaikan', () => {
+    for (const [search, harapan] of [['status=menunggu_pengganti', 'menunggu_pengganti'], ['status=semua', undefined], ['', undefined]]) {
+      pasang({ konteks: portal, hasil: { data: dataHalaman }, search });
+      assert.equal(cariNama(renderDangkal(m.halaman.default).render(), 'DaftarSesi').props.statusAwal, harapan);
+    }
+  });
+
   it('data tampil; 403, 404, dan 404 berkode menutup data dan panel', () => {
     pasang({ konteks: portal, hasil: { data: dataHalaman }, search: 'sesi=s1' });
     let pohon = renderDangkal(m.halaman.default).render();
